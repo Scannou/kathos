@@ -2,6 +2,10 @@
 //  SettingsPanel.mm
 //  p31-render
 //
+//  Each section of the form is a card: its heading, then the rows, each
+//  with its label above the control and its explanation below. The cards
+//  flow into two columns when the window is wide enough, else one.
+//
 
 #import "p31/render/SettingsPanel.h"
 
@@ -21,31 +25,109 @@ namespace {
     constexpr CGFloat kHeaderHeight = 40.0;
     constexpr CGFloat kLockupHeight = 24.0;   // as the brand README specifies
     constexpr CGFloat kMargin = 16.0;
-    constexpr CGFloat kGridWidth = 420.0;
-    constexpr CGFloat kSliderWidth = 150.0;
-    constexpr CGFloat kValueWidth = 72.0;
-    constexpr CGFloat kNoteWidth = 280.0;
+    constexpr CGFloat kCardGap = 14.0;          // between cards, both ways
+    constexpr CGFloat kCardPadding = 14.0;
+    constexpr CGFloat kCardMinWidth = 290.0;    // two columns from twice this
+    constexpr CGFloat kCardMaxWidth = 400.0;
+    constexpr CGFloat kRowSpacing = 12.0;
+    constexpr CGFloat kHelpIndent = 20.0;       // under a checkbox's title
+    constexpr CGFloat kColorLabelWidth = 92.0;
+    constexpr CGFloat kColorColumnWidth = 80.0;
+    constexpr CGFloat kValueWidth = 90.0;
 
     NSString *str(const std::string &s) {
         NSString *r = [NSString stringWithUTF8String:s.c_str()];
         return r ? r : @"";
     }
 
+    NSFont *smallFont() { return [NSFont systemFontOfSize:NSFont.smallSystemFontSize]; }
+
+    // A row's name, above its control.
     NSTextField *makeLabel(NSString *text) {
         NSTextField *l = [NSTextField labelWithString:text];
-        l.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+        l.font = [NSFont systemFontOfSize:NSFont.systemFontSize];
+        l.textColor = NSColor.labelColor;
+        l.lineBreakMode = NSLineBreakByTruncatingTail;
+        [l setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
+                                    forOrientation:NSLayoutConstraintOrientationHorizontal];
+        return l;
+    }
+
+    NSTextField *makeCaption(NSString *text) {
+        NSTextField *l = [NSTextField labelWithString:text];
+        l.font = smallFont();
         l.textColor = NSColor.secondaryLabelColor;
         return l;
     }
 
+    NSTextField *makeHelp(NSString *text) {
+        NSTextField *h = [NSTextField wrappingLabelWithString:text];
+        h.font = smallFont();
+        h.textColor = NSColor.secondaryLabelColor;
+        h.selectable = NO;
+        [h setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+        return h;
+    }
+
+    // Make `view`, added to `stack`, as wide as the stack.
+    void fillWidth(NSStackView *stack, NSView *view) {
+        [view.widthAnchor constraintEqualToAnchor:stack.widthAnchor].active = YES;
+    }
+
+    // Every part as wide as the stack, from the leading edge.
+    NSStackView *vstack(NSArray<NSView *> *views, CGFloat spacing) {
+        NSStackView *s = [NSStackView stackViewWithViews:views];
+        s.orientation = NSUserInterfaceLayoutOrientationVertical;
+        s.alignment = NSLayoutAttributeLeading;
+        s.spacing = spacing;
+        for (NSView *v in views) fillWidth(s, v);
+        return s;
+    }
+
+    NSStackView *hstack(NSArray<NSView *> *views, CGFloat spacing) {
+        NSStackView *s = [NSStackView stackViewWithViews:views];
+        s.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+        s.alignment = NSLayoutAttributeCenterY;
+        s.spacing = spacing;
+        return s;
+    }
+
+    // A label stretched to push what follows it to the trailing edge.
+    NSStackView *spread(NSTextField *label, NSView *trailing) {
+        [label setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
+        NSStackView *s = hstack(@[label, trailing], 8.0);
+        s.distribution = NSStackViewDistributionFill;
+        return s;
+    }
+
+    NSColorWell *makeWell(NSInteger tag, NSString *tip) {
+        NSColorWell *w = [[NSColorWell alloc] initWithFrame:NSMakeRect(0, 0, 36, 20)];
+        if (@available(macOS 13.0, *)) w.colorWellStyle = NSColorWellStyleMinimal;
+        w.tag = tag;
+        w.toolTip = tip;
+        [w.widthAnchor constraintEqualToConstant:36].active = YES;
+        [w.heightAnchor constraintEqualToConstant:20].active = YES;
+        return w;
+    }
+
     // The controls of one row, kept for reload.
     struct RowControls {
-        NSGridRow *gridRow = nil;
-        NSControl *control = nil;      // popup, slider, checkbox, field
+        NSView *view = nil;            // the whole row, hidden with it
+        NSControl *control = nil;      // popup, slider, checkbox, field, button
         NSTextField *valueLabel = nil; // slider value
         NSColorWell *lightWell = nil;
         NSColorWell *darkWell = nil;
         NSTextField *label = nil;
+        NSTextField *help = nil;
+        CGFloat helpIndent = 0.0;
+        size_t card = 0;
+    };
+
+    struct Card {
+        NSBox *box = nil;
+        NSStackView *stack = nil;
+        NSLayoutConstraint *width = nil;
+        long section = -1;             // its Section row, if it has one
     };
 }
 
@@ -54,7 +136,7 @@ namespace {
 - (void)colorChanged:(NSColorWell *)sender;
 @end
 
-// The grid's scrolling container: flipped so the rows start at the top.
+// The cards' scrolling container: flipped so they start at the top.
 @interface P31FlippedView : NSView
 @end
 @implementation P31FlippedView
@@ -64,6 +146,7 @@ namespace {
 @implementation P31SettingsPanel {
     p31::ui::Form _form;
     std::vector<RowControls> _controls;
+    std::vector<Card> _cards;
     NSVisualEffectView *_background;
     P31LogoView *_lockup;
     NSTextField *_title;
@@ -73,7 +156,6 @@ namespace {
     NSBox *_divider;
     NSScrollView *_scroll;
     P31FlippedView *_document;
-    NSGridView *_grid;
     NSInteger _trackingRow;   // slider in a drag, or -1
 }
 
@@ -105,14 +187,14 @@ namespace {
 
     _presetsButton = [NSButton buttonWithTitle:@"Presets" target:self action:@selector(showPresets:)];
     _presetsButton.controlSize = NSControlSizeSmall;
-    _presetsButton.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    _presetsButton.font = smallFont();
     _presetsButton.image = [NSImage imageWithSystemSymbolName:@"chevron.down" accessibilityDescription:nil];
     _presetsButton.imagePosition = NSImageTrailing;
     [self addSubview:_presetsButton];
 
     _doneButton = [NSButton buttonWithTitle:@"Done" target:self action:@selector(done:)];
     _doneButton.controlSize = NSControlSizeSmall;
-    _doneButton.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+    _doneButton.font = smallFont();
     _doneButton.keyEquivalent = @"\r";
     [self addSubview:_doneButton];
 
@@ -156,55 +238,74 @@ namespace {
 
 #pragma mark - Building
 
+- (Card)makeCardWithTitle:(NSString *)title {
+    Card card;
+    NSBox *box = [[NSBox alloc] initWithFrame:NSZeroRect];
+    box.boxType = NSBoxCustom;
+    box.titlePosition = NSNoTitle;
+    box.cornerRadius = 8.0;
+    box.borderWidth = 1.0;
+    box.borderColor = NSColor.separatorColor;
+    box.fillColor = [NSColor.labelColor colorWithAlphaComponent:0.035];
+    box.contentViewMargins = NSZeroSize;
+
+    NSStackView *stack = vstack(@[], kRowSpacing);
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    if (title.length > 0) {
+        NSTextField *heading = [NSTextField labelWithString:title.uppercaseString];
+        heading.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize - 1 weight:NSFontWeightSemibold];
+        heading.textColor = NSColor.secondaryLabelColor;
+        [stack addArrangedSubview:heading];
+        fillWidth(stack, heading);
+        [stack setCustomSpacing:kRowSpacing - 2 afterView:heading];
+    }
+    NSView *content = box.contentView;
+    [content addSubview:stack];
+    [stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:kCardPadding].active = YES;
+    [stack.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:kCardPadding].active = YES;
+    card.width = [stack.widthAnchor constraintEqualToConstant:kCardMinWidth - 2 * kCardPadding];
+    card.width.active = YES;
+    card.box = box;
+    card.stack = stack;
+    return card;
+}
+
 - (void)setForm:(p31::ui::Form)form {
     _form = std::move(form);
-    [_grid removeFromSuperview];
+    for (const Card &c : _cards) [c.box removeFromSuperview];
+    _cards.clear();
     _controls.assign(_form.size(), RowControls{});
-
-    _grid = [[NSGridView alloc] initWithFrame:NSZeroRect];
-    _grid.rowSpacing = 7.0;
-    _grid.columnSpacing = 10.0;
-    bool lastWasColor = false;
 
     for (size_t i = 0; i < _form.size(); ++i) {
         const Row &row = _form[i];
         RowControls &rc = _controls[i];
         const NSInteger tag = static_cast<NSInteger>(i);
-        NSString *tooltip = row.tooltip.empty() ? nil : str(row.tooltip);
+        NSString *label = str(row.label);
+        NSString *help = row.help.empty() ? nil : str(row.help);
 
-        if (row.kind == Row::Kind::ColorPair && !lastWasColor) {
-            // Column captions above a run of color rows.
-            NSTextField *light = makeLabel(@"Light"), *dark = makeLabel(@"Dark");
-            NSStackView *captions = [NSStackView stackViewWithViews:@[light, dark]];
-            captions.spacing = 8.0;
-            [light.widthAnchor constraintEqualToConstant:44].active = YES;
-            [dark.widthAnchor constraintEqualToConstant:44].active = YES;
-            [_grid addRowWithViews:@[NSGridCell.emptyContentView, captions]];
-        }
-        lastWasColor = row.kind == Row::Kind::ColorPair;
-
-        NSView *content = nil;
-        switch (row.kind) {
-            case Row::Kind::Section: {
-                NSTextField *h = [NSTextField labelWithString:str(row.label)];
-                h.font = [NSFont boldSystemFontOfSize:NSFont.smallSystemFontSize];
-                rc.gridRow = [_grid addRowWithViews:@[h, NSGridCell.emptyContentView]];
-                if (i > 0) rc.gridRow.topPadding = 10.0;
-                [rc.gridRow mergeCellsInRange:NSMakeRange(0, 2)];
-                [rc.gridRow cellAtIndex:0].xPlacement = NSGridCellPlacementLeading;
-                rc.label = h;
+        if (row.kind == Row::Kind::Section || _cards.empty()) {
+            _cards.push_back([self makeCardWithTitle:row.kind == Row::Kind::Section ? label : @""]);
+            if (row.kind == Row::Kind::Section) {
+                _cards.back().section = static_cast<long>(i);
+                rc.card = _cards.size() - 1;
                 continue;
             }
+        }
+        rc.card = _cards.size() - 1;
+
+        NSMutableArray<NSView *> *parts = [NSMutableArray array];
+        switch (row.kind) {
+            case Row::Kind::Section:
+                break;
             case Row::Kind::Popup: {
                 NSPopUpButton *p = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
-                p.controlSize = NSControlSizeSmall;
-                p.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
                 for (const auto &[title, value] : row.choices) {
                     [p addItemWithTitle:str(title)];
                     p.lastItem.tag = value;
                 }
                 rc.control = p;
-                content = p;
+                rc.label = makeLabel(label);
+                [parts addObjectsFromArray:@[rc.label, p]];
                 break;
             }
             case Row::Kind::Slider: {
@@ -212,89 +313,78 @@ namespace {
                                                  target:self action:@selector(controlChanged:)];
                 s.controlSize = NSControlSizeSmall;
                 s.continuous = YES;
-                [s.widthAnchor constraintEqualToConstant:kSliderWidth].active = YES;
-                rc.valueLabel = makeLabel(@"");
-                rc.valueLabel.textColor = NSColor.labelColor;
-                rc.valueLabel.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize
+                rc.label = makeLabel(label);
+                rc.valueLabel = [NSTextField labelWithString:@""];
+                rc.valueLabel.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.systemFontSize
                                                                       weight:NSFontWeightRegular];
-                [rc.valueLabel.widthAnchor constraintEqualToConstant:kValueWidth].active = YES;
+                rc.valueLabel.textColor = NSColor.secondaryLabelColor;
+                rc.valueLabel.alignment = NSTextAlignmentRight;
+                [rc.valueLabel.widthAnchor constraintGreaterThanOrEqualToConstant:kValueWidth].active = YES;
+                [rc.valueLabel setContentHuggingPriority:NSLayoutPriorityRequired
+                                          forOrientation:NSLayoutConstraintOrientationHorizontal];
                 rc.control = s;
-                content = [NSStackView stackViewWithViews:@[s, rc.valueLabel]];
+                [parts addObjectsFromArray:@[spread(rc.label, rc.valueLabel), s]];
                 break;
             }
             case Row::Kind::Checkbox: {
-                NSButton *b = [NSButton checkboxWithTitle:str(row.label) target:self action:@selector(controlChanged:)];
-                b.controlSize = NSControlSizeSmall;
-                b.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+                NSButton *b = [NSButton checkboxWithTitle:label target:self action:@selector(controlChanged:)];
                 rc.control = b;
-                content = b;
+                rc.helpIndent = kHelpIndent;
+                [parts addObject:b];
                 break;
             }
             case Row::Kind::Number: {
                 NSTextField *f = [NSTextField textFieldWithString:@""];
-                f.controlSize = NSControlSizeSmall;
-                f.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.smallSystemFontSize weight:NSFontWeightRegular];
+                f.font = [NSFont monospacedDigitSystemFontOfSize:NSFont.systemFontSize weight:NSFontWeightRegular];
+                f.alignment = NSTextAlignmentRight;
                 NSNumberFormatter *fmt = [[NSNumberFormatter alloc] init];
                 fmt.allowsFloats = NO;
                 fmt.minimum = @(row.min);
                 fmt.maximum = @(row.max);
                 f.formatter = fmt;
                 f.cell.sendsActionOnEndEditing = YES;
-                [f.widthAnchor constraintEqualToConstant:70].active = YES;
+                [f.widthAnchor constraintEqualToConstant:80].active = YES;
                 rc.control = f;
-                content = f;
+                rc.label = makeLabel(label);
+                [parts addObject:spread(rc.label, f)];
                 break;
             }
-            case Row::Kind::ColorPair: {
-                const auto well = [&](NSInteger wellTag, NSString *tip) {
-                    NSColorWell *w = [[NSColorWell alloc] initWithFrame:NSMakeRect(0, 0, 44, 22)];
-                    if (@available(macOS 13.0, *)) w.colorWellStyle = NSColorWellStyleMinimal;
-                    w.tag = wellTag;
+            case Row::Kind::ColorPair:
+            case Row::Kind::Color: {
+                rc.label = makeLabel(label);
+                rc.label.font = smallFont();
+                [rc.label.widthAnchor constraintEqualToConstant:kColorLabelWidth].active = YES;
+                NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:rc.label];
+                if (row.kind == Row::Kind::ColorPair) {
+                    rc.lightWell = makeWell(tag * 2, @"Used with the light appearance");
+                    rc.darkWell = makeWell(tag * 2 + 1, @"Used with the dark appearance");
+                    NSView *light = hstack(@[rc.lightWell, makeCaption(@"Light")], 6.0);
+                    NSView *dark = hstack(@[rc.darkWell, makeCaption(@"Dark")], 6.0);
+                    // Fixed columns, so the wells line up from row to row.
+                    [light.widthAnchor constraintEqualToConstant:kColorColumnWidth].active = YES;
+                    [dark.widthAnchor constraintEqualToConstant:kColorColumnWidth].active = YES;
+                    [views addObjectsFromArray:@[light, dark]];
+                } else {
+                    rc.lightWell = makeWell(tag * 2, nil);
+                    [views addObject:rc.lightWell];
+                }
+                for (NSColorWell *w in @[rc.lightWell, rc.darkWell ? rc.darkWell : rc.lightWell]) {
                     w.target = self;
                     w.action = @selector(colorChanged:);
-                    w.toolTip = tip;
-                    [w.widthAnchor constraintEqualToConstant:44].active = YES;
-                    [w.heightAnchor constraintEqualToConstant:22].active = YES;
-                    return w;
-                };
-                rc.lightWell = well(tag * 2, @"Used with the light appearance");
-                rc.darkWell = well(tag * 2 + 1, @"Used with the dark appearance");
-                NSStackView *pair = [NSStackView stackViewWithViews:@[rc.lightWell, rc.darkWell]];
-                pair.spacing = 8.0;
-                content = pair;
+                }
+                NSView *rest = [[NSView alloc] initWithFrame:NSZeroRect];
+                [rest setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+                [views addObject:rest];
+                NSStackView *line = hstack(views, 8.0);
+                line.distribution = NSStackViewDistributionFill;
+                [line setCustomSpacing:8.0 afterView:rc.label];
+                [parts addObject:line];
                 break;
-            }
-            case Row::Kind::Note: {
-                NSTextField *n = [NSTextField wrappingLabelWithString:str(row.label)];
-                n.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
-                n.textColor = NSColor.secondaryLabelColor;
-                n.selectable = NO;
-                n.preferredMaxLayoutWidth = kNoteWidth;
-                [n.widthAnchor constraintEqualToConstant:kNoteWidth].active = YES;
-                rc.gridRow = [_grid addRowWithViews:@[NSGridCell.emptyContentView, n]];
-                rc.gridRow.yPlacement = NSGridCellPlacementTop;
-                rc.label = n;
-                continue;
             }
             case Row::Kind::Button: {
-                NSButton *b = [NSButton buttonWithTitle:str(row.label) target:self action:@selector(controlChanged:)];
-                b.controlSize = NSControlSizeSmall;
-                b.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+                NSButton *b = [NSButton buttonWithTitle:label target:self action:@selector(controlChanged:)];
                 rc.control = b;
-                content = b;
-                break;
-            }
-            case Row::Kind::Color: {
-                NSColorWell *w = [[NSColorWell alloc] initWithFrame:NSMakeRect(0, 0, 44, 22)];
-                if (@available(macOS 13.0, *)) w.colorWellStyle = NSColorWellStyleMinimal;
-                w.tag = tag * 2;
-                w.target = self;
-                w.action = @selector(colorChanged:);
-                w.toolTip = tooltip;
-                [w.widthAnchor constraintEqualToConstant:44].active = YES;
-                [w.heightAnchor constraintEqualToConstant:22].active = YES;
-                rc.lightWell = w;
-                content = w;
+                [parts addObject:hstack(@[b], 0.0)];
                 break;
             }
         }
@@ -303,19 +393,30 @@ namespace {
             rc.control.tag = tag;
             rc.control.target = self;
             rc.control.action = @selector(controlChanged:);
-            rc.control.toolTip = tooltip;
         }
-        if (row.kind == Row::Kind::Checkbox || row.kind == Row::Kind::Button) {
-            rc.gridRow = [_grid addRowWithViews:@[NSGridCell.emptyContentView, content]];
-        } else {
-            rc.label = makeLabel([str(row.label) stringByAppendingString:@":"]);
-            rc.label.toolTip = tooltip;
-            rc.gridRow = [_grid addRowWithViews:@[rc.label, content]];
+        if (help) {
+            rc.help = makeHelp(help);
+            if (rc.helpIndent > 0) {
+                NSStackView *indented = hstack(@[rc.help], 0.0);
+                indented.edgeInsets = NSEdgeInsetsMake(0, rc.helpIndent, 0, 0);
+                [parts addObject:indented];
+            } else {
+                [parts addObject:rc.help];
+            }
         }
-        rc.gridRow.yPlacement = NSGridCellPlacementCenter;
+        // Color rows sit close together, like a table.
+        const bool colorRow = row.kind == Row::Kind::ColorPair || row.kind == Row::Kind::Color;
+        NSStackView *rowView = vstack(parts, 4.0);
+        rc.view = rowView;
+        NSStackView *stack = _cards.back().stack;
+        NSView *previous = stack.arrangedSubviews.lastObject;
+        [stack addArrangedSubview:rowView];
+        fillWidth(stack, rowView);
+        const bool previousColor = i > 0 && (_form[i - 1].kind == Row::Kind::ColorPair ||
+                                             _form[i - 1].kind == Row::Kind::Color);
+        if (colorRow && previousColor && previous) [stack setCustomSpacing:6.0 afterView:previous];
     }
-    [_grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
-    [_document addSubview:_grid];
+    for (const Card &c : _cards) [_document addSubview:c.box];
     [self reload];
     [self setNeedsLayout:YES];
 }
@@ -358,36 +459,56 @@ namespace {
     [self layoutDocument];
 }
 
+// Cards in form order, each into the shorter column.
 - (void)layoutDocument {
-    if (!_grid) return;
-    const NSSize fit = _grid.fittingSize;
-    const CGFloat width = std::max<CGFloat>(_scroll.contentSize.width, std::min(fit.width, kGridWidth) + 2 * kMargin);
-    const CGFloat x = std::max<CGFloat>(kMargin, (width - fit.width) / 2.0);
-    _grid.frame = NSMakeRect(std::floor(x), 4.0, fit.width, fit.height);
-    _document.frame = NSMakeRect(0, 0, width, fit.height + 4.0 + kMargin);
+    if (_cards.empty()) return;
+    const CGFloat width = _scroll.contentSize.width;
+    const CGFloat available = std::max<CGFloat>(0, width - 2 * kMargin);
+    const int columns = available >= 2 * kCardMinWidth + kCardGap ? 2 : 1;
+    const CGFloat cardWidth = std::floor(
+        std::max<CGFloat>(0, std::min(kCardMaxWidth, (available - kCardGap * (columns - 1)) / columns)));
+    const CGFloat total = columns * cardWidth + kCardGap * (columns - 1);
+    const CGFloat left = std::floor(std::max<CGFloat>(kMargin, (width - total) / 2.0));
+    const CGFloat inner = std::max<CGFloat>(0, cardWidth - 2 * kCardPadding);
+
+    for (const RowControls &rc : _controls) {
+        if (rc.help) rc.help.preferredMaxLayoutWidth = std::max<CGFloat>(0, inner - rc.helpIndent);
+    }
+
+    CGFloat heights[2] = {kMargin - 4, kMargin - 4};
+    for (const Card &c : _cards) {
+        if (c.box.hidden) continue;
+        c.width.constant = inner;
+        const CGFloat h = std::ceil(c.stack.fittingSize.height) + 2 * kCardPadding;
+        const int col = columns == 2 && heights[1] < heights[0] ? 1 : 0;
+        c.box.frame = NSMakeRect(left + col * (cardWidth + kCardGap), heights[col], cardWidth, h);
+        heights[col] += h + kCardGap;
+    }
+    const CGFloat height = std::max(heights[0], heights[1]) - kCardGap + kMargin;
+    _document.frame = NSMakeRect(0, 0, width, std::max<CGFloat>(height, 0));
 }
 
 #pragma mark - Values
 
 - (void)reload {
+    std::vector<bool> cardShown(_cards.size(), false);
     for (size_t i = 0; i < _form.size(); ++i) {
         const Row &row = _form[i];
         RowControls &rc = _controls[i];
         const bool visible = !row.visible || row.visible();
         const bool enabled = !row.enabled || row.enabled();
-        if (rc.gridRow) rc.gridRow.hidden = !visible;
+        if (row.kind == Row::Kind::Section) continue;
+        rc.view.hidden = !visible;
         if (!visible) continue;
+        cardShown[rc.card] = true;
 
         switch (row.kind) {
             case Row::Kind::Section:
-            case Row::Kind::Note:
             case Row::Kind::Button:
                 break;
-            case Row::Kind::Popup: {
-                NSPopUpButton *p = (NSPopUpButton *)rc.control;
-                [p selectItemWithTag:static_cast<NSInteger>(row.get())];
+            case Row::Kind::Popup:
+                [(NSPopUpButton *)rc.control selectItemWithTag:static_cast<NSInteger>(row.get())];
                 break;
-            }
             case Row::Kind::Slider: {
                 const double v = row.get();
                 if (i != static_cast<size_t>(_trackingRow)) ((NSSlider *)rc.control).doubleValue = v;
@@ -411,9 +532,15 @@ namespace {
         if (rc.control) rc.control.enabled = enabled;
         if (rc.lightWell) rc.lightWell.enabled = enabled;
         if (rc.darkWell) rc.darkWell.enabled = enabled;
-        if (rc.label && row.kind != Row::Kind::Section) {
-            rc.label.textColor = enabled ? NSColor.secondaryLabelColor : NSColor.tertiaryLabelColor;
-        }
+        if (rc.label) rc.label.textColor = enabled ? NSColor.labelColor : NSColor.disabledControlTextColor;
+        if (rc.valueLabel) rc.valueLabel.textColor = enabled ? NSColor.secondaryLabelColor : NSColor.tertiaryLabelColor;
+        if (rc.help) rc.help.textColor = enabled ? NSColor.secondaryLabelColor : NSColor.tertiaryLabelColor;
+    }
+    // A card goes when its section is hidden or none of its rows shows.
+    for (size_t c = 0; c < _cards.size(); ++c) {
+        const long s = _cards[c].section;
+        const bool sectionShown = s < 0 || !_form[static_cast<size_t>(s)].visible || _form[static_cast<size_t>(s)].visible();
+        _cards[c].box.hidden = !(sectionShown && cardShown[c]);
     }
     [self layoutDocument];
 }

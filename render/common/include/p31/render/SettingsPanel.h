@@ -2,11 +2,13 @@
 //  SettingsPanel.h
 //  p31-render
 //
-//  Settings page laid over the editor: a header with the P31 lockup, the
-//  plugin's name and version, a Presets button and Done, and below it the
-//  rows of a p31::ui::Form as controls in a scrolling grid. Every edit goes
-//  through the row's callbacks, then `onChange`, then the controls re-read
-//  their values (so they show what the settings sanitised them to).
+//  Settings page: a header with the P31 lockup, the plugin's name and
+//  version, a Presets button and Done, and below it the rows of a
+//  p31::ui::Form in a scrolling view: a card per section, in two columns
+//  when there is room, each row with its label above the control and its
+//  help text below. Every edit goes through the row's callbacks, then
+//  `onChange`, then the controls re-read their values (so they show what
+//  the settings sanitised them to).
 //  Objective-C++ only.
 //
 

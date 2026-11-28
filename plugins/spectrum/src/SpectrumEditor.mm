@@ -285,7 +285,8 @@ Form SpectrumEditor::buildForm() {
 
     f.push_back(section("Display"));
     f.push_back(popup("Draw mode", {{"Curve", DrawModeCurve}, {"Bars", DrawModeBars}},
-                      [p] { return p->drawMode; }, [p](int v) { p->drawMode = v; }));
+                      [p] { return p->drawMode; }, [p](int v) { p->drawMode = v; },
+                      "Curve follows the spectrum smoothly; Bars group it into bands, like a graphic EQ."));
     {
         Row r = popup("Curve style",
                       {{"Filled", CurveStyleFilled}, {"Line", CurveStyleLine}, {"Color bars", CurveStyleColorBars},
@@ -322,7 +323,8 @@ Form SpectrumEditor::buildForm() {
     }
     {
         Row r = popup("Bar style", {{"Solid", BarStyleSolid}, {"Gradient", BarStyleGradient}, {"Spectrum", BarStyleSpectrum}},
-                      [p] { return p->barStyle; }, [p](int v) { p->barStyle = v; });
+                      [p] { return p->barStyle; }, [p](int v) { p->barStyle = v; },
+                      "Gradient darkens towards the bottom; Spectrum colors each bar by its frequency.");
         r.visible = bars;
         f.push_back(r);
     }
@@ -390,7 +392,9 @@ Form SpectrumEditor::buildForm() {
                       {{"Logarithmic", FreqScaleLog},
                        {"Linear", FreqScaleLinear},
                        {"Logarithmic (compact bass)", FreqScaleSoftLog}},
-                      [p] { return p->freqScale; }, [p](int v) { p->freqScale = v; }));
+                      [p] { return p->freqScale; }, [p](int v) { p->freqScale = v; },
+                      "Logarithmic gives every octave the same width. Compact bass keeps the highs logarithmic "
+                      "but gives the lowest octaves less room."));
     f.push_back(number("Lowest frequency (Hz)", 10, 1000, [p] { return p->minHz; }, [p](int v) { p->minHz = v; }));
     f.push_back(number("Highest frequency (Hz)", 1000, 96000, [p] { return p->maxHz; }, [p](int v) { p->maxHz = v; },
                        "Limited to half the sample rate"));
@@ -406,13 +410,15 @@ Form SpectrumEditor::buildForm() {
                       "real-time analyzer"));
     {
         Row r = slider("Smoothing", 0, 100, [p] { return p->smoothing; },
-                       [p](double v) { p->smoothing = static_cast<int>(v); }, [](double v) { return fmt("%.0f", v); });
+                       [p](double v) { p->smoothing = static_cast<int>(v); }, [](double v) { return fmt("%.0f", v); },
+                       "Higher values make levels rise and fall more slowly.");
         r.visible = [p] { return p->smoothingMode == SmoothingAttackDecay; };
         f.push_back(r);
     }
     {
         Row r = slider("Averaging time", 0, kMaxRmsMs, [p] { return p->rmsMs; },
-                       [p](double v) { p->rmsMs = static_cast<int>(v); }, [](double v) { return fmt("%.0f ms", v); });
+                       [p](double v) { p->rmsMs = static_cast<int>(v); }, [](double v) { return fmt("%.0f ms", v); },
+                       "Time the power is averaged over: longer is steadier, shorter follows transients.");
         r.step = 10;
         r.visible = [p] { return p->smoothingMode == SmoothingRms; };
         f.push_back(r);

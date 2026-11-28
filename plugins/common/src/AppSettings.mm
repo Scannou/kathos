@@ -133,16 +133,13 @@ private:
 
         f.push_back(section("Window"));
         f.back().visible = appOnly;
-        Row titleBar = checkbox("Show title bar", [p] { return p->titleBarVisible(); },
-                                [p](bool v) { p->setTitleBarVisible(v); });
+        Row titleBar = checkbox(
+            "Show title bar", [p] { return p->titleBarVisible(); }, [p](bool v) { p->setTitleBarVisible(v); },
+            "Hidden, the analyzers fill the window. Drag the window's top edge to move it, or hold \u2318 and "
+            "drag anywhere in it. The close, minimize and zoom buttons appear while the pointer is over the "
+            "top edge.");
         titleBar.visible = appOnly;
         f.push_back(std::move(titleBar));
-        Row hint = note(
-            "With the title bar hidden, drag the window's top edge to move it, or hold ⌘ and drag "
-            "anywhere in the window. The close, minimize and zoom buttons appear while the pointer is "
-            "over the top edge.");
-        hint.visible = appOnly;
-        f.push_back(std::move(hint));
         return f;
     }
 

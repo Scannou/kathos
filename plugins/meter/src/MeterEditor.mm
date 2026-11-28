@@ -341,7 +341,8 @@ Form MeterEditor::buildForm() {
         f.push_back(r);
     }
     f.push_back(onlyIf(checkbox("Hold peaks until clicked", [p] { return p->holdForever; },
-                                [p](bool v) { p->holdForever = v; }),
+                                [p](bool v) { p->holdForever = v; },
+                                "The hold line stays at the highest peak until you click the bars."),
                        digital));
     f.push_back(onlyIf(slider("Warning from", kMinZoneDb, 0, [p] { return p->warnDb; },
                               [p](double v) { p->warnDb = static_cast<int>(v); },
@@ -394,7 +395,9 @@ Form MeterEditor::buildForm() {
                               [](double v) { return fmt("0 VU = %.0f dBFS", v); },
                               "The sine level that reads 0 VU. Around -10 dBFS suits loud modern masters."),
                        analog));
-    f.push_back(onlyIf(checkbox("Peak LED", [p] { return p->peakLed; }, [p](bool v) { p->peakLed = v; }), analog));
+    f.push_back(onlyIf(checkbox("Peak LED", [p] { return p->peakLed; }, [p](bool v) { p->peakLed = v; },
+                                "A lamp on each face that lights when a peak reaches the level below."),
+                       analog));
     {
         Row r = slider("Peak LED at", kMinPeakLedDb, 0, [p] { return p->peakLedDb; },
                        [p](double v) { p->peakLedDb = static_cast<int>(v); },

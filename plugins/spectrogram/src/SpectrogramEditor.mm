@@ -365,7 +365,8 @@ Form SpectrogramEditor::buildForm() {
     {
         std::vector<std::pair<std::string, int>> speeds;
         for (int speed : kScrollSpeeds) speeds.emplace_back(std::to_string(speed) + " pt/s", speed);
-        f.push_back(popup("Scroll speed", speeds, [p] { return p->scrollSpeed; }, [p](int v) { p->scrollSpeed = v; }));
+        f.push_back(popup("Scroll speed", speeds, [p] { return p->scrollSpeed; }, [p](int v) { p->scrollSpeed = v; },
+                          "Faster shows less time across the view, in finer detail."));
     }
     f.push_back(checkbox("Auto gain", [p] { return p->autoGain; }, [p](bool v) { p->autoGain = v; },
                          "The top level follows the loudest recent level, so quiet and loud material both use the "
@@ -425,7 +426,8 @@ Form SpectrogramEditor::buildForm() {
                        {"Left", ChannelLeft},
                        {"Right", ChannelRight},
                        {"Side (L − R)", ChannelSide}},
-                      [p] { return p->channel; }, [p](int v) { p->channel = v; }));
+                      [p] { return p->channel; }, [p](int v) { p->channel = v; },
+                      "Side shows only what differs between left and right: reverb, width, out-of-phase parts."));
     f.push_back(popup("Frequency scale",
                       {{"Logarithmic", SpectrogramEngine::ScaleLog},
                        {"Mel", SpectrogramEngine::ScaleMel},

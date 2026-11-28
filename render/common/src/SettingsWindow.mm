@@ -10,8 +10,8 @@
 
 namespace {
     constexpr CGFloat kTabBarHeight = 36.0;
-    constexpr NSSize kInitialSize = {540.0, 640.0};
-    constexpr NSSize kMinSize = {440.0, 280.0};
+    constexpr NSSize kInitialSize = {780.0, 760.0};
+    constexpr NSSize kMinSize = {360.0, 280.0};
     constexpr CGFloat kGapToEditor = 12.0;
 }
 

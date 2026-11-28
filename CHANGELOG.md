@@ -16,6 +16,10 @@ carries its section from here plus the list of its commits.
 
 ### Changed
 
+- Settings pages are laid out in cards, one per section, in two columns when
+  the window is wide enough. Each setting has its name above the control and
+  its explanation below it (they used to be tooltips), and settings that had
+  none got one where it helps. The settings window opens wider.
 - The standalone apps' audio settings (input and output device, sample
   rate) and the Source choice moved to a General tab in the plugin's own
   settings window. The app menu's Settings… (Command-comma) opens it there,

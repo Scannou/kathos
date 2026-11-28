@@ -26,13 +26,13 @@ struct Row {
         Number,      // integer text field, min .. max
         ColorPair,   // light and dark color
         Color,       // one color, whatever the appearance
-        Note,        // explanatory text under the row above
         Button,      // push button titled `label`; pressing calls set(1)
     };
 
     Kind kind = Kind::Section;
     std::string label;
-    std::string tooltip;
+    // Explanation shown under the control.
+    std::string help;
 
     // Popup: title and value of each item.
     std::vector<std::pair<std::string, int>> choices;
@@ -67,20 +67,20 @@ inline Row section(std::string label) {
 
 template <class Get, class Set>
 Row popup(std::string label, std::vector<std::pair<std::string, int>> choices, Get get, Set set,
-          std::string tooltip = {}) {
+          std::string help = {}) {
     Row r;
     r.kind = Row::Kind::Popup;
     r.label = std::move(label);
     r.choices = std::move(choices);
     r.get = [get] { return static_cast<double>(get()); };
     r.set = [set](double v) { set(static_cast<int>(v)); };
-    r.tooltip = std::move(tooltip);
+    r.help = std::move(help);
     return r;
 }
 
 template <class Get, class Set>
 Row slider(std::string label, double min, double max, Get get, Set set, std::function<std::string(double)> format,
-           std::string tooltip = {}) {
+           std::string help = {}) {
     Row r;
     r.kind = Row::Kind::Slider;
     r.label = std::move(label);
@@ -89,23 +89,23 @@ Row slider(std::string label, double min, double max, Get get, Set set, std::fun
     r.get = [get] { return static_cast<double>(get()); };
     r.set = [set](double v) { set(v); };
     r.format = std::move(format);
-    r.tooltip = std::move(tooltip);
+    r.help = std::move(help);
     return r;
 }
 
 template <class Get, class Set>
-Row checkbox(std::string label, Get get, Set set, std::string tooltip = {}) {
+Row checkbox(std::string label, Get get, Set set, std::string help = {}) {
     Row r;
     r.kind = Row::Kind::Checkbox;
     r.label = std::move(label);
     r.get = [get] { return get() ? 1.0 : 0.0; };
     r.set = [set](double v) { set(v >= 0.5); };
-    r.tooltip = std::move(tooltip);
+    r.help = std::move(help);
     return r;
 }
 
 template <class Get, class Set>
-Row number(std::string label, int min, int max, Get get, Set set, std::string tooltip = {}) {
+Row number(std::string label, int min, int max, Get get, Set set, std::string help = {}) {
     Row r;
     r.kind = Row::Kind::Number;
     r.label = std::move(label);
@@ -113,7 +113,7 @@ Row number(std::string label, int min, int max, Get get, Set set, std::string to
     r.max = max;
     r.get = [get] { return static_cast<double>(get()); };
     r.set = [set](double v) { set(static_cast<int>(v)); };
-    r.tooltip = std::move(tooltip);
+    r.help = std::move(help);
     return r;
 }
 
@@ -131,32 +131,25 @@ inline Row colorPair(std::string label, uint32_t& light, uint32_t& dark, std::fu
     return r;
 }
 
-inline Row note(std::string text) {
-    Row r;
-    r.kind = Row::Kind::Note;
-    r.label = std::move(text);
-    return r;
-}
-
 template <class Press>
-Row button(std::string title, Press press, std::string tooltip = {}) {
+Row button(std::string title, Press press, std::string help = {}) {
     Row r;
     r.kind = Row::Kind::Button;
     r.label = std::move(title);
     r.set = [press](double) { press(); };
-    r.tooltip = std::move(tooltip);
+    r.help = std::move(help);
     return r;
 }
 
 // `value` is a reference into the settings value the form edits.
-inline Row color(std::string label, uint32_t& value, std::function<void()> onEdit = {}, std::string tooltip = {}) {
+inline Row color(std::string label, uint32_t& value, std::function<void()> onEdit = {}, std::string help = {}) {
     Row r;
     r.kind = Row::Kind::Color;
     r.label = std::move(label);
     uint32_t* c = &value;
     r.getLight = [c] { return *c; };
     r.setLight = [c, onEdit](uint32_t v) { *c = v; if (onEdit) onEdit(); };
-    r.tooltip = std::move(tooltip);
+    r.help = std::move(help);
     return r;
 }
 
