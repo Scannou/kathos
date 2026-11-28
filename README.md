@@ -76,9 +76,9 @@ signed yet, and each release's notes explain how to open one.
 
 ## P31 Meter
 
-| Digital | Analog VU |
+| Digital | Analog VU: Vintage and Dark faces |
 |---|---|
-| ![P31 Meter, peak / RMS bars, loudness bars and figures on a test signal](assets/screenshots/p31-meter.png) | ![P31 Meter as two analog VU faces](assets/screenshots/p31-meter-analog.png) |
+| ![P31 Meter, peak / RMS bars, loudness bars and figures on a test signal](assets/screenshots/p31-meter.png) | ![P31 Meter as two analog VU faces, Vintage](assets/screenshots/p31-meter-analog.png)<br>![P31 Meter as two analog VU faces, Dark](assets/screenshots/p31-meter-analog-dark.png) |
 
 - L / R bars: RMS as the wide bar, the peak as a slim column above it, a hold
   line, clip lights that stay lit, the highest peak above each bar
