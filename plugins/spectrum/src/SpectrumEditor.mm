@@ -33,6 +33,7 @@ using p31::ui::Form;
 constexpr double kMaxWindowSeconds = 0.1;
 // Covers kMaxWindowSeconds up to 192 kHz (85 ms at 384 kHz).
 constexpr size_t kMaxFramesPerTick = 32768;
+constexpr CGFloat kToolbarGap = 8.0;   // between the toolbar and the labels right of the plot
 
 std::string fmt(const char* format, double v) {
     char s[48];
@@ -87,8 +88,6 @@ public:
         const NSRect frame = NSMakeRect(0, 0, width, height);
         _view = [[P31SpectrumView alloc] initWithFrame:frame];
         _root = [[P31EditorRootView alloc] initWithFrame:frame content:_view title:@"Spectrum"];
-        // Left of the dB label column.
-        _root.toolbarInsetRight = 50.0;
         [_root setVersion:@P31_VERSION description:@"Real-time spectrum analyzer" url:@P31_PROJECT_URL];
 
         SpectrumEditor* editor = this;
@@ -202,7 +201,14 @@ private:
         if (count != _analyzer.settings().barCount) _analyzer.configure(currentAnalyzerSettings(count));
     }
 
+    // The toolbar stays over the plot, left of the labels beside it.
+    void placeToolbar() {
+        const CGFloat inset = [_view plotInsetRight] + kToolbarGap;
+        if (std::fabs(_root.toolbarInsetRight - inset) > 0.5) _root.toolbarInsetRight = inset;
+    }
+
     void tick(double now) {
+        placeToolbar();
         if (_params.changed(_plugin)) [_root reloadSettings];
         [_root refreshFreeze];
         [_root snapContentToPixels];

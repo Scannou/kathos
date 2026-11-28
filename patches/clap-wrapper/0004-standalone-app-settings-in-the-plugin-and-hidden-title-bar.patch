@@ -39,7 +39,7 @@ index d1c9830..fef5613 100644
    virtual bool register_fd(int fd, clap_posix_fd_flags_t flags) = 0;
    virtual bool modify_fd(int fd, clap_posix_fd_flags_t flags) = 0;
 diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
-index a6a3aca..b570fd3 100644
+index a6a3aca..05e4b7e 100644
 --- a/src/detail/standalone/macos/AppDelegate.mm
 +++ b/src/detail/standalone/macos/AppDelegate.mm
 @@ -27,6 +27,67 @@
@@ -146,7 +146,7 @@ index a6a3aca..b570fd3 100644
    @autoreleasepool
    {
      NSRect windowRect = NSMakeRect(0, 0, 400, 360);
-@@ -302,6 +378,137 @@
+@@ -302,6 +378,145 @@
    }
  }
  
@@ -243,8 +243,9 @@ index a6a3aca..b570fd3 100644
 +  }];
 +}
 +
-+// While the title bar is hidden, a drag on the window's top edge, or
-+// anywhere with Command held, moves the window. True if it did.
++// While the title bar is hidden, a drag on the window's top edge (but not
++// on a control there), or anywhere with Command held, moves the window.
++// True if it did.
 +- (BOOL)dragWindowWith:(NSEvent *)event
 +{
 +  NSWindow *w = [self window];
@@ -265,6 +266,13 @@ index a6a3aca..b570fd3 100644
 +    {
 +      NSButton *b = [w standardWindowButton:kind];
 +      if (b && ![b isHidden] && NSPointInRect([b convertPoint:p fromView:nil], [b bounds])) return NO;
++    }
++    // the plugin's own controls up there keep their clicks
++    NSView *content = [w contentView];
++    NSView *hit = [content hitTest:[[content superview] convertPoint:p fromView:nil]];
++    for (NSView *v = hit; v && v != content; v = [v superview])
++    {
++      if ([v isKindOfClass:[NSControl class]]) return NO;
 +    }
 +    if ([event clickCount] == 2)
 +    {

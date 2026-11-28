@@ -21,6 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
 // Apply display settings (colors, style, layout, axis range).
 - (void)applySettings:(const p31::spectrum::SpectrumSettings &)settings;
 
+// Width right of the plot: the dB scale (horizontal) or the frequency
+// labels (vertical), when shown.
+- (CGFloat)plotInsetRight;
+
 // Bar count that follows the view size: in Curve mode one curve point per
 // kCurvePointPitch points along the frequency axis, otherwise ("Auto" bars)
 // one bar per kAutoBarPitch points.

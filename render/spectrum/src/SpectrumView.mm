@@ -398,6 +398,10 @@ static const CGFloat kPeakLineAlpha = 0.45;
     return std::max(kDbThick, std::ceil(kDbLabelGap + widest + 2.0));
 }
 
+- (CGFloat)plotInsetRight {
+    return std::max<CGFloat>(0.0, NSMaxX(self.bounds) - (_pOx + (_vertical ? _pMag : _pFreq)));
+}
+
 - (NSInteger)autoBarCount {
     BOOL drawDb, drawFreq;
     const CGFloat len = [self freqAxisLengthForSize:self.bounds.size drawDb:&drawDb drawFreq:&drawFreq];

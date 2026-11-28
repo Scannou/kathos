@@ -83,8 +83,10 @@ namespace {
 
 #pragma mark - Handle
 
-// The toolbar control a panel is dragged by.
-@interface P31SuiteHandle : NSView
+// The toolbar control a panel is dragged by. A control, so that the
+// standalone apps leave its clicks alone where a hidden title bar's top edge
+// otherwise moves the window.
+@interface P31SuiteHandle : NSControl
 // Every mouse move of a drag, then once more with `ended` at the mouse up.
 @property (nonatomic, copy, nullable) void (^onDrag)(NSEvent *event, BOOL ended);
 @end

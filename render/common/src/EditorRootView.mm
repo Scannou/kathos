@@ -14,6 +14,7 @@
 
 namespace {
     constexpr CGFloat kToolbarInset = 8.0;
+    constexpr CGFloat kUnderTitleBarExtra = 4.0;
     constexpr CGFloat kButtonSize = 30.0;   // each button a rounded chip
     constexpr CGFloat kButtonGap = 6.0;
     constexpr NSTimeInterval kFade = 0.15;
@@ -208,11 +209,10 @@ namespace {
     NSArray<NSView *> *chips = [_accessoryChips arrayByAddingObjectsFromArray:@[_freezeChip, _settingsChip]];
     const CGFloat step = kButtonSize + kButtonGap;
     const CGFloat w = chips.count * step - kButtonGap, h = kButtonSize;
-    // Top right; this view is not flipped. Below a title bar the content
-    // runs under (the standalone apps with theirs hidden), where clicks move
-    // the window.
-    const CGFloat top = NSMaxY(b) - self.safeAreaInsets.top;
-    _toolbar.frame = NSMakeRect(NSMaxX(b) - _toolbarInsetRight - w, top - kToolbarInset - h, w, h);
+    // Top right; this view is not flipped. Under a hidden title bar (the
+    // standalone apps) a little lower: the window's edge is right above.
+    const CGFloat top = kToolbarInset + (self.safeAreaInsets.top > 0 ? kUnderTitleBarExtra : 0.0);
+    _toolbar.frame = NSMakeRect(NSMaxX(b) - _toolbarInsetRight - w, NSMaxY(b) - top - h, w, h);
     for (NSUInteger i = 0; i < chips.count; ++i) chips[i].frame = NSMakeRect(i * step, 0.0, kButtonSize, kButtonSize);
     _grip.frame = NSMakeRect(NSMaxX(b) - kGripSize, 0.0, kGripSize, kGripSize);
     [self.window invalidateCursorRectsForView:_grip];
