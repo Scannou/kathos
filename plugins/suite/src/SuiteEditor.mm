@@ -82,6 +82,8 @@ public:
 
     void* view() const override { return (__bridge void*)_view; }
 
+    void* settingsWindow() override { return (__bridge void*)_settings; }
+
     void setVisible(bool visible) override {
         _view.hidden = !visible;
         for (auto& panel : _panels) {

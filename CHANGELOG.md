@@ -7,8 +7,19 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- The standalone apps can hide their title bar (Settings > General > Show
+  title bar, on by default). The analyzers then fill the window; drag its
+  top edge, or anywhere with Command held, to move it. The close, minimize
+  and zoom buttons appear while the pointer is over the top edge.
+
 ### Changed
 
+- The standalone apps' audio settings (input and output device, sample
+  rate) and the Source choice moved to a General tab in the plugin's own
+  settings window. The app menu's Settings… (Command-comma) opens it there,
+  replacing the separate Audio/MIDI Settings window.
 - P31 Meter draws its analog faces once and only the needles and the peak
   LED every frame: about a tenth of the drawing time per frame (4.7 ms to
   0.4 ms for a pair of faces at 560 x 200). The faces look the same.

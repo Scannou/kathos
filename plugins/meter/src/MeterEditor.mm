@@ -112,6 +112,8 @@ public:
 
     void* view() const override { return (__bridge void*)_root; }
 
+    void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
+
     void setVisible(bool visible) override {
         _root.hidden = !visible;
         if (visible) show();
@@ -403,7 +405,6 @@ Form MeterEditor::buildForm() {
     }
 
     f.push_back(section("Input"));
-    f.push_back(p31::editor::inputSourceRow(_plugin));
     f.push_back(p31::editor::inputGainRow(_plugin));
     f.push_back(p31::editor::freezeRow(_plugin));
 

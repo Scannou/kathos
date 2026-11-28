@@ -27,6 +27,10 @@ public:
     // The plugin's settings were replaced (state loaded, preset applied):
     // re-read them.
     virtual void settingsChanged() {}
+    // The window the editor's settings open in, a P31SettingsWindow* (made
+    // if need be); nullptr if it has none. The standalone apps add their
+    // General page to it.
+    virtual void* settingsWindow() { return nullptr; }
 };
 
 // Editor size in points.

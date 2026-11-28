@@ -38,6 +38,41 @@ namespace {
         bool(CLAP_ABI* wants_output)(const clap_plugin* plugin);
     };
 
+    // The app's General settings (patches/clap-wrapper/0004): the plugin
+    // shows the app's audio devices and title bar switch in its settings
+    // window, and the app menu's Settings… opens them there.
+    constexpr const char* kExtStandaloneSettings = "clap-wrapper.standalone-settings/1";
+    struct StandaloneSettingsExtension {
+        bool(CLAP_ABI* show)(const clap_plugin* plugin);
+    };
+    constexpr const char* kExtStandaloneApp = "clap-wrapper.standalone-app/1";
+    struct StandaloneAudioDevice {
+        uint32_t id;
+        char name[256];
+        uint32_t sample_rate_count;
+        uint32_t sample_rates[32];
+    };
+    struct StandaloneAudioSetup {
+        uint32_t input_id;
+        bool use_input;
+        uint32_t output_id;
+        bool use_output;
+        int32_t sample_rate;
+    };
+    struct StandaloneAppExtension {
+        uint32_t(CLAP_ABI* audio_device_count)(const clap_host* host, bool is_input);
+        bool(CLAP_ABI* audio_device_get)(const clap_host* host, bool is_input, uint32_t index,
+                                         StandaloneAudioDevice* device);
+        void(CLAP_ABI* audio_setup_get)(const clap_host* host, StandaloneAudioSetup* setup);
+        void(CLAP_ABI* audio_setup_get_default)(const clap_host* host, StandaloneAudioSetup* setup);
+        void(CLAP_ABI* audio_setup_set)(const clap_host* host, const StandaloneAudioSetup* setup);
+        void(CLAP_ABI* set_title_bar_visible)(const clap_host* host, bool visible);
+    };
+
+    PluginBase::AudioSetup audioSetupFrom(const StandaloneAudioSetup& s) {
+        return {s.input_id, s.use_input, s.output_id, s.use_output, s.sample_rate};
+    }
+
     // State blob: magic, format version, payload size (all little endian),
     // then the payload. Version 1 had no payload. Version 2's payload is
     // StateCodec text: editor size, parameter values and every setting;
@@ -51,6 +86,7 @@ namespace {
     constexpr const char* kKeyFreeze = "param.freeze";
     constexpr const char* kKeyGainCentiDb = "param.gain_cdb";
     constexpr const char* kKeySource = "standalone.source";
+    constexpr const char* kKeyTitleBar = "standalone.title_bar";
 
     // Editor gestures waiting for process() / flush().
     constexpr uint32_t kEditBegin = 1;
@@ -134,6 +170,7 @@ bool PluginBase::init() {
     _hostParams = static_cast<const clap_host_params*>(_host->get_extension(_host, CLAP_EXT_PARAMS));
     _hostState = static_cast<const clap_host_state*>(_host->get_extension(_host, CLAP_EXT_STATE));
     _hostGui = static_cast<const clap_host_gui*>(_host->get_extension(_host, CLAP_EXT_GUI));
+    if (_standalone) _hostApp = _host->get_extension(_host, kExtStandaloneApp);
     // A new instance starts from the user's saved default, if any. A
     // project's own state replaces it right after.
     decodeSettings(defaultSettings());
@@ -203,6 +240,12 @@ const void* PluginBase::getExtension(const char* id) {
     if (std::strcmp(id, CLAP_EXT_PARAMS) == 0) return &s_params;
     if (std::strcmp(id, CLAP_EXT_STATE) == 0) return &s_state;
     if (std::strcmp(id, CLAP_EXT_GUI) == 0 && hasEditor()) return &s_gui;
+    if (std::strcmp(id, kExtStandaloneSettings) == 0 && _standalone) {
+        static const StandaloneSettingsExtension ext{
+            [](const clap_plugin* p) { return self(p)->showAppSettings(); },
+        };
+        return &ext;
+    }
     if (std::strcmp(id, kExtStandaloneAudioIO) == 0) {
         static const StandaloneAudioIOExtension ext{
             [](const clap_plugin* p) { return self(p)->inputSource() == SourceInput; },
@@ -257,6 +300,58 @@ void PluginBase::updateSystemAudio() {
 // the first activation it has not opened any yet and asks by itself.
 void PluginBase::reopenHostInput() {
     if (_standalone && _active) _host->request_restart(_host);
+}
+
+#pragma mark - app
+
+std::vector<PluginBase::AudioDevice> PluginBase::audioDevices(bool input) const {
+    std::vector<AudioDevice> out;
+    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
+    if (!app) return out;
+    const uint32_t count = app->audio_device_count(_host, input);
+    for (uint32_t i = 0; i < count; ++i) {
+        StandaloneAudioDevice d{};
+        if (!app->audio_device_get(_host, input, i, &d)) continue;
+        d.name[sizeof(d.name) - 1] = 0;
+        const uint32_t rates = std::min<uint32_t>(d.sample_rate_count, std::size(d.sample_rates));
+        out.push_back({d.id, d.name, std::vector<uint32_t>(d.sample_rates, d.sample_rates + rates)});
+    }
+    return out;
+}
+
+PluginBase::AudioSetup PluginBase::audioSetup() const {
+    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
+    StandaloneAudioSetup s{};
+    if (app) app->audio_setup_get(_host, &s);
+    return audioSetupFrom(s);
+}
+
+PluginBase::AudioSetup PluginBase::defaultAudioSetup() const {
+    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
+    StandaloneAudioSetup s{};
+    if (app) app->audio_setup_get_default(_host, &s);
+    return audioSetupFrom(s);
+}
+
+void PluginBase::setAudioSetup(const AudioSetup& setup) {
+    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
+    if (!app) return;
+    const StandaloneAudioSetup s{setup.inputId, setup.useInput, setup.outputId, setup.useOutput, setup.sampleRate};
+    app->audio_setup_set(_host, &s);
+}
+
+void PluginBase::setTitleBarVisible(bool visible) {
+    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
+    if (!app || visible == _titleBarVisible) return;
+    _titleBarVisible = visible;
+    app->set_title_bar_visible(_host, visible);
+    settingsEdited();
+}
+
+bool PluginBase::showAppSettings() {
+    if (!_appSettings) return false;
+    _appSettings->show();
+    return true;
 }
 
 #pragma mark - audio ports
@@ -470,6 +565,7 @@ bool PluginBase::saveState(const clap_ostream* stream) {
     w.put(kKeyFreeze, frozen() ? 1 : 0);
     w.put(kKeyGainCentiDb, std::lround(paramValue(kParamGain) * 100.0));
     if (_standalone) w.put(kKeySource, inputSource());
+    if (hasAppSettings()) w.put(kKeyTitleBar, _titleBarVisible ? 1 : 0);
     const std::string payload = w.text() + encodeSettings();
     if (payload.size() > kMaxStatePayload) return false;
 
@@ -514,9 +610,12 @@ bool PluginBase::loadState(const clap_istream* stream) {
     }
 
     if (r.get(kKeySource, v)) setInputSource(static_cast<int>(v));
+    // Shown unless the state says otherwise.
+    setTitleBarVisible(!(r.get(kKeyTitleBar, v) && v == 0));
 
     decodeSettings(text);
     if (_editor) _editor->settingsChanged();
+    if (_appSettings) _appSettings->reload();
     return true;
 }
 
@@ -535,12 +634,17 @@ bool PluginBase::guiCreate(const char* api, bool isFloating) {
         _editorHeight = limits.defaultHeight;
     }
     _editor = createEditor(_editorWidth, _editorHeight);
+    if (_editor && _standalone) _appSettings = makeAppSettings(*this, *_editor);
     // The app may show its editor before (or without) starting an audio device.
     updateSystemAudio();
     return _editor != nullptr;
 }
 
-void PluginBase::guiDestroy() { _editor.reset(); }
+void PluginBase::guiDestroy() {
+    // The page first, while the window it is in is still there.
+    _appSettings.reset();
+    _editor.reset();
+}
 
 void PluginBase::guiClampSize(uint32_t& width, uint32_t& height) const {
     const EditorSizeLimits limits = editorSizeLimits();

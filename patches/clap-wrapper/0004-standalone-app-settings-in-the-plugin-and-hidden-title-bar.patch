@@ -1,0 +1,507 @@
+diff --git a/src/clap_proxy.cpp b/src/clap_proxy.cpp
+index 49c94c8..6631b17 100644
+--- a/src/clap_proxy.cpp
++++ b/src/clap_proxy.cpp
+@@ -552,7 +552,7 @@ void Plugin::param_request_flush()
+ 
+ // Query an extension.
+ // [thread-safe]
+-const void *Plugin::clapExtension(const clap_host * /*host*/, const char *extension)
++const void *Plugin::clapExtension(const clap_host *host, const char *extension)
+ {
+   // TODO: add 'audio-ports' host-side extension
+   if (!strcmp(extension, CLAP_EXT_LOG)) return &HostExt::log;
+@@ -570,6 +570,8 @@ const void *Plugin::clapExtension(const clap_host * /*host*/, const char *extens
+   if (!strcmp(extension, CLAP_EXT_POSIX_FD_SUPPORT)) return &HostExt::hostposixfd;
+ #endif
+ 
++  auto self = static_cast<Plugin *>(host->host_data);
++  if (self && self->_parentHost) return self->_parentHost->host_get_extension(extension);
+   return nullptr;
+ }
+ 
+diff --git a/src/clap_proxy.h b/src/clap_proxy.h
+index d1c9830..fef5613 100644
+--- a/src/clap_proxy.h
++++ b/src/clap_proxy.h
+@@ -86,6 +86,13 @@ class IHost
+   virtual bool context_menu_popup(const clap_context_menu_target_t *target, int32_t screen_index,
+                                   int32_t x, int32_t y) = 0;
+ 
++  // Host extensions only this wrapper offers (the standalone app's own).
++  // [thread-safe]
++  virtual const void *host_get_extension(const char * /*extension*/)
++  {
++    return nullptr;
++  }
++
+ #if LIN
+   virtual bool register_fd(int fd, clap_posix_fd_flags_t flags) = 0;
+   virtual bool modify_fd(int fd, clap_posix_fd_flags_t flags) = 0;
+diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
+index a6a3aca..b570fd3 100644
+--- a/src/detail/standalone/macos/AppDelegate.mm
++++ b/src/detail/standalone/macos/AppDelegate.mm
+@@ -27,6 +27,67 @@
+ 
+ @end
+ 
++// Over the top edge of the window while its title bar is hidden: tells the
++// app delegate when the mouse is over it. Never takes a click itself.
++@interface ClapWrapperTitleStrip : NSView
++{
++  NSTrackingArea *tracking;
++}
++@property(copy) void (^onHover)(BOOL inside);
++@end
++
++@implementation ClapWrapperTitleStrip
++
++- (void)dealloc
++{
++  [_onHover release];
++  [tracking release];
++  [super dealloc];
++}
++
++- (NSView *)hitTest:(NSPoint)point
++{
++  return nil;
++}
++
++- (void)updateTrackingAreas
++{
++  [super updateTrackingAreas];
++  if (tracking)
++  {
++    [self removeTrackingArea:tracking];
++    [tracking release];
++  }
++  tracking = [[NSTrackingArea alloc]
++      initWithRect:NSZeroRect
++           options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
++             owner:self
++          userInfo:nil];
++  [self addTrackingArea:tracking];
++}
++
++- (void)mouseEntered:(NSEvent *)event
++{
++  if (self.onHover) self.onHover(YES);
++}
++
++- (void)mouseExited:(NSEvent *)event
++{
++  if (self.onHover) self.onHover(NO);
++}
++
++@end
++
++@interface ClapWrapperAppDelegate ()
++{
++  ClapWrapperTitleStrip *titleStrip;  // while the title bar is hidden
++  id dragMonitor;
++}
++
++- (void)applyTitleBar;
++
++@end
++
+ @implementation ClapWrapperAppDelegate
+ 
+ - (void)timerCallback:(NSTimer *)instance
+@@ -151,6 +212,11 @@
+     return false;
+   };
+ 
++  // the plugin's saved state may have hidden the title bar
++  freeaudio::clap_wrapper::standalone::getStandaloneHost()->onTitleBarChanged = [self]()
++  { [self applyTitleBar]; };
++  [self applyTitleBar];
++
+   if (plugin->_ext._gui)
+   {
+     auto ui = plugin->_ext._gui;
+@@ -266,6 +332,13 @@
+   LOGDETAIL("Application terminating");
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->displayAudioError = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onRequestResize = nullptr;
++  freeaudio::clap_wrapper::standalone::getStandaloneHost()->onTitleBarChanged = nullptr;
++  if (dragMonitor)
++  {
++    [NSEvent removeMonitor:dragMonitor];
++    [dragMonitor release];
++    dragMonitor = nil;
++  }
+ 
+   auto plugin = freeaudio::clap_wrapper::standalone::getMainPlugin();
+ 
+@@ -283,6 +356,9 @@
+ 
+ - (IBAction)openAudioSettingsWindow:(id)sender
+ {
++  // a plugin that shows these settings in its own settings window
++  if (freeaudio::clap_wrapper::standalone::getStandaloneHost()->pluginShowsSettings()) return;
++
+   @autoreleasepool
+   {
+     NSRect windowRect = NSMakeRect(0, 0, 400, 360);
+@@ -302,6 +378,137 @@
+   }
+ }
+ 
++#pragma mark - Title bar
++
++// Hidden: the content fills the window, under a transparent title bar whose
++// buttons show while the mouse is over the top edge.
++- (void)applyTitleBar
++{
++  NSWindow *w = [self window];
++  if (!w) return;
++  const bool hidden = !freeaudio::clap_wrapper::standalone::getStandaloneHost()->titleBarVisible;
++  const bool isHidden = ([w styleMask] & NSWindowStyleMaskFullSizeContentView) != 0;
++
++  if (hidden != isHidden)
++  {
++    // the content keeps its size and place; the frame grows or shrinks
++    const NSRect content = [w contentRectForFrameRect:[w frame]];
++    if (hidden)
++    {
++      [w setStyleMask:[w styleMask] | NSWindowStyleMaskFullSizeContentView];
++      [w setTitlebarAppearsTransparent:YES];
++      [w setTitleVisibility:NSWindowTitleHidden];
++    }
++    else
++    {
++      [w setStyleMask:[w styleMask] & ~NSWindowStyleMaskFullSizeContentView];
++      [w setTitlebarAppearsTransparent:NO];
++      [w setTitleVisibility:NSWindowTitleVisible];
++    }
++    [w setFrame:[w frameRectForContentRect:content] display:YES];
++  }
++
++  if (hidden)
++  {
++    if (!titleStrip)
++    {
++      titleStrip = [[ClapWrapperTitleStrip alloc] initWithFrame:NSZeroRect];
++      [titleStrip setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
++      titleStrip.onHover = ^(BOOL inside) {
++        [self showWindowButtons:inside];
++      };
++    }
++    NSView *contentView = [w contentView];
++    const NSRect b = [contentView bounds];
++    const CGFloat height = [self titleBarHeight];
++    [titleStrip setFrame:NSMakeRect(0, NSMaxY(b) - height, NSWidth(b), height)];
++    [contentView addSubview:titleStrip positioned:NSWindowAbove relativeTo:nil];
++    if (!dragMonitor)
++    {
++      dragMonitor = [[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown
++                                                           handler:^NSEvent *(NSEvent *event) {
++                                                             return [self dragWindowWith:event] ? nil
++                                                                                                : event;
++                                                           }] retain];
++    }
++    const NSPoint mouse = [w mouseLocationOutsideOfEventStream];
++    [self showWindowButtons:NSPointInRect(mouse, [titleStrip convertRect:[titleStrip bounds]
++                                                                  toView:nil])];
++  }
++  else
++  {
++    [titleStrip removeFromSuperview];
++    [self showWindowButtons:YES];
++  }
++
++  // views that keep clear of the title bar (its safe area) lay out again
++  [self markNeedsLayout:[w contentView]];
++}
++
++- (void)markNeedsLayout:(NSView *)view
++{
++  [view setNeedsLayout:YES];
++  for (NSView *v in [view subviews]) [self markNeedsLayout:v];
++}
++
++- (CGFloat)titleBarHeight
++{
++  NSWindow *w = [self window];
++  const CGFloat height = NSHeight([w frame]) - NSMaxY([w contentLayoutRect]);
++  return height > 0 ? height : 28.0;
++}
++
++- (void)showWindowButtons:(BOOL)show
++{
++  NSWindow *w = [self window];
++  const CGFloat alpha = show ? 1.0 : 0.0;
++  [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
++    context.duration = 0.15;
++    for (auto kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton})
++    {
++      [[[w standardWindowButton:kind] animator] setAlphaValue:alpha];
++    }
++  }];
++}
++
++// While the title bar is hidden, a drag on the window's top edge, or
++// anywhere with Command held, moves the window. True if it did.
++- (BOOL)dragWindowWith:(NSEvent *)event
++{
++  NSWindow *w = [self window];
++  if ([event window] != w ||
++      freeaudio::clap_wrapper::standalone::getStandaloneHost()->titleBarVisible)
++    return NO;
++
++  const NSPoint p = [event locationInWindow];
++  const NSEventModifierFlags mods =
++      [event modifierFlags] & NSEventModifierFlagDeviceIndependentFlagsMask;
++  const BOOL command = (mods & NSEventModifierFlagCommand) != 0;
++  const BOOL onTopEdge = p.y >= NSHeight([w frame]) - [self titleBarHeight];
++  if (!command && !onTopEdge) return NO;
++
++  if (!command)
++  {
++    for (auto kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton})
++    {
++      NSButton *b = [w standardWindowButton:kind];
++      if (b && ![b isHidden] && NSPointInRect([b convertPoint:p fromView:nil], [b bounds])) return NO;
++    }
++    if ([event clickCount] == 2)
++    {
++      // what a double-click on a title bar does (System Settings > Desktop & Dock)
++      NSString *action = [[NSUserDefaults standardUserDefaults] stringForKey:@"AppleActionOnDoubleClick"];
++      if ([action isEqualToString:@"Minimize"])
++        [w performMiniaturize:nil];
++      else if (![action isEqualToString:@"None"])
++        [w performZoom:nil];
++      return YES;
++    }
++  }
++  [w performWindowDragWithEvent:event];
++  return YES;
++}
++
+ - (void)windowDidResize:(NSNotification *)notification
+ {
+   auto plugin = freeaudio::clap_wrapper::standalone::getMainPlugin();
+diff --git a/src/detail/standalone/macos/MainMenu.xib b/src/detail/standalone/macos/MainMenu.xib
+index 0dc5662..d7a63b3 100644
+--- a/src/detail/standalone/macos/MainMenu.xib
++++ b/src/detail/standalone/macos/MainMenu.xib
+@@ -31,7 +31,7 @@
+                                 </connections>
+                             </menuItem>
+                             <menuItem isSeparatorItem="YES" id="VOq-y0-SEH"/>
+-                            <menuItem title="Audio/MIDI Settings" id="6kV-Vb-QxS">
++                            <menuItem title="Settings…" keyEquivalent="," id="6kV-Vb-QxS">
+                                 <connections>
+                                     <action selector="openAudioSettingsWindow:" target="Voe-Tx-rLC" id="3a0-x6-H3R"/>
+                                 </connections>
+diff --git a/src/detail/standalone/standalone_app_extension.h b/src/detail/standalone/standalone_app_extension.h
+new file mode 100644
+index 0000000..9832cc4
+--- /dev/null
++++ b/src/detail/standalone/standalone_app_extension.h
+@@ -0,0 +1,64 @@
++#pragma once
++
++// Extensions between the standalone app and the plugin it hosts, for a
++// plugin that shows the app's settings in its own settings window.
++
++#include <clap/clap.h>
++
++#include <cstdint>
++
++namespace freeaudio::clap_wrapper::standalone
++{
++
++// Plugin extension: the plugin shows the app's settings in its own settings
++// window (the app menu's Settings… item). Without it, or when show()
++// returns false, the app opens its Audio/MIDI Settings window.
++static constexpr char kStandaloneSettingsExtension[] = "clap-wrapper.standalone-settings/1";
++struct StandaloneSettingsExtension
++{
++  // [main-thread]
++  bool(CLAP_ABI *show)(const clap_plugin_t *plugin);
++};
++
++// Host extension: what the app's Audio/MIDI Settings window does, for a
++// plugin that shows those settings itself, plus the app window's title bar.
++static constexpr char kStandaloneAppExtension[] = "clap-wrapper.standalone-app/1";
++struct StandaloneAudioDevice
++{
++  uint32_t id;
++  char name[256];
++  uint32_t sample_rate_count;
++  uint32_t sample_rates[32];
++};
++struct StandaloneAudioSetup
++{
++  uint32_t input_id;
++  bool use_input;
++  uint32_t output_id;
++  bool use_output;
++  int32_t sample_rate;
++};
++struct StandaloneAppExtension
++{
++  // Lists the audio devices with inputs (is_input) or outputs again and
++  // returns how many there are. [main-thread]
++  uint32_t(CLAP_ABI *audio_device_count)(const clap_host_t *host, bool is_input);
++  // One of the devices the last audio_device_count() listed. [main-thread]
++  bool(CLAP_ABI *audio_device_get)(const clap_host_t *host, bool is_input, uint32_t index,
++                                   StandaloneAudioDevice *device);
++  // The devices the settings ask for; the input may stay closed while the
++  // plugin does not want it. [main-thread]
++  void(CLAP_ABI *audio_setup_get)(const clap_host_t *host, StandaloneAudioSetup *setup);
++  // The system's default devices and the output's sample rate. [main-thread]
++  void(CLAP_ABI *audio_setup_get_default)(const clap_host_t *host, StandaloneAudioSetup *setup);
++  // Reopen the audio with these devices, as the settings window's OK does.
++  // [main-thread]
++  void(CLAP_ABI *audio_setup_set)(const clap_host_t *host, const StandaloneAudioSetup *setup);
++  // Show or hide the app window's title bar. Hidden, the content fills the
++  // window, the window buttons appear while the mouse is over its top edge,
++  // and the window moves by dragging that edge or anywhere with Command
++  // held. [main-thread]
++  void(CLAP_ABI *set_title_bar_visible)(const clap_host_t *host, bool visible);
++};
++
++}  // namespace freeaudio::clap_wrapper::standalone
+diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
+index 1df6ace..9c40c2b 100644
+--- a/src/detail/standalone/standalone_host.h
++++ b/src/detail/standalone/standalone_host.h
+@@ -25,6 +25,7 @@
+ #endif
+ 
+ #include "clap_proxy.h"
++#include "standalone_app_extension.h"
+ #include "detail/shared/fixedqueue.h"
+ #include "detail/shared/spinlock.h"
+ 
+@@ -173,6 +174,15 @@ struct StandaloneHost : Clap::IHost
+   bool gui_can_resize() override;
+ 
+   std::function<bool(uint32_t, uint32_t)> onRequestResize = [](auto, auto) { return false; };
++
++  // kStandaloneAppExtension
++  const void *host_get_extension(const char *extension) override;
++  std::vector<RtAudio::DeviceInfo> listedInputDevices, listedOutputDevices;
++  // The app window shows its title bar. The platform's window code applies
++  // it with onTitleBarChanged, once it is there.
++  bool titleBarVisible{true};
++  std::function<void()> onTitleBarChanged{nullptr};
++  bool pluginShowsSettings();
+   bool gui_request_resize(uint32_t width, uint32_t height) override;
+ 
+   bool gui_request_show() override
+diff --git a/src/detail/standalone/standalone_host_audio.cpp b/src/detail/standalone/standalone_host_audio.cpp
+index 12d52ea..62f80d8 100644
+--- a/src/detail/standalone/standalone_host_audio.cpp
++++ b/src/detail/standalone/standalone_host_audio.cpp
+@@ -16,6 +16,9 @@
+ #include "standalone_host.h"
+ #include "entry.h"
+ 
++#include <cstdio>
++#include <iterator>
++
+ namespace freeaudio::clap_wrapper::standalone
+ {
+ int rtaCallback(void *outputBuffer, void *inputBuffer, unsigned int nBufferFrames,
+@@ -359,4 +362,95 @@ void StandaloneHost::stopAudioThread()
+   }
+   return;
+ }
++
++namespace
++{
++const std::vector<RtAudio::DeviceInfo> &listedDevices(bool isInput)
++{
++  auto *h = getStandaloneHost();
++  return isInput ? h->listedInputDevices : h->listedOutputDevices;
++}
++
++uint32_t CLAP_ABI appAudioDeviceCount(const clap_host_t *, bool isInput)
++{
++  auto *h = getStandaloneHost();
++  if (isInput)
++    h->listedInputDevices = h->getInputAudioDevices();
++  else
++    h->listedOutputDevices = h->getOutputAudioDevices();
++  return (uint32_t)listedDevices(isInput).size();
++}
++
++bool CLAP_ABI appAudioDeviceGet(const clap_host_t *, bool isInput, uint32_t index,
++                                StandaloneAudioDevice *device)
++{
++  const auto &devices = listedDevices(isInput);
++  if (!device || index >= devices.size()) return false;
++  const auto &d = devices[index];
++  *device = {};
++  device->id = d.ID;
++  snprintf(device->name, sizeof(device->name), "%s", d.name.c_str());
++  for (auto sr : d.sampleRates)
++  {
++    if (device->sample_rate_count >= std::size(device->sample_rates)) break;
++    device->sample_rates[device->sample_rate_count++] = sr;
++  }
++  return true;
++}
++
++void CLAP_ABI appAudioSetupGet(const clap_host_t *, StandaloneAudioSetup *setup)
++{
++  auto *h = getStandaloneHost();
++  if (!setup) return;
++  setup->input_id = h->audioInputDeviceID;
++  setup->use_input = h->audioInputRequested;
++  setup->output_id = h->audioOutputDeviceID;
++  setup->use_output = h->audioOutputRequested;
++  setup->sample_rate = h->currentSampleRate;
++}
++
++void CLAP_ABI appAudioSetupGetDefault(const clap_host_t *, StandaloneAudioSetup *setup)
++{
++  auto *h = getStandaloneHost();
++  if (!setup) return;
++  auto [in, out, sr] = h->getDefaultAudioInOutSampleRate();
++  setup->input_id = in;
++  setup->use_input = true;
++  setup->output_id = out;
++  setup->use_output = true;
++  setup->sample_rate = sr;
++}
++
++void CLAP_ABI appAudioSetupSet(const clap_host_t *, const StandaloneAudioSetup *setup)
++{
++  if (!setup) return;
++  getStandaloneHost()->startAudioThreadOn(setup->input_id, 2, setup->use_input, setup->output_id, 2,
++                                          setup->use_output, setup->sample_rate);
++}
++
++void CLAP_ABI appSetTitleBarVisible(const clap_host_t *, bool visible)
++{
++  auto *h = getStandaloneHost();
++  if (h->titleBarVisible == visible) return;
++  h->titleBarVisible = visible;
++  if (h->onTitleBarChanged) h->onTitleBarChanged();
++}
++}  // namespace
++
++const void *StandaloneHost::host_get_extension(const char *extension)
++{
++  static const StandaloneAppExtension app{appAudioDeviceCount,     appAudioDeviceGet,
++                                          appAudioSetupGet,        appAudioSetupGetDefault,
++                                          appAudioSetupSet,        appSetTitleBarVisible};
++  if (!strcmp(extension, kStandaloneAppExtension)) return &app;
++  return nullptr;
++}
++
++bool StandaloneHost::pluginShowsSettings()
++{
++  if (!clapPlugin || !clapPlugin->_plugin) return false;
++  auto p = clapPlugin->_plugin;
++  auto ext = (const StandaloneSettingsExtension *)p->get_extension(p, kStandaloneSettingsExtension);
++  return ext && ext->show && ext->show(p);
++}
+ }  // namespace freeaudio::clap_wrapper::standalone

@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "p31/plugin/AppSettings.h"
 #include "p31/plugin/Editor.h"
 #include "p31/plugin/SystemAudio.h"
 
@@ -25,6 +26,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace p31 {
 
@@ -78,6 +80,38 @@ public:
     // Channels of the audio analyze() last received: 1 for a mono source
     // (the ring repeats it on both sides), else 2. Safe from any thread.
     uint32_t analysisChannels() const { return _analysisChannels.load(std::memory_order_relaxed); }
+
+    // --- The standalone app ---
+    //
+    // Its audio devices and window, which the General settings page shows.
+    // Only in the apps, and only with clap-wrapper patched to offer them
+    // (patches/clap-wrapper/0004). Main thread.
+
+    bool hasAppSettings() const { return _hostApp != nullptr; }
+
+    struct AudioDevice {
+        uint32_t id = 0;
+        std::string name;
+        std::vector<uint32_t> sampleRates;
+    };
+    struct AudioSetup {
+        uint32_t inputId = 0;
+        bool useInput = false;
+        uint32_t outputId = 0;
+        bool useOutput = false;
+        int32_t sampleRate = 0;
+    };
+    // Lists the devices with inputs (`input`) or outputs afresh.
+    std::vector<AudioDevice> audioDevices(bool input) const;
+    // The devices chosen; the input stays closed while system audio is the source.
+    AudioSetup audioSetup() const;
+    AudioSetup defaultAudioSetup() const;
+    // Reopens the app's audio with these devices.
+    void setAudioSetup(const AudioSetup& setup);
+
+    // The app window's title bar; saved with the state.
+    bool titleBarVisible() const { return _titleBarVisible; }
+    void setTitleBarVisible(bool visible);
 
     // --- Settings ---
 
@@ -164,6 +198,9 @@ private:
     bool guiSetSize(uint32_t width, uint32_t height);
     void guiClampSize(uint32_t& width, uint32_t& height) const;
 
+    // app
+    bool showAppSettings();
+
     // source
     void updateSystemAudio();
     void reopenHostInput();
@@ -203,6 +240,9 @@ private:
     const clap_host_gui* _hostGui = nullptr;
 
     std::unique_ptr<Editor> _editor;
+    std::unique_ptr<AppSettings> _appSettings;   // with the editor, in the apps
+    const void* _hostApp = nullptr;               // the app's StandaloneAppExtension
+    bool _titleBarVisible = true;
     uint32_t _editorWidth = 0;    // 0 until the first editor or a loaded state
     uint32_t _editorHeight = 0;
 

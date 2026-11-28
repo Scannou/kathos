@@ -26,6 +26,8 @@ struct Row {
         Number,      // integer text field, min .. max
         ColorPair,   // light and dark color
         Color,       // one color, whatever the appearance
+        Note,        // explanatory text under the row above
+        Button,      // push button titled `label`; pressing calls set(1)
     };
 
     Kind kind = Kind::Section;
@@ -126,6 +128,23 @@ inline Row colorPair(std::string label, uint32_t& light, uint32_t& dark, std::fu
     r.getDark = [d] { return *d; };
     r.setLight = [l, onEdit](uint32_t v) { *l = v; if (onEdit) onEdit(); };
     r.setDark = [d, onEdit](uint32_t v) { *d = v; if (onEdit) onEdit(); };
+    return r;
+}
+
+inline Row note(std::string text) {
+    Row r;
+    r.kind = Row::Kind::Note;
+    r.label = std::move(text);
+    return r;
+}
+
+template <class Press>
+Row button(std::string title, Press press, std::string tooltip = {}) {
+    Row r;
+    r.kind = Row::Kind::Button;
+    r.label = std::move(title);
+    r.set = [press](double) { press(); };
+    r.tooltip = std::move(tooltip);
     return r;
 }
 

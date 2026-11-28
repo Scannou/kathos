@@ -27,7 +27,8 @@ function(p31_add_plugin)
     cmake_parse_arguments(P "" "NAME;ID;DISPLAY_NAME;AU_SUBTYPE;ENTRY" "SOURCES;LINK" ${ARGN})
 
     set(impl ${P_NAME}-impl)
-    add_library(${impl} STATIC ${P_SOURCES})
+    # AppSettings.mm uses the render library's classes, named per plugin.
+    add_library(${impl} STATIC ${P_SOURCES} "${PROJECT_SOURCE_DIR}/plugins/common/src/AppSettings.mm")
     # LINK libraries go in PRIVATE: the render libraries carry sources, which
     # must compile into this impl only, not again into every format target.
     target_link_libraries(${impl} PUBLIC p31-plugin-common PRIVATE ${P_LINK} p31-warnings)

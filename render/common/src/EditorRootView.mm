@@ -208,8 +208,11 @@ namespace {
     NSArray<NSView *> *chips = [_accessoryChips arrayByAddingObjectsFromArray:@[_freezeChip, _settingsChip]];
     const CGFloat step = kButtonSize + kButtonGap;
     const CGFloat w = chips.count * step - kButtonGap, h = kButtonSize;
-    // Top right; this view is not flipped.
-    _toolbar.frame = NSMakeRect(NSMaxX(b) - _toolbarInsetRight - w, NSMaxY(b) - kToolbarInset - h, w, h);
+    // Top right; this view is not flipped. Below a title bar the content
+    // runs under (the standalone apps with theirs hidden), where clicks move
+    // the window.
+    const CGFloat top = NSMaxY(b) - self.safeAreaInsets.top;
+    _toolbar.frame = NSMakeRect(NSMaxX(b) - _toolbarInsetRight - w, top - kToolbarInset - h, w, h);
     for (NSUInteger i = 0; i < chips.count; ++i) chips[i].frame = NSMakeRect(i * step, 0.0, kButtonSize, kButtonSize);
     _grip.frame = NSMakeRect(NSMaxX(b) - kGripSize, 0.0, kGripSize, kGripSize);
     [self.window invalidateCursorRectsForView:_grip];

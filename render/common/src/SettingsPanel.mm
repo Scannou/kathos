@@ -24,6 +24,7 @@ namespace {
     constexpr CGFloat kGridWidth = 420.0;
     constexpr CGFloat kSliderWidth = 150.0;
     constexpr CGFloat kValueWidth = 72.0;
+    constexpr CGFloat kNoteWidth = 280.0;
 
     NSString *str(const std::string &s) {
         NSString *r = [NSString stringWithUTF8String:s.c_str()];
@@ -263,6 +264,26 @@ namespace {
                 content = pair;
                 break;
             }
+            case Row::Kind::Note: {
+                NSTextField *n = [NSTextField wrappingLabelWithString:str(row.label)];
+                n.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+                n.textColor = NSColor.secondaryLabelColor;
+                n.selectable = NO;
+                n.preferredMaxLayoutWidth = kNoteWidth;
+                [n.widthAnchor constraintEqualToConstant:kNoteWidth].active = YES;
+                rc.gridRow = [_grid addRowWithViews:@[NSGridCell.emptyContentView, n]];
+                rc.gridRow.yPlacement = NSGridCellPlacementTop;
+                rc.label = n;
+                continue;
+            }
+            case Row::Kind::Button: {
+                NSButton *b = [NSButton buttonWithTitle:str(row.label) target:self action:@selector(controlChanged:)];
+                b.controlSize = NSControlSizeSmall;
+                b.font = [NSFont systemFontOfSize:NSFont.smallSystemFontSize];
+                rc.control = b;
+                content = b;
+                break;
+            }
             case Row::Kind::Color: {
                 NSColorWell *w = [[NSColorWell alloc] initWithFrame:NSMakeRect(0, 0, 44, 22)];
                 if (@available(macOS 13.0, *)) w.colorWellStyle = NSColorWellStyleMinimal;
@@ -284,7 +305,7 @@ namespace {
             rc.control.action = @selector(controlChanged:);
             rc.control.toolTip = tooltip;
         }
-        if (row.kind == Row::Kind::Checkbox) {
+        if (row.kind == Row::Kind::Checkbox || row.kind == Row::Kind::Button) {
             rc.gridRow = [_grid addRowWithViews:@[NSGridCell.emptyContentView, content]];
         } else {
             rc.label = makeLabel([str(row.label) stringByAppendingString:@":"]);
@@ -359,6 +380,8 @@ namespace {
 
         switch (row.kind) {
             case Row::Kind::Section:
+            case Row::Kind::Note:
+            case Row::Kind::Button:
                 break;
             case Row::Kind::Popup: {
                 NSPopUpButton *p = (NSPopUpButton *)rc.control;
@@ -434,6 +457,9 @@ namespace {
             if (row.begin) row.begin();
             row.set(((NSButton *)sender).state == NSControlStateValueOn ? 1.0 : 0.0);
             if (row.end) row.end();
+            break;
+        case Row::Kind::Button:
+            row.set(1.0);
             break;
         case Row::Kind::Number:
             row.set(std::clamp(static_cast<double>(((NSTextField *)sender).integerValue), row.min, row.max));

@@ -62,6 +62,9 @@ constexpr CGFloat kResizeGripSize = 16.0;
 // Open the settings in `window`, under a tab sorted by `order`, instead of
 // a window of the editor's own: P31 Suite's panels share one.
 - (void)useSettingsWindow:(P31SettingsWindow *)window order:(NSInteger)order;
+// The window this editor's settings open in: the one given above, else its
+// own, made on first use.
+@property (nonatomic, readonly) P31SettingsWindow *settingsWindow;
 // Where dialogs (presets, About) should appear: the settings while their
 // window has the focus, else the editor.
 @property (nonatomic, readonly) NSView *dialogAnchor;
