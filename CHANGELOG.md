@@ -7,6 +7,8 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-11-28
+
 ### Added
 
 - The standalone apps can hide their title bar (Settings > General > Show
@@ -123,7 +125,8 @@ carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/Scannou/p31-plugins/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/Scannou/p31-plugins/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/Scannou/p31-plugins/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/Scannou/p31-plugins/compare/v0.1.3...v0.1.4
