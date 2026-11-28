@@ -25,9 +25,6 @@ namespace {
 using namespace p31::meter;
 using p31::ui::Form;
 
-// Keep redrawing this long after the audio stops, while the bars fall.
-constexpr double kSettleSeconds = 4.0;
-
 std::string fmt(const char* format, double v) {
     char s[48];
     std::snprintf(s, sizeof(s), format, v);
@@ -207,7 +204,7 @@ private:
         _measurement.update();
         if (_plugin.frozen()) return;
         // Once everything has fallen back there is nothing left to animate.
-        const bool settled = _measurement.quietSeconds() > kSettleSeconds;
+        const bool settled = _measurement.settled();
         if (settled && _settledShown) return;
         _settledShown = settled;
         show();

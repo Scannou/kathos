@@ -40,8 +40,8 @@ public:
     void update();
 
     p31::meter::Snapshot snapshot() const;
-    // Time since audio last arrived; large before any has.
-    double quietSeconds() const;
+    // No audio, and every reading has fallen to rest.
+    bool settled() const;
 
     // Clear held maxima and clip lights.
     void resetPeaks();

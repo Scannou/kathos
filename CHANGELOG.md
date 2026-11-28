@@ -7,6 +7,12 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Fixed
+
+- P31 Meter no longer freezes with the bars part-way down the scale a few
+  seconds after the audio stops. The bars fall all the way, then the meter
+  stops measuring and drawing until audio comes back.
+
 ## [0.1.6] - 2026-11-20
 
 ### Fixed

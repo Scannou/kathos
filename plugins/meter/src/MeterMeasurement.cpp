@@ -28,8 +28,6 @@ namespace {
     // nothing new. Only a gap longer than this (as in P31 Spectrogram) is a
     // stop: from then on the levels fall as if fed silence.
     constexpr double kStallSeconds = 0.6;
-    // After this long without audio everything has fallen back.
-    constexpr double kSettleSeconds = 4.0;
 }
 
 struct MeterMeasurement::State {
@@ -44,7 +42,8 @@ struct MeterMeasurement::State {
     std::vector<float> lr;   // interleaved L/R read by one update
     Clock::time_point lastUpdate{};
     bool updated = false;
-    double sinceAudio = kSettleSeconds;
+    double sinceAudio = kStallSeconds;
+    double restDb = 0.0;     // the display shows no level at or below this
     dispatch_source_t timer = nullptr;
 
     // With the mutex held.
@@ -66,7 +65,9 @@ struct MeterMeasurement::State {
             sinceAudio = 0.0;
         } else {
             sinceAudio += elapsed;
-            if (sinceAudio > kStallSeconds && sinceAudio < kSettleSeconds) engine.idle(dt);
+            // Everything has fallen back: nothing left to measure or move.
+            if (engine.settled(restDb)) return;
+            if (sinceAudio > kStallSeconds) engine.idle(dt);
         }
         engine.advance(dt);
     }
@@ -87,6 +88,7 @@ struct MeterMeasurement::State {
 
 MeterMeasurement::MeterMeasurement(MeterModule& module) : _state(new State(module)) {
     _state->engine.configure(p31::meter::engineSettings(module.settings()));
+    _state->restDb = p31::meter::displaySettings(module.settings(), true).restDb();
     _state->timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
     if (!_state->timer) return;
     dispatch_set_context(_state->timer, _state);
@@ -121,6 +123,7 @@ void MeterMeasurement::setRunning(bool running) {
 void MeterMeasurement::settingsChanged() {
     const std::lock_guard<std::mutex> lock(_state->mutex);
     _state->engine.configure(p31::meter::engineSettings(_state->module.settings()));
+    _state->restDb = p31::meter::displaySettings(_state->module.settings(), true).restDb();
 }
 
 void MeterMeasurement::update() {
@@ -133,9 +136,9 @@ p31::meter::Snapshot MeterMeasurement::snapshot() const {
     return _state->engine.snapshot();
 }
 
-double MeterMeasurement::quietSeconds() const {
+bool MeterMeasurement::settled() const {
     const std::lock_guard<std::mutex> lock(_state->mutex);
-    return _state->sinceAudio;
+    return _state->engine.settled(_state->restDb);
 }
 
 void MeterMeasurement::resetPeaks() {
