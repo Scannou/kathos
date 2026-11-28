@@ -6,8 +6,8 @@
 # p31-plugins
 
 A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
-as CLAP, VST3 and Audio Unit plugins and standalone apps, plus P31 Suite, which
-shows all four in one window. Ported from the foobar2000 components in
+all four in one window as P31 Suite, or each on its own; as CLAP, VST3 and
+Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
 Audio passes through untouched, with zero latency.
 
@@ -15,6 +15,23 @@ Status: the latest release is 0.1.7; `main` is working toward 0.1.8. macOS 12+
 (Apple silicon and Intel). Installers are on the
 [Releases](https://github.com/Scannou/p31-plugins/releases) page; they are not
 signed yet, and each release's notes explain how to open one.
+
+## P31 Suite
+
+![P31 Suite, the four panels on a test signal](assets/screenshots/p31-suite.png)
+
+- The spectrum, the scope, the spectrogram and the meter as panels of one
+  window, on the same audio; each panel is the plugin of that name, with its
+  own settings and presets
+- Drag the line between two panels to resize them
+- Hover over a panel and drag its move handle (the arrows, top right) to put
+  the panel somewhere else: on a side of another panel, in the middle of one
+  to trade places, or along an edge of the window. The place lights up before
+  you drop
+- The × beside the handle hides a panel; right-click → Panels brings it back.
+  A hidden panel does no work (the meter's loudness measurement pauses with
+  it)
+- Freeze, Gain and the standalone app's Source are shared by all panels
 
 ## P31 Spectrum
 
@@ -77,29 +94,13 @@ signed yet, and each release's notes explain how to open one.
   to start a new loudness measurement; both are in the right-click menu too,
   with the switch between Digital and Analog VU
 
-## P31 Suite
-
-![P31 Suite, the four panels on a test signal](assets/screenshots/p31-suite.png)
-
-- The spectrum, the scope, the spectrogram and the meter as panels of one
-  window, on the same audio; each panel is the plugin of that name, with its
-  own settings and presets
-- Drag the line between two panels to resize them
-- Hover over a panel and drag its move handle (the arrows, top right) to put
-  the panel somewhere else: on a side of another panel, in the middle of one
-  to trade places, or along an edge of the window. The place lights up before
-  you drop
-- The × beside the handle hides a panel; right-click → Panels brings it back.
-  A hidden panel does no work (the meter's loudness measurement pauses with
-  it)
-- Freeze, Gain and the standalone app's Source are shared by all panels
-
 ## Using the plugins
 
 - **Settings**: hover over the editor and click the sliders icon (top right), or
-  right-click anywhere. They open in a window of their own beside the editor;
-  in P31 Suite one window has a tab per shown panel. Everything is saved with
-  the project. Right-click → About shows the version and licenses.
+  right-click anywhere. They open in a window of their own beside the editor,
+  grouped by topic, with a short explanation under each setting; in P31 Suite
+  one window has a tab per shown panel. Everything is saved with the project.
+  Right-click → About shows the version and licenses.
 - **Presets**: the Presets button on the settings page (or the right-click
   menu) has factory presets, your own presets (saved in
   `~/Library/Audio/Presets/P31/<plugin>/`) and "Use Current Settings for New
@@ -123,10 +124,15 @@ signed yet, and each release's notes explain how to open one.
   panel and the other way round), and a new suite starts each panel from that
   plugin's settings for new instances.
 - **Standalone apps**: they show everything the Mac is playing (macOS 14.2 or
-  later; macOS asks once for permission to record system audio). Settings →
-  Input → Source switches to an input device instead, the one chosen under
-  Audio/MIDI Settings in the app's menu. On older macOS the apps show the
-  input device.
+  later; macOS asks once for permission to record system audio). The settings
+  window's General tab (also the app menu's Settings…, ⌘,) has the Source:
+  switch it to Input device to analyse an input instead, chosen there with the
+  output device and sample rate. On older macOS the apps show the input
+  device.
+- **Hidden title bar** (standalone apps): untick General → Show title bar and
+  the analyzers fill the whole window. Drag the window's top edge to move it,
+  or hold ⌘ and drag anywhere; the close, minimize and zoom buttons appear
+  while the pointer is over the top edge.
 
 ## Install
 
