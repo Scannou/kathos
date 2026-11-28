@@ -16,6 +16,8 @@ carries its section from here plus the list of its commits.
 
 ### Changed
 
+- P31 Meter starts with LED segments on. Saved projects and presets keep
+  their own setting.
 - Settings pages are laid out in cards, one per section, in two columns when
   the window is wide enough. Each setting has its name above the control and
   its explanation below it (they used to be tooltips), and settings that had

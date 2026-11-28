@@ -61,7 +61,7 @@ struct MeterSettings {
     int  scale = static_cast<int>(ScaleType::Dbfs);
     int  spacing = static_cast<int>(ScaleSpacing::Extended);
     int  floorDb = -60;            // one of kFloorChoices
-    bool segments = false;         // LED-style segmented bars
+    bool segments = true;          // LED-style segmented bars
 
     // Show
     bool showReadouts = true;
