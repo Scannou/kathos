@@ -7,6 +7,12 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- P31 Meter draws its analog faces once and only the needles and the peak
+  LED every frame: about a tenth of the drawing time per frame (4.7 ms to
+  0.4 ms for a pair of faces at 560 x 200). The faces look the same.
+
 ### Fixed
 
 - P31 Meter no longer freezes with the bars part-way down the scale a few
