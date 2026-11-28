@@ -11,7 +11,7 @@ shows all four in one window. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
 Audio passes through untouched, with zero latency.
 
-Status: the latest release is 0.1.6; `main` is working toward 0.1.7. macOS 12+
+Status: the latest release is 0.1.7; `main` is working toward 0.1.8. macOS 12+
 (Apple silicon and Intel). Installers are on the
 [Releases](https://github.com/Scannou/p31-plugins/releases) page; they are not
 signed yet, and each release's notes explain how to open one.
@@ -257,7 +257,7 @@ publishes a GitHub release. Before tagging, rename `## [Unreleased]` in
 refuses a tag without that section. Then:
 
 ```sh
-git tag v0.1.7 && git push origin v0.1.7
+git tag v0.1.8 && git push origin v0.1.8
 ```
 
 The release notes are that section, the install notes and every commit since
