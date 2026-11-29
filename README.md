@@ -98,7 +98,7 @@ Or with analog VU meters:
 
 - L / R bars: RMS as the wide bar, the peak as a slim column above it, a hold
   line, clip lights that stay lit, the highest peak above each bar
-- True peak (4x oversampled, as BS.1770 describes) or sample peak; dBFS or
+- Sample peak, or true peak (4x oversampled, as BS.1770 describes); dBFS or
   K-20 / K-14 / K-12 scales, extended-top or linear spacing, LED segments
 - Loudness after BS.1770 / EBU R128: momentary and short-term bars with a
   target marker, gated integrated loudness, loudness range, true peak max and
@@ -159,8 +159,18 @@ Or with analog VU meters:
 
 ## Install
 
-Run `P31-Plugins-<version>.pkg` (from a GitHub release once there is one, a CI
-run's artifacts, or `scripts/package.sh`). Its Installation Type step has a box
+Download `P31-Plugins-<version>.pkg` from the latest
+[release](https://github.com/Scannou/p31-plugins/releases/latest) and run it.
+The installer is not signed yet, so macOS will not open it directly:
+
+- macOS 15 or later: double-click the .pkg, then open System Settings →
+  Privacy & Security and click *Open Anyway*.
+- macOS 12–14: right-click (Control-click) the .pkg and choose *Open*.
+- Or in Terminal: `xattr -d com.apple.quarantine P31-Plugins-*.pkg`
+
+The installed plugins then load normally in your DAW.
+
+The installer's Installation Type step has a box
 per plugin and, below them, a box per format, all ticked to begin with. Untick
 what you do not want: the ticked plugins are installed in the ticked formats,
 so you can install, say, only P31 Spectrum and P31 Meter as VST3 and Audio
@@ -176,6 +186,13 @@ Unit:
 To uninstall, delete `P31 Spectrum.*`, `P31 Scope.*`, `P31 Spectrogram.*`,
 `P31 Meter.*` and `P31 Suite.*` from those folders, then
 `pkgutil --pkgs | grep com.scannou.p31 | xargs -n1 sudo pkgutil --forget`.
+
+## Feedback
+
+Bugs and ideas: [GitHub Issues](https://github.com/Scannou/p31-plugins/issues).
+Tried in Ableton Live; every build passes clap-validator, the VST3 validator,
+`auval` and pluginval, so other hosts should work too. Please report one that
+does not, with the host's name and version.
 
 ## Requirements
 
