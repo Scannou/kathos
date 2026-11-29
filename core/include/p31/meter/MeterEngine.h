@@ -26,7 +26,7 @@ struct EngineSettings {
     double peakFallDbPerSecond = 11.8;   // 20 dB in 1.7 s
     double peakHoldSeconds = 1.5;        // 0 = no hold marker
     bool   peakHoldForever = false;      // hold until reset
-    bool   truePeak = true;              // bars and maxima use inter-sample peaks
+    bool   truePeak = false;             // bars and maxima use inter-sample peaks
     NeedleBallistics needle = NeedleBallistics::VU;
     double referenceDbfs = -18.0;        // sine RMS level that reads 0 on the needle
     double correlationSeconds = 0.3;

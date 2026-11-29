@@ -70,7 +70,7 @@ struct MeterSettings {
     bool showBalance = true;
 
     // Levels
-    bool truePeak = true;          // 4x oversampled peaks
+    bool truePeak = false;         // 4x oversampled peaks
     int  rmsMs = 300;
     bool rmsSinePeak = false;      // +3 dB: a sine's RMS reads its peak (AES17)
     int  peakFallTenths = 118;     // tenths of a dB per second; 20 dB in 1.7 s

@@ -7,6 +7,13 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- P31 Meter starts with sample peak instead of true peak. Loud masters read up
+  to a few dB lower at the top of the scale, and the clip lights come on only
+  when the samples themselves reach full scale. True peak is one checkbox away
+  (Settings > Levels). Saved projects and presets keep their own setting.
+
 ### Fixed
 
 - P31 Meter could crash the host or app when Digital or Analog VU was picked
