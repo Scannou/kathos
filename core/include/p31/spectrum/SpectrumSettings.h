@@ -106,6 +106,7 @@ struct SpectrumSettings {
     int  orientation = OrientationHorizontal;
     int  topDb = -8;               // level at the top of the display
     bool autoGain = false;         // the top follows the material instead
+    bool showAutoTag = true;       // "AUTO" in the plot's corner while auto gain is on
     int  rangeDb = 60;             // dB from the top to the bottom
 
     // Appearance
@@ -199,6 +200,7 @@ void visitFields(SpectrumSettings& s, Visitor&& v) {
     v("orientation", s.orientation);
     v("top_db", s.topDb);
     v("auto_gain", s.autoGain);
+    v("show_auto_tag", s.showAutoTag);
     v("range_db", s.rangeDb);
     v("show_db_guides", s.showDbGuides);
     v("show_freq_axis", s.showFreqAxis);

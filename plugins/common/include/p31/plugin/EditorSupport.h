@@ -31,6 +31,11 @@ inline void toggleFreeze(PluginBase& plugin) {
     plugin.endParamEdit(PluginBase::kParamFreeze);
 }
 
+// In P31 Suite one parameter serves every panel: said in its help.
+inline std::string sharedNote(const PluginBase& plugin, const char* what) {
+    return plugin.hasPanels() ? std::string(" In P31 Suite ") + what + " applies to every panel at once." : "";
+}
+
 inline ui::Row inputGainRow(PluginBase& plugin) {
     PluginBase* p = &plugin;
     ui::Row r = ui::slider(
@@ -42,7 +47,8 @@ inline ui::Row inputGainRow(PluginBase& plugin) {
             std::snprintf(s, sizeof(s), "%+.1f dB", v);
             return std::string(s);
         },
-        "Boosts or cuts the signal before it is analysed. The audio passing through is never changed.");
+        "Boosts or cuts the signal before it is analysed. The audio passing through is never changed." +
+            sharedNote(plugin, "the input gain"));
     r.step = 0.5;
     r.begin = [p] { p->beginParamEdit(PluginBase::kParamGain); };
     r.end = [p] { p->endParamEdit(PluginBase::kParamGain); };
@@ -54,7 +60,7 @@ inline ui::Row freezeRow(PluginBase& plugin) {
     ui::Row r = ui::checkbox(
         "Freeze display", [p] { return p->frozen(); },
         [p](bool v) { p->setParamFromEditor(PluginBase::kParamFreeze, v ? 1.0 : 0.0); },
-        "Hold the picture still. Also available as an automatable parameter.");
+        "Hold the picture still. Also available as an automatable parameter." + sharedNote(plugin, "freezing"));
     r.begin = [p] { p->beginParamEdit(PluginBase::kParamFreeze); };
     r.end = [p] { p->endParamEdit(PluginBase::kParamFreeze); };
     return r;

@@ -133,10 +133,11 @@ TEST_CASE("Keys are stable") {
     visitFields(a, scopeKeys);
     visitFields(b, spectrumKeys);
     CHECK(scopeKeys.count == 33);
-    CHECK(spectrumKeys.count == 38);   // + show_legend, auto_gain
+    CHECK(spectrumKeys.count == 39);   // + show_legend, auto_gain, show_auto_tag
     CHECK(scopeKeys.keys.count("persistence_ms") == 1);
     CHECK(scopeKeys.keys.count("dark.band_high") == 1);
     CHECK(spectrumKeys.keys.count("peak_fall_db_s") == 1);
     CHECK(spectrumKeys.keys.count("light.grid") == 1);
     CHECK(spectrumKeys.keys.count("auto_gain") == 1);
+    CHECK(spectrumKeys.keys.count("show_auto_tag") == 1);
 }

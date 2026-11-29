@@ -345,8 +345,15 @@ Form SpectrumEditor::buildForm() {
     f.push_back(popup("Orientation", {{"Horizontal", OrientationHorizontal}, {"Vertical", OrientationVertical}},
                       [p] { return p->orientation; }, [p](int v) { p->orientation = v; }));
     f.push_back(checkbox("Auto gain", [p] { return p->autoGain; }, [p](bool v) { p->autoGain = v; },
-                         "The top of the display follows the loudest recent level, so quiet and loud material both "
-                         "fill it. The dB scale moves with it and keeps showing true levels."));
+                         "Levels shown stay exact: only the visible window moves. Its top follows the loudest "
+                         "recent level, so quiet and loud material both fill the display, and the dB scale moves "
+                         "with it."));
+    {
+        Row r = checkbox("Show AUTO tag", [p] { return p->showAutoTag; }, [p](bool v) { p->showAutoTag = v; },
+                         "A small AUTO in the corner of the plot while auto gain moves the scale");
+        r.enabled = [p] { return p->autoGain; };
+        f.push_back(r);
+    }
     {
         Row r = slider("Top", kMinTopDb, kMaxTopDb, [p] { return p->topDb; },
                        [p](double v) { p->topDb = static_cast<int>(v); }, [](double v) { return fmt("%.0f dB", v); },

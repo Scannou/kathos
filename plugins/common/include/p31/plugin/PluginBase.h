@@ -130,6 +130,8 @@ public:
     void applyEditorSize(std::string_view text, uint32_t maxWidth = 0, uint32_t maxHeight = 0);
     // Plugin name, as in the descriptor.
     const char* name() const { return _plugin.desc->name; }
+    // Several analyzers share this plugin's parameters (P31 Suite's panels).
+    virtual bool hasPanels() const { return false; }
     // Sample rate of the audio analyze() receives: the system audio's while
     // that is the source, else the current (or last) activation's; 0 before
     // the first. Safe from any thread.

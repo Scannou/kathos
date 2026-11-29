@@ -9,12 +9,25 @@ carries its section from here plus the list of its commits.
 
 ### Added
 
+- P31 Spectrum and P31 Spectrogram show a small AUTO tag in the corner of
+  the plot while auto gain moves the dB scale. Settings > Show AUTO tag
+  hides it.
+
 - A "Support on Ko-fi" button in the About dialog of every plugin and app.
   It only opens the page in the browser.
 - The About dialog's Third-Party Notices open in the plugin, formatted for
   reading: a heading per component with what it is used in, the license text
   fitted to the window and a Jump to menu. "Open as Text File" still opens
   the plain file.
+
+### Changed
+
+- The help under Auto gain in P31 Spectrum and P31 Spectrogram starts with
+  what it guarantees: it moves the visible window, not the signal, so the
+  levels shown stay exact. In P31 Spectrogram it adds that columns already
+  drawn keep their colours.
+- In P31 Suite, the help under Input gain and Freeze display says they apply
+  to every panel at once.
 
 ### Fixed
 

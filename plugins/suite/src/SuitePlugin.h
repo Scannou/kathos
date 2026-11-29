@@ -62,6 +62,8 @@ public:
     // User suite presets and the default for new instances.
     p31::PresetStore presets() const;
 
+    bool hasPanels() const override { return true; }
+
     // Main thread. The theme every panel shows (p31::suite::applyTheme), or 0
     // when they differ.
     int theme() const;

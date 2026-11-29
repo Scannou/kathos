@@ -5,6 +5,7 @@
 
 #import "p31/render/SpectrogramView.h"
 
+#import "p31/render/AutoTag.h"
 #import "p31/render/ThemeColor.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -150,6 +151,7 @@ namespace {
     double   _topDb;
     int      _rangeDb;
     bool     _autoTop;              // auto gain moves _topDb
+    bool     _showAutoTag;
     int      _colormap;
     int      _gridOpacity;
     bool     _showFreqAxis;
@@ -225,6 +227,7 @@ namespace {
     _topDb        = s.topDb;
     _rangeDb      = s.rangeDb;
     _autoTop      = s.autoGain;
+    _showAutoTag  = s.showAutoTag;
     _colormap     = s.colormap;
     _gridOpacity  = s.gridOpacity;
     _showFreqAxis = s.showFreqAxis;
@@ -640,6 +643,7 @@ static NSString *compactHz(double f) {
 
     if (_drawAxis || _gridOpacity > 0) [self drawFrequencyAxisInContext:ctx];
     if (_drawLegend) [self drawLegendInContext:ctx];
+    if (_autoTop && _showAutoTag) p31::ui::drawAutoTag(_plotRect, [self labelColorWithInk:kLabelInk], [self bgColor]);
     if (_probing) [self drawProbeInContext:ctx];
 }
 

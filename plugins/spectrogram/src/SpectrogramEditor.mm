@@ -370,8 +370,16 @@ Form SpectrogramEditor::buildForm() {
                           "Faster shows less time across the view, in finer detail."));
     }
     f.push_back(checkbox("Auto gain", [p] { return p->autoGain; }, [p](bool v) { p->autoGain = v; },
-                         "The top level follows the loudest recent level, so quiet and loud material both use the "
-                         "whole color range. The dB scale moves with it; columns already drawn keep their colors."));
+                         "Levels shown stay exact: only the color range moves. Its top follows the loudest recent "
+                         "level, so quiet and loud material both use every color, and the dB scale moves with it. "
+                         "Columns already drawn keep the colors they were drawn with, so compare levels on the dB "
+                         "scale, not across time."));
+    {
+        Row r = checkbox("Show AUTO tag", [p] { return p->showAutoTag; }, [p](bool v) { p->showAutoTag = v; },
+                         "A small AUTO in the corner of the plot while auto gain moves the scale");
+        r.enabled = [p] { return p->autoGain; };
+        f.push_back(r);
+    }
     {
         Row r = slider("Top level", kMinTopDb, kMaxTopDb, [p] { return p->topDb; },
                        [p](double v) { p->topDb = static_cast<int>(v); },

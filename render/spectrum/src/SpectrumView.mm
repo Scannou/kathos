@@ -5,6 +5,7 @@
 
 #import "p31/render/SpectrumView.h"
 
+#import "p31/render/AutoTag.h"
 #import "p31/render/ThemeColor.h"
 
 #include <p31/core/AutoTop.h>
@@ -48,6 +49,7 @@ using namespace p31::spectrum;
     double   _topDb;       // level at the top of the plot
     int      _rangeDb;     // dB from the top of the plot to the bottom
     bool     _autoTop;     // auto gain moves _topDb
+    bool     _showAutoTag;
     bool     _showFreqAxis;
     bool     _showLegend;  // Live / Peak hold key in Curve mode
     int      _gridOpacity;
@@ -105,6 +107,7 @@ using namespace p31::spectrum;
     _topDb         = s.topDb;
     _rangeDb       = s.rangeDb;
     _autoTop       = s.autoGain;
+    _showAutoTag   = s.showAutoTag;
     _showFreqAxis  = s.showFreqAxis;
     _showLegend    = s.showLegend;
     _gridOpacity   = s.gridOpacity;
@@ -491,6 +494,10 @@ static const CGFloat kPeakLineAlpha = 0.45;
         [self drawBarsBase:base shadow:shadowColor cap:capColor count:n context:ctx];
     }
 
+    if (_autoTop && _showAutoTag) {
+        const NSRect plot = NSMakeRect(_pOx, _pOy, _vertical ? _pMag : _pFreq, _vertical ? _pFreq : _pMag);
+        p31::ui::drawAutoTag(plot, [self gridLabelColor], [self bgColor]);
+    }
     if (_hovering) [self drawReadoutInContext:ctx];
 }
 

@@ -61,8 +61,8 @@ Or with analog VU meters:
 - Log, compact-bass log or linear frequency axis; adjustable slope (1 dB/oct
   by default), range and smoothing (RMS or attack / decay)
 - Auto gain: the top of the display follows the loudest recent level, so
-  quiet material fills it too; the dB scale moves with it and keeps showing
-  true levels
+  quiet material fills it too. Levels stay exact: the dB scale moves with it,
+  and a small AUTO tag (which can be hidden) says the scale is moving
 - Mid + side display; vertical layout
 
 ## P31 Scope
@@ -85,7 +85,8 @@ Or with analog VU meters:
 - Levels in dBFS with adjustable top level, range and slope; mid, left, right
   or side channel
 - Auto gain: the top level follows the loudest recent level, so quiet
-  material uses the whole colour range; the dB scale moves with it
+  material uses the whole colour range; the dB scale moves with it, with an
+  AUTO tag
 - Logarithmic, mel or linear frequency axis; vertical or horizontal, the
   horizontal one lining up with P31 Spectrum
 - Nine colormaps, a ramp per P31 Spectrum theme, or four colours of your own
@@ -124,7 +125,8 @@ Or with analog VU meters:
   Instances". Loading a preset keeps the instance's light / dark appearance.
 - **Parameters** (automatable): *Freeze* holds the picture still, *Gain*
   (±24 dB) changes the level the analyzer sees (in P31 Meter it shifts every
-  reading). Audio always passes through untouched.
+  reading). Audio always passes through untouched. In P31 Suite both apply
+  to every panel at once.
 - **Readout**: in P31 Spectrum, hover over the spectrum for the frequency, the
   nearest note with its offset in cents, and the level. In P31 Spectrogram,
   click and hold for the frequency and nearest note; drag to scrub.
