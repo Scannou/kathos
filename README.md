@@ -22,9 +22,12 @@ signed yet, and each release's notes explain how to open one.
 
 ![P31 Suite, Vertical (P3 amber) preset: the spectrogram and the spectrum side by side, both vertical](assets/screenshots/p31-suite-vertical.png)
 
-A thin strip along the top of the screen, above the DAW (Thin Strip presets, with an LED or analog VU meter):
+A thin strip along the top of the screen, above the DAW (Thin Strip presets):
 
 ![P31 Suite, Thin Strip (Solarized) preset](assets/screenshots/p31-suite-thin.png)
+
+Or with analog VU meters:
+
 ![P31 Suite, Thin Strip, Analog VU (Solarized) preset](assets/screenshots/p31-suite-thin-vu.png)
 
 - The spectrum, the scope, the spectrogram and the meter as panels of one
