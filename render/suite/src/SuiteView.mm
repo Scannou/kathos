@@ -52,8 +52,14 @@ namespace {
 @property (nonatomic, copy, nullable) void (^onDrag)(CGFloat position);
 @end
 
+// AppKit sends drags to the view that took the last mouse down. When the
+// standalone app's hidden title bar takes a mouse down to move the window
+// (its event monitor swallows it), the drags that follow come here, to the
+// divider or handle used last. Each follows only drags it saw start.
+
 @implementation P31SuiteDivider {
     CGFloat _grab;   // from the strip's middle to the mouse, at the mouse down
+    BOOL _tracking;  // between our own mouse down and mouse up
 }
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
@@ -71,10 +77,15 @@ namespace {
 
 - (void)mouseDown:(NSEvent *)event {
     _grab = [self position:event] - (_sideBySide ? NSMidX(self.frame) : NSMidY(self.frame));
+    _tracking = YES;
 }
 
 - (void)mouseDragged:(NSEvent *)event {
-    if (self.onDrag) self.onDrag([self position:event] - _grab);
+    if (_tracking && self.onDrag) self.onDrag([self position:event] - _grab);
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    _tracking = NO;
 }
 
 - (void)rightMouseDown:(NSEvent *)event {}
@@ -91,7 +102,9 @@ namespace {
 @property (nonatomic, copy, nullable) void (^onDrag)(NSEvent *event, BOOL ended);
 @end
 
-@implementation P31SuiteHandle
+@implementation P31SuiteHandle {
+    BOOL _tracking;  // between our own mouse down and mouse up
+}
 
 - (instancetype)initWithFrame:(NSRect)frame {
     self = [super initWithFrame:frame];
@@ -120,13 +133,16 @@ namespace {
 
 - (void)mouseDown:(NSEvent *)event {
     [NSCursor.closedHandCursor push];
+    _tracking = YES;
 }
 
 - (void)mouseDragged:(NSEvent *)event {
-    if (self.onDrag) self.onDrag(event, NO);
+    if (_tracking && self.onDrag) self.onDrag(event, NO);
 }
 
 - (void)mouseUp:(NSEvent *)event {
+    if (!_tracking) return;
+    _tracking = NO;
     [NSCursor pop];
     if (self.onDrag) self.onDrag(event, YES);
 }
