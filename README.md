@@ -18,7 +18,14 @@ signed yet, and each release's notes explain how to open one.
 
 ## P31 Suite
 
-![P31 Suite, the four panels on a test signal](assets/screenshots/p31-suite.png)
+![P31 Suite, Horizontal (Monokai) preset: the spectrogram over spectrum bars, the scope over the meter](assets/screenshots/p31-suite.png)
+
+![P31 Suite, Vertical (P3 amber) preset: the spectrogram and the spectrum side by side, both vertical](assets/screenshots/p31-suite-vertical.png)
+
+A thin strip along the top of the screen, above the DAW (Thin Strip presets, with an LED or analog VU meter):
+
+![P31 Suite, Thin Strip (Solarized) preset](assets/screenshots/p31-suite-thin.png)
+![P31 Suite, Thin Strip, Analog VU (Solarized) preset](assets/screenshots/p31-suite-thin-vu.png)
 
 - The spectrum, the scope, the spectrogram and the meter as panels of one
   window, on the same audio; each panel is the plugin of that name, with its
@@ -32,6 +39,9 @@ signed yet, and each release's notes explain how to open one.
   A hidden panel does no work (the meter's loudness measurement pauses with
   it)
 - Freeze, Gain and the standalone app's Source are shared by all panels
+- Suite presets keep a whole setup, window size included: five factory ones
+  (above, plus Classic) and your own. Suite Theme puts every panel on one
+  theme
 
 ## P31 Spectrum
 
