@@ -7,6 +7,12 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Fixed
+
+- P31 Scope repaints its background, grid and labels once a second. After a
+  graphics error the plot area could stay plain grey until the window was
+  resized.
+
 ## [0.1.7] - 2026-11-28
 
 ### Added

@@ -38,6 +38,12 @@ namespace {
 
     // Scopes smaller than this skip the quarter-scale guide.
     const CGFloat kMinQuarterRingRadius = 80.0;
+
+    // Only the correlation bars are redrawn every frame; the background,
+    // grid and labels stay in the layer's backing store. A GPU error can
+    // drop that store (the plot turned plain grey until a resize), so the
+    // whole view is redrawn this often anyway.
+    const double kFullRedrawInterval = 1.0;
 }
 
 @implementation P31ScopeView {
@@ -83,6 +89,7 @@ namespace {
     // How far each shown reading has swung recently; off when the hold is 0.
     double   _rangeHold;     // seconds
     p31::stereo::HeldRange _range[kMaxRows];
+    double   _sinceFullRedraw; // seconds
 }
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
@@ -325,6 +332,11 @@ using p31::ui::colorFromARGB;
                count:(NSInteger)count
           sampleRate:(double)sampleRate
            deltaTime:(double)dt {
+    _sinceFullRedraw += dt;
+    if (_sinceFullRedraw >= kFullRedrawInterval) {
+        _sinceFullRedraw = 0.0;
+        [self setNeedsDisplay:YES];
+    }
     [self easeBars:dt];
 
     if (NSIsEmptyRect(_plotRect) || _phosphor[0].side() < kTraceMinSide) return NO;
