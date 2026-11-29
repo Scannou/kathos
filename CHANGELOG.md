@@ -22,6 +22,8 @@ carries its section from here plus the list of its commits.
 
 ### Fixed
 
+- The Save Preset dialog shows a long name in full, over two lines, instead of
+  scrolling it out of sight.
 - P31 Meter could crash the host or app when Digital or Analog VU was picked
   in its right-click menu.
 - P31 Scope repaints its background, grid and labels once a second. After a

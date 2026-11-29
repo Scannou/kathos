@@ -70,7 +70,14 @@ void savePreset(std::shared_ptr<const PresetSource> source, NSView* anchor) {
     NSAlert* alert = [[NSAlert alloc] init];
     alert.messageText = @"Save Preset";
     alert.informativeText = @"Saves the current settings under this name.";
-    NSTextField* field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 240, 24)];
+    // Two lines, wrapping anywhere (names are often one long word with
+    // underscores), so a long name can be read before saving.
+    NSTextField* field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 270, 40)];
+    field.usesSingleLineMode = NO;
+    field.cell.wraps = YES;
+    field.cell.scrollable = NO;
+    field.lineBreakMode = NSLineBreakByCharWrapping;
+    field.maximumNumberOfLines = 2;
     field.placeholderString = @"Preset name";
     alert.accessoryView = field;
     [alert addButtonWithTitle:@"Save"];
