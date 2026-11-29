@@ -9,6 +9,12 @@ carries its section from here plus the list of its commits.
 
 ### Changed
 
+- Darker backgrounds in dark mode for the themes taken from code editors
+  (Default (Blue), Nord, Dracula, Gruvbox, Solarized, Tokyo Night, Catppuccin,
+  Monokai, Sunset), in all four analyzers: near-black with a hint of the
+  theme's tint, as the phosphor themes have, so the signal stands out more.
+  Light mode is unchanged. Projects saved with the old colours keep them; P31
+  Scope and P31 Meter then show their theme as Custom.
 - P31 Meter starts with sample peak instead of true peak. Loud masters read up
   to a few dB lower at the top of the scale, and the clip lights come on only
   when the samples themselves reach full scale. True peak is one checkbox away

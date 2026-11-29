@@ -72,34 +72,34 @@ inline constexpr ColorStop kGray[] = {
 // Ramps from the P31 Spectrum color themes (dark variants): the theme's
 // background, rising through its accent color to a near-white top.
 inline constexpr ColorStop kThemeBlue[] = {
-    {0.00f, 0x161616}, {0.30f, 0x264057}, {0.65f, 0x4287C4}, {0.85f, 0x4DA3F0}, {1.00f, 0xD2E8FB}
+    {0.00f, 0x141414}, {0.30f, 0x264057}, {0.65f, 0x4287C4}, {0.85f, 0x4DA3F0}, {1.00f, 0xD2E8FB}
 };
 inline constexpr ColorStop kThemeGreen[] = {
     {0.00f, 0x0A0A0A}, {0.30f, 0x165426}, {0.65f, 0x2BCE54}, {0.85f, 0x33FF66}, {1.00f, 0xCCFFD9}
 };
 inline constexpr ColorStop kThemeNord[] = {
-    {0.00f, 0x2E3440}, {0.30f, 0x495E6B}, {0.65f, 0x76A4B3}, {0.85f, 0x88C0D0}, {1.00f, 0xE1EFF3}
+    {0.00f, 0x0E1014}, {0.30f, 0x495E6B}, {0.65f, 0x76A4B3}, {0.85f, 0x88C0D0}, {1.00f, 0xE1EFF3}
 };
 inline constexpr ColorStop kThemeDracula[] = {
-    {0.00f, 0x282A36}, {0.30f, 0x554A70}, {0.65f, 0x9F7ED2}, {0.85f, 0xBD93F9}, {1.00f, 0xEEE4FE}
+    {0.00f, 0x0F1014}, {0.30f, 0x554A70}, {0.65f, 0x9F7ED2}, {0.85f, 0xBD93F9}, {1.00f, 0xEEE4FE}
 };
 inline constexpr ColorStop kThemeGruvbox[] = {
-    {0.00f, 0x282828}, {0.30f, 0x684224}, {0.65f, 0xD36E1C}, {0.85f, 0xFE8019}, {1.00f, 0xFFDFC6}
+    {0.00f, 0x141414}, {0.30f, 0x684224}, {0.65f, 0xD36E1C}, {0.85f, 0xFE8019}, {1.00f, 0xFFDFC6}
 };
 inline constexpr ColorStop kThemeSolarized[] = {
-    {0.00f, 0x002B36}, {0.30f, 0x0B4865}, {0.65f, 0x1E78B3}, {0.85f, 0x268BD2}, {1.00f, 0xC9E2F4}
+    {0.00f, 0x001014}, {0.30f, 0x0B4865}, {0.65f, 0x1E78B3}, {0.85f, 0x268BD2}, {1.00f, 0xC9E2F4}
 };
 inline constexpr ColorStop kThemeTokyoNight[] = {
-    {0.00f, 0x1A1B26}, {0.30f, 0x374465}, {0.65f, 0x6787CD}, {0.85f, 0x7AA2F7}, {1.00f, 0xDEE8FD}
+    {0.00f, 0x0E0E14}, {0.30f, 0x374465}, {0.65f, 0x6787CD}, {0.85f, 0x7AA2F7}, {1.00f, 0xDEE8FD}
 };
 inline constexpr ColorStop kThemeCatppuccin[] = {
-    {0.00f, 0x1E1E2E}, {0.30f, 0x52476A}, {0.65f, 0xA88BCF}, {0.85f, 0xCBA6F7}, {1.00f, 0xF2E9FD}
+    {0.00f, 0x0D0D14}, {0.30f, 0x52476A}, {0.65f, 0xA88BCF}, {0.85f, 0xCBA6F7}, {1.00f, 0xF2E9FD}
 };
 inline constexpr ColorStop kThemeMonokai[] = {
-    {0.00f, 0x272822}, {0.30f, 0x4D6026}, {0.65f, 0x8DBD2C}, {0.85f, 0xA6E22E}, {1.00f, 0xE9F8CB}
+    {0.00f, 0x141411}, {0.30f, 0x4D6026}, {0.65f, 0x8DBD2C}, {0.85f, 0xA6E22E}, {1.00f, 0xE9F8CB}
 };
 inline constexpr ColorStop kThemeSunset[] = {
-    {0.00f, 0x1A0F0A}, {0.30f, 0x5F2B17}, {0.65f, 0xD1592C}, {0.85f, 0xFF6B35}, {1.00f, 0xFFDACC}
+    {0.00f, 0x140C08}, {0.30f, 0x5F2B17}, {0.65f, 0xD1592C}, {0.85f, 0xFF6B35}, {1.00f, 0xFFDACC}
 };
 inline constexpr ColorStop kThemeP31[] = {
     {0.00f, 0x0C120E}, {0.30f, 0x1F592F}, {0.65f, 0x3FD066}, {0.85f, 0x4CFF7C}, {1.00f, 0xD2FFDE}
@@ -152,16 +152,16 @@ struct ThemePanel {
     uint32_t bgLight, gridLight, bgDark, gridDark;
 };
 inline constexpr ThemePanel kThemePanels[] = {
-    {0xFFF2F2F2, 0xFF808080, 0xFF161616, 0xFF909090},   // Default (Blue)
+    {0xFFF2F2F2, 0xFF808080, 0xFF141414, 0xFF909090},   // Default (Blue)
     {0xFFF4F4F4, 0xFF9AA0A0, 0xFF0A0A0A, 0xFF4D4D4D},   // Classic (Green)
-    {0xFFECEFF4, 0xFFB0B6C0, 0xFF2E3440, 0xFF4C566A},   // Nord
-    {0xFFF8F8F2, 0xFFCFCFD6, 0xFF282A36, 0xFF44475A},   // Dracula
-    {0xFFFBF1C7, 0xFFBDB4A0, 0xFF282828, 0xFF504945},   // Gruvbox
-    {0xFFFDF6E3, 0xFF93A1A1, 0xFF002B36, 0xFF586E75},   // Solarized
-    {0xFFD5D6DB, 0xFFA8AECB, 0xFF1A1B26, 0xFF414868},   // Tokyo Night
-    {0xFFEFF1F5, 0xFFBCC0CC, 0xFF1E1E2E, 0xFF45475A},   // Catppuccin
-    {0xFFF8F8F2, 0xFFC8C8B8, 0xFF272822, 0xFF49483E},   // Monokai
-    {0xFFFFF3EC, 0xFFD8B8A0, 0xFF1A0F0A, 0xFF4D3326},   // Sunset
+    {0xFFECEFF4, 0xFFB0B6C0, 0xFF0E1014, 0xFF4C566A},   // Nord
+    {0xFFF8F8F2, 0xFFCFCFD6, 0xFF0F1014, 0xFF44475A},   // Dracula
+    {0xFFFBF1C7, 0xFFBDB4A0, 0xFF141414, 0xFF504945},   // Gruvbox
+    {0xFFFDF6E3, 0xFF93A1A1, 0xFF001014, 0xFF586E75},   // Solarized
+    {0xFFD5D6DB, 0xFFA8AECB, 0xFF0E0E14, 0xFF414868},   // Tokyo Night
+    {0xFFEFF1F5, 0xFFBCC0CC, 0xFF0D0D14, 0xFF45475A},   // Catppuccin
+    {0xFFF8F8F2, 0xFFC8C8B8, 0xFF141411, 0xFF49483E},   // Monokai
+    {0xFFFFF3EC, 0xFFD8B8A0, 0xFF140C08, 0xFF4D3326},   // Sunset
     {0xFFF1F5F2, 0xFF5F7A66, 0xFF0C120E, 0xFFB8E6C4},   // P31 green
     {0xFFF7F3EA, 0xFF7D6E55, 0xFF130F07, 0xFFE8D4AE},   // P3 amber
     {0xFFF4F5F6, 0xFF6E767E, 0xFF0F1113, 0xFFD5DCE2},   // P4 white
