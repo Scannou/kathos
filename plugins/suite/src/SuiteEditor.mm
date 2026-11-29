@@ -6,7 +6,10 @@
 //  analyzers' own plugins have, each in its pane. A panel's editor exists
 //  only while the panel is shown, so a hidden one costs nothing. Every
 //  panel's right-click menu gets the Panels submenu, which shows and hides
-//  panels and resets the arrangement.
+//  panels and resets the arrangement, Suite Presets (the arrangement and
+//  every panel's settings) and Suite Theme (one theme for every panel). The
+//  panel's own Presets item is renamed after the panel ("Spectrum
+//  Presets") to tell the two apart.
 //
 
 #include "SuiteEditor.h"
@@ -21,8 +24,12 @@
 #import <p31/render/Menus.h>
 #import <p31/render/SuiteView.h>
 
+#include <p31/suite/SuiteTheme.h>
+
 #include <algorithm>
 #include <array>
+#include <functional>
+#include <memory>
 
 namespace {
 
@@ -35,6 +42,13 @@ constexpr std::array<std::pair<int, const char*>, kPanelCount> kPanelNames{{
     {PanelSpectrogram, "Spectrogram"},
     {PanelMeter, "Meter"},
 }};
+
+const char* panelName(int panel) {
+    for (const auto& [id, name] : kPanelNames) {
+        if (id == panel) return name;
+    }
+    return "Panel";
+}
 
 uint32_t points(CGFloat length) {
     return static_cast<uint32_t>(std::max<CGFloat>(0.0, length));
@@ -132,9 +146,14 @@ private:
             root.toolbarAccessories = [_view toolbarItemsForPanel:panel];
             // After the items the panel adds itself.
             void (^own)(NSMenu*) = root.extendMenu;
+            __weak P31EditorRootView* weakRoot = root;
+            NSString* presetsTitle = [NSString stringWithFormat:@"%s Presets", panelName(panel)];
             root.extendMenu = ^(NSMenu* menu) {
                 if (own) own(menu);
+                // The panel's own presets, apart from the suite's.
+                [menu itemWithTitle:@"Presets"].title = presetsTitle;
                 editor->addPanelsMenu(menu);
+                editor->addSuiteMenus(menu, weakRoot.dialogAnchor);
             };
             _panels[panel]->attach((__bridge void*)pane);
         }
@@ -166,15 +185,6 @@ private:
         [panels addItem:[P31MenuItem itemWithTitle:@"Reset Layout" handler:^{
             [view requestLayout:plugin->defaultLayout()];
         }]];
-        [panels addItem:[NSMenuItem separatorItem]];
-        [panels addItem:[P31MenuItem itemWithTitle:@"Use Current Layout for New Instances" handler:^{
-            plugin->saveDefaultLayout();
-        }]];
-        P31MenuItem* clear = [P31MenuItem itemWithTitle:@"Reset New Instances to Factory Layout" handler:^{
-            plugin->clearDefaultLayout();
-        }];
-        clear.enabled = _plugin.hasDefaultLayout();
-        [panels addItem:clear];
 
         [menu addItem:[NSMenuItem separatorItem]];
         NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:@"Panels" action:nil keyEquivalent:@""];
@@ -182,10 +192,69 @@ private:
         [menu addItem:item];
     }
 
+    // Suite Presets and Theme. Both can replace every panel's editor, the
+    // one whose menu is open too, so they wait until the menu is done.
+    void addSuiteMenus(NSMenu* menu, NSView* anchor) {
+        p31::ui::PresetSource source{SuitePlugin::factoryPresets(), _plugin.presets(), {}, {}};
+        SuitePlugin* plugin = &_plugin;
+        source.currentText = [plugin] { return plugin->setup(); };
+        std::weak_ptr<SuiteEditor*> weak = _self;
+        source.apply = [weak](const std::string& text) {
+            later(weak, [text](SuiteEditor& editor) {
+                const NSSize max = editor.screenRoom();
+                editor._plugin.applySetup(text, points(max.width), points(max.height));
+                editor.settingsChanged();
+            });
+        };
+        NSMenuItem* presets = [[NSMenuItem alloc] initWithTitle:@"Suite Presets" action:nil keyEquivalent:@""];
+        presets.submenu = p31::ui::makePresetMenu(source, anchor);
+        [menu addItem:presets];
+
+        NSMenu* themes = [[NSMenu alloc] initWithTitle:@"Suite Theme"];
+        themes.autoenablesItems = NO;
+        const int current = _plugin.theme();
+        for (int index : p31::suite::kThemeMenuOrder) {
+            if (index == 0) continue;   // Custom: each panel's own colours
+            P31MenuItem* item = [P31MenuItem itemWithTitle:@(p31::suite::themeName(index)) handler:^{
+                later(weak, [index](SuiteEditor& editor) {
+                    editor._plugin.applyTheme(index);
+                    editor.settingsChanged();
+                });
+            }];
+            item.state = index == current ? NSControlStateValueOn : NSControlStateValueOff;
+            [themes addItem:item];
+            // The phosphors first, then the rest.
+            if (index == p31::suite::kThemeMenuOrder[4]) [themes addItem:[NSMenuItem separatorItem]];
+        }
+        NSMenuItem* theme = [[NSMenuItem alloc] initWithTitle:@"Suite Theme" action:nil keyEquivalent:@""];
+        theme.submenu = themes;
+        [menu addItem:theme];
+    }
+
+    // The largest editor that fits the screen the window is on, leaving room
+    // for a title bar; zero when unknown.
+    NSSize screenRoom() const {
+        NSScreen* screen = _view.window.screen ?: NSScreen.mainScreen;
+        if (screen == nil) return NSZeroSize;
+        const NSRect visible = screen.visibleFrame;
+        return NSMakeSize(visible.size.width, std::max<CGFloat>(0.0, visible.size.height - kTitleBarRoom));
+    }
+    static constexpr CGFloat kTitleBarRoom = 40.0;
+
+    // Run `work` on the main queue after the current event, if the editor
+    // is still there.
+    static void later(std::weak_ptr<SuiteEditor*> weak, std::function<void(SuiteEditor&)> work) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (const auto editor = weak.lock()) work(**editor);
+        });
+    }
+
     SuitePlugin& _plugin;
     P31SuiteView* _view = nil;
     P31SettingsWindow* _settings = nil;
     std::array<std::unique_ptr<p31::Editor>, kPanelCount> _panels;
+    // What deferred menu actions hold on to; gone with the editor.
+    std::shared_ptr<SuiteEditor*> _self = std::make_shared<SuiteEditor*>(this);
 };
 
 } // namespace

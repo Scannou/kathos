@@ -7,6 +7,26 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- P31 Suite presets: right-click > Suite Presets saves and loads the whole
+  setup, the arrangement of the panels and every panel's settings, so you can
+  keep several (one for the studio, one for playing live). A suite preset
+  keeps the window size it was saved at, and loading it resizes the window (no
+  larger than the screen), so switching from a thin strip to a full layout
+  works in one step. Five factory presets: Horizontal (Monokai), the
+  spectrogram over spectrum bars with the scope over the meter, on black;
+  Vertical (P3 amber), the spectrogram and spectrum side by side; Classic (P31
+  green), the earlier arrangement; and two thin strips to sit along the top of
+  the screen above the DAW, Thin Strip (Solarized) with an LED meter and Thin
+  Strip, Analog VU (Solarized). Its "Use Current Settings for New Instances"
+  replaces Panels > "Use Current Layout for New Instances"; a layout saved
+  that way is still used.
+- P31 Suite has a Suite Theme menu (right-click > Suite Theme) that puts all
+  four panels on one theme at once. In the suite, a panel's own presets are
+  listed under its name (Spectrum Presets and so on), apart from Suite
+  Presets.
+
 ### Changed
 
 - Darker backgrounds in dark mode for the themes taken from code editors
@@ -15,6 +35,10 @@ carries its section from here plus the list of its commits.
   theme's tint, as the phosphor themes have, so the signal stands out more.
   Light mode is unchanged. Projects saved with the old colours keep them; P31
   Scope and P31 Meter then show their theme as Custom.
+- A new P31 Suite starts from the Horizontal (Monokai) preset instead of each
+  panel in its own plugin's colours and settings. The single plugins keep
+  theirs. In the suite presets the meter leaves out its correlation bar, since
+  the scope shows it.
 - P31 Meter starts with sample peak instead of true peak. Loud masters read up
   to a few dB lower at the top of the scale, and the clip lights come on only
   when the samples themselves reach full scale. True peak is one checkbox away

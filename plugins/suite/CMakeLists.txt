@@ -8,6 +8,7 @@ p31_add_plugin(
     ENTRY "${CMAKE_CURRENT_SOURCE_DIR}/src/Entry.cpp"
     SOURCES
         src/SuitePlugin.cpp
+        src/FactoryPresets.cpp
         src/SuiteEditor.mm
         ../spectrum/src/SpectrumEditor.mm
         ../scope/src/ScopeEditor.mm

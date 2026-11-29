@@ -171,9 +171,11 @@ bool PluginBase::init() {
     _hostState = static_cast<const clap_host_state*>(_host->get_extension(_host, CLAP_EXT_STATE));
     _hostGui = static_cast<const clap_host_gui*>(_host->get_extension(_host, CLAP_EXT_GUI));
     if (_standalone) _hostApp = _host->get_extension(_host, kExtStandaloneApp);
-    // A new instance starts from the user's saved default, if any. A
-    // project's own state replaces it right after.
-    decodeSettings(defaultSettings());
+    // A new instance starts from the user's saved default, if any, at the
+    // size saved with it. A project's own state replaces it right after.
+    const std::string defaults = defaultSettings();
+    decodeSettings(defaults);
+    applyEditorSize(defaults);
     return true;
 }
 
@@ -552,6 +554,35 @@ bool PluginBase::requestEditorResize(uint32_t width, uint32_t height) {
     // The host need not call set_size after accepting (CLAP gui.h).
     guiSetSize(width, height);
     return true;
+}
+
+std::string PluginBase::editorSizeText() const {
+    if (_editorWidth == 0 || _editorHeight == 0) return {};
+    return editorSizeText(_editorWidth, _editorHeight);
+}
+
+std::string PluginBase::editorSizeText(uint32_t width, uint32_t height) {
+    StateWriter w;
+    w.put(kKeyEditorWidth, width);
+    w.put(kKeyEditorHeight, height);
+    return w.text();
+}
+
+void PluginBase::applyEditorSize(std::string_view text, uint32_t maxWidth, uint32_t maxHeight) {
+    const StateReader r(text);
+    int64_t w = 0, h = 0;
+    if (!r.get(kKeyEditorWidth, w) || !r.get(kKeyEditorHeight, h)) return;
+    if (w <= 0 || h <= 0 || w >= 100000 || h >= 100000) return;
+    uint32_t width = static_cast<uint32_t>(w), height = static_cast<uint32_t>(h);
+    if (maxWidth > 0) width = std::min(width, maxWidth);
+    if (maxHeight > 0) height = std::min(height, maxHeight);
+    if (_editor) {
+        requestEditorResize(width, height);
+    } else {
+        guiClampSize(width, height);
+        _editorWidth = width;
+        _editorHeight = height;
+    }
 }
 
 #pragma mark - state

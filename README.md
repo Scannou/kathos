@@ -118,11 +118,17 @@ signed yet, and each release's notes explain how to open one.
 - **Size**: drag the grip in the bottom-right corner. The size is saved with
   the project.
 - **P31 Suite**: the arrangement of the panels is saved with the project, with
-  every panel's settings. Right-click → Panels has "Reset Layout" and "Use
-  Current Layout for New Instances". A panel's presets are those of its own
-  plugin (a preset saved in P31 Spectrum shows up in the suite's spectrum
-  panel and the other way round), and a new suite starts each panel from that
-  plugin's settings for new instances.
+  every panel's settings. Right-click → Suite Presets saves and loads whole
+  setups (the arrangement and every panel's settings), say one for the studio
+  and one for playing live, and has "Use Current Settings for New Instances".
+  Factory presets: Horizontal (Monokai), which a new suite starts with,
+  Vertical (P3 amber), Classic (P31 green), and two thin strips (Solarized,
+  with an LED or an analog VU meter) to put along the top of the screen above
+  the DAW.
+  Right-click → Suite Theme puts every panel on one theme. Right-click →
+  Panels has "Reset Layout". A panel's own presets (right-click → Spectrum
+  Presets and so on) are those of its plugin: a preset saved in P31 Spectrum
+  shows up in the suite's spectrum panel and the other way round.
 - **Standalone apps**: they show everything the Mac is playing (macOS 14.2 or
   later; macOS asks once for permission to record system audio). The settings
   window's General tab (also the app menu's Settings…, ⌘,) has the Source:

@@ -120,6 +120,14 @@ public:
     // Main thread: the editor asks to be `width` x `height` points (its own
     // resize grip). Clamped to the size limits; false if the host refused.
     bool requestEditorResize(uint32_t width, uint32_t height);
+    // Main thread. The editor's size as settings text lines (empty before it
+    // has one), and taking a size from such text: the open editor asks the
+    // host for it, a closed one opens at it. Text without a size changes
+    // nothing; a nonzero maximum (the screen) caps it. For presets that carry
+    // the window size (P31 Suite's).
+    std::string editorSizeText() const;
+    static std::string editorSizeText(uint32_t width, uint32_t height);
+    void applyEditorSize(std::string_view text, uint32_t maxWidth = 0, uint32_t maxHeight = 0);
     // Plugin name, as in the descriptor.
     const char* name() const { return _plugin.desc->name; }
     // Sample rate of the audio analyze() receives: the system audio's while

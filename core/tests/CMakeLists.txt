@@ -25,6 +25,7 @@ add_executable(p31-core-tests
     spectrum/SpectrumAnalyzerTests.cpp
     spectrum/StftTests.cpp
     suite/SuiteLayoutTests.cpp
+    suite/SuiteThemeTests.cpp
 )
 target_link_libraries(p31-core-tests PRIVATE p31-core doctest::doctest p31-warnings)
 p31_cxx20(p31-core-tests)

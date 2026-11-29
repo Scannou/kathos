@@ -19,8 +19,14 @@
 #include "SpectrumModule.h"
 
 #include <p31/core/AudioRing.h>
+#include <p31/core/PresetStore.h>
 #include <p31/plugin/PluginBase.h>
 #include <p31/suite/SuiteLayout.h>
+
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 class SuitePlugin final : public p31::PluginBase {
 public:
@@ -39,12 +45,27 @@ public:
     // Main thread: the editor changed the arrangement.
     void setLayout(const p31::suite::Layout& layout);
 
-    // Main thread. The arrangement new instances start with: the one saved
-    // with saveDefaultLayout(), else the built-in one.
+    // Main thread. The arrangement new instances start with.
     p31::suite::Layout defaultLayout() const;
-    bool hasDefaultLayout() const;
-    bool saveDefaultLayout() const;
-    void clearDefaultLayout() const;
+
+    // Main thread. A suite preset: the window size, the arrangement and every
+    // panel's settings, as text. Applying one keeps each panel's light / dark
+    // appearance, as a panel's own presets do, and takes the window to the
+    // preset's size if it has one.
+    std::string setup() const { return editorSizeText() + encodeSettings(); }
+    // `maxWidth` x `maxHeight` (0: no limit) caps the window size, to fit
+    // the screen.
+    void applySetup(std::string_view text, uint32_t maxWidth = 0, uint32_t maxHeight = 0);
+    // Factory suite presets, the first being what a new suite starts with
+    // until the user saves a default of their own.
+    static std::vector<std::pair<std::string, std::string>> factoryPresets();
+    // User suite presets and the default for new instances.
+    p31::PresetStore presets() const;
+
+    // Main thread. The theme every panel shows (p31::suite::applyTheme), or 0
+    // when they differ.
+    int theme() const;
+    void applyTheme(int index);
 
 private:
     void analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) override;
