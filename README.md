@@ -73,7 +73,7 @@ Or with analog VU meters:
 
 ## P31 Spectrogram
 
-![P31 Spectrogram, a test sweep in the Inferno colormap](assets/screenshots/p31-spectrogram.png)
+![P31 Spectrogram, music in the Inferno colormap](assets/screenshots/p31-spectrogram.png)
 
 - Frequency over time, level as colour; the picture holds while the host is
   stopped or the display is frozen
