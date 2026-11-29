@@ -9,6 +9,8 @@ carries its section from here plus the list of its commits.
 
 ### Fixed
 
+- P31 Meter could crash the host or app when Digital or Analog VU was picked
+  in its right-click menu.
 - P31 Scope repaints its background, grid and labels once a second. After a
   graphics error the plot area could stay plain grey until the window was
   resized.

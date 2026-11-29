@@ -187,7 +187,11 @@ private:
         [menu addItem:[P31MenuItem itemWithTitle:@"Reset Loudness" handler:^{ editor->resetLoudness(); }]];
         [menu addItem:[NSMenuItem separatorItem]];
         const auto style = [&](NSString* title, MeterStyle value) {
-            P31MenuItem* item = [P31MenuItem itemWithTitle:title handler:^{ editor->setStyle(value); }];
+            // A block captures C++ references as references: through `&` the
+            // handler would read `editor` from this function's stack after it
+            // returned (a crash once the stack was reused). Copy it here.
+            MeterEditor* const target = editor;
+            P31MenuItem* item = [P31MenuItem itemWithTitle:title handler:^{ target->setStyle(value); }];
             const bool chosen = _settings.style == static_cast<int>(value);
             item.state = chosen ? NSControlStateValueOn : NSControlStateValueOff;
             [menu addItem:item];
