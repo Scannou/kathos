@@ -32,6 +32,8 @@ namespace p31::ui {
 
 namespace {
 
+NSString* const kSupportUrl = @"https://ko-fi.com/scannou";
+
 NSString* str(const std::string& s) {
     NSString* r = [NSString stringWithUTF8String:s.c_str()];
     return r ? r : @"";
@@ -145,12 +147,18 @@ void showAbout(const AboutInfo& info, NSView* anchor) {
         alert.accessoryView = link;
     }
     [alert addButtonWithTitle:@"OK"];
+    // A link to the donation page; it only opens the browser.
+    [alert addButtonWithTitle:@"Support on Ko-fi"];
     // Packaged builds carry the notices in the bundle (scripts/package.sh).
     NSBundle* bundle = [NSBundle bundleForClass:[P31MenuItem class]];
     NSURL* notices = [bundle URLForResource:@"THIRD_PARTY_NOTICES" withExtension:@"txt"];
     if (notices) [alert addButtonWithTitle:@"Third-Party Notices"];
     runAlert(alert, anchor, ^(NSModalResponse r) {
-        if (r == NSAlertSecondButtonReturn && notices) [[NSWorkspace sharedWorkspace] openURL:notices];
+        if (r == NSAlertSecondButtonReturn) {
+            [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:kSupportUrl]];
+        } else if (r == NSAlertThirdButtonReturn && notices) {
+            [[NSWorkspace sharedWorkspace] openURL:notices];
+        }
     });
 }
 

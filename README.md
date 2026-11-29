@@ -16,6 +16,9 @@ Status: the latest release is 0.1.8; `main` is working toward 0.1.9. macOS 12+
 [Releases](https://github.com/Scannou/p31-plugins/releases) page; they are not
 signed yet, and each release's notes explain how to open one.
 
+P31 is free. If it is useful to you, you can
+[support it on Ko-fi](https://ko-fi.com/scannou).
+
 ## P31 Suite
 
 ![P31 Suite, Horizontal (Monokai) preset: the spectrogram over spectrum bars, the scope over the meter](assets/screenshots/p31-suite.png)
@@ -113,7 +116,8 @@ Or with analog VU meters:
   right-click anywhere. They open in a window of their own beside the editor,
   grouped by topic, with a short explanation under each setting; in P31 Suite
   one window has a tab per shown panel. Everything is saved with the project.
-  Right-click → About shows the version and licenses.
+  Right-click → About (or the app menu's About in the standalone apps) shows
+  the version and licenses.
 - **Presets**: the Presets button on the settings page (or the right-click
   menu) has factory presets, your own presets (saved in
   `~/Library/Audio/Presets/P31/<plugin>/`) and "Use Current Settings for New

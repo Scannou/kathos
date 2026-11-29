@@ -7,6 +7,18 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- A "Support on Ko-fi" button in the About dialog of every plugin and app.
+  It only opens the page in the browser.
+
+### Fixed
+
+- The standalone apps' app menu (About P31 Suite and so on) shows the
+  plugin's own About dialog, with the description, the project link and the
+  third-party notices, instead of the plain macOS panel. P31 Suite has an
+  About of its own there.
+
 ## [0.1.8] - 2026-11-29
 
 ### Added
