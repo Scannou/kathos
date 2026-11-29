@@ -11,6 +11,10 @@ carries its section from here plus the list of its commits.
 
 - A "Support on Ko-fi" button in the About dialog of every plugin and app.
   It only opens the page in the browser.
+- The About dialog's Third-Party Notices open in the plugin, formatted for
+  reading: a heading per component with what it is used in, the license text
+  fitted to the window and a Jump to menu. "Open as Text File" still opens
+  the plain file.
 
 ### Fixed
 

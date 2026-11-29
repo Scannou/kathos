@@ -51,6 +51,10 @@ struct AboutInfo {
 // the bundle carries them.
 void showAbout(const AboutInfo& info, NSView* anchor);
 
+// The third-party notices file, formatted for reading, as a sheet on
+// `anchor`'s window (or a modal window without one). Defined in Notices.mm.
+void showNotices(NSURL* file, NSView* _Nullable anchor);
+
 } // namespace p31::ui
 
 NS_ASSUME_NONNULL_END

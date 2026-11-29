@@ -157,7 +157,8 @@ void showAbout(const AboutInfo& info, NSView* anchor) {
         if (r == NSAlertSecondButtonReturn) {
             [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:kSupportUrl]];
         } else if (r == NSAlertThirdButtonReturn && notices) {
-            [[NSWorkspace sharedWorkspace] openURL:notices];
+            // A sheet cannot open while the previous one is closing.
+            dispatch_async(dispatch_get_main_queue(), ^{ showNotices(notices, anchor); });
         }
     });
 }

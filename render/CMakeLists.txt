@@ -16,6 +16,7 @@ target_sources(p31-render-common INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/EditorRootView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/Logo.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/Menus.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/src/Notices.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/SettingsPanel.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/SettingsWindow.mm
 )
