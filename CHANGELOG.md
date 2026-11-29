@@ -7,6 +7,8 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-11-29
+
 ### Added
 
 - P31 Suite presets: right-click > Suite Presets saves and loads the whole
@@ -180,7 +182,8 @@ carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/Scannou/p31-plugins/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/Scannou/p31-plugins/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/Scannou/p31-plugins/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/Scannou/p31-plugins/compare/v0.1.4...v0.1.5
