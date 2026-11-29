@@ -39,6 +39,11 @@ carries its section from here plus the list of its commits.
   panel in its own plugin's colours and settings. The single plugins keep
   theirs. In the suite presets the meter leaves out its correlation bar, since
   the scope shows it.
+- P31 Meter's level bars turn the warning colour from -6 dBFS (was -12) and
+  the over colour only at 0 dBFS (was -3), so loud music no longer runs into
+  red; the peak figures and clip lights still show a real clip. The suite's
+  factory presets use the same zones. Saved projects and presets keep their
+  own.
 - P31 Meter starts with sample peak instead of true peak. Loud masters read up
   to a few dB lower at the top of the scale, and the clip lights come on only
   when the samples themselves reach full scale. True peak is one checkbox away

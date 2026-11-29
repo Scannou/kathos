@@ -76,8 +76,8 @@ struct MeterSettings {
     int  peakFallTenths = 118;     // tenths of a dB per second; 20 dB in 1.7 s
     int  peakHoldMs = 1500;        // 0 = no hold line
     bool holdForever = false;      // hold until clicked
-    int  warnDb = -12;             // dBFS where the warning colour starts (dBFS scale)
-    int  overDb = -3;              // dBFS where the over colour starts
+    int  warnDb = -6;              // dBFS where the warning colour starts (dBFS scale)
+    int  overDb = 0;               // dBFS where the over colour starts
 
     // Loudness
     int  targetLufs = -14;         // one of kTargetChoices

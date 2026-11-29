@@ -83,8 +83,8 @@ struct DisplaySettings {
     bool showBalance = true;
     bool truePeak = false;          // label peaks dBTP rather than dBFS
     double loudnessTarget = -14.0;  // LUFS marker on the loudness bars
-    double warnDb = -12.0;          // dBFS where the warning colour starts (dBFS scale)
-    double overDb = -3.0;           // dBFS where the over colour starts
+    double warnDb = -6.0;           // dBFS where the warning colour starts (dBFS scale)
+    double overDb = 0.0;            // dBFS where the over colour starts
 
     FaceStyle face = FaceStyle::Vintage;
     NeedleLayout needleLayout = NeedleLayout::Auto;
