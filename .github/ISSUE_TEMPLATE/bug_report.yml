@@ -1,0 +1,73 @@
+name: Bug report
+description: Something does not work, looks wrong or crashes.
+labels: [bug]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      multiple: true
+      options:
+        - P31 Suite
+        - P31 Spectrum
+        - P31 Scope
+        - P31 Spectrogram
+        - P31 Meter
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      multiple: true
+      options:
+        - CLAP
+        - VST3
+        - Audio Unit
+        - Standalone app
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Host and version
+      description: The DAW or app the plugin runs in. Leave empty for the standalone app.
+      placeholder: Ableton Live 12.1.5
+  - type: input
+    id: version
+    attributes:
+      label: P31 version
+      description: Right-click the plugin → About.
+      placeholder: 0.1.8
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac
+      placeholder: macOS 15.1, Apple silicon
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Insert P31 Meter on the master track
+        2. Right-click → Analog VU
+        3. ...
+  - type: textarea
+    id: log
+    attributes:
+      label: Crash report
+      description: >
+        If it crashed: the report from Console.app → Crash Reports (or the
+        host's own crash log). Paste the first 100 lines or attach the file.
+      render: text

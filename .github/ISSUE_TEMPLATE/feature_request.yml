@@ -1,0 +1,23 @@
+name: Idea or feature request
+description: Something P31 could do, or do better.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: plugin
+    attributes:
+      label: Plugin
+      multiple: true
+      options:
+        - P31 Suite
+        - P31 Spectrum
+        - P31 Scope
+        - P31 Spectrogram
+        - P31 Meter
+        - All of them
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like, and what you would use it for.
+    validations:
+      required: true
