@@ -98,6 +98,19 @@ public:
 
     void* settingsWindow() override { return (__bridge void*)_settings; }
 
+    // The suite's own About, in the spectrum's colour as the theme has it.
+    void showAbout() override {
+        const auto& spectrum = _plugin.spectrum().settings();
+        p31::ui::AboutInfo info;
+        info.name = SuitePlugin::descriptor.name;
+        info.version = SuitePlugin::descriptor.version;
+        info.description = SuitePlugin::descriptor.description;
+        info.url = SuitePlugin::descriptor.url;
+        info.lightColor = spectrum.light.bar;
+        info.darkColor = spectrum.dark.bar;
+        p31::ui::showAbout(info, _view);
+    }
+
     void setVisible(bool visible) override {
         _view.hidden = !visible;
         for (auto& panel : _panels) {

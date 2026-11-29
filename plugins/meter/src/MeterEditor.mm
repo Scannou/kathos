@@ -111,6 +111,7 @@ public:
     }
 
     void* view() const override { return (__bridge void*)_root; }
+    void showAbout() override { [_root showAbout]; }
 
     void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
 

@@ -31,6 +31,9 @@ public:
     // if need be); nullptr if it has none. The standalone apps add their
     // General page to it.
     virtual void* settingsWindow() { return nullptr; }
+    // Show the plugin's About dialog. The standalone apps' app menu item
+    // "About <app>" calls it.
+    virtual void showAbout() {}
 };
 
 // Editor size in points.

@@ -12,6 +12,7 @@
 #include "p31/plugin/EditorSupport.h"
 #include "p31/plugin/PluginBase.h"
 
+#import <p31/render/Menus.h>
 #import <p31/render/SettingsPanel.h>
 #import <p31/render/SettingsWindow.h>
 
@@ -43,9 +44,24 @@ public:
         P31SettingsWindow* window = _window;
         _panel.onDone = ^{ [window close]; };
         [_window addPage:_panel tabTitle:@"General" order:-1 prepare:^{ page->prepare(); }];
+
+        // The app menu's About item shows the plugin's own dialog (version,
+        // description, link, third-party notices) instead of the standard
+        // panel. Only the app's own menu: this page exists only there.
+        _aboutItem = findAboutItem();
+        if (_aboutItem) {
+            Editor* target = &editor;
+            _aboutHandler = [P31MenuItem itemWithTitle:@"" handler:^{ target->showAbout(); }];
+            _aboutItem.target = _aboutHandler;
+            _aboutItem.action = _aboutHandler.action;
+        }
     }
 
     ~AppSettingsPage() override {
+        if (_aboutItem) {
+            _aboutItem.target = nil;
+            _aboutItem.action = @selector(orderFrontStandardAboutPanel:);
+        }
         [_window removePage:_panel];
         _panel = nil;
     }
@@ -187,8 +203,19 @@ private:
     }
 
     PluginBase& _plugin;
+    // The app menu's "About <app>" item, nil if not found.
+    static NSMenuItem* findAboutItem() {
+        NSMenu* appMenu = NSApp.mainMenu.itemArray.firstObject.submenu;
+        for (NSMenuItem* item in appMenu.itemArray) {
+            if (item.action == @selector(orderFrontStandardAboutPanel:)) return item;
+        }
+        return nil;
+    }
+
     P31SettingsWindow* _window = nil;
     NSView* _editorView = nil;
+    NSMenuItem* _aboutItem = nil;
+    P31MenuItem* _aboutHandler = nil;   // the About item's target, which it does not retain
     P31SettingsPanel* _panel = nil;
     std::vector<PluginBase::AudioDevice> _inputs, _outputs;   // as the form lists them
     std::shared_ptr<int> _alive = std::make_shared<int>(0);
