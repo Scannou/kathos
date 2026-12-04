@@ -22,6 +22,13 @@ carries its section from here plus the list of its commits.
 
 ### Changed
 
+- Auto gain in P31 Spectrum and P31 Spectrogram keeps the scale still. The
+  top moves in 5 dB steps: up at once when a peak comes near it, down only
+  after 5 seconds of quieter material, with a short glide. It used to rise on
+  every loud hit and slide down after it, so the dB labels moved all the time.
+- P31 Spectrum's plot and grid run to the top of the view (the right edge in
+  the vertical layout), as P31 Spectrogram's do. The top dB label sits just
+  inside instead of a gap being left for it.
 - The help under Auto gain in P31 Spectrum and P31 Spectrogram starts with
   what it guarantees: it moves the visible window, not the signal, so the
   levels shown stay exact. In P31 Spectrogram it adds that columns already

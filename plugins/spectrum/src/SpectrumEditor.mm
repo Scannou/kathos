@@ -157,7 +157,8 @@ private:
         if (_settings.autoGain) {
             _autoTop.configure(p31::AutoTop::Settings::forDisplay(static_cast<float>(_settings.rangeDb)));
             if (!_autoTopOn) _autoTop.reset(static_cast<float>(_settings.topDb));
-            [_view setTopDb:_autoTop.topDb()];
+            _shownTop = _autoTop.topDb();
+            [_view setTopDb:_shownTop];
         }
         _autoTopOn = _settings.autoGain;
         _analyzer.configure(currentAnalyzerSettings(static_cast<int>([_view autoBarCount])));
@@ -242,10 +243,15 @@ private:
             }
             _analyzer.process(_lr.data(), frames);
             // Before the tick reads the spectrum, so a louder one already fits.
-            if (_autoTopOn && frames > 0) {
-                const float top = _autoTop.process(_analyzer.loudestDb(), dt);
-                _analyzer.setTopDb(top);
-                [_view setTopDb:top];
+            // Without new audio too, so a glide to the next step finishes.
+            if (_autoTopOn) {
+                const float loudest = frames > 0 ? _analyzer.loudestDb() : -INFINITY;
+                const float top = _autoTop.process(loudest, dt);
+                if (top != _shownTop) {
+                    _shownTop = top;
+                    _analyzer.setTopDb(top);
+                    [_view setTopDb:top];
+                }
             }
         }
         syncBarCount();
@@ -274,6 +280,7 @@ private:
     p31::editor::ParamWatch _params;
     p31::AutoTop _autoTop;        // the top while auto gain is on
     bool _autoTopOn = false;
+    float _shownTop = 0.0f;       // the top the analyzer and view have
     std::vector<float> _lr;       // interleaved L/R read this frame
     double _lastTick = 0.0;
     bool _wasActive = false;
@@ -345,9 +352,10 @@ Form SpectrumEditor::buildForm() {
     f.push_back(popup("Orientation", {{"Horizontal", OrientationHorizontal}, {"Vertical", OrientationVertical}},
                       [p] { return p->orientation; }, [p](int v) { p->orientation = v; }));
     f.push_back(checkbox("Auto gain", [p] { return p->autoGain; }, [p](bool v) { p->autoGain = v; },
-                         "Levels shown stay exact: only the visible window moves. Its top follows the loudest "
-                         "recent level, so quiet and loud material both fill the display, and the dB scale moves "
-                         "with it."));
+                         "Levels shown stay exact: only the visible window moves, and the dB scale with it. Its top "
+                         "follows the loudest level in 5 dB steps, so quiet and loud material both fill the "
+                         "display: up at once when a peak nears the top, down only after 5 seconds of quieter "
+                         "material."));
     {
         Row r = checkbox("Show AUTO tag", [p] { return p->showAutoTag; }, [p](bool v) { p->showAutoTag = v; },
                          "A small AUTO in the corner of the plot while auto gain moves the scale");

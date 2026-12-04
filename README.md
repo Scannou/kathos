@@ -60,9 +60,10 @@ Or with analog VU meters:
   vDSP with a pffft fallback
 - Log, compact-bass log or linear frequency axis; adjustable slope (1 dB/oct
   by default), range and smoothing (RMS or attack / decay)
-- Auto gain: the top of the display follows the loudest recent level, so
-  quiet material fills it too. Levels stay exact: the dB scale moves with it,
-  and a small AUTO tag (which can be hidden) says the scale is moving
+- Auto gain: the top of the display follows the loudest level in 5 dB steps,
+  so quiet material fills it too, and stays put through beats and quiet bars.
+  Levels stay exact: the dB scale moves with it, and a small AUTO tag (which
+  can be hidden) says auto gain is on
 - Mid + side display; vertical layout
 
 ## P31 Scope
@@ -84,9 +85,9 @@ Or with analog VU meters:
   kicks stay narrow in time; multi-resolution and standard modes
 - Levels in dBFS with adjustable top level, range and slope; mid, left, right
   or side channel
-- Auto gain: the top level follows the loudest recent level, so quiet
-  material uses the whole colour range; the dB scale moves with it, with an
-  AUTO tag
+- Auto gain: the top level follows the loudest level in 5 dB steps, so
+  quiet material uses the whole colour range; the dB scale moves with it, with
+  an AUTO tag
 - Logarithmic, mel or linear frequency axis; vertical or horizontal, the
   horizontal one lining up with P31 Spectrum
 - Nine colormaps, a ramp per P31 Spectrum theme, or four colours of your own
