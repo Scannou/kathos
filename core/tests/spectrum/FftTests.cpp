@@ -131,12 +131,16 @@ TEST_CASE("forward leaves its input untouched, unaligned input works") {
         REQUIRE(fft != nullptr);
         std::vector<float> storage = noise(n + 1, 3);
         const std::vector<float> copy = storage;
-        std::vector<float> re1(n / 2 + 1), im1(n / 2 + 1), re2(n / 2 + 1), im2(n / 2 + 1);
-        fft->forward(storage.data() + 1, re1.data(), im1.data());   // 4-byte offset
+        // Both runs write to the same output arrays: vDSP (macOS 26) picks
+        // its kernel by the outputs' alignment, and kernels round apart in
+        // the last bits. Only the input's alignment is under test here.
+        std::vector<float> re(n / 2 + 1), im(n / 2 + 1);
+        fft->forward(storage.data() + 1, re.data(), im.data());   // 4-byte offset
         CHECK(storage == copy);
+        const std::vector<float> re1 = re, im1 = im;
         std::vector<float> aligned(storage.begin() + 1, storage.end());
-        fft->forward(aligned.data(), re2.data(), im2.data());
-        CHECK(re1 == re2);
-        CHECK(im1 == im2);
+        fft->forward(aligned.data(), re.data(), im.data());
+        CHECK(re == re1);
+        CHECK(im == im1);
     }
 }
