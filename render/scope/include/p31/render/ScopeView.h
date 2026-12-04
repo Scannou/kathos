@@ -3,7 +3,9 @@
 //  p31-render (ported from foo_jl_vectorscope_mac VectorscopeView.h)
 //
 //  Goniometer view: grid and correlation bars drawn with Core Graphics, the
-//  afterglow trace composited on top as a layer image. Objective-C++ only.
+//  afterglow trace on top in a layer of its own, drawn with Metal
+//  (PhosphorGpu) or, without it, as an image the CPU builds. Objective-C++
+//  only.
 //
 
 #pragma once

@@ -7,6 +7,8 @@
 
 #import "p31/render/ThemeColor.h"
 
+#include "PhosphorGpu.h"
+
 #import <QuartzCore/QuartzCore.h>
 
 #include <p31/scope/PhosphorBuffer.h>
@@ -15,6 +17,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <memory>
 #include <vector>
 
 using namespace p31;
@@ -47,8 +51,13 @@ namespace {
 }
 
 @implementation P31ScopeView {
-    // One afterglow layer, or one per band when the trace is coloured by band.
+    // The afterglow on the GPU; without one (or with P31_SCOPE_CPU set, as
+    // the snapshot tool does: it cannot capture a Metal layer) in
+    // _phosphor: one buffer, or one per band when the trace is coloured by
+    // band.
+    std::unique_ptr<p31::ui::PhosphorGpu> _gpu;
     PhosphorBuffer _phosphor[kPhosphorBands];
+    int      _traceSide;     // the afterglow image's side in pixels
     uint32_t _lut[256];      // in _imageColorSpace
     uint32_t _bandMatched[kPhosphorBands];  // band colours in _imageColorSpace
     bool     _lutDirty;
@@ -90,6 +99,7 @@ namespace {
     double   _rangeHold;     // seconds
     p31::stereo::HeldRange _range[kMaxRows];
     double   _sinceFullRedraw; // seconds
+    NSDictionary *_labelAttrs; // built on first use after a settings or appearance change
 }
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
@@ -105,7 +115,9 @@ namespace {
             _targetSilent[i] = _shownSilent[i] = true;
         }
 
-        _traceLayer = [CALayer layer];
+        if (!std::getenv("P31_SCOPE_CPU")) _gpu = p31::ui::PhosphorGpu::create();
+        if (_gpu) _gpu->setColorSpace(_imageColorSpace);
+        _traceLayer = _gpu ? _gpu->layer() : [CALayer layer];
         _traceLayer.contentsGravity = kCAGravityResize;
         _traceLayer.magnificationFilter = kCAFilterLinear;
         _traceLayer.minificationFilter = kCAFilterLinear;
@@ -137,7 +149,8 @@ namespace {
         for (PhosphorBuffer &layer : _phosphor) layer = PhosphorBuffer();
         _bandTrace = bandTrace;
         _traceEmpty = true;
-        _traceLayer.contents = nil;
+        if (_gpu) _gpu->clear();
+        else _traceLayer.contents = nil;
     }
     _persistence  = s.persistenceMs / 1000.0;
     // 0-100 slider -> 0.1x .. 4x, exponential so each step looks even.
@@ -163,6 +176,7 @@ namespace {
         _bandColorDark[b]  = s.dark.bands[b];
     }
     _lutDirty = true;
+    _labelAttrs = nil;
     [self updateLayout];
     [self setNeedsDisplay:YES];
 }
@@ -200,15 +214,22 @@ namespace {
         const CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
         NSInteger px = (NSInteger)std::lround(_plotRect.size.width * scale / kTraceStep) * kTraceStep;
         px = std::max(kTraceMinSide, std::min(px, kTraceMaxSide));
-        if (px != _phosphor[0].side()) {
+        if (_gpu) {
+            if (px != _gpu->side()) {
+                _gpu->resize((int)px);
+                _traceEmpty = true;
+            }
+        } else if (px != _phosphor[0].side()) {
             for (int i = 0; i < [self layerCount]; ++i) _phosphor[i].resize((int)px);
             _traceEmpty = true;
             _traceLayer.contents = nil;
         }
-        // Dot size is set in points; the buffer works in its own pixels.
-        const double pixelsPerPoint = _phosphor[0].side() / _plotRect.size.width;
+        _traceSide = (int)px;
+        // Dot size is set in points; the image works in its own pixels.
+        const double pixelsPerPoint = _traceSide / _plotRect.size.width;
         const float dot = (float)(scope_layout::dotSize(_dotSize, _plotRect.size.width) * pixelsPerPoint);
-        for (int i = 0; i < [self layerCount]; ++i) _phosphor[i].setDotSize(dot);
+        if (_gpu) _gpu->setDotSize(dot);
+        else for (int i = 0; i < [self layerCount]; ++i) _phosphor[i].setDotSize(dot);
     }
 }
 
@@ -241,6 +262,7 @@ namespace {
     if (_imageColorSpace && CFEqual(target, _imageColorSpace)) return;
     if (_imageColorSpace) CGColorSpaceRelease(_imageColorSpace);
     _imageColorSpace = CGColorSpaceRetain(target);
+    if (_gpu) _gpu->setColorSpace(_imageColorSpace);
     _lutDirty = true;
 }
 
@@ -319,10 +341,13 @@ using p31::ui::colorFromARGB;
 }
 
 - (NSDictionary *)labelAttrs {
-    return @{
-        NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:9 weight:NSFontWeightRegular],
-        NSForegroundColorAttributeName: [self gridLabelColor]
-    };
+    if (!_labelAttrs) {
+        _labelAttrs = @{
+            NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:9 weight:NSFontWeightRegular],
+            NSForegroundColorAttributeName: [self gridLabelColor]
+        };
+    }
+    return _labelAttrs;
 }
 
 #pragma mark - Trace
@@ -339,7 +364,7 @@ using p31::ui::colorFromARGB;
     }
     [self easeBars:dt];
 
-    if (NSIsEmptyRect(_plotRect) || _phosphor[0].side() < kTraceMinSide) return NO;
+    if (NSIsEmptyRect(_plotRect) || _traceSide < kTraceMinSide) return NO;
     const int layers = [self layerCount];
     const float *points[kPhosphorBands] = { xy, NULL, NULL };
     if (_bandTrace) {
@@ -352,9 +377,15 @@ using p31::ui::colorFromARGB;
     const float keep = (float)std::exp(-std::max(dt, 0.0) / _persistence);
     // Energy per sample, normalised so brightness does not depend on the
     // sample rate or the afterglow time, and only mildly on panel size.
-    const double side = _phosphor[0].side();
+    const double side = _traceSide;
     const float energy = count > 0
         ? (float)(_brightness * 2.0 * side * std::sqrt(side) / (sampleRate * _persistence)) : 0.0f;
+    if (_gpu) {
+        [self refreshTraceColours];
+        _traceEmpty = !_gpu->frame(points, layers, count > 0 ? (size_t)count : 0, energy, keep, _connect, dt,
+                                   _persistence);
+        return !_traceEmpty;
+    }
     float remaining = 0.0f;
     for (int i = 0; i < layers; ++i) {
         remaining = std::max(remaining, _phosphor[i].decay(keep));
@@ -367,19 +398,27 @@ using p31::ui::colorFromARGB;
     return !_traceEmpty;
 }
 
-- (void)presentTrace {
-    if (_traceEmpty) {
-        _traceLayer.contents = nil;
-        return;
-    }
+// The trace's colour table and band colours, rebuilt after a settings,
+// appearance or colour space change. Returns whether the core runs hot.
+- (bool)refreshTraceColours {
     // The white-hot core only reads as "brighter" on a dark background.
     const bool hotCore = [self isDarkAppearance];
     if (_lutDirty) {
         buildPhosphorLUT([self traceARGB], hotCore, _lut);
         [self matchPixels:_lut count:256];
         [self matchBandColours:[self bandARGB]];
+        if (_gpu) _gpu->setColours(_lut, _bandMatched, _bandTrace, hotCore);
         _lutDirty = false;
     }
+    return hotCore;
+}
+
+- (void)presentTrace {
+    if (_traceEmpty) {
+        _traceLayer.contents = nil;
+        return;
+    }
+    const bool hotCore = [self refreshTraceColours];
 
     const size_t side = (size_t)_phosphor[0].side();
     NSMutableData *pixels = [NSMutableData dataWithLength:side * side * 4];
@@ -403,7 +442,8 @@ using p31::ui::colorFromARGB;
 - (void)clearTrace {
     for (PhosphorBuffer &layer : _phosphor) layer.clear();
     _traceEmpty = true;
-    _traceLayer.contents = nil;
+    if (_gpu) _gpu->clear();
+    else _traceLayer.contents = nil;
     for (int i = 0; i < kMaxRows; ++i) {
         _target[i] = _shown[i] = 0.0f;
         _targetSilent[i] = _shownSilent[i] = true;
@@ -663,6 +703,7 @@ using p31::ui::colorFromARGB;
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
     _lutDirty = true;
+    _labelAttrs = nil;
     [self setNeedsDisplay:YES];
 }
 

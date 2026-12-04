@@ -26,9 +26,10 @@ target_link_libraries(p31-render-common INTERFACE p31-core "-framework Cocoa" "-
 add_library(p31-render-scope INTERFACE)
 target_sources(p31-render-scope INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/ScopeView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/PhosphorGpu.mm
 )
 target_include_directories(p31-render-scope INTERFACE scope/include)
-target_link_libraries(p31-render-scope INTERFACE p31-render-common p31-core)
+target_link_libraries(p31-render-scope INTERFACE p31-render-common p31-core "-framework Metal")
 
 add_library(p31-render-spectrum INTERFACE)
 target_sources(p31-render-spectrum INTERFACE

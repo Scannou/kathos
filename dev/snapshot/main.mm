@@ -330,6 +330,9 @@ bool writePng(NSView* view, NSString* path) {
 } // namespace
 
 int main(int argc, const char* argv[]) {
+    // The scope draws its trace with the CPU: renderInContext: cannot
+    // capture the Metal layer it uses on screen.
+    setenv("P31_SCOPE_CPU", "1", 0);
     @autoreleasepool {
         if (argc < 3) {
             std::fprintf(stderr, "usage: p31-snapshot <plugin.clap> <out.png> [signal] [seconds] [w] [h]\n");
