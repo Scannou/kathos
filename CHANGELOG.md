@@ -7,6 +7,8 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-05
+
 ### Added
 
 - P31 Spectrum and P31 Spectrogram show a small AUTO tag in the corner of
@@ -225,7 +227,8 @@ carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/Scannou/p31-plugins/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/Scannou/p31-plugins/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/Scannou/p31-plugins/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/Scannou/p31-plugins/compare/v0.1.5...v0.1.6
