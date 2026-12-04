@@ -327,17 +327,6 @@ static NSFont *dbLabelFont() {
     return labelFont(kLabelWeight);
 }
 
-// Room past the loud end of the plot: the dB label there is centred on its
-// line, so half a label must fit beyond it or the label is cut off.
-static CGFloat loudEndInset() {
-    static const CGFloat inset = [] {
-        const NSSize sz = [@"0 dB" sizeWithAttributes:textAttrs(dbLabelFont(), nil)];
-        // Half the label, plus some headroom so it does not touch the edge.
-        return std::ceil(sz.height / 2.0) + 5.0;
-    }();
-    return inset;
-}
-
 // Frequency gridlines at these fractions of the grid opacity: the decades
 // (100 Hz, 1 kHz, 10 kHz) stand out without glaring, the lines between them
 // recede further. dB lines take the full opacity.
@@ -359,7 +348,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
     if (_vertical) {
         *drawDb   = _showDbGuides && (H > 50.0);   // dB labels along the bottom
         *drawFreq = _showFreqAxis && (W > 80.0);   // freq labels along the right
-        return H - (*drawDb ? kFreqThick : 0.0) - loudEndInset();
+        return H - (*drawDb ? kFreqThick : 0.0);
     }
     *drawDb   = _showDbGuides && (W > 80.0);       // dB labels along the right
     *drawFreq = _showFreqAxis && (H > 50.0);       // freq labels along the bottom
@@ -446,7 +435,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
     const CGFloat freqLen = [self freqAxisLengthForSize:bounds.size
                                                  drawDb:&drawDb
                                                drawFreq:&drawFreq];
-    if (_vertical) bottomMargin = H - loudEndInset() - freqLen;
+    if (_vertical) bottomMargin = H - freqLen;
     else           rightMargin  = W - freqLen;
 
     // The frequency-label margin does not change the plot's length along the
@@ -462,10 +451,10 @@ static const CGFloat kPeakLineAlpha = 0.45;
         if (_vertical) rightMargin = freqMargin; else bottomMargin = freqMargin;
     }
 
-    // The loud end of the magnitude axis (top, or right when vertical) keeps
-    // loudEndInset() free; so does the top of a vertical frequency axis.
-    const CGFloat plotW = W - rightMargin - (_vertical ? loudEndInset() : 0.0);
-    const CGFloat plotH = H - bottomMargin - loudEndInset();
+    // The plot runs to the view's top and loud end; the dB label at the loud
+    // end is kept whole inside the view.
+    const CGFloat plotW = W - rightMargin;
+    const CGFloat plotH = H - bottomMargin;
     if (plotW <= 1.0 || plotH <= 1.0) return;
 
     _pOx = kMarginLeft;
