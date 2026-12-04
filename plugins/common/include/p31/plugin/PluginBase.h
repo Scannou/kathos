@@ -112,6 +112,9 @@ public:
     // The app window's title bar; saved with the state.
     bool titleBarVisible() const { return _titleBarVisible; }
     void setTitleBarVisible(bool visible);
+    // The app's window above other apps' windows.
+    bool keepOnTop() const { return _keepOnTop; }
+    void setKeepOnTop(bool onTop);
 
     // --- Settings ---
 
@@ -253,6 +256,7 @@ private:
     std::unique_ptr<AppSettings> _appSettings;   // with the editor, in the apps
     const void* _hostApp = nullptr;               // the app's StandaloneAppExtension
     bool _titleBarVisible = true;
+    bool _keepOnTop = false;
     uint32_t _editorWidth = 0;    // 0 until the first editor or a loaded state
     uint32_t _editorHeight = 0;
 

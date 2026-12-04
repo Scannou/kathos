@@ -12,7 +12,9 @@ carries its section from here plus the list of its commits.
 - P31 Spectrum and P31 Spectrogram show a small AUTO tag in the corner of
   the plot while auto gain moves the dB scale. Settings > Show AUTO tag
   hides it.
-
+- The standalone apps can keep their window above other apps' windows
+  (Settings > General > Keep on top, off by default), for example a thin
+  P31 Suite strip over the DAW.
 - A "Support on Ko-fi" button in the About dialog of every plugin and app.
   It only opens the page in the browser.
 - The About dialog's Third-Party Notices open in the plugin, formatted for

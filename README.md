@@ -159,6 +159,9 @@ Or with analog VU meters:
   the analyzers fill the whole window. Drag the window's top edge to move it,
   or hold ⌘ and drag anywhere; the close, minimize and zoom buttons appear
   while the pointer is over the top edge.
+- **Keep on top** (standalone apps): tick General → Keep on top and the
+  window stays above other apps' windows, for example as a strip over the
+  DAW.
 
 ## Install
 

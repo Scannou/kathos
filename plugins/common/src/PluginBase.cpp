@@ -87,6 +87,7 @@ namespace {
     constexpr const char* kKeyGainCentiDb = "param.gain_cdb";
     constexpr const char* kKeySource = "standalone.source";
     constexpr const char* kKeyTitleBar = "standalone.title_bar";
+    constexpr const char* kKeyKeepOnTop = "standalone.keep_on_top";
 
     // Editor gestures waiting for process() / flush().
     constexpr uint32_t kEditBegin = 1;
@@ -350,6 +351,13 @@ void PluginBase::setTitleBarVisible(bool visible) {
     settingsEdited();
 }
 
+void PluginBase::setKeepOnTop(bool onTop) {
+    if (!hasAppSettings() || onTop == _keepOnTop) return;
+    _keepOnTop = onTop;
+    if (_appSettings) _appSettings->applyWindow();
+    settingsEdited();
+}
+
 bool PluginBase::showAppSettings() {
     if (!_appSettings) return false;
     _appSettings->show();
@@ -596,7 +604,10 @@ bool PluginBase::saveState(const clap_ostream* stream) {
     w.put(kKeyFreeze, frozen() ? 1 : 0);
     w.put(kKeyGainCentiDb, std::lround(paramValue(kParamGain) * 100.0));
     if (_standalone) w.put(kKeySource, inputSource());
-    if (hasAppSettings()) w.put(kKeyTitleBar, _titleBarVisible ? 1 : 0);
+    if (hasAppSettings()) {
+        w.put(kKeyTitleBar, _titleBarVisible ? 1 : 0);
+        w.put(kKeyKeepOnTop, _keepOnTop ? 1 : 0);
+    }
     const std::string payload = w.text() + encodeSettings();
     if (payload.size() > kMaxStatePayload) return false;
 
@@ -643,6 +654,8 @@ bool PluginBase::loadState(const clap_istream* stream) {
     if (r.get(kKeySource, v)) setInputSource(static_cast<int>(v));
     // Shown unless the state says otherwise.
     setTitleBarVisible(!(r.get(kKeyTitleBar, v) && v == 0));
+    // Off unless the state says otherwise; the window follows in reload().
+    if (hasAppSettings()) _keepOnTop = r.get(kKeyKeepOnTop, v) && v == 1;
 
     decodeSettings(text);
     if (_editor) _editor->settingsChanged();

@@ -44,6 +44,11 @@ public:
         P31SettingsWindow* window = _window;
         _panel.onDone = ^{ [window close]; };
         [_window addPage:_panel tabTitle:@"General" order:-1 prepare:^{ page->prepare(); }];
+        // The editor is in its window once the app has attached it.
+        std::weak_ptr<int> alive = _alive;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!alive.expired()) page->applyWindow();
+        });
 
         // The app menu's About item shows the plugin's own dialog (version,
         // description, link, third-party notices) instead of the standard
@@ -72,7 +77,15 @@ public:
     }
 
     void reload() override {
+        applyWindow();
         if (!_panel.hidden) [_panel reload];
+    }
+
+    // The settings window goes with it, so it is not left behind.
+    void applyWindow() override {
+        const NSWindowLevel level = _plugin.keepOnTop() ? NSFloatingWindowLevel : NSNormalWindowLevel;
+        _editorView.window.level = level;
+        _window.level = level;
     }
 
 private:
@@ -156,6 +169,12 @@ private:
             "top edge.");
         titleBar.visible = appOnly;
         f.push_back(std::move(titleBar));
+        Row onTop = checkbox(
+            "Keep on top", [p] { return p->keepOnTop(); }, [p](bool v) { p->setKeepOnTop(v); },
+            "The window stays above other apps' windows, so the analyzers stay in view while you work "
+            "in another app.");
+        onTop.visible = appOnly;
+        f.push_back(std::move(onTop));
         return f;
     }
 
