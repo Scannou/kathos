@@ -50,6 +50,23 @@ namespace {
         return !ec;
     }
 
+    // Copies the .p31preset files in `from` into `to` with the current
+    // extension. Only once: nothing happens when `to` already exists.
+    void copyLegacyPresets(const fs::path& from, const fs::path& to) {
+        std::error_code ec;
+        if (fs::exists(to, ec) || !fs::is_directory(from, ec)) return;
+        fs::create_directories(to, ec);
+        if (ec) return;
+        for (fs::directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+            const fs::path& p = it->path();
+            std::error_code fileEc;
+            if (p.extension() != ".p31preset" || !it->is_regular_file(fileEc)) continue;
+            fs::path target = to / p.stem();
+            target += PresetStore::kExtension;
+            fs::copy_file(p, target, fs::copy_options::skip_existing, fileEc);
+        }
+    }
+
     std::string lower(std::string s) {
         std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
         return s;
@@ -61,10 +78,21 @@ PresetStore::PresetStore(fs::path presetDir, fs::path defaultFile)
 
 PresetStore PresetStore::forPlugin(std::string_view pluginName) {
     const char* home = std::getenv("HOME");
-    const fs::path base = home ? fs::path(home) / "Library" : fs::path();
+    if (!home) return PresetStore({}, {});
+    return inLibrary(fs::path(home) / "Library", pluginName);
+}
+
+PresetStore PresetStore::inLibrary(const fs::path& library, std::string_view pluginName) {
     const std::string plugin = cleanName(pluginName);
-    return PresetStore(base / "Audio" / "Presets" / "Kathos" / plugin,
-                       base / "Application Support" / "Kathos" / plugin / (std::string("default") + kExtension));
+    // The P31 folder of the same plugin: "Kathos Scope" was "P31 Scope".
+    std::string legacy = plugin;
+    if (legacy.rfind("Kathos ", 0) == 0) legacy.replace(0, 6, "P31");
+    const fs::path presets = library / "Audio" / "Presets";
+    const fs::path support = library / "Application Support";
+    copyLegacyPresets(presets / "P31" / legacy, presets / "Kathos" / plugin);
+    copyLegacyPresets(support / "P31" / legacy, support / "Kathos" / plugin);
+    return PresetStore(presets / "Kathos" / plugin,
+                       support / "Kathos" / plugin / (std::string("default") + kExtension));
 }
 
 std::string PresetStore::cleanName(std::string_view name) {

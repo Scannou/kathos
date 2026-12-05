@@ -86,7 +86,31 @@ TEST_CASE("Default settings for new instances") {
 }
 
 TEST_CASE("Standard locations") {
-    const PresetStore store = PresetStore::forPlugin("Kathos Scope");
-    const std::string dir = store.presetDir().string();
-    CHECK(dir.find("Library/Audio/Presets/Kathos/Kathos Scope") != std::string::npos);
+    TempDir dir;
+    const PresetStore store = PresetStore::inLibrary(dir.path, "Kathos Scope");
+    CHECK(store.presetDir() == dir.path / "Audio" / "Presets" / "Kathos" / "Kathos Scope");
+    CHECK_FALSE(fs::exists(store.presetDir()));   // nothing to copy, nothing created
+}
+
+TEST_CASE("P31 presets are copied to the Kathos folders once") {
+    TempDir dir;
+    const fs::path oldPresets = dir.path / "Audio" / "Presets" / "P31" / "P31 Scope";
+    const fs::path oldSupport = dir.path / "Application Support" / "P31" / "P31 Scope";
+    fs::create_directories(oldPresets);
+    fs::create_directories(oldSupport);
+    { std::ofstream(oldPresets / "Wide.p31preset") << "a=1\n"; }
+    { std::ofstream(oldPresets / "notes.txt") << "x"; }
+    { std::ofstream(oldSupport / "default.p31preset") << "b=2\n"; }
+
+    const PresetStore store = PresetStore::inLibrary(dir.path, "Kathos Scope");
+    CHECK(store.names() == std::vector<std::string>{"Wide"});
+    CHECK(store.load("Wide").value() == "a=1\n");
+    CHECK(store.loadDefault().value() == "b=2\n");
+    CHECK(fs::exists(oldPresets / "Wide.p31preset"));   // the old files stay
+
+    // Once the Kathos folder exists, P31 is not read again.
+    CHECK(store.remove("Wide"));
+    { std::ofstream(oldPresets / "Late.p31preset") << "a=3\n"; }
+    const PresetStore again = PresetStore::inLibrary(dir.path, "Kathos Scope");
+    CHECK(again.names().empty());
 }
