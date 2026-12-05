@@ -21,11 +21,18 @@ P31 is free. If it is useful to you, you can
 
 ## P31 Suite
 
+Horizontal, the spectrum as bars under the spectrogram (Horizontal
+(Monokai) preset):
+
 ![P31 Suite, Horizontal (Monokai) preset: the spectrogram over spectrum bars, the scope over the meter](assets/screenshots/p31-suite.png)
+
+Vertical, the spectrum as a curve beside the spectrogram (Vertical (P3
+amber) preset):
 
 ![P31 Suite, Vertical (P3 amber) preset: the spectrogram and the spectrum side by side, both vertical](assets/screenshots/p31-suite-vertical.png)
 
-A thin strip along the top of the screen, above the DAW (Thin Strip presets):
+A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
+presets):
 
 ![P31 Suite, Thin Strip (Solarized) preset](assets/screenshots/p31-suite-thin.png)
 
