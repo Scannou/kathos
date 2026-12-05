@@ -52,6 +52,7 @@ using namespace kathos::spectrum;
     bool     _showAutoTag;
     bool     _showFreqAxis;
     bool     _showLegend;  // Live / Peak hold key in Curve mode
+    CGFloat  _textSize;    // axis label size, pt (Text size)
     int      _gridOpacity;
     uint32_t _barColorLight;
     uint32_t _bgColorLight;
@@ -110,6 +111,7 @@ using namespace kathos::spectrum;
     _showAutoTag   = s.showAutoTag;
     _showFreqAxis  = s.showFreqAxis;
     _showLegend    = s.showLegend;
+    _textSize      = s.textSize;
     _gridOpacity   = s.gridOpacity;
     _barColorLight = s.light.bar;
     _bgColorLight  = s.light.background;
@@ -287,15 +289,16 @@ static NSGradient *gradientP3(NSColor *from, NSColor *to) {
 }
 
 // Axis labels: monospaced, large enough to read at a glance next to a busy
-// spectrum. Decade labels are set heavier.
+// spectrum. Decade labels are set heavier. The size is a setting (Text size);
+// this is its default, and what the margins below are given for.
 static const CGFloat kLabelFontSize = 11.0;
 static const NSFontWeight kLabelWeight = NSFontWeightRegular;
 static const NSFontWeight kDecadeLabelWeight = NSFontWeightSemibold;
 
-static NSFont *labelFont(NSFontWeight weight) {
-    NSFont *f = [NSFont monospacedSystemFontOfSize:kLabelFontSize weight:weight];
-    if (!f) f = [NSFont monospacedDigitSystemFontOfSize:kLabelFontSize weight:weight];
-    return orElse(f, [NSFont systemFontOfSize:kLabelFontSize]);
+static NSFont *labelFont(NSFontWeight weight, CGFloat size) {
+    NSFont *f = [NSFont monospacedSystemFontOfSize:size weight:weight];
+    if (!f) f = [NSFont monospacedDigitSystemFontOfSize:size weight:weight];
+    return orElse(f, [NSFont systemFontOfSize:size]);
 }
 
 // Text attributes that tolerate a nil font or color. A nil value in a
@@ -329,9 +332,6 @@ static CGFloat marginBottom(bool vertical, BOOL drawDb) {
     return vertical && !drawDb ? 0.0 : kMarginBottom;
 }
 
-static NSFont *dbLabelFont() {
-    return labelFont(kLabelWeight);
-}
 
 // Frequency gridlines at these fractions of the grid opacity: the decades
 // (100 Hz, 1 kHz, 10 kHz) stand out without glaring, the lines between them
@@ -355,7 +355,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
         *drawDb   = _showDbGuides && (H > 50.0);   // dB labels along the bottom
         *drawFreq = _showFreqAxis && (W > 80.0);   // freq labels along the right
         const CGFloat h = size.height - kMarginTop - marginBottom(_vertical, *drawDb);
-        return h - (*drawDb ? kFreqThick : 0.0);
+        return h - (*drawDb ? [self freqThick] : 0.0);
     }
     *drawDb   = _showDbGuides && (W > 80.0);       // dB labels along the right
     *drawFreq = _showFreqAxis && (H > 50.0);       // freq labels along the bottom
@@ -386,7 +386,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
 // With auto gain also for the lowest top it can reach (the longest numbers),
 // so the plot does not change width as the top moves.
 - (CGFloat)dbColumnWidth {
-    NSDictionary *attrs = textAttrs(dbLabelFont(), nil);
+    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), nil);
     CGFloat widest = 0;
     for (const auto &g : [self dbGuides]) widest = std::max(widest, [g.second sizeWithAttributes:attrs].width);
     if (_autoTop) {
@@ -394,8 +394,12 @@ static const CGFloat kPeakLineAlpha = 0.45;
             widest = std::max(widest, [g.second sizeWithAttributes:attrs].width);
         }
     }
-    return std::max(kDbThick, std::ceil(kDbLabelGap + widest + 2.0));
+    return std::max([self dbThick], std::ceil(kDbLabelGap + widest + 2.0));
 }
+
+// The label margins, grown with the text size.
+- (CGFloat)dbThick { return std::ceil(kDbThick * _textSize / kLabelFontSize); }
+- (CGFloat)freqThick { return std::ceil(kFreqThick * _textSize / kLabelFontSize); }
 
 - (CGFloat)plotInsetRight {
     return std::max<CGFloat>(0.0, NSMaxX(self.bounds) - (_pOx + (_vertical ? _pMag : _pFreq)));
@@ -449,7 +453,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
     // The frequency-label margin does not change the plot's length along the
     // frequency axis, so bar labels can be laid out against that length first.
     const BOOL barLabels = drawFreq && _drawMode == DrawModeBars;
-    CGFloat freqMargin = _vertical ? kDbThick : kFreqThick;
+    CGFloat freqMargin = _vertical ? [self dbThick] : [self freqThick];
     if (barLabels) {
         if (freqLen <= 1.0) return;
         [self layoutBarLabelsForCount:n length:freqLen crossSpace:(_vertical ? W : H)];
@@ -660,7 +664,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
 // corner, so nothing has to be guessed. Left out where it would crowd.
 - (void)drawLegendBase:(NSColor *)base {
     if (!_showLegend || _gridOpacity <= 0 || _pFreq < 280.0 || _pMag < 120.0) return;
-    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight), [self gridLabelColor]);
+    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), [self gridLabelColor]);
     const CGFloat swatch = 16.0, gap = 6.0, spacing = 18.0;
     const CGFloat lineH = [@"Live" sizeWithAttributes:attrs].height;
     // Just below the loud end of the plot.
@@ -814,7 +818,7 @@ static CGFloat colorBarStrength(CGFloat level) {
     const double floorDb = _topDb - range;
     if (range <= 0) return;
 
-    NSDictionary *attrs = textAttrs(dbLabelFont(), [self gridLabelColor]);
+    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), [self gridLabelColor]);
     CGContextSetLineWidth(ctx, 1.0);
     NSColor *lineColor = [self gridLineColor];
     // Labels go top line first; one that would overlap the previous label is
@@ -861,8 +865,8 @@ static CGFloat colorBarStrength(CGFloat level) {
 
 // Frequency axis: lines of constant frequency across the magnitude axis.
 - (void)drawFreqAxisInContext:(CGContextRef)ctx {
-    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight), [self gridLabelColor]);
-    NSDictionary *decadeAttrs = textAttrs(labelFont(kDecadeLabelWeight), [self decadeLabelColor]);
+    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), [self gridLabelColor]);
+    NSDictionary *decadeAttrs = textAttrs(labelFont(kDecadeLabelWeight, _textSize), [self decadeLabelColor]);
     CGContextSetLineWidth(ctx, 1.0);
     NSColor *full = [self gridLineColor];
     NSColor *major = [full colorWithAlphaComponent:full.alphaComponent * kDecadeGridAlpha];
@@ -999,7 +1003,7 @@ static NSString *compactHz(double f) {
 }
 
 - (NSDictionary *)barLabelAttrs {
-    return textAttrs([NSFont systemFontOfSize:kLabelFontSize - 1 weight:kLabelWeight], [self gridLabelColor]);
+    return textAttrs([NSFont systemFontOfSize:_textSize - 1 weight:kLabelWeight], [self gridLabelColor]);
 }
 
 // Label text matches the analyzer's band centres: geometric mean of the band
@@ -1155,7 +1159,7 @@ static NSString *noteName(double f) {
     [dot stroke];
 
     // Box: "702 Hz  F5 +9¢  -21.6 dB", the note in the theme colour.
-    NSFont *font = labelFont(NSFontWeightMedium);
+    NSFont *font = labelFont(NSFontWeightMedium, _textSize);
     NSDictionary *inkAttrs = textAttrs(font, ink);
     NSDictionary *noteAttrs = textAttrs(font, base);
     NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
@@ -1187,7 +1191,7 @@ static NSString *noteName(double f) {
     if (!_freqAxisDrawn || _drawMode != DrawModeCurve) return;
     NSString *tag = hz >= 1000.0 ? [NSString stringWithFormat:@"%.2fk", hz / 1000.0]
                                  : [NSString stringWithFormat:@"%.0f", hz];
-    NSDictionary *tagAttrs = textAttrs(labelFont(NSFontWeightSemibold), bg);
+    NSDictionary *tagAttrs = textAttrs(labelFont(NSFontWeightSemibold, _textSize), bg);
     const NSSize ts = [tag sizeWithAttributes:tagAttrs];
     const CGFloat tw = std::ceil(ts.width) + 10.0, th = std::ceil(ts.height) + 2.0;
     CGRect pill;

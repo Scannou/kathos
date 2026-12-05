@@ -65,6 +65,7 @@ constexpr int    kMaxPeakHoldMs = 2000;    // the peak history grows with the ho
 constexpr int    kMinTopDb = -60;
 constexpr int    kMaxTopDb = 0;
 constexpr int    kRangeDbChoices[] = {60, 80, 90, 120};
+constexpr int    kTextSizes[] = {10, 11, 12, 14};   // axis label size, pt
 constexpr int    kCurveOctaveFractions[] = {0, 24, 12, 6, 3};
 constexpr int    kFftSizes[] = {1024, 2048, 4096, 8192, 16384, 32768};
 
@@ -113,6 +114,7 @@ struct SpectrumSettings {
     bool showDbGuides = true;
     bool showFreqAxis = true;
     bool showLegend = true;        // Live / Peak hold key in Curve mode
+    int  textSize = 11;            // axis label size, one of kTextSizes
     int  gridOpacity = 32;         // 0-100
     int  appearance = AppearanceAuto;
     int  theme = 14;               // index into kThemes (P7 blue); 0 = custom colors
@@ -151,6 +153,7 @@ struct SpectrumSettings {
         s.orientation = pick(orientation, OrientationHorizontal, OrientationVertical, OrientationHorizontal);
         s.topDb = std::clamp(topDb, kMinTopDb, kMaxTopDb);
         s.rangeDb = oneOf(rangeDb, kRangeDbChoices, 60);
+        s.textSize = oneOf(textSize, kTextSizes, 11);
         s.gridOpacity = std::clamp(gridOpacity, 0, 100);
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, 14, 0);   // kThemeCount - 1
@@ -205,6 +208,7 @@ void visitFields(SpectrumSettings& s, Visitor&& v) {
     v("show_db_guides", s.showDbGuides);
     v("show_freq_axis", s.showFreqAxis);
     v("show_legend", s.showLegend);
+    v("text_size", s.textSize);
     v("grid_opacity", s.gridOpacity);
     v("appearance", s.appearance);
     v("theme", s.theme);

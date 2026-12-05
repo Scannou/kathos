@@ -400,6 +400,15 @@ Form SpectrumEditor::buildForm() {
         r.enabled = peaksDrawn;
         f.push_back(r);
     }
+    {
+        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
+        std::vector<std::pair<std::string, int>> sizes;
+        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
+            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
+        }
+        f.push_back(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
+                          "Frequency and dB labels, the legend and the hover readout"));
+    }
 
     f.push_back(section("Analysis"));
     {
