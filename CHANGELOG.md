@@ -23,6 +23,45 @@ page on GitHub carries its section from here plus the list of its commits.
 - Your presets, saved defaults and the standalone apps' settings (audio
   device, input channels, sample rate) are copied from P31 the first time
   each Kathos plugin or app opens. The P31 files are left in place.
+- New logo: the Lissajous mark stays, with a light, widely spaced KATHOS
+  wordmark; the About box shows the mark with thinner lines.
+- Settings window: as tall as the selected tab needs (up to the screen),
+  starting 1000 pt wide with up to three columns of cards, arranged so the
+  columns come out even; Appearance is always in the rightmost column. Long
+  cards are split (Analyzer: Display, Levels, Show; Spectrogram: Display,
+  Levels, Labels; General: Audio, Input device).
+- Text size settings now sit under Appearance in every plugin.
+- Kathos Analyzer: Stereo is now Channels.
+
+### Added
+
+- Kathos Analyzer: 1/3-octave bars on the 31 standard bands, labelled 20,
+  25, 31.5 ... 16k, 20k (Bars > 1/3 octave).
+- Kathos Analyzer: LED segments for bars, with an Afterglow (off, 0.25, 0.5
+  or 1 s) in which segments the level has left fade out.
+- Kathos Analyzer: Peak smoothing: bars rise at once and fall at a steady
+  Release rate in dB/s.
+- Kathos Analyzer: Hold peaks until clicked; a click on the plot or Reset
+  Peaks in the right-click menu starts the peaks again.
+- Kathos Analyzer: Channels Left, Right and Louder of L / R (a sound panned
+  hard to one side reads its full level instead of 6 dB low).
+- Kathos Analyzer: 50 dB range; Text size; "dB unit on the scale" switch;
+  a Hardware RTA preset (1/3-octave LED bars, Peak smoothing at 20 dB/s,
+  peaks held 2 s falling 15 dB/s).
+- Kathos Vectorscope: Text size for the labels, readouts and scale.
+- Kathos Meter: Clip light after 1, 2, 3, 4, 5, 8 or 10 samples in a row at
+  full scale (3 is the usual test for a real clip).
+- Kathos Spectrogram: frequency labels inside the plot, so they take no room;
+  "dB unit on the scale" switch.
+- Kathos Suite: an Analyzer and a Spectrogram stacked in one column end their
+  plots at the same x, whatever labels each shows.
+
+### Fixed
+
+- The AUTO tag moves left of the hover toolbar instead of hiding under it.
+- Switching settings tabs no longer holds up the analyzers (the page's
+  controls are kept, and the window resizes alongside the animation); closing
+  a Suite editor with its settings open no longer builds every tab first.
 
 ## [0.2.2] - 2026-12-05
 
