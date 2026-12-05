@@ -15,6 +15,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <string_view>
 #include <strings.h>
 #include <vector>
 
@@ -26,6 +29,24 @@ namespace {
 
     // host->name of clap-wrapper's standalone app.
     constexpr const char* kStandaloneHostName = "CLAP-Wrapper-As-Standalone";
+
+    // clap-wrapper saves an app's settings (audio device, input channels,
+    // sample rate, the plugin's state) in a folder named after the plugin
+    // ID. Before the rename (0.3.0) the IDs were com.scannou.p31.<plugin>:
+    // the old folder is copied once, during init(), which clap-wrapper calls
+    // before it loads the settings.
+    void copyP31StandaloneSettings(std::string_view id) {
+        constexpr std::string_view prefix = "com.scannou.kathos.";
+        const char* home = std::getenv("HOME");
+        if (!home || id.rfind(prefix, 0) != 0) return;
+        const std::filesystem::path base =
+            std::filesystem::path(home) / "Library" / "Application Support" / "clap-wrapper-standalone";
+        const auto from = base / ("com.scannou.p31." + std::string(id.substr(prefix.size())));
+        const auto to = base / std::string(id);
+        std::error_code ec;
+        if (std::filesystem::exists(to, ec) || !std::filesystem::is_directory(from, ec)) return;
+        std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, ec);
+    }
 
     // Plugin extension the standalone app asks which audio devices to open
     // (patches/clap-wrapper/0003). The input only while that is the source;
@@ -172,6 +193,7 @@ PluginBase* PluginBase::self(const clap_plugin* plugin) {
 
 bool PluginBase::init() {
     _standalone = _host->name != nullptr && std::strcmp(_host->name, kStandaloneHostName) == 0;
+    if (_standalone) copyP31StandaloneSettings(_plugin.desc->id);
     // The apps show what the Mac is playing unless told otherwise. The
     // stream starts with the first activation or editor, after any saved
     // choice has been loaded.
