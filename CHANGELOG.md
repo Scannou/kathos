@@ -7,6 +7,8 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-05
+
 ### Fixed
 
 - With Source set to System audio, the standalone apps read 17 dB low when
@@ -285,7 +287,8 @@ carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/Scannou/p31-plugins/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Scannou/p31-plugins/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Scannou/p31-plugins/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/Scannou/p31-plugins/compare/v0.1.8...v0.1.9
