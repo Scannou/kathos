@@ -11,7 +11,7 @@ Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
 Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
 
-Status: the latest release is 0.2.2; `main` is working toward 0.2.3. macOS 12+
+Status: the latest release is 0.2.3; `main` is working toward 0.2.4. macOS 12+
 (Apple silicon and Intel). Installers are on the
 [Releases](https://github.com/Scannou/kathos/releases) page; they are not
 signed yet, and each release's notes explain how to open one.
@@ -317,7 +317,7 @@ publishes a GitHub release. Before tagging, rename `## [Unreleased]` in
 refuses a tag without that section. Then:
 
 ```sh
-git tag v0.2.3 && git push origin v0.2.3
+git tag v0.2.4 && git push origin v0.2.4
 ```
 
 The release notes are that section, the install notes and every commit since
