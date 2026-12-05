@@ -136,8 +136,18 @@ namespace {
     if (page == _selected) {
         _selected = nil;
         // Another tab takes its place; with none left the window goes.
-        if (_pages.empty()) [self close];
-        else if (self.visible) [self select:_pages.front().panel];
+        // Picked later: an editor going away removes its pages one after
+        // another, and selecting (building) each next one would be wasted.
+        if (_pages.empty()) {
+            [self close];
+        } else {
+            __weak KathosSettingsWindow *weakSelf = self;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                KathosSettingsWindow *window = weakSelf;
+                if (!window || window->_selected || window->_pages.empty() || !window.visible) return;
+                [window select:window->_pages.front().panel];
+            });
+        }
     }
     [self updateTabs];
 }
