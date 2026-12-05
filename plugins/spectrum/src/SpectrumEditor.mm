@@ -400,15 +400,6 @@ Form SpectrumEditor::buildForm() {
         r.enabled = peaksDrawn;
         f.push_back(r);
     }
-    {
-        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
-        std::vector<std::pair<std::string, int>> sizes;
-        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
-            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
-        }
-        f.push_back(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
-                          "Frequency and dB labels, the legend and the hover readout"));
-    }
 
     f.push_back(section("Analysis"));
     {
@@ -497,6 +488,15 @@ Form SpectrumEditor::buildForm() {
     f.push_back(slider("Grid opacity", 0, 100, [p] { return p->gridOpacity; },
                        [p](double v) { p->gridOpacity = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f %%", v); }));
+    {
+        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
+        std::vector<std::pair<std::string, int>> sizes;
+        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
+            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
+        }
+        f.push_back(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
+                          "Frequency and dB labels, the legend and the hover readout"));
+    }
     const auto custom = [p] { p->theme = 0; };
     f.push_back(colorPair("Levels", s.light.bar, s.dark.bar, custom));
     f.push_back(colorPair("Background", s.light.background, s.dark.background, custom));

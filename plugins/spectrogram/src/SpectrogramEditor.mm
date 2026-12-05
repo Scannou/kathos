@@ -406,16 +406,6 @@ Form SpectrogramEditor::buildForm() {
                          "Frequency labels right of the plot (vertical) or below it (horizontal)"));
     f.push_back(checkbox("Show dB color scale", [p] { return p->showLegend; }, [p](bool v) { p->showLegend = v; },
                          "Color bar with its dB levels on the right"));
-    {
-        std::vector<std::pair<std::string, int>> sizes;
-        for (int size = kMinFontSize; size <= kMaxFontSize; ++size) sizes.emplace_back(std::to_string(size) + " pt", size);
-        Row freq = popup("Frequency text", sizes, [p] { return p->freqFontSize; }, [p](int v) { p->freqFontSize = v; });
-        freq.enabled = [p] { return p->showFreqAxis; };
-        f.push_back(freq);
-        Row db = popup("dB text", sizes, [p] { return p->dbFontSize; }, [p](int v) { p->dbFontSize = v; });
-        db.enabled = [p] { return p->showLegend; };
-        f.push_back(db);
-    }
 
     f.push_back(section("Analysis"));
     f.push_back(popup("Resolution",
@@ -483,6 +473,16 @@ Form SpectrogramEditor::buildForm() {
                        [p](double v) { p->gridOpacity = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f %%", v); },
                        "Lines across the plot at the labelled frequencies; 0 % hides them"));
+    {
+        std::vector<std::pair<std::string, int>> sizes;
+        for (int size = kMinFontSize; size <= kMaxFontSize; ++size) sizes.emplace_back(std::to_string(size) + " pt", size);
+        Row freq = popup("Frequency text", sizes, [p] { return p->freqFontSize; }, [p](int v) { p->freqFontSize = v; });
+        freq.enabled = [p] { return p->showFreqAxis; };
+        f.push_back(freq);
+        Row db = popup("dB text", sizes, [p] { return p->dbFontSize; }, [p](int v) { p->dbFontSize = v; });
+        db.enabled = [p] { return p->showLegend; };
+        f.push_back(db);
+    }
     // Margins around the plot; labels take their color from the background.
     f.push_back(colorPair("Background", s.light.background, s.dark.background));
     f.push_back(colorPair("Grid", s.light.grid, s.dark.grid));

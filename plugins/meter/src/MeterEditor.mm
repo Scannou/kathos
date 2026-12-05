@@ -258,16 +258,6 @@ Form MeterEditor::buildForm() {
                              [p] { return p->orientation; }, [p](int v) { p->orientation = v; },
                              "Auto runs the bars along the editor's longer side."),
                        digital));
-    {
-        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
-        std::vector<std::pair<std::string, int>> sizes;
-        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
-            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
-        }
-        f.push_back(onlyIf(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
-                                 "Readouts, scales, labels and loudness figures."),
-                           digital));
-    }
     f.push_back(onlyIf(popup("Bars",
                              {{"Peak + RMS", static_cast<int>(BarMode::PeakAndRms)},
                               {"Peak", static_cast<int>(BarMode::Peak)},
@@ -427,6 +417,16 @@ Form MeterEditor::buildForm() {
                           else applyTheme(*p, v);
                       },
                       "A color preset for the levels, the loudness bars, text and background"));
+    {
+        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
+        std::vector<std::pair<std::string, int>> sizes;
+        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
+            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
+        }
+        f.push_back(onlyIf(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
+                                 "Readouts, scales, labels and loudness figures."),
+                           digital));
+    }
     for (int i = 0; i < kColorCount; ++i) f.push_back(colorPair(kColorNames[i], s.light[i], s.dark[i]));
     return f;
 }

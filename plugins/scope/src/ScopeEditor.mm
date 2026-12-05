@@ -360,6 +360,9 @@ Form ScopeEditor::buildForm() {
                          "Full-scale outline, level guides and the mid / side and left / right axes"));
     f.push_back(checkbox("Show labels", [p] { return p->showLabels; }, [p](bool v) { p->showLabels = v; },
                          "L / R / M / S around the scope and the correlation meter's scale"));
+    f.push_back(slider("Grid opacity", 0, 100, [p] { return p->gridOpacity; },
+                       [p](double v) { p->gridOpacity = static_cast<int>(v); },
+                       [](double v) { return fmt("%.0f %%", v); }));
     {
         static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
         std::vector<std::pair<std::string, int>> sizes;
@@ -371,9 +374,6 @@ Form ScopeEditor::buildForm() {
         r.enabled = [p] { return p->showLabels; };
         f.push_back(std::move(r));
     }
-    f.push_back(slider("Grid opacity", 0, 100, [p] { return p->gridOpacity; },
-                       [p](double v) { p->gridOpacity = static_cast<int>(v); },
-                       [](double v) { return fmt("%.0f %%", v); }));
     const auto custom = [p] { p->theme = 0; };
     f.push_back(colorPair("Trace", s.light.trace, s.dark.trace, custom));
     f.push_back(colorPair("Background", s.light.background, s.dark.background, custom));
