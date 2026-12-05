@@ -336,6 +336,8 @@ TEST_CASE("sanitized pulls stored values back into range") {
     const SpectrumSettings s = u.sanitized();
     CHECK(s.fftSize == 4096);
     CHECK(s.rangeDb == 60);   // the default
+    u.rangeDb = 50;
+    CHECK(u.sanitized().rangeDb == 50);   // a choice since 0.3.0
     CHECK(s.freqScale == FreqScaleLog);
     CHECK(s.curveOctaveFraction == 24);   // the default
     CHECK(s.barCount == kMaxBarCount);
