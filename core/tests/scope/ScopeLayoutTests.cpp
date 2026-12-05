@@ -198,6 +198,24 @@ TEST_CASE("ScopeLayout: bad input") {
     EXPECT(layout(panel(0, 0, MeterAuto)).meter.empty(), "empty panel has no meter");
 }
 
+TEST_CASE("ScopeLayout: text size") {
+    g_context = "text size";
+    Input big = panel(400, 400, MeterBottom, 3);
+    big.textScale = 14.0 / 9.0;
+    const Result normal = layout(panel(400, 400, MeterBottom, 3));
+    const Result large = layout(big);
+    EXPECT_FLOAT_EQ(normal.metrics.rowLabelWidth, kRowLabelWidth, "9 pt keeps the base sizes");
+    EXPECT(large.metrics.rowLabelWidth > kRowLabelWidth, "larger text, more room for band names");
+    EXPECT(large.meter.h > normal.meter.h, "and a taller scale row");
+    EXPECT(large.track[0].x - (large.plot.x - large.metrics.labelInset) >= large.metrics.rowLabelWidth,
+           "band names still fit before the bars");
+    Input beside = panel(400, 400, MeterRight, 3);
+    beside.textScale = 14.0 / 9.0;
+    const Result side = layout(beside);
+    EXPECT(side.legend[0].w >= side.metrics.legendNameWidth + side.metrics.legendValueWidth,
+           "legend line fits a larger name and readout");
+}
+
 TEST_CASE("ScopeLayout: dot size") {
     g_context = "dot size";
     EXPECT_FLOAT_EQ(dotSize(3.5, 100.0), 3.5, "a set size is used as is");

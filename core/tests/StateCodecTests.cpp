@@ -163,7 +163,8 @@ TEST_CASE("Keys are stable") {
     spectrum::SpectrumSettings b;
     visitFields(a, scopeKeys);
     visitFields(b, spectrumKeys);
-    CHECK(scopeKeys.count == 33);
+    CHECK(scopeKeys.count == 34);      // + text_size
+    CHECK(scopeKeys.keys.count("text_size") == 1);
     CHECK(spectrumKeys.count == 39);   // + show_legend, auto_gain, show_auto_tag
     CHECK(scopeKeys.keys.count("persistence_ms") == 1);
     CHECK(scopeKeys.keys.count("dark.band_high") == 1);

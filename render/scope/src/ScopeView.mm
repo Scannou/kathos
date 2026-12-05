@@ -77,6 +77,7 @@ namespace {
     bool     _bandMode;
     int      _meterPosition; // scope_layout::MeterPosition
     int      _barThickness;  // points
+    int      _textSize;      // label size, pt
     bool     _showGrid;
     bool     _showLabels;
     int      _gridOpacity;
@@ -163,6 +164,7 @@ namespace {
     _barThickness = s.barThickness;
     _showGrid     = s.showGrid;
     _showLabels   = s.showLabels;
+    _textSize     = s.textSize;
     _gridOpacity  = s.gridOpacity;
     _traceColorLight = s.light.trace;
     _bgColorLight    = s.light.background;
@@ -198,6 +200,7 @@ namespace {
     in.bars = (int)[self rowCount];
     in.barThickness = _barThickness;
     in.labels = _showLabels;
+    in.textScale = (_textSize > 0 ? _textSize : 10) / 9.0;
     _layout = scope_layout::layout(in);
 
     _plotRect = NSMakeRect(_layout.plot.x, _layout.plot.y, _layout.plot.w, _layout.plot.h);
@@ -343,7 +346,7 @@ using kathos::ui::colorFromARGB;
 - (NSDictionary *)labelAttrs {
     if (!_labelAttrs) {
         _labelAttrs = @{
-            NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:9 weight:NSFontWeightRegular],
+            NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:(_textSize > 0 ? _textSize : 10) weight:NSFontWeightRegular],
             NSForegroundColorAttributeName: [self gridLabelColor]
         };
     }
@@ -496,7 +499,7 @@ using kathos::ui::colorFromARGB;
     CGContextSetFillColorWithColor(ctx, [self bgColor].CGColor);
     CGContextFillRect(ctx, self.bounds);
 
-    if (!NSIsEmptyRect(_plotRect) && NSIntersectsRect(dirtyRect, NSInsetRect(_plotRect, -scope_layout::kLabelInset, -scope_layout::kLabelInset))) {
+    if (!NSIsEmptyRect(_plotRect) && NSIntersectsRect(dirtyRect, NSInsetRect(_plotRect, -_layout.metrics.labelInset, -_layout.metrics.labelInset))) {
         if (_showGrid) [self drawGridInContext:ctx];
         if (_labelsVisible) [self drawAxisLabels];
     }
@@ -567,7 +570,7 @@ using kathos::ui::colorFromARGB;
         const NSSize sz = [s sizeWithAttributes:attrs];
         [s drawAtPoint:NSMakePoint(x - sz.width / 2, y - sz.height / 2) withAttributes:attrs];
     };
-    const CGFloat off = scope_layout::kLabelInset / 2.0;
+    const CGFloat off = _layout.metrics.labelInset / 2.0;
     if (_lissajous) {
         // Just outside the square, at the positive end of each axis: L on
         // the right, R on top, M and S off the upper corners.
@@ -667,10 +670,10 @@ using kathos::ui::colorFromARGB;
                 const CGFloat textY = t.y + t.h / 2.0;
                 if (_bandMode) {
                     const NSSize sz = [kBandNames[i] sizeWithAttributes:attrs];
-                    [kBandNames[i] drawAtPoint:NSMakePoint(t.x - kRowLabelWidth, textY - sz.height / 2) withAttributes:attrs];
+                    [kBandNames[i] drawAtPoint:NSMakePoint(t.x - _layout.metrics.rowLabelWidth, textY - sz.height / 2) withAttributes:attrs];
                 }
                 const NSSize sz = [readout sizeWithAttributes:attrs];
-                [readout drawAtPoint:NSMakePoint(t.x + t.w + kReadoutWidth - sz.width, textY - sz.height / 2) withAttributes:attrs];
+                [readout drawAtPoint:NSMakePoint(t.x + t.w + _layout.metrics.readoutWidth - sz.width, textY - sz.height / 2) withAttributes:attrs];
             }
         }
     }
@@ -684,13 +687,13 @@ using kathos::ui::colorFromARGB;
         if (vertical) {
             // Right-aligned in a column on the outer edge of the strip.
             const CGFloat right = _layout.position == MeterLeft
-                ? NSMinX(_corrRect) + kMeterPad + kScaleWidth - 4.0
+                ? NSMinX(_corrRect) + kMeterPad + _layout.metrics.scaleWidth - 4.0
                 : NSMaxX(_corrRect) - kMeterPad;
             [hi drawAtPoint:NSMakePoint(right - hs.width, t.y + t.h - hs.height) withAttributes:attrs];
             [zero drawAtPoint:NSMakePoint(right - zs.width, std::round(t.y + t.h / 2.0) - zs.height / 2) withAttributes:attrs];
             [lo drawAtPoint:NSMakePoint(right - ls.width, t.y) withAttributes:attrs];
         } else {
-            const CGFloat y = t.y - kBarGap / 2.0 - kScaleHeight + 1.0;
+            const CGFloat y = t.y - kBarGap / 2.0 - _layout.metrics.scaleHeight + 1.0;
             [lo drawAtPoint:NSMakePoint(t.x, y) withAttributes:attrs];
             [zero drawAtPoint:NSMakePoint(std::round(t.x + t.w / 2.0) - zs.width / 2, y) withAttributes:attrs];
             [hi drawAtPoint:NSMakePoint(t.x + t.w - hs.width, y) withAttributes:attrs];

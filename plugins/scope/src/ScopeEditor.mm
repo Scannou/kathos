@@ -360,6 +360,17 @@ Form ScopeEditor::buildForm() {
                          "Full-scale outline, level guides and the mid / side and left / right axes"));
     f.push_back(checkbox("Show labels", [p] { return p->showLabels; }, [p](bool v) { p->showLabels = v; },
                          "L / R / M / S around the scope and the correlation meter's scale"));
+    {
+        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
+        std::vector<std::pair<std::string, int>> sizes;
+        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
+            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
+        }
+        Row r = popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
+                      "The labels, the correlation readouts and their scale");
+        r.enabled = [p] { return p->showLabels; };
+        f.push_back(std::move(r));
+    }
     f.push_back(slider("Grid opacity", 0, 100, [p] { return p->gridOpacity; },
                        [p](double v) { p->gridOpacity = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f %%", v); }));

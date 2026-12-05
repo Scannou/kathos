@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 
 namespace kathos {
 
@@ -49,6 +50,25 @@ constexpr double kLegendLine = 12.0;      // one "Lo  +0.00" line per bar, liste
 constexpr double kLegendNameWidth = 20.0;
 constexpr double kLegendValueWidth = 27.0;
 
+// The sizes above that hold text are for 9 pt labels; Input::textScale
+// (label size / 9) scales them.
+struct TextMetrics {
+    double labelInset = kLabelInset, scaleHeight = kScaleHeight;
+    double rowLabelWidth = kRowLabelWidth, readoutWidth = kReadoutWidth;
+    double scaleWidth = kScaleWidth, legendLine = kLegendLine;
+    double legendNameWidth = kLegendNameWidth, legendValueWidth = kLegendValueWidth;
+};
+
+inline TextMetrics textMetrics(double scale) {
+    const double k = std::max(1.0, scale);
+    TextMetrics m;
+    for (double* v : {&m.labelInset, &m.scaleHeight, &m.rowLabelWidth, &m.readoutWidth, &m.scaleWidth,
+                      &m.legendLine, &m.legendNameWidth, &m.legendValueWidth}) {
+        *v = std::ceil(*v * k);
+    }
+    return m;
+}
+
 // Dots trace: diameter of a dot in points.
 constexpr double kAutoDotScope = 400.0;   // auto: one point per this much scope
 constexpr double kAutoDotMin = 1.0;
@@ -74,6 +94,7 @@ struct Input {
     int    bars = 1;                    // 1 broadband, 3 band bars
     double barThickness = 6.0;
     bool   labels = true;               // axis letters, scale and readouts
+    double textScale = 1.0;             // label size / 9 pt
 };
 
 struct Result {
@@ -85,17 +106,20 @@ struct Result {
     int  bars = 0;              // valid tracks; 0 when the meter is hidden
     Rect track[kMaxBars];
     Rect legend[kMaxBars];      // vertical with labels: each bar's name / readout line
+    TextMetrics metrics;        // the text sizes this layout left room for
 };
 
 // Layout for one concrete position (not MeterAuto).
 inline Result layoutAt(const Input& in, int position) {
     Result out;
+    const TextMetrics m = textMetrics(in.textScale);
+    out.metrics = m;
     out.position = position;
     out.vertical = position == MeterLeft || position == MeterRight;
 
     const int bars = std::max(1, std::min(in.bars, kMaxBars));
     const double pitch = in.barThickness + kBarGap;
-    const double scale = !in.labels ? 0.0 : (out.vertical ? kScaleWidth : kScaleHeight);
+    const double scale = !in.labels ? 0.0 : (out.vertical ? m.scaleWidth : m.scaleHeight);
     double extent = kMeterPad + bars * pitch + scale + kMeterPad;
     // Text on the bars' own axis: name and readout at the ends of a horizontal
     // bar, with the wider one's room left at both ends; under vertical bars a
@@ -103,11 +127,11 @@ inline Result layoutAt(const Input& in, int position) {
     // the scope's axis.
     double text = 0.0;
     if (in.labels && out.vertical) {
-        text = 2.0 * (bars * kLegendLine + 1.0);
-        const double legend = (bars > 1 ? kLegendNameWidth : 0.0) + kLegendValueWidth;
+        text = 2.0 * (bars * m.legendLine + 1.0);
+        const double legend = (bars > 1 ? m.legendNameWidth : 0.0) + m.legendValueWidth;
         extent = std::max(extent, kMeterPad + legend + kMeterPad);
     } else if (in.labels) {
-        text = 2.0 * std::max(bars > 1 ? kRowLabelWidth : 0.0, kReadoutWidth);
+        text = 2.0 * std::max(bars > 1 ? m.rowLabelWidth : 0.0, m.readoutWidth);
     }
     // The meter gives way when the panel is small, when it would crowd out
     // the scope, or when its bars would be too short to read.
@@ -144,7 +168,7 @@ inline Result layoutAt(const Input& in, int position) {
 
     const double side = std::min(area.w, area.h) - 2.0 * kPad;
     out.axisLabels = in.labels && side >= kMinLabelSide;
-    const double r = std::floor(side / 2.0 - (out.axisLabels ? kLabelInset : 0.0));
+    const double r = std::floor(side / 2.0 - (out.axisLabels ? m.labelInset : 0.0));
     if (r >= kMinPlotRadius) {
         out.plot.x = std::round(area.x + area.w / 2.0) - r;
         out.plot.y = std::round(area.y + area.h / 2.0) - r;
@@ -155,11 +179,11 @@ inline Result layoutAt(const Input& in, int position) {
     // The meter is as long as the scope, but never cramped beside a small one.
     if (out.vertical) {
         const double total = std::min(in.height - 2.0 * kPad,
-                                      std::max(out.plot.h + 2.0 * kLabelInset, kMinMeterLength));
+                                      std::max(out.plot.h + 2.0 * m.labelInset, kMinMeterLength));
         const double length = 2.0 * std::floor((total - text) / 2.0);
         const double bottom = std::round(in.height / 2.0) - length / 2.0;
         // Bars sit next to the scope, the scale on the outer edge.
-        const double first = out.meter.x + kMeterPad + ((in.labels && position == MeterLeft) ? kScaleWidth : 0.0);
+        const double first = out.meter.x + kMeterPad + ((in.labels && position == MeterLeft) ? m.scaleWidth : 0.0);
         for (int i = 0; i < bars; ++i) {
             out.track[i].x = std::round(first + (i + 0.5) * pitch - in.barThickness / 2.0);
             out.track[i].y = bottom;
@@ -167,14 +191,14 @@ inline Result layoutAt(const Input& in, int position) {
             out.track[i].h = length;
             if (in.labels) {
                 out.legend[i].x = out.meter.x + kMeterPad;
-                out.legend[i].y = bottom - 1.0 - (i + 1) * kLegendLine;
+                out.legend[i].y = bottom - 1.0 - (i + 1) * m.legendLine;
                 out.legend[i].w = out.meter.w - 2.0 * kMeterPad;
-                out.legend[i].h = kLegendLine;
+                out.legend[i].h = m.legendLine;
             }
         }
     } else {
         const double total = std::min(in.width - 2.0 * kPad,
-                                      std::max(out.plot.w + 2.0 * kLabelInset, kMinMeterLength));
+                                      std::max(out.plot.w + 2.0 * m.labelInset, kMinMeterLength));
         const double length = 2.0 * std::floor((total - text) / 2.0);
         const double left = std::round(in.width / 2.0) - length / 2.0;
         const double top = out.meter.y + out.meter.h - kMeterPad;

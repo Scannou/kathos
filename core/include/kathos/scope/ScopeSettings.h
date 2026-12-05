@@ -54,6 +54,7 @@ constexpr int kMaxPersistenceMs = 2000;
 constexpr int kMaxGainDb = 36;
 constexpr int kMinBarThickness = 4;
 constexpr int kMaxBarThickness = 24;
+constexpr int kTextSizes[] = {9, 10, 12, 14};   // label size, pt
 constexpr int kMinIntegrationMs = 100;
 constexpr int kMaxIntegrationMs = 3000;
 constexpr int kMaxRangeHoldMs = 5000;
@@ -94,6 +95,7 @@ struct ScopeSettings {
     // Appearance
     bool showGrid = true;          // outline, level guides, axes
     bool showLabels = true;        // L / R / M / S and the correlation scale
+    int  textSize = 10;            // label size, one of kTextSizes
     int  gridOpacity = 26;         // 0-100
     int  appearance = AppearanceAuto;
     int  theme = 2;                // index into kThemes (Classic (Green)); 0 = custom colors
@@ -123,6 +125,9 @@ struct ScopeSettings {
         s.lowHz = std::clamp(lowHz, kMinLowHz, kMaxLowHz);
         s.highHz = std::clamp(highHz, kMinHighHz, kMaxHighHz);
         s.gridOpacity = std::clamp(gridOpacity, 0, 100);
+        s.textSize = std::find(std::begin(kTextSizes), std::end(kTextSizes), textSize) != std::end(kTextSizes)
+                         ? textSize
+                         : 10;
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, 14, 0);   // kThemeCount - 1
         return s;
@@ -161,6 +166,7 @@ void visitFields(ScopeSettings& s, Visitor&& v) {
     v("high_hz", s.highHz);
     v("show_grid", s.showGrid);
     v("show_labels", s.showLabels);
+    v("text_size", s.textSize);
     v("grid_opacity", s.gridOpacity);
     v("appearance", s.appearance);
     v("theme", s.theme);
