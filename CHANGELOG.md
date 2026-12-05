@@ -7,6 +7,11 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- P31 Suite's Vertical (P3 amber) preset opens shorter (579 pt instead
+  of 794) with the divider and spectrum colour bar retuned.
+
 ### Fixed
 
 - The settings window no longer logs Auto Layout conflicts (hundreds when
