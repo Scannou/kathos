@@ -1,8 +1,8 @@
 //
 //  PhosphorGpu.h
-//  p31-render
+//  kathos-render
 //
-//  P31 Scope's afterglow on the GPU: what PhosphorBuffer does on the CPU,
+//  Kathos Vectorscope's afterglow on the GPU: what PhosphorBuffer does on the CPU,
 //  drawn with Metal into a layer of its own. The image lives in a float
 //  texture, one channel per band. Every frame the GPU fades it, adds the
 //  new trace (segments and dots, blended additively) and tone-maps it into
@@ -15,14 +15,14 @@
 
 #import <QuartzCore/QuartzCore.h>
 
-#include <p31/scope/PhosphorBuffer.h>
+#include <kathos/scope/PhosphorBuffer.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <vector>
 
-namespace p31::ui {
+namespace kathos::ui {
 
 class PhosphorGpu {
 public:
@@ -70,4 +70,4 @@ private:
     float _prevX[kPhosphorBands] = {0, 0, 0}, _prevY[kPhosphorBands] = {0, 0, 0};
 };
 
-} // namespace p31::ui
+} // namespace kathos::ui

@@ -1,16 +1,16 @@
 //
 //  SuiteLayout.cpp
-//  p31-core
+//  kathos-core
 //
 
-#include "p31/suite/SuiteLayout.h"
+#include "kathos/suite/SuiteLayout.h"
 
-#include "p31/core/StateCodec.h"
+#include "kathos/core/StateCodec.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace p31::suite {
+namespace kathos::suite {
 
 namespace {
     constexpr double kMinRatio = 0.02;
@@ -268,4 +268,4 @@ bool Layout::decode(std::string_view text) {
     return true;
 }
 
-} // namespace p31::suite
+} // namespace kathos::suite

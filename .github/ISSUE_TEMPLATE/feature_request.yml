@@ -1,5 +1,5 @@
 name: Idea or feature request
-description: Something P31 could do, or do better.
+description: Something Kathos could do, or do better.
 labels: [enhancement]
 body:
   - type: dropdown
@@ -8,11 +8,11 @@ body:
       label: Plugin
       multiple: true
       options:
-        - P31 Suite
-        - P31 Spectrum
-        - P31 Scope
-        - P31 Spectrogram
-        - P31 Meter
+        - Kathos Suite
+        - Kathos Analyzer
+        - Kathos Vectorscope
+        - Kathos Spectrogram
+        - Kathos Meter
         - All of them
   - type: textarea
     id: idea

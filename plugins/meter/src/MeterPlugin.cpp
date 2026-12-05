@@ -1,6 +1,6 @@
 //
 //  MeterPlugin.cpp
-//  p31-meter
+//  kathos-meter
 //
 
 #include "MeterPlugin.h"
@@ -19,13 +19,13 @@ namespace {
 
 const clap_plugin_descriptor MeterPlugin::descriptor{
     .clap_version = CLAP_VERSION_INIT,
-    .id = P31_PLUGIN_ID,
-    .name = P31_PLUGIN_NAME,
-    .vendor = P31_VENDOR,
-    .url = P31_PROJECT_URL,
+    .id = KATHOS_PLUGIN_ID,
+    .name = KATHOS_PLUGIN_NAME,
+    .vendor = KATHOS_VENDOR,
+    .url = KATHOS_PROJECT_URL,
     .manual_url = "",
-    .support_url = P31_PROJECT_URL "/issues",
-    .version = P31_VERSION,
+    .support_url = KATHOS_PROJECT_URL "/issues",
+    .version = KATHOS_VERSION,
     .description = "Peak, RMS and loudness meter with an analog VU look",
     .features = kFeatures,
 };
@@ -49,12 +49,12 @@ void MeterPlugin::decodeSettings(std::string_view text) {
     _measurement.settingsChanged();
 }
 
-std::unique_ptr<p31::Editor> MeterPlugin::createEditor(uint32_t width, uint32_t height) {
+std::unique_ptr<kathos::Editor> MeterPlugin::createEditor(uint32_t width, uint32_t height) {
     return makeMeterEditor(_module, _measurement, width, height);
 }
 
-p31::EditorSizeLimits MeterPlugin::editorSizeLimits() const {
-    p31::EditorSizeLimits limits;
+kathos::EditorSizeLimits MeterPlugin::editorSizeLimits() const {
+    kathos::EditorSizeLimits limits;
     limits.defaultWidth = 300;
     limits.defaultHeight = 480;
     limits.minWidth = 140;
@@ -62,8 +62,8 @@ p31::EditorSizeLimits MeterPlugin::editorSizeLimits() const {
     return limits;
 }
 
-bool p31_meter_init(const char*) { return true; }
-void p31_meter_deinit() {}
-const void* p31_meter_get_factory(const char* factoryId) {
-    return p31::SinglePluginFactory<MeterPlugin>::get(factoryId);
+bool kathos_meter_init(const char*) { return true; }
+void kathos_meter_deinit() {}
+const void* kathos_meter_get_factory(const char* factoryId) {
+    return kathos::SinglePluginFactory<MeterPlugin>::get(factoryId);
 }

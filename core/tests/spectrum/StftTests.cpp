@@ -1,16 +1,16 @@
 //
 //  StftTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/spectrum/Stft.h>
+#include <kathos/spectrum/Stft.h>
 
 #include <doctest/doctest.h>
 
 #include <cmath>
 #include <vector>
 
-using namespace p31::spectrum;
+using namespace kathos::spectrum;
 
 namespace {
 
@@ -182,4 +182,37 @@ TEST_CASE("NaN and absurd samples read as silence") {
         for (size_t k = 0; k < stft.binCount(); ++k) REQUIRE(std::isfinite(mid[k]));
         CHECK(mid[32] == doctest::Approx(1.0).epsilon(0.02));
     });
+}
+
+TEST_CASE("Left, right and the louder of the two") {
+    const double sr = 48000.0;
+    const double lowHz = 32 * sr / 1024, highHz = 96 * sr / 1024;
+    // A tone on the left only at bin 32, a quieter one on the right only at bin 96.
+    auto lr = stereoSine(1024, lowHz, sr, 1.0f, 0.0f);
+    const auto right = stereoSine(1024, highHz, sr, 0.0f, 0.5f);
+    for (size_t i = 0; i < lr.size(); ++i) lr[i] += right[i];
+    const auto spectrum = [&](int input, bool side) {
+        Stft stft;
+        Stft::Config c;
+        c.fftSize = 1024;
+        c.hop = 1024;
+        c.input = input;
+        c.side = side;
+        REQUIRE(stft.configure(c));
+        std::vector<float> out;
+        stft.feed(lr.data(), 1024, [&](const float* main, const float* sidePower) {
+            CHECK(sidePower == nullptr);   // side only goes with mid
+            out.assign(main, main + 512);
+        });
+        return out;
+    };
+    const auto left = spectrum(InputLeft, false);
+    CHECK(left[32] == doctest::Approx(1.0).epsilon(1e-3));
+    CHECK(left[96] < 1e-9);
+    const auto rightOnly = spectrum(InputRight, false);
+    CHECK(rightOnly[32] < 1e-9);
+    CHECK(rightOnly[96] == doctest::Approx(0.25).epsilon(1e-3));
+    const auto louder = spectrum(InputLouder, true);
+    CHECK(louder[32] == doctest::Approx(1.0).epsilon(1e-3));    // full level, not the mid's half
+    CHECK(louder[96] == doctest::Approx(0.25).epsilon(1e-3));
 }

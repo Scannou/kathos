@@ -1,13 +1,13 @@
 //
 //  TruePeak.cpp
-//  p31-core (ported from foo_jl_levelmeter_mac)
+//  kathos-core (ported from foo_jl_levelmeter_mac)
 //
 
-#include "p31/meter/TruePeak.h"
+#include "kathos/meter/TruePeak.h"
 #include <cmath>
 #include <cstring>
 
-namespace p31::meter {
+namespace kathos::meter {
 
 namespace {
 
@@ -93,4 +93,4 @@ float TruePeakDetector::process(const float *x, size_t frames, size_t stride) {
     return peak;
 }
 
-} // namespace p31::meter
+} // namespace kathos::meter

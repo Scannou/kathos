@@ -1,6 +1,6 @@
 //
 //  SpectrumEditor.mm
-//  p31-spectrum (ported from foo_jl_spectrum_mac SpectrumController.mm / SpectrumPreferences.mm)
+//  kathos-spectrum (ported from foo_jl_spectrum_mac SpectrumController.mm / SpectrumPreferences.mm)
 //
 //  Owns the spectrum view and, on every display frame, pulls the audio played
 //  since the previous frame from the plugin's ring buffer, runs it through the
@@ -10,13 +10,14 @@
 
 #include "SpectrumEditor.h"
 
-#import <p31/render/EditorRootView.h>
-#import <p31/render/SpectrumView.h>
+#import <kathos/render/EditorRootView.h>
+#import <kathos/render/Menus.h>
+#import <kathos/render/SpectrumView.h>
 
-#include <p31/core/AudioRing.h>
-#include <p31/core/AutoTop.h>
-#include <p31/plugin/EditorSupport.h>
-#include <p31/spectrum/SpectrumAnalyzer.h>
+#include <kathos/core/AudioRing.h>
+#include <kathos/core/AutoTop.h>
+#include <kathos/plugin/EditorSupport.h>
+#include <kathos/spectrum/SpectrumAnalyzer.h>
 
 #include <algorithm>
 #include <cmath>
@@ -25,8 +26,8 @@
 
 namespace {
 
-using namespace p31::spectrum;
-using p31::ui::Form;
+using namespace kathos::spectrum;
+using kathos::ui::Form;
 
 // Longest stretch read in one frame. After a stall (window hidden, UI
 // blocked) the analyzer resumes near "now" instead of replaying the gap.
@@ -75,10 +76,29 @@ std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     ms.curveStyle = CurveStyleLine;
     ms.curveOctaveFraction = 12;
     out.emplace_back("Mid + side", ms);
+
+    // Like a hardware 1/3-octave analyzer: release 20 dB/s, peaks held 2 s
+    // then falling 15 dB/s.
+    SpectrumSettings hw;
+    hw.drawMode = DrawModeBars;
+    hw.barCount = kBarCountThirdOctave;
+    hw.ledSegments = true;
+    hw.ledGlowMs = 500;
+    hw.smoothingMode = SmoothingPeak;
+    hw.releaseDbPerSec = 20;
+    hw.peakHold = true;
+    hw.peakHoldMs = 2000;
+    hw.peakFallDbPerSec = 15;
+    hw.stereoMode = StereoLouder;
+    hw.autoGain = false;
+    hw.topDb = 0;
+    hw.rangeDb = 50;
+    hw.slopeTenths = 0;
+    out.emplace_back("Hardware RTA", hw);
     return out;
 }
 
-class SpectrumEditor final : public p31::Editor {
+class SpectrumEditor final : public kathos::Editor {
 public:
     SpectrumEditor(SpectrumModule& module, uint32_t width, uint32_t height)
         : _module(module), _plugin(module.plugin()), _reader(module.ring()), _settings(module.settings()) {
@@ -86,21 +106,26 @@ public:
         _params.changed(_plugin);
 
         const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[P31SpectrumView alloc] initWithFrame:frame];
-        _root = [[P31EditorRootView alloc] initWithFrame:frame content:_view title:@"Spectrum"];
-        [_root setVersion:@P31_VERSION description:@"Real-time spectrum analyzer" url:@P31_PROJECT_URL];
+        _view = [[KathosSpectrumView alloc] initWithFrame:frame];
+        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Analyzer"];
+        [_root setVersion:@KATHOS_VERSION description:@"Real-time spectrum analyzer" url:@KATHOS_PROJECT_URL];
 
         SpectrumEditor* editor = this;
         _root.makeForm = ^Form { return editor->buildForm(); };
         _root.settingsPanel.onChange = ^{ editor->edited(); };
         _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
         _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ p31::editor::toggleFreeze(editor->_plugin); };
+        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
         _root.requestResize = ^BOOL(NSSize size) {
             return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
                                                        static_cast<uint32_t>(std::max(0.0, size.height)));
         };
         _view.onFrame = ^(double timestamp) { editor->tick(timestamp); };
+        _view.onClick = ^{ editor->resetPeaks(); };
+        _root.extendMenu = ^(NSMenu* menu) {
+            [menu addItem:[NSMenuItem separatorItem]];
+            [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
+        };
 
         apply();
         pushToView();
@@ -126,6 +151,11 @@ public:
     }
 
     void* view() const override { return (__bridge void*)_root; }
+
+    void resetPeaks() {
+        _analyzer.resetPeaks();
+        pushToView();
+    }
     void showAbout() override { [_root showAbout]; }
 
     void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
@@ -155,7 +185,7 @@ private:
         [_view applySettings:_settings];
         // Auto gain starts from the Top setting when it is switched on.
         if (_settings.autoGain) {
-            _autoTop.configure(p31::AutoTop::Settings::forDisplay(static_cast<float>(_settings.rangeDb)));
+            _autoTop.configure(kathos::AutoTop::Settings::forDisplay(static_cast<float>(_settings.rangeDb)));
             if (!_autoTopOn) _autoTop.reset(static_cast<float>(_settings.topDb));
             _shownTop = _autoTop.topDb();
             [_view setTopDb:_shownTop];
@@ -188,8 +218,8 @@ private:
 
     NSMenu* presetMenu() {
         SpectrumEditor* editor = this;
-        return p31::ui::makePresetMenu(
-            p31::editor::presetSource<SpectrumSettings>(_module, factoryPresets(),
+        return kathos::ui::makePresetMenu(
+            kathos::editor::presetSource<SpectrumSettings>(_module, factoryPresets(),
                                                          [editor](const SpectrumSettings& s) { editor->applyPreset(s); }),
             _root.dialogAnchor);
     }
@@ -261,7 +291,7 @@ private:
 
         const bool live = _analyzer.tick(dt);
         // Redraw while there is audio or levels are still settling.
-        if (live || _analyzer.isActive() || _wasActive) pushToView();
+        if (live || _analyzer.isActive() || _wasActive || [_view isGlowing]) pushToView();
         _wasActive = _analyzer.isActive();
     }
 
@@ -276,24 +306,24 @@ private:
     }
 
     SpectrumModule& _module;
-    p31::PluginBase& _plugin;   // parameters and source
-    p31::AudioRingReader _reader;
+    kathos::PluginBase& _plugin;   // parameters and source
+    kathos::AudioRingReader _reader;
     SpectrumSettings _settings;   // what the settings page edits
     SpectrumAnalyzer _analyzer;
-    p31::editor::ParamWatch _params;
-    p31::AutoTop _autoTop;        // the top while auto gain is on
+    kathos::editor::ParamWatch _params;
+    kathos::AutoTop _autoTop;        // the top while auto gain is on
     bool _autoTopOn = false;
     float _shownTop = 0.0f;       // the top the analyzer and view have
     std::vector<float> _lr;       // interleaved L/R read this frame
     double _lastTick = 0.0;
     bool _wasActive = false;
     bool _wasFrozen = false;
-    P31SpectrumView* _view = nil;
-    P31EditorRootView* _root = nil;
+    KathosSpectrumView* _view = nil;
+    KathosEditorRootView* _root = nil;
 };
 
 Form SpectrumEditor::buildForm() {
-    using namespace p31::ui;
+    using namespace kathos::ui;
     SpectrumSettings& s = _settings;
     SpectrumSettings* p = &s;
     const auto curve = [p] { return p->drawMode == DrawModeCurve; };
@@ -331,10 +361,12 @@ Form SpectrumEditor::buildForm() {
         f.push_back(r);
     }
     {
-        std::vector<std::pair<std::string, int>> counts{{"Auto", kBarCountAuto}};
+        std::vector<std::pair<std::string, int>> counts{{"Auto", kBarCountAuto},
+                                                        {"1/3 octave (ISO)", kBarCountThirdOctave}};
         for (int n : {16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512}) counts.emplace_back(std::to_string(n), n);
         Row r = popup("Bars", counts, [p] { return p->barCount; }, [p](int v) { p->barCount = v; },
-                      "Auto draws one bar per 2 points of width");
+                      "Auto draws one bar per 2 points of width. 1/3 octave: the standard bands, 20, 25, "
+                      "31.5 Hz ... 16, 20 kHz, each showing its loudest part");
         r.visible = bars;
         f.push_back(r);
     }
@@ -352,8 +384,23 @@ Form SpectrumEditor::buildForm() {
         r.visible = bars;
         f.push_back(r);
     }
+    {
+        Row r = checkbox("LED segments", [p] { return p->ledSegments; }, [p](bool v) { p->ledSegments = v; },
+                         "Bars split into segments like a hardware analyzer; unlit segments glow faintly");
+        r.visible = bars;
+        f.push_back(r);
+    }
+    {
+        Row r = popup("Afterglow", {{"Off", 0}, {"0.25 s", 250}, {"0.5 s", 500}, {"1 s", 1000}},
+                      [p] { return p->ledGlowMs; }, [p](int v) { p->ledGlowMs = v; },
+                      "A segment the level has left glows dimly and fades out over this time, like a phosphor. "
+                      "Shorter follows the music more closely");
+        r.visible = [p] { return p->drawMode == DrawModeBars && p->ledSegments; };
+        f.push_back(r);
+    }
     f.push_back(popup("Orientation", {{"Horizontal", OrientationHorizontal}, {"Vertical", OrientationVertical}},
                       [p] { return p->orientation; }, [p](int v) { p->orientation = v; }));
+    f.push_back(section("Levels"));
     f.push_back(checkbox("Auto gain", [p] { return p->autoGain; }, [p](bool v) { p->autoGain = v; },
                          "Levels shown stay exact: only the visible window moves, and the dB scale with it. Its top "
                          "follows the loudest level in 5 dB steps, so quiet and loud material both fill the "
@@ -378,6 +425,7 @@ Form SpectrumEditor::buildForm() {
         f.push_back(popup("Range", ranges, [p] { return p->rangeDb; }, [p](int v) { p->rangeDb = v; },
                           "dB from the top of the display to the bottom"));
     }
+    f.push_back(section("Show"));
     // Color bars alone draw no line: no peak line and no legend either.
     const auto peaksDrawn = [p] { return !p->colorBarsOnly(); };
     {
@@ -386,9 +434,19 @@ Form SpectrumEditor::buildForm() {
         r.enabled = peaksDrawn;
         f.push_back(r);
     }
-    f.push_back(checkbox("Shadow fill", [p] { return p->shadowFill; }, [p](bool v) { p->shadowFill = v; },
-                         "Dim, slow-falling fill behind the levels"));
+    {
+        Row r = checkbox("Shadow fill", [p] { return p->shadowFill; }, [p](bool v) { p->shadowFill = v; },
+                         "Dim, slow-falling fill behind the levels (LED bars have Afterglow instead)");
+        r.enabled = [p] { return !(p->drawMode == DrawModeBars && p->ledSegments); };
+        f.push_back(r);
+    }
     f.push_back(checkbox("Show dB scale", [p] { return p->showDbGuides; }, [p](bool v) { p->showDbGuides = v; }));
+    {
+        Row r = checkbox("dB unit on the scale", [p] { return p->showDbUnit; }, [p](bool v) { p->showDbUnit = v; },
+                         "\"dB\" after the top value; off, the scale column is narrower");
+        r.enabled = [p] { return p->showDbGuides; };
+        f.push_back(r);
+    }
     f.push_back(checkbox("Show frequency axis", [p] { return p->showFreqAxis; }, [p](bool v) { p->showFreqAxis = v; },
                          "Frequency gridlines and labels (in Bars mode, each bar's centre frequency)"));
     {
@@ -410,16 +468,27 @@ Form SpectrumEditor::buildForm() {
                       [p] { return p->window; }, [p](int v) { p->window = v; },
                       "Blackman-Harris keeps loud tones from spilling into quiet neighbours, at the cost of wider "
                       "peaks"));
-    f.push_back(popup("Stereo", {{"Mono", StereoMono}, {"Mid + side", StereoMidSide}},
+    f.push_back(popup("Channels",
+                      {{"Mono (L + R)", StereoMono},
+                       {"Mid + side", StereoMidSide},
+                       {"Left", StereoLeft},
+                       {"Right", StereoRight},
+                       {"Louder of L / R", StereoLouder}},
                       [p] { return p->stereoMode; }, [p](int v) { p->stereoMode = v; },
-                      "Mid + side adds the stereo difference (L-R) as a second line"));
-    f.push_back(popup("Frequency scale",
+                      "Mid + side adds the stereo difference (L-R) as a second line. Louder of L / R shows, at "
+                      "each frequency, the louder channel: a sound panned hard to one side reads its full "
+                      "level, where Mono shows it 6 dB lower"));
+    {
+        Row r = popup("Frequency scale",
                       {{"Logarithmic", FreqScaleLog},
                        {"Linear", FreqScaleLinear},
                        {"Logarithmic (compact bass)", FreqScaleSoftLog}},
                       [p] { return p->freqScale; }, [p](int v) { p->freqScale = v; },
                       "Logarithmic gives every octave the same width. Compact bass keeps the highs logarithmic "
-                      "but gives the lowest octaves less room."));
+                      "but gives the lowest octaves less room. 1/3-octave bars are always logarithmic.");
+        r.enabled = [p] { return !p->thirdOctaveBars(); };
+        f.push_back(std::move(r));
+    }
     f.push_back(number("Lowest frequency (Hz)", 10, 1000, [p] { return p->minHz; }, [p](int v) { p->minHz = v; }));
     f.push_back(number("Highest frequency (Hz)", 1000, 96000, [p] { return p->maxHz; }, [p](int v) { p->maxHz = v; },
                        "Limited to half the sample rate"));
@@ -429,10 +498,20 @@ Form SpectrumEditor::buildForm() {
                        "Tilts the spectrum around 1 kHz so high frequencies read higher"));
 
     f.push_back(section("Motion"));
-    f.push_back(popup("Smoothing mode", {{"Attack / decay", SmoothingAttackDecay}, {"RMS average", SmoothingRms}},
+    f.push_back(popup("Smoothing mode",
+                      {{"Attack / decay", SmoothingAttackDecay}, {"RMS average", SmoothingRms}, {"Peak", SmoothingPeak}},
                       [p] { return p->smoothingMode; }, [p](int v) { p->smoothingMode = v; },
                       "RMS average averages signal power over time, so levels rise and fall evenly like a "
-                      "real-time analyzer"));
+                      "real-time analyzer. Peak rises at once and falls at a steady rate, like a hardware "
+                      "analyzer"));
+    {
+        Row r = slider("Release", kMinReleaseDbPerSec, kMaxReleaseDbPerSec, [p] { return p->releaseDbPerSec; },
+                       [p](double v) { p->releaseDbPerSec = static_cast<int>(v); },
+                       [](double v) { return fmt("%.0f dB/s", v); },
+                       "How fast the bars fall; 20 dB/s is a common hardware setting");
+        r.visible = [p] { return p->smoothingMode == SmoothingPeak; };
+        f.push_back(r);
+    }
     {
         Row r = slider("Smoothing", 0, 100, [p] { return p->smoothing; },
                        [p](double v) { p->smoothing = static_cast<int>(v); }, [](double v) { return fmt("%.0f", v); },
@@ -452,7 +531,7 @@ Form SpectrumEditor::buildForm() {
         Row r = slider("Shadow fall", 0, 100, [p] { return p->shadowFallSpeed; },
                        [p](double v) { p->shadowFallSpeed = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f", v); }, "How fast the shadow falls (higher = faster)");
-        r.enabled = [p] { return p->shadowFill; };
+        r.enabled = [p] { return p->shadowFill && !(p->drawMode == DrawModeBars && p->ledSegments); };
         f.push_back(r);
     }
     {
@@ -467,16 +546,25 @@ Form SpectrumEditor::buildForm() {
                        [p](double v) { p->peakHoldMs = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f ms", v); }, "How long a peak stays before it falls");
         r.step = 10;
+        r.enabled = [p] { return p->peakHold && !p->colorBarsOnly() && !p->peakHoldForever; };
+        f.push_back(r);
+    }
+    {
+        Row r = checkbox("Hold peaks until clicked", [p] { return p->peakHoldForever; },
+                         [p](bool v) { p->peakHoldForever = v; },
+                         "The peaks stay at the highest level so far, e.g. over a whole song, until you click "
+                         "the plot or choose Reset Peaks");
         r.enabled = [p] { return p->peakHold && !p->colorBarsOnly(); };
         f.push_back(r);
     }
 
-    // In P31 Suite these are on the General tab, once for every panel.
-    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
+    // In Kathos Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
-    f.push_back(p31::editor::appearanceRow(s.appearance));
-    f.push_back(popup("Theme", p31::editor::themeChoices(kThemes, kThemeMenuOrder), [p] { return p->theme; },
+    f.back().lastColumn = true;
+    f.push_back(kathos::editor::appearanceRow(s.appearance));
+    f.push_back(popup("Theme", kathos::editor::themeChoices(kThemes, kThemeMenuOrder), [p] { return p->theme; },
                       [p](int v) {
                           if (v == 0) p->theme = 0;
                           else applyTheme(*p, v);
@@ -485,6 +573,15 @@ Form SpectrumEditor::buildForm() {
     f.push_back(slider("Grid opacity", 0, 100, [p] { return p->gridOpacity; },
                        [p](double v) { p->gridOpacity = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f %%", v); }));
+    {
+        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
+        std::vector<std::pair<std::string, int>> sizes;
+        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
+            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
+        }
+        f.push_back(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
+                          "Frequency and dB labels, the legend and the hover readout"));
+    }
     const auto custom = [p] { p->theme = 0; };
     f.push_back(colorPair("Levels", s.light.bar, s.dark.bar, custom));
     f.push_back(colorPair("Background", s.light.background, s.dark.background, custom));
@@ -494,6 +591,6 @@ Form SpectrumEditor::buildForm() {
 
 } // namespace
 
-std::unique_ptr<p31::Editor> makeSpectrumEditor(SpectrumModule& module, uint32_t width, uint32_t height) {
+std::unique_ptr<kathos::Editor> makeSpectrumEditor(SpectrumModule& module, uint32_t width, uint32_t height) {
     return std::make_unique<SpectrumEditor>(module, width, height);
 }

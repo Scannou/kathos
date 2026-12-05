@@ -1,19 +1,19 @@
 //
 //  ScopeView.mm
-//  p31-render (ported from foo_jl_vectorscope_mac VectorscopeView.mm)
+//  kathos-render (ported from foo_jl_vectorscope_mac VectorscopeView.mm)
 //
 
-#import "p31/render/ScopeView.h"
+#import "kathos/render/ScopeView.h"
 
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/ThemeColor.h"
 
 #include "PhosphorGpu.h"
 
 #import <QuartzCore/QuartzCore.h>
 
-#include <p31/scope/PhosphorBuffer.h>
-#include <p31/scope/ScopeLayout.h>
-#include <p31/scope/StereoAnalysis.h>
+#include <kathos/scope/PhosphorBuffer.h>
+#include <kathos/scope/ScopeLayout.h>
+#include <kathos/scope/StereoAnalysis.h>
 
 #include <algorithm>
 #include <cmath>
@@ -21,8 +21,8 @@
 #include <memory>
 #include <vector>
 
-using namespace p31;
-namespace scope_layout = p31::scope_layout;
+using namespace kathos;
+namespace scope_layout = kathos::scope_layout;
 
 namespace {
     // Trace image resolution: device pixels, in steps so a live resize does
@@ -50,12 +50,12 @@ namespace {
     const double kFullRedrawInterval = 1.0;
 }
 
-@implementation P31ScopeView {
-    // The afterglow on the GPU; without one (or with P31_SCOPE_CPU set, as
+@implementation KathosScopeView {
+    // The afterglow on the GPU; without one (or with KATHOS_SCOPE_CPU set, as
     // the snapshot tool does: it cannot capture a Metal layer) in
     // _phosphor: one buffer, or one per band when the trace is coloured by
     // band.
-    std::unique_ptr<p31::ui::PhosphorGpu> _gpu;
+    std::unique_ptr<kathos::ui::PhosphorGpu> _gpu;
     PhosphorBuffer _phosphor[kPhosphorBands];
     int      _traceSide;     // the afterglow image's side in pixels
     uint32_t _lut[256];      // in _imageColorSpace
@@ -77,6 +77,7 @@ namespace {
     bool     _bandMode;
     int      _meterPosition; // scope_layout::MeterPosition
     int      _barThickness;  // points
+    int      _textSize;      // label size, pt
     bool     _showGrid;
     bool     _showLabels;
     int      _gridOpacity;
@@ -97,7 +98,7 @@ namespace {
     bool     _shownSilent[kMaxRows];
     // How far each shown reading has swung recently; off when the hold is 0.
     double   _rangeHold;     // seconds
-    p31::stereo::HeldRange _range[kMaxRows];
+    kathos::stereo::HeldRange _range[kMaxRows];
     double   _sinceFullRedraw; // seconds
     NSDictionary *_labelAttrs; // built on first use after a settings or appearance change
 }
@@ -107,7 +108,7 @@ namespace {
     if (self) {
         self.wantsLayer = YES;
         // The afterglow image is built from theme colours: Display P3.
-        _colorSpace = p31::ui::createThemeColorSpace();
+        _colorSpace = kathos::ui::createThemeColorSpace();
         _imageColorSpace = CGColorSpaceRetain(_colorSpace);
         _traceEmpty = true;
         for (int i = 0; i < kMaxRows; ++i) {
@@ -115,7 +116,7 @@ namespace {
             _targetSilent[i] = _shownSilent[i] = true;
         }
 
-        if (!std::getenv("P31_SCOPE_CPU")) _gpu = p31::ui::PhosphorGpu::create();
+        if (!std::getenv("KATHOS_SCOPE_CPU")) _gpu = kathos::ui::PhosphorGpu::create();
         if (_gpu) _gpu->setColorSpace(_imageColorSpace);
         _traceLayer = _gpu ? _gpu->layer() : [CALayer layer];
         _traceLayer.contentsGravity = kCAGravityResize;
@@ -126,7 +127,7 @@ namespace {
                                  @"position": [NSNull null], @"hidden": [NSNull null] };
         [self.layer addSublayer:_traceLayer];
 
-        [self applySettings:p31::scope::ScopeSettings{}];
+        [self applySettings:kathos::scope::ScopeSettings{}];
     }
     return self;
 }
@@ -138,8 +139,8 @@ namespace {
 
 - (BOOL)isFlipped { return NO; }  // origin bottom-left: y grows upward like the scope
 
-- (void)applySettings:(const p31::scope::ScopeSettings &)settings {
-    using namespace p31::scope;
+- (void)applySettings:(const kathos::scope::ScopeSettings &)settings {
+    using namespace kathos::scope;
     const ScopeSettings s = settings.sanitized();
     _lissajous    = s.style == ScopeStyleLissajous;
     _connect      = s.drawMode != DrawModeDots;
@@ -163,6 +164,7 @@ namespace {
     _barThickness = s.barThickness;
     _showGrid     = s.showGrid;
     _showLabels   = s.showLabels;
+    _textSize     = s.textSize;
     _gridOpacity  = s.gridOpacity;
     _traceColorLight = s.light.trace;
     _bgColorLight    = s.light.background;
@@ -198,6 +200,7 @@ namespace {
     in.bars = (int)[self rowCount];
     in.barThickness = _barThickness;
     in.labels = _showLabels;
+    in.textScale = (_textSize > 0 ? _textSize : 10) / 9.0;
     _layout = scope_layout::layout(in);
 
     _plotRect = NSMakeRect(_layout.plot.x, _layout.plot.y, _layout.plot.w, _layout.plot.h);
@@ -308,7 +311,7 @@ namespace {
 #pragma mark - Color helpers
 
 // Theme colours are Display P3 (ThemeColor.h).
-using p31::ui::colorFromARGB;
+using kathos::ui::colorFromARGB;
 
 - (uint32_t)traceARGB {
     return [self isDarkAppearance] ? _traceColorDark : _traceColorLight;
@@ -343,7 +346,7 @@ using p31::ui::colorFromARGB;
 - (NSDictionary *)labelAttrs {
     if (!_labelAttrs) {
         _labelAttrs = @{
-            NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:9 weight:NSFontWeightRegular],
+            NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:(_textSize > 0 ? _textSize : 10) weight:NSFontWeightRegular],
             NSForegroundColorAttributeName: [self gridLabelColor]
         };
     }
@@ -496,7 +499,7 @@ using p31::ui::colorFromARGB;
     CGContextSetFillColorWithColor(ctx, [self bgColor].CGColor);
     CGContextFillRect(ctx, self.bounds);
 
-    if (!NSIsEmptyRect(_plotRect) && NSIntersectsRect(dirtyRect, NSInsetRect(_plotRect, -scope_layout::kLabelInset, -scope_layout::kLabelInset))) {
+    if (!NSIsEmptyRect(_plotRect) && NSIntersectsRect(dirtyRect, NSInsetRect(_plotRect, -_layout.metrics.labelInset, -_layout.metrics.labelInset))) {
         if (_showGrid) [self drawGridInContext:ctx];
         if (_labelsVisible) [self drawAxisLabels];
     }
@@ -567,7 +570,7 @@ using p31::ui::colorFromARGB;
         const NSSize sz = [s sizeWithAttributes:attrs];
         [s drawAtPoint:NSMakePoint(x - sz.width / 2, y - sz.height / 2) withAttributes:attrs];
     };
-    const CGFloat off = scope_layout::kLabelInset / 2.0;
+    const CGFloat off = _layout.metrics.labelInset / 2.0;
     if (_lissajous) {
         // Just outside the square, at the positive end of each axis: L on
         // the right, R on top, M and S off the upper corners.
@@ -667,10 +670,10 @@ using p31::ui::colorFromARGB;
                 const CGFloat textY = t.y + t.h / 2.0;
                 if (_bandMode) {
                     const NSSize sz = [kBandNames[i] sizeWithAttributes:attrs];
-                    [kBandNames[i] drawAtPoint:NSMakePoint(t.x - kRowLabelWidth, textY - sz.height / 2) withAttributes:attrs];
+                    [kBandNames[i] drawAtPoint:NSMakePoint(t.x - _layout.metrics.rowLabelWidth, textY - sz.height / 2) withAttributes:attrs];
                 }
                 const NSSize sz = [readout sizeWithAttributes:attrs];
-                [readout drawAtPoint:NSMakePoint(t.x + t.w + kReadoutWidth - sz.width, textY - sz.height / 2) withAttributes:attrs];
+                [readout drawAtPoint:NSMakePoint(t.x + t.w + _layout.metrics.readoutWidth - sz.width, textY - sz.height / 2) withAttributes:attrs];
             }
         }
     }
@@ -684,13 +687,13 @@ using p31::ui::colorFromARGB;
         if (vertical) {
             // Right-aligned in a column on the outer edge of the strip.
             const CGFloat right = _layout.position == MeterLeft
-                ? NSMinX(_corrRect) + kMeterPad + kScaleWidth - 4.0
+                ? NSMinX(_corrRect) + kMeterPad + _layout.metrics.scaleWidth - 4.0
                 : NSMaxX(_corrRect) - kMeterPad;
             [hi drawAtPoint:NSMakePoint(right - hs.width, t.y + t.h - hs.height) withAttributes:attrs];
             [zero drawAtPoint:NSMakePoint(right - zs.width, std::round(t.y + t.h / 2.0) - zs.height / 2) withAttributes:attrs];
             [lo drawAtPoint:NSMakePoint(right - ls.width, t.y) withAttributes:attrs];
         } else {
-            const CGFloat y = t.y - kBarGap / 2.0 - kScaleHeight + 1.0;
+            const CGFloat y = t.y - kBarGap / 2.0 - _layout.metrics.scaleHeight + 1.0;
             [lo drawAtPoint:NSMakePoint(t.x, y) withAttributes:attrs];
             [zero drawAtPoint:NSMakePoint(std::round(t.x + t.w / 2.0) - zs.width / 2, y) withAttributes:attrs];
             [hi drawAtPoint:NSMakePoint(t.x + t.w - hs.width, y) withAttributes:attrs];

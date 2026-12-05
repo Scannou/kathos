@@ -1,10 +1,10 @@
 //
 //  AudioRingTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
 #include <doctest/doctest.h>
-#include <p31/core/AudioRing.h>
+#include <kathos/core/AudioRing.h>
 
 #include <atomic>
 #include <chrono>
@@ -13,8 +13,8 @@
 #include <thread>
 #include <vector>
 
-using p31::AudioRing;
-using p31::AudioRingReader;
+using kathos::AudioRing;
+using kathos::AudioRingReader;
 
 namespace {
 

@@ -1,18 +1,18 @@
 //
 //  LoudnessTests.cpp
-//  p31-core-tests (ported from foo_jl_levelmeter_mac)
+//  kathos-core-tests (ported from foo_jl_levelmeter_mac)
 //
 //  K-weighting against the BS.1770 coefficient table, and the EBU Tech 3341
 //  (loudness) and Tech 3342 (loudness range) minimum-requirement cases.
 //
 
 #include "../TestHarness.h"
-#include <p31/meter/Loudness.h>
+#include <kathos/meter/Loudness.h>
 
 #include <cmath>
 #include <vector>
 
-using namespace p31::meter;
+using namespace kathos::meter;
 
 namespace {
 

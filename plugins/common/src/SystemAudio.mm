@@ -1,9 +1,9 @@
 //
 //  SystemAudio.mm
-//  p31-plugin-common
+//  kathos-plugin-common
 //
 
-#include "p31/plugin/SystemAudio.h"
+#include "kathos/plugin/SystemAudio.h"
 
 #import <CoreAudio/AudioHardwareTapping.h>
 #import <CoreAudio/CATapDescription.h>
@@ -17,7 +17,7 @@
 #include <cmath>
 #include <vector>
 
-namespace p31 {
+namespace kathos {
 
 namespace {
     // Frames deinterleaved per sink call; longer IO buffers go out in pieces.
@@ -30,7 +30,7 @@ namespace {
     constexpr UInt32 kIOBufferFrames = 128;
 
     os_log_t logger() {
-        static os_log_t log = os_log_create("com.scannou.p31", "system-audio");
+        static os_log_t log = os_log_create("com.scannou.kathos", "system-audio");
         return log;
     }
 
@@ -216,7 +216,7 @@ bool SystemAudioCapture::Impl::open() {
         CATapDescription* description =
             deviceTap ? [[CATapDescription alloc] initExcludingProcesses:@[] andDeviceUID:output.uid withStream:0]
                       : [[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:@[]];
-        description.name = @"P31 system audio";
+        description.name = @"Kathos system audio";
         description.privateTap = YES;
         description.muteBehavior = CATapUnmuted;
         OSStatus status = AudioHardwareCreateProcessTap(description, &tap);
@@ -247,7 +247,7 @@ bool SystemAudioCapture::Impl::open() {
         // tap alone: with the output device in it, an audio interface's own
         // inputs would be part of the stream too.
         NSDictionary* aggregate = @{
-            @kAudioAggregateDeviceNameKey: @"P31 System Audio",
+            @kAudioAggregateDeviceNameKey: @"Kathos System Audio",
             @kAudioAggregateDeviceUIDKey: NSUUID.UUID.UUIDString,
             @kAudioAggregateDeviceIsPrivateKey: @YES,
             @kAudioAggregateDeviceIsStackedKey: @NO,
@@ -388,4 +388,4 @@ void SystemAudioCapture::stop() {
     impl->close();
 }
 
-} // namespace p31
+} // namespace kathos

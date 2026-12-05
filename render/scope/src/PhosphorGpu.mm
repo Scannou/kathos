@@ -1,6 +1,6 @@
 //
 //  PhosphorGpu.mm
-//  p31-render
+//  kathos-render
 //
 
 #include "PhosphorGpu.h"
@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace p31::ui {
+namespace kathos::ui {
 
 namespace {
 
@@ -197,7 +197,7 @@ std::unique_ptr<PhosphorGpu> PhosphorGpu::create() {
     NSError* error = nil;
     id<MTLLibrary> library = [device newLibraryWithSource:kShaders options:nil error:&error];
     if (library == nil) {
-        NSLog(@"P31 Scope: GPU trace unavailable: %@", error);
+        NSLog(@"Kathos Vectorscope: GPU trace unavailable: %@", error);
         return nullptr;
     }
 
@@ -217,7 +217,7 @@ std::unique_ptr<PhosphorGpu> PhosphorGpu::create() {
         }
         NSError* e = nil;
         id<MTLRenderPipelineState> state = [device newRenderPipelineStateWithDescriptor:d error:&e];
-        if (state == nil) NSLog(@"P31 Scope: GPU trace unavailable: %@", e);
+        if (state == nil) NSLog(@"Kathos Vectorscope: GPU trace unavailable: %@", e);
         return state;
     };
 
@@ -413,4 +413,4 @@ bool PhosphorGpu::frame(const float* const* points, int layers, size_t count, fl
     return _lit;
 }
 
-} // namespace p31::ui
+} // namespace kathos::ui

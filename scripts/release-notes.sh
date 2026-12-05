@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 TAG=${1:?usage: scripts/release-notes.sh <tag> [summary|commits]}
 PART=${2:-all}
 VERSION=${TAG#v}
-REPO=${GITHUB_REPOSITORY:-Scannou/p31-plugins}
+REPO=${GITHUB_REPOSITORY:-Scannou/kathos}
 
 summary() {
     # From "## [<version>]" to the next "## [" heading or the link list, without

@@ -1,16 +1,16 @@
 //
 //  BandMapTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/spectrum/BandMap.h>
+#include <kathos/spectrum/BandMap.h>
 
 #include <doctest/doctest.h>
 
 #include <cmath>
 #include <vector>
 
-using namespace p31::spectrum;
+using namespace kathos::spectrum;
 
 namespace {
 

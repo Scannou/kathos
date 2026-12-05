@@ -1,17 +1,17 @@
 //
 //  TruePeakTests.cpp
-//  p31-core-tests (ported from foo_jl_levelmeter_mac)
+//  kathos-core-tests (ported from foo_jl_levelmeter_mac)
 //
 //  Inter-sample peak detection.
 //
 
 #include "../TestHarness.h"
-#include <p31/meter/TruePeak.h>
+#include <kathos/meter/TruePeak.h>
 
 #include <cmath>
 #include <vector>
 
-using namespace p31::meter;
+using namespace kathos::meter;
 
 namespace {
 

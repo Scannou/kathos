@@ -1,4 +1,4 @@
-P31 plugins include the following third-party software.
+Kathos plugins include the following third-party software.
 
 ================================================================================
 CLAP 1.2.10

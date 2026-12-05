@@ -1,25 +1,28 @@
 //
 //  SettingsPanel.mm
-//  p31-render
+//  kathos-render
 //
 //  Each section of the form is a card: its heading, then the rows, each
 //  with its label above the control and its explanation below. The cards
-//  flow into two columns when the window is wide enough, else one.
+//  flow into up to three columns, as many as the window's width fits.
 //
 
-#import "p31/render/SettingsPanel.h"
+#import "kathos/render/SettingsPanel.h"
 
-#import "p31/render/Logo.h"
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/Logo.h"
+#import "kathos/render/ThemeColor.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <functional>
+#include <limits>
 #include <vector>
 
-using p31::ui::Row;
+using kathos::ui::Row;
 // Stored colours are Display P3, matching how the views draw them.
-using p31::ui::argbFromColor;
-using p31::ui::colorFromARGB;
+using kathos::ui::argbFromColor;
+using kathos::ui::colorFromARGB;
 
 namespace {
     constexpr CGFloat kHeaderHeight = 40.0;
@@ -27,8 +30,9 @@ namespace {
     constexpr CGFloat kMargin = 16.0;
     constexpr CGFloat kCardGap = 14.0;          // between cards, both ways
     constexpr CGFloat kCardPadding = 14.0;
-    constexpr CGFloat kCardMinWidth = 290.0;    // two columns from twice this
+    constexpr CGFloat kCardMinWidth = 290.0;    // a column per this much width
     constexpr CGFloat kCardMaxWidth = 400.0;
+    constexpr int kMaxColumns = 3;
     constexpr CGFloat kRowSpacing = 12.0;
     constexpr CGFloat kHelpIndent = 20.0;       // under a checkbox's title
     constexpr CGFloat kColorLabelWidth = 92.0;
@@ -128,34 +132,37 @@ namespace {
         NSStackView *stack = nil;
         NSLayoutConstraint *width = nil;
         long section = -1;             // its Section row, if it has one
+        bool lastColumn = false;       // the section's Row::lastColumn
     };
 }
 
-@interface P31SettingsPanel ()
+@interface KathosSettingsPanel ()
 - (void)controlChanged:(id)sender;
 - (void)colorChanged:(NSColorWell *)sender;
 @end
 
 // The cards' scrolling container: flipped so they start at the top.
-@interface P31FlippedView : NSView
+@interface KathosFlippedView : NSView
 @end
-@implementation P31FlippedView
+@implementation KathosFlippedView
 - (BOOL)isFlipped { return YES; }
 @end
 
-@implementation P31SettingsPanel {
-    p31::ui::Form _form;
+@implementation KathosSettingsPanel {
+    kathos::ui::Form _form;
+    std::vector<CGFloat> _cardHeights;   // measured, per card; -1 = not yet (see placeCardsInWidth)
+    CGFloat _cardHeightsWidth;           // the inner width they were measured at
     std::vector<RowControls> _controls;
     std::vector<Card> _cards;
     NSVisualEffectView *_background;
-    P31LogoView *_lockup;
+    KathosLogoView *_lockup;
     NSTextField *_title;
     NSTextField *_versionLabel;
     NSButton *_presetsButton;
     NSButton *_doneButton;
     NSBox *_divider;
     NSScrollView *_scroll;
-    P31FlippedView *_document;
+    KathosFlippedView *_document;
     NSInteger _trackingRow;   // slider in a drag, or -1
 }
 
@@ -163,6 +170,7 @@ namespace {
     self = [super initWithFrame:frame];
     if (!self) return nil;
     _trackingRow = -1;
+    _cardHeightsWidth = -1;
 
     _background = [[NSVisualEffectView alloc] initWithFrame:self.bounds];
     _background.material = NSVisualEffectMaterialWindowBackground;
@@ -171,7 +179,7 @@ namespace {
     _background.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [self addSubview:_background];
 
-    _lockup = [[P31LogoView alloc] initWithKind:p31::ui::LogoKind::Lockup];
+    _lockup = [[KathosLogoView alloc] initWithKind:kathos::ui::LogoKind::Lockup];
     _lockup.toolTip = @"About";
     [self addSubview:_lockup];
 
@@ -207,7 +215,7 @@ namespace {
     _scroll.autohidesScrollers = YES;
     _scroll.drawsBackground = NO;
     _scroll.borderType = NSNoBorder;
-    _document = [[P31FlippedView alloc] initWithFrame:NSZeroRect];
+    _document = [[KathosFlippedView alloc] initWithFrame:NSZeroRect];
     _scroll.documentView = _document;
     [self addSubview:_scroll];
     return self;
@@ -270,8 +278,31 @@ namespace {
     return card;
 }
 
-- (void)setForm:(p31::ui::Form)form {
+// The same rows, controls and texts (the callbacks may differ).
+static bool sameShape(const kathos::ui::Form &a, const kathos::ui::Form &b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i) {
+        const Row &x = a[i], &y = b[i];
+        if (x.kind != y.kind || x.label != y.label || x.help != y.help || x.choices != y.choices ||
+            x.min != y.min || x.max != y.max || x.step != y.step || x.lastColumn != y.lastColumn) {
+            return false;
+        }
+    }
+    return true;
+}
+
+- (void)setForm:(kathos::ui::Form)form {
+    // Opening the page again (every tab switch) usually brings the same
+    // rows: keep the controls and only refresh their values. Building them
+    // anew took most of the time a tab switch took.
+    if (!_cards.empty() && sameShape(_form, form)) {
+        _form = std::move(form);
+        [self reload];
+        return;
+    }
     _form = std::move(form);
+    _cardHeights.clear();
+    _cardHeightsWidth = -1;   // new help labels need their width
     for (const Card &c : _cards) [c.box removeFromSuperview];
     _cards.clear();
     _controls.assign(_form.size(), RowControls{});
@@ -287,6 +318,7 @@ namespace {
             _cards.push_back([self makeCardWithTitle:row.kind == Row::Kind::Section ? label : @""]);
             if (row.kind == Row::Kind::Section) {
                 _cards.back().section = static_cast<long>(i);
+                _cards.back().lastColumn = row.lastColumn;
                 rc.card = _cards.size() - 1;
                 continue;
             }
@@ -464,48 +496,141 @@ namespace {
     [self layoutDocument];
 }
 
-// Cards in form order, each into the shorter column.
 - (void)layoutDocument {
     const CGFloat width = _scroll.contentSize.width;
     // A page not sized yet (a settings tab's first prepare runs before the
     // window gives it a frame) would squeeze every card to zero width and
     // break each row's constraints; the window's layout comes right after.
     if (_cards.empty() || width < 1) return;
+    const CGFloat height = [self placeCardsInWidth:width];
+    _document.frame = NSMakeRect(0, 0, width, std::max<CGFloat>(height, 0));
+}
+
+// The column of each card (`heights` in form order) that makes the tallest
+// column as short as possible, with `gap` between cards in a column. Every
+// arrangement is tried: the cards keep their form order within a column,
+// the first one stays top left and those marked in `last` go in the last
+// column; of equally good ones the first found (earlier cards in earlier
+// columns) wins. Beyond a dozen cards, each simply goes into the shortest
+// column.
+static std::vector<int> balancedColumns(const std::vector<CGFloat> &heights, const std::vector<bool> &last,
+                                        int columns, CGFloat gap) {
+    const size_t n = heights.size();
+    std::vector<int> best(n, 0);
+    if (n == 0 || columns <= 1) return best;
+    if (n > 12) {
+        std::vector<CGFloat> col(static_cast<size_t>(columns), 0.0);
+        for (size_t i = 0; i < n; ++i) {
+            const auto at = last[i] ? col.end() - 1 : std::min_element(col.begin(), col.end());
+            best[i] = static_cast<int>(at - col.begin());
+            *at += heights[i] + gap;
+        }
+        return best;
+    }
+    std::vector<int> pick(n, 0);
+    std::vector<CGFloat> col(static_cast<size_t>(columns), 0.0);
+    CGFloat bestTallest = std::numeric_limits<CGFloat>::infinity();
+    // col[c] is the column's height plus a trailing gap once it has a card.
+    std::function<void(size_t, CGFloat)> place = [&](size_t i, CGFloat tallest) {
+        if (tallest >= bestTallest) return;
+        if (i == n) {
+            bestTallest = tallest;
+            best = pick;
+            return;
+        }
+        const int first = last[i] ? columns - 1 : 0;
+        const int end = last[i] ? columns : (i == 0 ? 1 : columns);
+        for (int c = first; c < end; ++c) {
+            const CGFloat before = col[static_cast<size_t>(c)];
+            col[static_cast<size_t>(c)] = before + heights[i] + gap;
+            pick[i] = c;
+            place(i + 1, std::max(tallest, before + heights[i]));
+            col[static_cast<size_t>(c)] = before;
+        }
+    };
+    place(0, 0.0);
+    return best;
+}
+
+// Cards in form order over as many columns (up to kMaxColumns) as fit at
+// kCardMinWidth, arranged so the columns come out as even as they can.
+// Returns the document's height.
+- (CGFloat)placeCardsInWidth:(CGFloat)width {
     const CGFloat available = std::max<CGFloat>(0, width - 2 * kMargin);
-    const int columns = available >= 2 * kCardMinWidth + kCardGap ? 2 : 1;
+    // No more columns than cards: a page of one or two cards sits centred.
+    const int shown = static_cast<int>(std::count_if(_cards.begin(), _cards.end(), [](const Card &c) { return !c.box.hidden; }));
+    const int fit = static_cast<int>((available + kCardGap) / (kCardMinWidth + kCardGap));
+    const int columns = std::clamp(std::min(fit, shown), 1, kMaxColumns);
     const CGFloat cardWidth = std::floor(
         std::max<CGFloat>(0, std::min(kCardMaxWidth, (available - kCardGap * (columns - 1)) / columns)));
     const CGFloat total = columns * cardWidth + kCardGap * (columns - 1);
     const CGFloat left = std::floor(std::max<CGFloat>(kMargin, (width - total) / 2.0));
     const CGFloat inner = std::max<CGFloat>(0, cardWidth - 2 * kCardPadding);
 
-    for (const RowControls &rc : _controls) {
-        if (rc.help) rc.help.preferredMaxLayoutWidth = std::max<CGFloat>(0, inner - rc.helpIndent);
+    if (_cardHeightsWidth != inner) {
+        for (const RowControls &rc : _controls) {
+            if (rc.help) rc.help.preferredMaxLayoutWidth = std::max<CGFloat>(0, inner - rc.helpIndent);
+        }
     }
 
-    CGFloat heights[2] = {kMargin - 4, kMargin - 4};
-    for (const Card &c : _cards) {
+    std::vector<const Card *> shownCards;
+    std::vector<CGFloat> cardHeights;
+    std::vector<bool> lastColumn;
+    // Measuring a card (Auto Layout) is slow, and the window measures every
+    // card on each frame of its resize animation: keep the heights until the
+    // width or the shown rows change.
+    if (_cardHeightsWidth != inner || _cardHeights.size() != _cards.size()) {
+        _cardHeights.assign(_cards.size(), -1.0);
+        _cardHeightsWidth = inner;
+        for (const Card &c : _cards) c.width.constant = inner;
+    }
+    for (size_t k = 0; k < _cards.size(); ++k) {
+        const Card &c = _cards[k];
         if (c.box.hidden) continue;
-        c.width.constant = inner;
-        const CGFloat h = std::ceil(c.stack.fittingSize.height) + 2 * kCardPadding;
-        const int col = columns == 2 && heights[1] < heights[0] ? 1 : 0;
-        c.box.frame = NSMakeRect(left + col * (cardWidth + kCardGap), heights[col], cardWidth, h);
+        if (_cardHeights[k] < 0) {
+            c.width.constant = inner;
+            _cardHeights[k] = std::ceil(c.stack.fittingSize.height) + 2 * kCardPadding;
+        }
+        shownCards.push_back(&c);
+        cardHeights.push_back(_cardHeights[k]);
+        lastColumn.push_back(c.lastColumn);
+    }
+    const std::vector<int> column = balancedColumns(cardHeights, lastColumn, columns, kCardGap);
+
+    std::array<CGFloat, kMaxColumns> heights;
+    heights.fill(kMargin - 4);
+    for (size_t i = 0; i < shownCards.size(); ++i) {
+        const int col = column[i];
+        const CGFloat h = cardHeights[i];
+        shownCards[i]->box.frame = NSMakeRect(left + col * (cardWidth + kCardGap), heights[col], cardWidth, h);
         heights[col] += h + kCardGap;
     }
-    const CGFloat height = std::max(heights[0], heights[1]) - kCardGap + kMargin;
-    _document.frame = NSMakeRect(0, 0, width, std::max<CGFloat>(height, 0));
+    return *std::max_element(heights.begin(), heights.begin() + columns) - kCardGap + kMargin;
+}
+
+- (CGFloat)fittingHeightForWidth:(CGFloat)width {
+    if (_cards.empty()) return kHeaderHeight;
+    // The scroller takes room from the cards only where it is not overlaid.
+    CGFloat contentWidth = width;
+    if (NSScroller.preferredScrollerStyle == NSScrollerStyleLegacy) {
+        contentWidth -= [NSScroller scrollerWidthForControlSize:NSControlSizeRegular
+                                                  scrollerStyle:NSScrollerStyleLegacy];
+    }
+    return kHeaderHeight + std::ceil([self placeCardsInWidth:contentWidth]);
 }
 
 #pragma mark - Values
 
 - (void)reload {
     std::vector<bool> cardShown(_cards.size(), false);
+    bool shapeChanged = false;   // a row or card shown or hidden: heights change
     for (size_t i = 0; i < _form.size(); ++i) {
         const Row &row = _form[i];
         RowControls &rc = _controls[i];
         const bool visible = !row.visible || row.visible();
         const bool enabled = !row.enabled || row.enabled();
         if (row.kind == Row::Kind::Section) continue;
+        if (rc.view.hidden != !visible) shapeChanged = true;
         rc.view.hidden = !visible;
         if (!visible) continue;
         cardShown[rc.card] = true;
@@ -548,8 +673,11 @@ namespace {
     for (size_t c = 0; c < _cards.size(); ++c) {
         const long s = _cards[c].section;
         const bool sectionShown = s < 0 || !_form[static_cast<size_t>(s)].visible || _form[static_cast<size_t>(s)].visible();
-        _cards[c].box.hidden = !(sectionShown && cardShown[c]);
+        const bool hide = !(sectionShown && cardShown[c]);
+        if (_cards[c].box.hidden != hide) shapeChanged = true;
+        _cards[c].box.hidden = hide;
     }
+    if (shapeChanged) _cardHeights.clear();
     [self layoutDocument];
 }
 

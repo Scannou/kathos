@@ -1,35 +1,35 @@
 //
 //  main.mm
-//  p31-snapshot
+//  kathos-snapshot
 //
 //  Minimal CLAP host for checking an editor by eye: loads a .clap, opens its
 //  editor in a window, streams a synthetic signal through process() in real
 //  time, and after a while saves the editor's pixels to a PNG.
 //
-//  p31-snapshot <plugin.clap> <out.png> [signal] [seconds] [width] [height] [settings [scroll]]
+//  kathos-snapshot <plugin.clap> <out.png> [signal] [seconds] [width] [height] [settings [scroll]]
 //  "settings" opens the editor's settings window, scrolled down by `scroll`
 //  points, and saves that window instead of the editor.
-//  With P31_STATE=<file>, the file's settings text is loaded as the plugin's
-//  state before the editor opens. With "settings", P31_TAB=<title> picks that
-//  tab of the window (P31 Suite), and P31_SELECT=<item title> picks that item
-//  in the first settings pop-up that has it, as a click would. P31_DUMP_STATE=1 prints the saved state's text at the end.
-//  P31_DRAG=dx,dy drags the editor's resize grip by that many points (right,
-//  down); the host side resizes the window like a DAW does. P31_ABOUT=1 opens
-//  the About dialog and saves that instead of the editor. P31_HOVER=x,y puts
+//  With KATHOS_STATE=<file>, the file's settings text is loaded as the plugin's
+//  state before the editor opens. With "settings", KATHOS_TAB=<title> picks that
+//  tab of the window (Kathos Suite), and KATHOS_SELECT=<item title> picks that item
+//  in the first settings pop-up that has it, as a click would. KATHOS_DUMP_STATE=1 prints the saved state's text at the end.
+//  KATHOS_DRAG=dx,dy drags the editor's resize grip by that many points (right,
+//  down); the host side resizes the window like a DAW does. KATHOS_ABOUT=1 opens
+//  the About dialog and saves that instead of the editor. KATHOS_HOVER=x,y puts
 //  the mouse over the editor at that fraction of its width and height (0,0 is
 //  bottom left), for hover readouts (held down on the spectrogram).
-//  P31_HOLD=1 stops the audio shortly before the capture, as a stopped DAW
+//  KATHOS_HOLD=1 stops the audio shortly before the capture, as a stopped DAW
 //  does (a spectrogram then rests on whole pixels).
-//  P31_CLICK=x,y clicks the editor at that fraction of its width and height
-//  (0,0 is top left) just before the capture, after P31_HOLD's stop: on P31
+//  KATHOS_CLICK=x,y clicks the editor at that fraction of its width and height
+//  (0,0 is top left) just before the capture, after KATHOS_HOLD's stop: on Kathos
 //  Meter's bars or figures it resets them.
-//  For P31 Suite, where a panel is named Spectrum, Scope, Spectrogram or Meter:
-//  P31_TOOLBAR=1 shows every panel's toolbar, as with the mouse over it.
-//  P31_DIVIDER=n,dx,dy drags the n-th divider by that many points.
-//  P31_MOVE=panel,x,y drags the panel by its handle to that fraction of the
-//  editor (0,0 is top left) and drops it; with P31_MOVE_HOLD=1 the capture is
-//  taken before the drop. P31_HIDE=panel clicks the panel's hide button.
-//  P31_PANELS=title picks that item in the first panel's Panels menu.
+//  For Kathos Suite, where a panel is named Spectrum, Scope, Spectrogram or Meter:
+//  KATHOS_TOOLBAR=1 shows every panel's toolbar, as with the mouse over it.
+//  KATHOS_DIVIDER=n,dx,dy drags the n-th divider by that many points.
+//  KATHOS_MOVE=panel,x,y drags the panel by its handle to that fraction of the
+//  editor (0,0 is top left) and drops it; with KATHOS_MOVE_HOLD=1 the capture is
+//  taken before the drop. KATHOS_HIDE=panel clicks the panel's hide button.
+//  KATHOS_PANELS=title picks that item in the first panel's Panels menu.
 //  signals: mix (default), mono, left, wide, antiphase, silence,
 //           sine (1 kHz at -6 dBFS), tones (100 Hz / 1 kHz / 10 kHz at -12 dBFS),
 //           white (white noise at -20 dBFS RMS),
@@ -79,7 +79,7 @@ const clap_host_gui kHostGui{
 };
 
 const clap_host kHost{
-    CLAP_VERSION_INIT, nullptr, "p31-snapshot", "P31", "", "0",
+    CLAP_VERSION_INIT, nullptr, "kathos-snapshot", "Kathos", "", "0",
     [](const clap_host*, const char* id) -> const void* {
         return std::strcmp(id, CLAP_EXT_GUI) == 0 ? &kHostGui : nullptr;
     },
@@ -184,7 +184,7 @@ NSPopUpButton* findPopupWithItem(NSView* view, NSString* title) {
     return nil;
 }
 
-// Hidden views do not count: an editor inside P31 Suite keeps its own
+// Hidden views do not count: an editor inside Kathos Suite keeps its own
 // resize grip hidden.
 NSView* findViewOfClass(NSView* view, NSString* prefix) {
     if (view.hidden) return nil;
@@ -212,19 +212,19 @@ NSEvent* mouseEvent(NSWindow* window, NSEventType type, NSPoint inWindow) {
                               pressure:1.0f];
 }
 
-// The editor root of P31 Suite's panel named `panel` ("Scope").
+// The editor root of Kathos Suite's panel named `panel` ("Scope").
 NSView* suitePanelRoot(NSWindow* window, const char* panel) {
-    NSView* content = findViewOfClass(window.contentView, [NSString stringWithFormat:@"P31%sView", panel]);
+    NSView* content = findViewOfClass(window.contentView, [NSString stringWithFormat:@"Kathos%sView", panel]);
     for (NSView* v = content; v; v = v.superview) {
-        if ([NSStringFromClass([v class]) hasPrefix:@"P31EditorRootView"]) return v;
+        if ([NSStringFromClass([v class]) hasPrefix:@"KathosEditorRootView"]) return v;
     }
     return nil;
 }
 
-// Press P31 Suite's n-th divider and drag it by (dx, dy) points.
+// Press Kathos Suite's n-th divider and drag it by (dx, dy) points.
 bool dragDivider(NSWindow* window, int index, double dx, double dy) {
     NSMutableArray<NSView*>* dividers = [NSMutableArray array];
-    collectViewsOfClass(window.contentView, @"P31SuiteDivider", dividers);
+    collectViewsOfClass(window.contentView, @"KathosSuiteDivider", dividers);
     if (index < 0 || index >= static_cast<int>(dividers.count)) return false;
     NSView* divider = dividers[index];
     const NSPoint start = [divider convertPoint:NSMakePoint(NSMidX(divider.bounds), NSMidY(divider.bounds)) toView:nil];
@@ -244,7 +244,7 @@ bool dragDivider(NSWindow* window, int index, double dx, double dy) {
 // from the top left. Returns the handle and the last event, for the drop.
 NSView* dragPanel(NSWindow* window, const char* panel, double fx, double fy, NSPoint* end) {
     NSView* root = suitePanelRoot(window, panel);
-    NSView* handle = root ? findViewOfClass(root, @"P31SuiteHandle") : nil;
+    NSView* handle = root ? findViewOfClass(root, @"KathosSuiteHandle") : nil;
     if (!handle) return nil;
     const NSRect content = window.contentView.bounds;
     const NSPoint start = [handle convertPoint:NSMakePoint(NSMidX(handle.bounds), NSMidY(handle.bounds)) toView:nil];
@@ -261,7 +261,7 @@ NSView* dragPanel(NSWindow* window, const char* panel, double fx, double fy, NSP
 
 // What a right-click on the first panel shows: its menu's Panels submenu.
 NSMenu* panelsMenu(NSWindow* window) {
-    NSView* root = findViewOfClass(window.contentView, @"P31EditorRootView");
+    NSView* root = findViewOfClass(window.contentView, @"KathosEditorRootView");
     if (![root respondsToSelector:@selector(extendMenu)]) return nil;
     void (^extend)(NSMenu*) = [root valueForKey:@"extendMenu"];
     if (!extend) return nil;
@@ -272,7 +272,7 @@ NSMenu* panelsMenu(NSWindow* window) {
 
 // Press on the editor's resize grip and drag it by (dx, dy) points in steps.
 bool dragGrip(NSWindow* window, double dx, double dy) {
-    NSView* grip = findViewOfClass(window.contentView, @"P31ResizeGrip");
+    NSView* grip = findViewOfClass(window.contentView, @"KathosResizeGrip");
     if (!grip) return false;
     const NSPoint centre = NSMakePoint(NSMidX(grip.bounds), NSMidY(grip.bounds));
     const NSPoint start = [window convertPointToScreen:[grip convertPoint:centre toView:nil]];
@@ -332,10 +332,13 @@ bool writePng(NSView* view, NSString* path) {
 int main(int argc, const char* argv[]) {
     // The scope draws its trace with the CPU: renderInContext: cannot
     // capture the Metal layer it uses on screen.
-    setenv("P31_SCOPE_CPU", "1", 0);
+    setenv("KATHOS_SCOPE_CPU", "1", 0);
+    // Analyzers skip frames while their window is covered; this one may sit
+    // behind a full-screen app and still has to animate.
+    setenv("KATHOS_IGNORE_OCCLUSION", "1", 0);
     @autoreleasepool {
         if (argc < 3) {
-            std::fprintf(stderr, "usage: p31-snapshot <plugin.clap> <out.png> [signal] [seconds] [w] [h]\n");
+            std::fprintf(stderr, "usage: kathos-snapshot <plugin.clap> <out.png> [signal] [seconds] [w] [h]\n");
             return 2;
         }
         NSString* pluginPath = [NSString stringWithUTF8String:argv[1]];
@@ -365,7 +368,7 @@ int main(int argc, const char* argv[]) {
         const clap_plugin_descriptor* desc = factory->get_plugin_descriptor(factory, 0);
         const clap_plugin* plugin = factory->create_plugin(factory, &kHost, desc->id);
         if (!plugin || !plugin->init(plugin)) { std::fprintf(stderr, "cannot create plugin\n"); return 1; }
-        if (const char* statePath = std::getenv("P31_STATE")) {
+        if (const char* statePath = std::getenv("KATHOS_STATE")) {
             NSString* text = [NSString stringWithContentsOfFile:@(statePath) encoding:NSUTF8StringEncoding error:nil];
             if (!text || !loadStateText(plugin, text.UTF8String)) { std::fprintf(stderr, "state not loaded\n"); return 1; }
         }
@@ -378,7 +381,7 @@ int main(int argc, const char* argv[]) {
                                                        styleMask:NSWindowStyleMaskTitled
                                                          backing:NSBackingStoreBuffered
                                                            defer:NO];
-        window.title = @"p31-snapshot";
+        window.title = @"kathos-snapshot";
         g_window = window;
         window.releasedWhenClosed = NO;
         clap_window cw{CLAP_WINDOW_API_COCOA, {}};
@@ -392,7 +395,7 @@ int main(int argc, const char* argv[]) {
             if (!root) { std::fprintf(stderr, "no settings\n"); return 1; }
             [root performSelector:@selector(showSettings)];
             for (NSWindow* w in NSApp.windows) {
-                if ([NSStringFromClass([w class]) hasPrefix:@"P31SettingsWindow"]) settingsWindow = w;
+                if ([NSStringFromClass([w class]) hasPrefix:@"KathosSettingsWindow"]) settingsWindow = w;
             }
             if (!settingsWindow) { std::fprintf(stderr, "no settings window\n"); return 1; }
             // This tool's app never becomes active, and the window hides
@@ -400,7 +403,7 @@ int main(int argc, const char* argv[]) {
             settingsWindow.hidesOnDeactivate = NO;
             [settingsWindow orderFrontRegardless];
             NSView* page = settingsWindow.contentView;
-            if (const char* tab = std::getenv("P31_TAB")) {
+            if (const char* tab = std::getenv("KATHOS_TAB")) {
                 NSSegmentedControl* tabs = (NSSegmentedControl*)findViewOfClass(page, @"NSSegmentedControl");
                 NSInteger found = -1;
                 for (NSInteger i = 0; tabs && i < tabs.segmentCount; ++i) {
@@ -411,7 +414,7 @@ int main(int argc, const char* argv[]) {
                 [tabs sendAction:tabs.action to:tabs.target];
             }
             [page layoutSubtreeIfNeeded];
-            if (const char* select = std::getenv("P31_SELECT")) {
+            if (const char* select = std::getenv("KATHOS_SELECT")) {
                 NSPopUpButton* popup = findPopupWithItem(page, @(select));
                 if (!popup) { std::fprintf(stderr, "no pop-up with \"%s\"\n", select); return 1; }
                 [popup selectItemWithTitle:@(select)];
@@ -457,21 +460,21 @@ int main(int argc, const char* argv[]) {
             plugin->stop_processing(plugin);
         });
 
-        if (const char* drag = std::getenv("P31_DRAG")) {
+        if (const char* drag = std::getenv("KATHOS_DRAG")) {
             double dx = 0, dy = 0;
             if (std::sscanf(drag, "%lf,%lf", &dx, &dy) != 2 || !dragGrip(window, dx, dy)) {
                 std::fprintf(stderr, "drag failed\n");
                 return 1;
             }
         }
-        if (std::getenv("P31_TOOLBAR")) {
+        if (std::getenv("KATHOS_TOOLBAR")) {
             NSMutableArray<NSView*>* roots = [NSMutableArray array];
-            collectViewsOfClass(window.contentView, @"P31EditorRootView", roots);
+            collectViewsOfClass(window.contentView, @"KathosEditorRootView", roots);
             for (NSView* root in roots) {
                 [root mouseEntered:mouseEvent(window, NSEventTypeMouseMoved, NSZeroPoint)];
             }
         }
-        if (const char* divider = std::getenv("P31_DIVIDER")) {
+        if (const char* divider = std::getenv("KATHOS_DIVIDER")) {
             int index = 0;
             double dx = 0, dy = 0;
             if (std::sscanf(divider, "%d,%lf,%lf", &index, &dx, &dy) != 3 || !dragDivider(window, index, dx, dy)) {
@@ -479,7 +482,7 @@ int main(int argc, const char* argv[]) {
                 return 1;
             }
         }
-        if (const char* hide = std::getenv("P31_HIDE")) {
+        if (const char* hide = std::getenv("KATHOS_HIDE")) {
             NSView* root = suitePanelRoot(window, hide);
             NSMutableArray<NSView*>* buttons = [NSMutableArray array];
             if (root) collectViewsOfClass(root, @"NSButton", buttons);
@@ -490,26 +493,26 @@ int main(int argc, const char* argv[]) {
             if (!button) { std::fprintf(stderr, "no hide button\n"); return 1; }
             [button performClick:nil];
         }
-        if (const char* title = std::getenv("P31_PANELS")) {
+        if (const char* title = std::getenv("KATHOS_PANELS")) {
             NSMenuItem* item = [panelsMenu(window) itemWithTitle:@(title)];
             if (!item || !item.enabled) { std::fprintf(stderr, "no Panels item \"%s\"\n", title); return 1; }
             [NSApp sendAction:item.action to:item.target from:item];
         }
         NSView* moveHandle = nil;
         NSPoint moveEnd = NSZeroPoint;
-        if (const char* move = std::getenv("P31_MOVE")) {
+        if (const char* move = std::getenv("KATHOS_MOVE")) {
             char panel[32] = {};
             double fx = 0, fy = 0;
             if (std::sscanf(move, "%31[^,],%lf,%lf", panel, &fx, &fy) == 3) {
                 moveHandle = dragPanel(window, panel, fx, fy, &moveEnd);
             }
             if (!moveHandle) { std::fprintf(stderr, "panel move failed\n"); return 1; }
-            if (!std::getenv("P31_MOVE_HOLD")) {
+            if (!std::getenv("KATHOS_MOVE_HOLD")) {
                 [moveHandle mouseUp:mouseEvent(window, NSEventTypeLeftMouseUp, moveEnd)];
                 moveHandle = nil;
             }
         }
-        const bool about = std::getenv("P31_ABOUT") != nullptr;
+        const bool about = std::getenv("KATHOS_ABOUT") != nullptr;
         if (about) {
             NSView* root = findResponder(window.contentView, @selector(showAbout));
             if (!root) { std::fprintf(stderr, "no About\n"); return 1; }
@@ -521,12 +524,12 @@ int main(int argc, const char* argv[]) {
         NSEvent* hoverMove = nil;
         // The spectrogram reads out while the mouse button is held instead.
         bool hoverPress = false;
-        if (const char* hover = std::getenv("P31_HOVER")) {
+        if (const char* hover = std::getenv("KATHOS_HOVER")) {
             double fx = 0, fy = 0;
-            NSView* target = findViewOfClass(window.contentView, @"P31SpectrumView");
-            if (!target) target = findViewOfClass(window.contentView, @"P31ScopeView");
+            NSView* target = findViewOfClass(window.contentView, @"KathosSpectrumView");
+            if (!target) target = findViewOfClass(window.contentView, @"KathosScopeView");
             if (!target) {
-                target = findViewOfClass(window.contentView, @"P31SpectrogramView");
+                target = findViewOfClass(window.contentView, @"KathosSpectrogramView");
                 hoverPress = target != nil;
             }
             if (std::sscanf(hover, "%lf,%lf", &fx, &fy) != 2 || !target) {
@@ -551,13 +554,13 @@ int main(int argc, const char* argv[]) {
         }
         constexpr double kSettle = 0.1;   // a frame or two to draw the re-sent hover
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:std::max(0.0, seconds - kSettle)]];
-        if (std::getenv("P31_HOLD")) {
+        if (std::getenv("KATHOS_HOLD")) {
             // Long enough for the editor to notice that no audio arrives.
             running.store(false);
             audio.join();
             [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
         }
-        if (const char* click = std::getenv("P31_CLICK")) {
+        if (const char* click = std::getenv("KATHOS_CLICK")) {
             double fx = 0, fy = 0;
             if (std::sscanf(click, "%lf,%lf", &fx, &fy) != 2) { std::fprintf(stderr, "click failed\n"); return 1; }
             const NSRect content = window.contentView.bounds;
@@ -600,7 +603,7 @@ int main(int argc, const char* argv[]) {
         if (moveHandle) [moveHandle mouseUp:mouseEvent(window, NSEventTypeLeftMouseUp, moveEnd)];
         running.store(false);
         if (audio.joinable()) audio.join();
-        if (std::getenv("P31_DUMP_STATE")) std::printf("%s", saveStateText(plugin).c_str());
+        if (std::getenv("KATHOS_DUMP_STATE")) std::printf("%s", saveStateText(plugin).c_str());
         gui->destroy(plugin);
         [window close];
         plugin->deactivate(plugin);

@@ -1,6 +1,6 @@
 //
 //  SuitePlugin.cpp
-//  p31-suite
+//  kathos-suite
 //
 
 #include "SuitePlugin.h"
@@ -8,9 +8,9 @@
 #include "FactoryPresets.h"
 #include "SuiteEditor.h"
 
-#include <p31/core/PresetStore.h>
-#include <p31/core/StateCodec.h>
-#include <p31/suite/SuiteTheme.h>
+#include <kathos/core/PresetStore.h>
+#include <kathos/core/StateCodec.h>
+#include <kathos/suite/SuiteTheme.h>
 
 #include <algorithm>
 
@@ -38,7 +38,7 @@ namespace {
     // Defaults saved before suite presets existed hold the arrangement only.
     bool hasPanelSettings(std::string_view text) {
         for (const char* prefix : {kSpectrumKeys, kScopeKeys, kSpectrogramKeys, kMeterKeys}) {
-            if (!p31::withoutKeyPrefix(text, prefix).empty()) return true;
+            if (!kathos::withoutKeyPrefix(text, prefix).empty()) return true;
         }
         return false;
     }
@@ -54,37 +54,37 @@ namespace {
     std::string panelSettings(std::string_view text) {
         std::string out;
         for (const char* prefix : {kSpectrumKeys, kScopeKeys, kSpectrogramKeys, kMeterKeys}) {
-            out += p31::withKeyPrefix(p31::withoutKeyPrefix(text, prefix), prefix);
+            out += kathos::withKeyPrefix(kathos::withoutKeyPrefix(text, prefix), prefix);
         }
         return out;
     }
 
     // A suite preset: an arrangement, every panel at its factory settings and
     // one theme for all of them, the meter without its correlation bar.
-    std::string themedSetup(const p31::suite::Layout& layout, int theme) {
-        p31::spectrum::SpectrumSettings spectrum;
-        p31::scope::ScopeSettings scope;
-        p31::spectrogram::SpectrogramSettings spectrogram;
-        p31::meter::MeterSettings meter;
-        p31::suite::applyTheme(theme, spectrum, scope, spectrogram, meter);
+    std::string themedSetup(const kathos::suite::Layout& layout, int theme) {
+        kathos::spectrum::SpectrumSettings spectrum;
+        kathos::scope::ScopeSettings scope;
+        kathos::spectrogram::SpectrogramSettings spectrogram;
+        kathos::meter::MeterSettings meter;
+        kathos::suite::applyTheme(theme, spectrum, scope, spectrogram, meter);
         // The scope shows the correlation already.
         meter.showCorrelation = false;
-        return layout.encode() + p31::withKeyPrefix(p31::encodeSettings(spectrum), kSpectrumKeys) +
-               p31::withKeyPrefix(p31::encodeSettings(scope), kScopeKeys) +
-               p31::withKeyPrefix(p31::encodeSettings(spectrogram), kSpectrogramKeys) +
-               p31::withKeyPrefix(p31::encodeSettings(meter), kMeterKeys);
+        return layout.encode() + kathos::withKeyPrefix(kathos::encodeSettings(spectrum), kSpectrumKeys) +
+               kathos::withKeyPrefix(kathos::encodeSettings(scope), kScopeKeys) +
+               kathos::withKeyPrefix(kathos::encodeSettings(spectrogram), kSpectrogramKeys) +
+               kathos::withKeyPrefix(kathos::encodeSettings(meter), kMeterKeys);
     }
 }
 
 const clap_plugin_descriptor SuitePlugin::descriptor{
     .clap_version = CLAP_VERSION_INIT,
-    .id = P31_PLUGIN_ID,
-    .name = P31_PLUGIN_NAME,
-    .vendor = P31_VENDOR,
-    .url = P31_PROJECT_URL,
+    .id = KATHOS_PLUGIN_ID,
+    .name = KATHOS_PLUGIN_NAME,
+    .vendor = KATHOS_VENDOR,
+    .url = KATHOS_PROJECT_URL,
     .manual_url = "",
-    .support_url = P31_PROJECT_URL "/issues",
-    .version = P31_VERSION,
+    .support_url = KATHOS_PROJECT_URL "/issues",
+    .version = KATHOS_VERSION,
     .description = "Spectrum analyzer, vectorscope, spectrogram and level meter in one window",
     .features = kFeatures,
 };
@@ -102,7 +102,7 @@ void SuitePlugin::analyze(const float* const* channels, uint32_t channelCount, u
     _ring.write(channels, channelCount, frames);
 }
 
-void SuitePlugin::setLayout(const p31::suite::Layout& layout) {
+void SuitePlugin::setLayout(const kathos::suite::Layout& layout) {
     _layout = layout;
     layoutChanged();
     settingsEdited();
@@ -110,17 +110,17 @@ void SuitePlugin::setLayout(const p31::suite::Layout& layout) {
 
 // A hidden panel does no work: the meter only measures while it is shown.
 void SuitePlugin::layoutChanged() {
-    _meterMeasurement.setRunning(_layout.contains(p31::suite::PanelMeter));
+    _meterMeasurement.setRunning(_layout.contains(kathos::suite::PanelMeter));
 }
 
-p31::suite::Layout SuitePlugin::defaultLayout() const {
-    p31::suite::Layout layout;
+kathos::suite::Layout SuitePlugin::defaultLayout() const {
+    kathos::suite::Layout layout;
     layout.decode(PluginBase::defaultSettings());
     return layout;
 }
 
-p31::PresetStore SuitePlugin::presets() const {
-    return p31::PresetStore::forPlugin(name());
+kathos::PresetStore SuitePlugin::presets() const {
+    return kathos::PresetStore::forPlugin(name());
 }
 
 // The first is what a new suite starts with.
@@ -131,8 +131,8 @@ std::vector<std::pair<std::string, std::string>> SuitePlugin::factoryPresets() {
         // The arrangement a suite had before presets, in P31 green: the
         // scope on the left, the spectrum over the spectrogram, the meter on
         // the right.
-        {"Classic (P31 green)", p31::PluginBase::editorSizeText(kDefaultWidth, kDefaultHeight) +
-                                    themedSetup(p31::suite::Layout(), kThemeP31Green)},
+        {"Classic (P31 green)", kathos::PluginBase::editorSizeText(kDefaultWidth, kDefaultHeight) +
+                                    themedSetup(kathos::suite::Layout(), kThemeP31Green)},
         // Thin enough to sit along the top of the screen, above the DAW.
         {"Thin Strip (Solarized)", kSuitePresetThin},
         {"Thin Strip, Analog VU (Solarized)", kSuitePresetThinVu},
@@ -158,7 +158,7 @@ void SuitePlugin::applySetup(std::string_view text, uint32_t maxWidth, uint32_t 
 }
 
 int SuitePlugin::theme() const {
-    return p31::suite::sharedTheme(_spectrum.settings(), _scope.settings(), _spectrogram.settings(),
+    return kathos::suite::sharedTheme(_spectrum.settings(), _scope.settings(), _spectrogram.settings(),
                                    _meter.settings());
 }
 
@@ -167,7 +167,7 @@ void SuitePlugin::applyTheme(int index) {
     auto scope = _scope.settings();
     auto spectrogram = _spectrogram.settings();
     auto meter = _meter.settings();
-    p31::suite::applyTheme(index, spectrum, scope, spectrogram, meter);
+    kathos::suite::applyTheme(index, spectrum, scope, spectrogram, meter);
     _spectrum.setSettings(spectrum);
     _scope.setSettings(scope);
     _spectrogram.setSettings(spectrogram);
@@ -176,19 +176,19 @@ void SuitePlugin::applyTheme(int index) {
 }
 
 std::string SuitePlugin::encodeSettings() const {
-    return _layout.encode() + p31::withKeyPrefix(_spectrum.encode(), kSpectrumKeys) +
-           p31::withKeyPrefix(_scope.encode(), kScopeKeys) +
-           p31::withKeyPrefix(_spectrogram.encode(), kSpectrogramKeys) +
-           p31::withKeyPrefix(_meter.encode(), kMeterKeys);
+    return _layout.encode() + kathos::withKeyPrefix(_spectrum.encode(), kSpectrumKeys) +
+           kathos::withKeyPrefix(_scope.encode(), kScopeKeys) +
+           kathos::withKeyPrefix(_spectrogram.encode(), kSpectrogramKeys) +
+           kathos::withKeyPrefix(_meter.encode(), kMeterKeys);
 }
 
 void SuitePlugin::decodeSettings(std::string_view text) {
-    _layout = p31::suite::Layout();
+    _layout = kathos::suite::Layout();
     _layout.decode(text);
-    _spectrum.decode(p31::withoutKeyPrefix(text, kSpectrumKeys));
-    _scope.decode(p31::withoutKeyPrefix(text, kScopeKeys));
-    _spectrogram.decode(p31::withoutKeyPrefix(text, kSpectrogramKeys));
-    _meter.decode(p31::withoutKeyPrefix(text, kMeterKeys));
+    _spectrum.decode(kathos::withoutKeyPrefix(text, kSpectrumKeys));
+    _scope.decode(kathos::withoutKeyPrefix(text, kScopeKeys));
+    _spectrogram.decode(kathos::withoutKeyPrefix(text, kSpectrogramKeys));
+    _meter.decode(kathos::withoutKeyPrefix(text, kMeterKeys));
     _meterMeasurement.settingsChanged();
     layoutChanged();
 }
@@ -201,17 +201,17 @@ std::string SuitePlugin::defaultSettings() const {
     const std::string saved = PluginBase::defaultSettings();
     if (hasPanelSettings(saved)) return saved;
     const std::string factory = factoryPresets().front().second;
-    p31::suite::Layout layout;
+    kathos::suite::Layout layout;
     if (!layout.decode(saved)) layout.decode(factory);
     return layout.encode() + panelSettings(factory);
 }
 
-std::unique_ptr<p31::Editor> SuitePlugin::createEditor(uint32_t width, uint32_t height) {
+std::unique_ptr<kathos::Editor> SuitePlugin::createEditor(uint32_t width, uint32_t height) {
     return makeSuiteEditor(*this, width, height);
 }
 
-p31::EditorSizeLimits SuitePlugin::editorSizeLimits() const {
-    p31::EditorSizeLimits limits;
+kathos::EditorSizeLimits SuitePlugin::editorSizeLimits() const {
+    kathos::EditorSizeLimits limits;
     limits.defaultWidth = kDefaultWidth;
     limits.defaultHeight = kDefaultHeight;
     limits.minWidth = 420;
@@ -219,8 +219,8 @@ p31::EditorSizeLimits SuitePlugin::editorSizeLimits() const {
     return limits;
 }
 
-bool p31_suite_init(const char*) { return true; }
-void p31_suite_deinit() {}
-const void* p31_suite_get_factory(const char* factoryId) {
-    return p31::SinglePluginFactory<SuitePlugin>::get(factoryId);
+bool kathos_suite_init(const char*) { return true; }
+void kathos_suite_deinit() {}
+const void* kathos_suite_get_factory(const char* factoryId) {
+    return kathos::SinglePluginFactory<SuitePlugin>::get(factoryId);
 }

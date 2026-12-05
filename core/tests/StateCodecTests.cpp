@@ -1,18 +1,18 @@
 //
 //  StateCodecTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/core/StateCodec.h>
-#include <p31/scope/ScopeSettings.h>
-#include <p31/spectrum/SpectrumSettings.h>
+#include <kathos/core/StateCodec.h>
+#include <kathos/scope/ScopeSettings.h>
+#include <kathos/spectrum/SpectrumSettings.h>
 
 #include <doctest/doctest.h>
 
 #include <set>
 #include <string>
 
-using namespace p31;
+using namespace kathos;
 
 namespace {
 
@@ -163,8 +163,11 @@ TEST_CASE("Keys are stable") {
     spectrum::SpectrumSettings b;
     visitFields(a, scopeKeys);
     visitFields(b, spectrumKeys);
-    CHECK(scopeKeys.count == 33);
-    CHECK(spectrumKeys.count == 39);   // + show_legend, auto_gain, show_auto_tag
+    CHECK(scopeKeys.count == 34);      // + text_size
+    CHECK(scopeKeys.keys.count("text_size") == 1);
+    CHECK(spectrumKeys.count == 45);   // + release_db_s, led_glow_ms, show_db_unit   // + show_legend, auto_gain, show_auto_tag, text_size, led_segments,
+                                       //   peak_hold_forever
+    CHECK(spectrumKeys.keys.count("text_size") == 1);
     CHECK(scopeKeys.keys.count("persistence_ms") == 1);
     CHECK(scopeKeys.keys.count("dark.band_high") == 1);
     CHECK(spectrumKeys.keys.count("peak_fall_db_s") == 1);

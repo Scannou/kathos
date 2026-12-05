@@ -1,14 +1,14 @@
 //
 //  BandMap.cpp
-//  p31-core (ported from foo_jl_spectrum_mac SpectrumAnalyzer.cpp)
+//  kathos-core (ported from foo_jl_spectrum_mac SpectrumAnalyzer.cpp)
 //
 
-#include "p31/spectrum/BandMap.h"
+#include "kathos/spectrum/BandMap.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace p31::spectrum {
+namespace kathos::spectrum {
 
 double freqScalePos(int scale, double hz) {
     switch (scale) {
@@ -170,4 +170,4 @@ void BandMap::read(const float* mag, float topDb, float rangeDb, float* out) {
     for (int i = 0; i < bands; ++i) out[i] = level(i, mag, topDb, rangeDb);
 }
 
-} // namespace p31::spectrum
+} // namespace kathos::spectrum

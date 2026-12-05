@@ -1,6 +1,6 @@
 //
 //  MeterMeasurement.h
-//  p31-meter (in place of foo_jl_levelmeter_mac MeterSource and the controller's timer)
+//  kathos-meter (in place of foo_jl_levelmeter_mac MeterSource and the controller's timer)
 //
 //  The meter's readings. Reads every frame the plugin receives from the ring
 //  buffer, runs the meter engine over it and keeps the latest snapshot.
@@ -18,7 +18,7 @@
 
 #include "MeterModule.h"
 
-#include <p31/meter/MeterEngine.h>
+#include <kathos/meter/MeterEngine.h>
 
 class MeterMeasurement {
 public:
@@ -28,7 +28,7 @@ public:
     MeterMeasurement(const MeterMeasurement&) = delete;
     MeterMeasurement& operator=(const MeterMeasurement&) = delete;
 
-    // Stop and continue (P31 Suite with the meter panel hidden). What was
+    // Stop and continue (Kathos Suite with the meter panel hidden). What was
     // measured stays; audio that passes meanwhile is not counted.
     void setRunning(bool running);
 
@@ -39,7 +39,7 @@ public:
     // ballistics on by the time that passed.
     void update();
 
-    p31::meter::Snapshot snapshot() const;
+    kathos::meter::Snapshot snapshot() const;
     // No audio, and every reading has fallen to rest.
     bool settled() const;
 

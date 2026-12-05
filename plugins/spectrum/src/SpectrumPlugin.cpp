@@ -1,6 +1,6 @@
 //
 //  SpectrumPlugin.cpp
-//  p31-spectrum
+//  kathos-spectrum
 //
 
 #include "SpectrumPlugin.h"
@@ -19,13 +19,13 @@ namespace {
 
 const clap_plugin_descriptor SpectrumPlugin::descriptor{
     .clap_version = CLAP_VERSION_INIT,
-    .id = P31_PLUGIN_ID,
-    .name = P31_PLUGIN_NAME,
-    .vendor = P31_VENDOR,
-    .url = P31_PROJECT_URL,
+    .id = KATHOS_PLUGIN_ID,
+    .name = KATHOS_PLUGIN_NAME,
+    .vendor = KATHOS_VENDOR,
+    .url = KATHOS_PROJECT_URL,
     .manual_url = "",
-    .support_url = P31_PROJECT_URL "/issues",
-    .version = P31_VERSION,
+    .support_url = KATHOS_PROJECT_URL "/issues",
+    .version = KATHOS_VERSION,
     .description = "Real-time spectrum analyzer",
     .features = kFeatures,
 };
@@ -45,12 +45,12 @@ void SpectrumPlugin::decodeSettings(std::string_view text) {
     _module.decode(text);
 }
 
-std::unique_ptr<p31::Editor> SpectrumPlugin::createEditor(uint32_t width, uint32_t height) {
+std::unique_ptr<kathos::Editor> SpectrumPlugin::createEditor(uint32_t width, uint32_t height) {
     return makeSpectrumEditor(_module, width, height);
 }
 
-p31::EditorSizeLimits SpectrumPlugin::editorSizeLimits() const {
-    p31::EditorSizeLimits limits;
+kathos::EditorSizeLimits SpectrumPlugin::editorSizeLimits() const {
+    kathos::EditorSizeLimits limits;
     limits.defaultWidth = 960;
     limits.defaultHeight = 540;
     limits.minWidth = 200;
@@ -58,8 +58,8 @@ p31::EditorSizeLimits SpectrumPlugin::editorSizeLimits() const {
     return limits;
 }
 
-bool p31_spectrum_init(const char*) { return true; }
-void p31_spectrum_deinit() {}
-const void* p31_spectrum_get_factory(const char* factoryId) {
-    return p31::SinglePluginFactory<SpectrumPlugin>::get(factoryId);
+bool kathos_spectrum_init(const char*) { return true; }
+void kathos_spectrum_deinit() {}
+const void* kathos_spectrum_get_factory(const char* factoryId) {
+    return kathos::SinglePluginFactory<SpectrumPlugin>::get(factoryId);
 }

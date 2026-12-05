@@ -1,10 +1,10 @@
 //
 //  SpectrumAnalyzerTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/spectrum/SpectrumAnalyzer.h>
-#include <p31/spectrum/SpectrumSettings.h>
+#include <kathos/spectrum/SpectrumAnalyzer.h>
+#include <kathos/spectrum/SpectrumSettings.h>
 
 #include <doctest/doctest.h>
 
@@ -13,7 +13,7 @@
 #include <cmath>
 #include <vector>
 
-using namespace p31::spectrum;
+using namespace kathos::spectrum;
 
 namespace {
 
@@ -336,6 +336,8 @@ TEST_CASE("sanitized pulls stored values back into range") {
     const SpectrumSettings s = u.sanitized();
     CHECK(s.fftSize == 4096);
     CHECK(s.rangeDb == 60);   // the default
+    u.rangeDb = 50;
+    CHECK(u.sanitized().rangeDb == 50);   // a choice since 0.3.0
     CHECK(s.freqScale == FreqScaleLog);
     CHECK(s.curveOctaveFraction == 24);   // the default
     CHECK(s.barCount == kMaxBarCount);
@@ -420,4 +422,94 @@ TEST_CASE("Once silent and settled, ticks do nothing until audio returns") {
     d.run(0.5);
     CHECK(a.isActive());
     CHECK(maxOf(a.bars()) > 0.8f);
+}
+
+TEST_CASE("1/3-octave bars are the ISO bands") {
+    const ThirdOctaveRange all = thirdOctaveRange(20, 20000);
+    CHECK(all.first == 0);
+    CHECK(all.count == kThirdOctaveCount);
+    CHECK(std::string(kThirdOctaveNames[all.first]) == "20");
+    CHECK(std::string(kThirdOctaveNames[all.first + all.count - 1]) == "20k");
+    CHECK(all.loHz == doctest::Approx(17.54).epsilon(0.01));
+    CHECK(all.hiHz == doctest::Approx(22627).epsilon(0.01));
+
+    const ThirdOctaveRange mid = thirdOctaveRange(100, 5000);
+    CHECK(std::string(kThirdOctaveNames[mid.first]) == "100");
+    CHECK(std::string(kThirdOctaveNames[mid.first + mid.count - 1]) == "5k");
+    CHECK(thirdOctaveRange(1000, 1100).count == 4);   // never fewer than four
+
+    SpectrumSettings u;
+    u.drawMode = DrawModeBars;
+    u.barCount = kBarCountThirdOctave;
+    u.freqScale = FreqScaleLinear;   // ignored: the bands are logarithmic
+    CHECK(u.sanitized().barCount == kBarCountThirdOctave);
+    const SpectrumAnalyzer::Settings s = analyzerSettings(u.sanitized(), 321);
+    CHECK(s.barCount == kThirdOctaveCount);
+    CHECK(s.freqScale == FreqScaleLog);
+
+    // The analyzer's band centres are the exact ISO centres.
+    BandMap map;
+    BandMap::Config c;
+    c.bands = s.barCount;
+    c.fftSize = 8192;
+    c.sampleRate = 48000;
+    c.minHz = s.minHz;
+    c.maxHz = s.maxHz;
+    c.scale = s.freqScale;
+    map.build(c);
+    for (int i = 0; i < kThirdOctaveCount; ++i) {
+        CAPTURE(i);
+        CHECK(map.centreHz(i) == doctest::Approx(thirdOctaveCentreHz(i)).epsilon(1e-6));
+    }
+}
+
+TEST_CASE("Peaks held until reset do not fall") {
+    SpectrumAnalyzer a;
+    SpectrumAnalyzer::Settings s;
+    s.barCount = 16;
+    s.peakHoldForever = true;
+    a.configure(s);
+    a.setSampleRate(48000);
+    std::vector<float> tone(2 * 4096);
+    for (size_t i = 0; i < 4096; ++i) tone[2 * i] = tone[2 * i + 1] = 0.5f * std::sin(2.0 * M_PI * 1000.0 * i / 48000.0);
+    for (int k = 0; k < 20; ++k) {   // long enough for the bars to settle
+        a.process(tone.data(), 4096);
+        for (int i = 0; i < 6; ++i) a.tick(1.0 / 60.0);
+    }
+    const float peak = *std::max_element(a.peaks().begin(), a.peaks().end());
+    CHECK(peak > 0.5f);
+    std::vector<float> silence(2 * 4096, 0.0f);
+    for (int k = 0; k < 20; ++k) {
+        a.process(silence.data(), 4096);
+        for (int i = 0; i < 30; ++i) a.tick(1.0 / 60.0);
+    }
+    CHECK(*std::max_element(a.peaks().begin(), a.peaks().end()) == doctest::Approx(peak));
+    a.resetPeaks();
+    CHECK(*std::max_element(a.peaks().begin(), a.peaks().end()) == 0.0f);
+}
+
+TEST_CASE("Peak smoothing rises at once and falls at the release rate") {
+    SpectrumAnalyzer a;
+    SpectrumAnalyzer::Settings s;
+    s.barCount = 16;
+    s.smoothingMode = SmoothingPeak;
+    s.releaseDbPerSec = 20.0f;
+    s.rangeDb = 60.0f;
+    s.topDb = 0.0f;
+    a.configure(s);
+    a.setSampleRate(48000);
+    std::vector<float> tone(2 * 2048);
+    for (size_t i = 0; i < 2048; ++i) tone[2 * i] = tone[2 * i + 1] = 0.5f * std::sin(2.0 * M_PI * 1000.0 * i / 48000.0);
+    for (int k = 0; k < 4; ++k) a.process(tone.data(), 2048);
+    a.tick(1.0 / 60.0);
+    const auto loudest = [&] { return *std::max_element(a.bars().begin(), a.bars().end()); };
+    const float top = loudest();
+    CHECK(top > 0.8f);   // -6 dBFS on a 60 dB scale, in one frame
+    std::vector<float> silence(2 * 800, 0.0f);
+    for (int f = 0; f < 30; ++f) {   // half a second of silence
+        a.process(silence.data(), 800);
+        a.tick(1.0 / 60.0);
+    }
+    // 20 dB/s for 0.5 s is 10 dB, a sixth of the 60 dB range.
+    CHECK(loudest() == doctest::Approx(top - 10.0f / 60.0f).epsilon(0.02));
 }

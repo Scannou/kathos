@@ -1,21 +1,21 @@
 //
 //  MeterSettingsTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
-//  P31 Meter's settings: defaults as the fb2k component's, sanitising, the
+//  Kathos Meter's settings: defaults as the fb2k component's, sanitising, the
 //  state text and the themes.
 //
 
-#include <p31/core/StateCodec.h>
-#include <p31/meter/MeterSettings.h>
+#include <kathos/core/StateCodec.h>
+#include <kathos/meter/MeterSettings.h>
 
 #include <doctest/doctest.h>
 
 #include <set>
 #include <string>
 
-using namespace p31;
-using namespace p31::meter;
+using namespace kathos;
+using namespace kathos::meter;
 
 namespace {
 
@@ -106,7 +106,8 @@ TEST_CASE("Meter settings: text round trip, stable keys") {
     // Renaming a key silently resets that setting in saved projects.
     KeyCollector keys;
     visitFields(loaded, keys);
-    CHECK(keys.count == 41);
+    CHECK(keys.count == 42);   // + over_samples
+    CHECK(keys.keys.count("over_samples") == 1);
     CHECK(keys.count == static_cast<int>(keys.keys.size()));
     CHECK(keys.keys.count("peak_fall_tenths") == 1);
     CHECK(keys.keys.count("needle_ballistics") == 1);

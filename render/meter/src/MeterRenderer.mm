@@ -1,27 +1,27 @@
 //
 //  MeterRenderer.mm
-//  p31-render (ported from foo_jl_levelmeter_mac MeterRenderer.mm)
+//  kathos-render (ported from foo_jl_levelmeter_mac MeterRenderer.mm)
 //
 
-#import "p31/render/MeterRenderer.h"
+#import "kathos/render/MeterRenderer.h"
 
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/ThemeColor.h"
 
-#include <p31/meter/MeterScale.h>
+#include <kathos/meter/MeterScale.h>
 
 #include <algorithm>
 #include <cmath>
 
-using namespace p31::meter_layout;
+using namespace kathos::meter_layout;
 
-namespace p31::meter {
+namespace kathos::meter {
 
 namespace {
 
 const double kPi = 3.14159265358979323846;
 
 NSColor *color(uint32_t argb, CGFloat alphaScale = 1.0) {
-    NSColor *c = p31::ui::colorFromARGB(argb);
+    NSColor *c = kathos::ui::colorFromARGB(argb);
     return alphaScale == 1.0 ? c : [c colorWithAlphaComponent:c.alphaComponent * alphaScale];
 }
 
@@ -582,7 +582,7 @@ void drawFaceStatic(CGContextRef ctx, const FaceGeometry &g, const FaceColors &f
 
     // Backlight: brightest low in the middle, falling off to the edges.
     {
-        CGColorSpaceRef space = p31::ui::createThemeColorSpace();
+        CGColorSpaceRef space = kathos::ui::createThemeColorSpace();
         CGColorRef stops[2] = { cg(fc.faceCentre), cg(fc.faceEdge) };
         CFArrayRef arr = CFArrayCreate(NULL, (const void **)stops, 2, &kCFTypeArrayCallBacks);
         const CGFloat locs[2] = { 0.0, 1.0 };
@@ -747,7 +747,7 @@ void drawFaceOverlay(CGContextRef ctx, const FaceGeometry &g, const FaceColors &
 
     // Glass glare over the upper half
     if (fc.glass > 0) {
-        CGColorSpaceRef space = p31::ui::createThemeColorSpace();
+        CGColorSpaceRef space = kathos::ui::createThemeColorSpace();
         CGColorRef stops[2] = { cg(0xFFFFFFFF, fc.glass), cg(0xFFFFFFFF, 0.0) };
         CFArrayRef arr = CFArrayCreate(NULL, (const void **)stops, 2, &kCFTypeArrayCallBacks);
         const CGFloat locs[2] = { 0.0, 1.0 };
@@ -823,4 +823,4 @@ void MeterRenderer::drawAnalog(CGContextRef ctx, CGRect bounds, const DisplaySet
     drawFace(ctx, b, s, snap, r, 1, @"R", pass);
 }
 
-} // namespace p31::meter
+} // namespace kathos::meter

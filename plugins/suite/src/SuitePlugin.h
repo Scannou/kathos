@@ -1,8 +1,8 @@
 //
 //  SuitePlugin.h
-//  p31-suite
+//  kathos-suite
 //
-//  P31 Suite: the spectrum, the scope, the spectrogram and the meter in one
+//  Kathos Suite: the spectrum, the scope, the spectrogram and the meter in one
 //  window. The audio thread copies every block into one ring buffer; each
 //  panel's editor reads it on the display refresh, as in the plugins of
 //  their own (the meter's measurement on a timer too, while its panel is
@@ -18,17 +18,17 @@
 #include "SpectrogramModule.h"
 #include "SpectrumModule.h"
 
-#include <p31/core/AudioRing.h>
-#include <p31/core/PresetStore.h>
-#include <p31/plugin/PluginBase.h>
-#include <p31/suite/SuiteLayout.h>
+#include <kathos/core/AudioRing.h>
+#include <kathos/core/PresetStore.h>
+#include <kathos/plugin/PluginBase.h>
+#include <kathos/suite/SuiteLayout.h>
 
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
-class SuitePlugin final : public p31::PluginBase {
+class SuitePlugin final : public kathos::PluginBase {
 public:
     static const clap_plugin_descriptor descriptor;
 
@@ -41,12 +41,12 @@ public:
     MeterMeasurement& meterMeasurement() { return _meterMeasurement; }
 
     // Main thread. Which panels show, and where.
-    const p31::suite::Layout& layout() const { return _layout; }
+    const kathos::suite::Layout& layout() const { return _layout; }
     // Main thread: the editor changed the arrangement.
-    void setLayout(const p31::suite::Layout& layout);
+    void setLayout(const kathos::suite::Layout& layout);
 
     // Main thread. The arrangement new instances start with.
-    p31::suite::Layout defaultLayout() const;
+    kathos::suite::Layout defaultLayout() const;
 
     // Main thread. A suite preset: the window size, the arrangement and every
     // panel's settings, as text. Applying one keeps each panel's light / dark
@@ -60,35 +60,35 @@ public:
     // until the user saves a default of their own.
     static std::vector<std::pair<std::string, std::string>> factoryPresets();
     // User suite presets and the default for new instances.
-    p31::PresetStore presets() const;
+    kathos::PresetStore presets() const;
 
     bool hasPanels() const override { return true; }
 
-    // Main thread. The theme every panel shows (p31::suite::applyTheme), or 0
+    // Main thread. The theme every panel shows (kathos::suite::applyTheme), or 0
     // when they differ.
     int theme() const;
     void applyTheme(int index);
 
 private:
     void analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) override;
-    std::unique_ptr<p31::Editor> createEditor(uint32_t width, uint32_t height) override;
+    std::unique_ptr<kathos::Editor> createEditor(uint32_t width, uint32_t height) override;
     bool hasEditor() const override { return true; }
-    p31::EditorSizeLimits editorSizeLimits() const override;
+    kathos::EditorSizeLimits editorSizeLimits() const override;
     std::string encodeSettings() const override;
     void decodeSettings(std::string_view text) override;
     std::string defaultSettings() const override;
     void layoutChanged();
 
-    p31::AudioRing _ring;
+    kathos::AudioRing _ring;
     SpectrumModule _spectrum;
     ScopeModule _scope;
     SpectrogramModule _spectrogram;
     MeterModule _meter;
     MeterMeasurement _meterMeasurement;
-    p31::suite::Layout _layout;
+    kathos::suite::Layout _layout;
 };
 
 // Entry functions exported by Entry.cpp as clap_entry.
-bool p31_suite_init(const char* pluginPath);
-void p31_suite_deinit();
-const void* p31_suite_get_factory(const char* factoryId);
+bool kathos_suite_init(const char* pluginPath);
+void kathos_suite_deinit();
+const void* kathos_suite_get_factory(const char* factoryId);

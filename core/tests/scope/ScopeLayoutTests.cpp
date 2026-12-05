@@ -1,15 +1,15 @@
 //
 //  ScopeLayoutTests.cpp
-//  p31-core-tests (ported from foo_jl_vectorscope_mac)
+//  kathos-core-tests (ported from foo_jl_vectorscope_mac)
 //
 //  Unit tests for the panel geometry (scope square, correlation meter
 //  placement, bar tracks).
 //
 
 #include "../TestHarness.h"
-#include <p31/scope/ScopeLayout.h>
+#include <kathos/scope/ScopeLayout.h>
 
-using namespace p31::scope_layout;
+using namespace kathos::scope_layout;
 
 namespace {
 
@@ -196,6 +196,24 @@ TEST_CASE("ScopeLayout: bad input") {
     EXPECT_EQ(layout(panel(400, 400, MeterBottom, 9)).bars, 3, "at most three bars");
     EXPECT(layout(panel(0, 0, MeterAuto)).plot.empty(), "empty panel has no scope");
     EXPECT(layout(panel(0, 0, MeterAuto)).meter.empty(), "empty panel has no meter");
+}
+
+TEST_CASE("ScopeLayout: text size") {
+    g_context = "text size";
+    Input big = panel(400, 400, MeterBottom, 3);
+    big.textScale = 14.0 / 9.0;
+    const Result normal = layout(panel(400, 400, MeterBottom, 3));
+    const Result large = layout(big);
+    EXPECT_FLOAT_EQ(normal.metrics.rowLabelWidth, kRowLabelWidth, "9 pt keeps the base sizes");
+    EXPECT(large.metrics.rowLabelWidth > kRowLabelWidth, "larger text, more room for band names");
+    EXPECT(large.meter.h > normal.meter.h, "and a taller scale row");
+    EXPECT(large.track[0].x - (large.plot.x - large.metrics.labelInset) >= large.metrics.rowLabelWidth,
+           "band names still fit before the bars");
+    Input beside = panel(400, 400, MeterRight, 3);
+    beside.textScale = 14.0 / 9.0;
+    const Result side = layout(beside);
+    EXPECT(side.legend[0].w >= side.metrics.legendNameWidth + side.metrics.legendValueWidth,
+           "legend line fits a larger name and readout");
 }
 
 TEST_CASE("ScopeLayout: dot size") {

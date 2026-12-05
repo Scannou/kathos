@@ -1,15 +1,15 @@
 //
 //  MeterEngine.cpp
-//  p31-core (ported from foo_jl_levelmeter_mac)
+//  kathos-core (ported from foo_jl_levelmeter_mac)
 //
 
-#include "p31/meter/MeterEngine.h"
-#include "p31/meter/MeterScale.h"
+#include "kathos/meter/MeterEngine.h"
+#include "kathos/meter/MeterScale.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace p31::meter {
+namespace kathos::meter {
 
 namespace {
 const double kNegInf = -std::numeric_limits<double>::infinity();
@@ -55,6 +55,10 @@ void MeterEngine::setSampleRate(double sr) {
     _loudness.configure(sr, _channels);
 }
 
+// A sample at full scale: 0 dBFS, give or take the rounding of a 24-bit
+// maximum (0.99999988) to float.
+static constexpr float kFullScale = 0.99999f;
+
 void MeterEngine::runDetectors(const float *lr, size_t frames) {
     const bool vu = _settings.needle == NeedleBallistics::VU;
     float peak[2] = { _blockSample[0], _blockSample[1] };
@@ -67,6 +71,13 @@ void MeterEngine::runDetectors(const float *lr, size_t frames) {
         _stereo.push(l, r);
         peak[0] = std::max(peak[0], std::fabs(l));
         peak[1] = std::max(peak[1], std::fabs(r));
+        if (_settings.overSamples > 1) {
+            const float x[2] = {l, r};
+            for (int c = 0; c < 2; ++c) {
+                _fullScaleRun[c] = std::fabs(x[c]) >= kFullScale ? _fullScaleRun[c] + 1 : 0;
+                if (_fullScaleRun[c] >= _settings.overSamples) _overSeen[c] = true;
+            }
+        }
     }
     _blockSample[0] = peak[0];
     _blockSample[1] = peak[1];
@@ -159,7 +170,9 @@ void MeterEngine::advance(double dt) {
         }
 
         r.maxDb = std::max(r.maxDb, db);
-        if (db >= _settings.clipDbfs) r.clip = true;
+        const bool over = _settings.overSamples > 1 ? _overSeen[c] : db >= _settings.clipDbfs;
+        if (over) r.clip = true;
+        _overSeen[c] = false;
         r.rmsDb = linearToDb(_rms[c].rms() * rmsGain);
         const double needle = vu ? _vu[c].value() : _ppm[c].value();
         r.needleDb = linearToDb(needle / ref);
@@ -239,4 +252,4 @@ void MeterEngine::resetLoudness() {
     _snap.measuredSeconds = 0.0;
 }
 
-} // namespace p31::meter
+} // namespace kathos::meter

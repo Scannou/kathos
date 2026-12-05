@@ -1,24 +1,27 @@
 //
 //  AnimatedView.mm
-//  p31-render
+//  kathos-render
 //
 
-#import "p31/render/AnimatedView.h"
+#import "kathos/render/AnimatedView.h"
 
 #import <QuartzCore/QuartzCore.h>
 
+#include <algorithm>
+#include <cstdlib>
+
 // CADisplayLink retains its target; this weak trampoline keeps the link from
 // holding the view alive.
-@interface P31DisplayLinkTarget : NSObject
-@property (nonatomic, weak) P31AnimatedView *view;
+@interface KathosDisplayLinkTarget : NSObject
+@property (nonatomic, weak) KathosAnimatedView *view;
 - (void)fire:(id)link;
 @end
 
-@interface P31AnimatedView ()
+@interface KathosAnimatedView ()
 - (void)frameAt:(double)timestamp;
 @end
 
-@implementation P31DisplayLinkTarget
+@implementation KathosDisplayLinkTarget
 - (void)fire:(id)link {
     double t = CACurrentMediaTime();
     if (@available(macOS 14.0, *)) t = ((CADisplayLink *)link).timestamp;
@@ -32,7 +35,43 @@ namespace {
     constexpr double kMinFrameInterval = 0.0105;
 }
 
-@implementation P31AnimatedView {
+@implementation KathosRightEdgeGroup {
+    NSMapTable<NSView *, NSNumber *> *_needs;   // weak members
+    CGFloat _most;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) _needs = [NSMapTable weakToStrongObjectsMapTable];
+    return self;
+}
+
+- (CGFloat)member:(NSView *)member needs:(CGFloat)natural {
+    NSNumber *old = [_needs objectForKey:member];
+    if (!old || old.doubleValue != natural) [_needs setObject:@(natural) forKey:member];
+    CGFloat most = 0.0;
+    for (NSView *m in _needs) most = std::max<CGFloat>(most, [_needs objectForKey:m].doubleValue);
+    if (most != _most) {
+        _most = most;
+        // Later, not from inside the caller's layout or drawing.
+        NSArray<NSView *> *others = [_needs.keyEnumerator.allObjects
+            filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id m, NSDictionary *) { return m != member; }]];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            for (NSView *m in others) {
+                if ([m respondsToSelector:@selector(rightEdgeGroupChanged)]) [(KathosAnimatedView *)m rightEdgeGroupChanged];
+            }
+        });
+    }
+    return most;
+}
+
+- (void)removeMember:(NSView *)member {
+    [_needs removeObjectForKey:member];
+}
+
+@end
+
+@implementation KathosAnimatedView {
     id _displayLink;   // CADisplayLink on macOS 14+
     NSTimer *_timer;
     double _lastFrame;
@@ -41,6 +80,28 @@ namespace {
 
 - (void)dealloc {
     [self stopTimer];
+}
+
+- (void)setRightEdgeGroup:(KathosRightEdgeGroup *)group {
+    if (group == _rightEdgeGroup) return;
+    [_rightEdgeGroup removeMember:self];
+    _rightEdgeGroup = group;
+    [self rightEdgeGroupChanged];
+}
+
+- (CGFloat)rightInsetForNatural:(CGFloat)natural {
+    return _rightEdgeGroup ? std::max(natural, [_rightEdgeGroup member:self needs:natural]) : natural;
+}
+
+- (void)rightEdgeGroupChanged {
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setToolbarRect:(NSRect)rect {
+    if (NSEqualRects(rect, _toolbarRect)) return;
+    _toolbarRect = rect;
+    [self setNeedsDisplay:YES];
+    for (NSView *v in self.subviews) [v setNeedsDisplay:YES];
 }
 
 - (void)stopAnimating {
@@ -69,7 +130,7 @@ namespace {
     // A display link fires in step with the screen's refresh, so each shown
     // frame carries exactly one update; a free-running timer drifts against
     // the refresh and shows repeated and skipped frames.
-    P31DisplayLinkTarget *target = [[P31DisplayLinkTarget alloc] init];
+    KathosDisplayLinkTarget *target = [[KathosDisplayLinkTarget alloc] init];
     target.view = self;
     if (@available(macOS 14.0, *)) {
         CADisplayLink *link = [self displayLinkWithTarget:target selector:@selector(fire:)];
@@ -99,7 +160,10 @@ namespace {
 
     NSWindow *window = self.window;
     if (!window || self.isHiddenOrHasHiddenAncestor) return;
-    if (!(window.occlusionState & NSWindowOcclusionStateVisible)) return;
+    // kathos-snapshot captures windows that may sit behind others (another
+    // app full screen); it sets KATHOS_IGNORE_OCCLUSION.
+    static const bool ignoreOcclusion = std::getenv("KATHOS_IGNORE_OCCLUSION") != nullptr;
+    if (!ignoreOcclusion && !(window.occlusionState & NSWindowOcclusionStateVisible)) return;
 
     @autoreleasepool {
         if (self.onFrame) self.onFrame(timestamp);

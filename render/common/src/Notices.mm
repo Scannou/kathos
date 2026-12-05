@@ -1,6 +1,6 @@
 //
 //  Notices.mm
-//  p31-render
+//  kathos-render
 //
 //  The third-party notices (THIRD_PARTY_NOTICES.txt, made by
 //  scripts/notices.sh) as a sheet: each component under a heading with what
@@ -8,7 +8,7 @@
 //  menu to jump to a component.
 //
 
-#import "p31/render/Menus.h"
+#import "kathos/render/Menus.h"
 
 #import <objc/runtime.h>
 
@@ -16,7 +16,7 @@
 #include <memory>
 #include <vector>
 
-namespace p31::ui {
+namespace kathos::ui {
 
 namespace {
 
@@ -159,7 +159,7 @@ NSAttributedString* format(const std::vector<Notice>& notices, std::vector<NSUIn
 
 // A control's target, kept alive by the control.
 void onAction(NSControl* control, void (^handler)(void)) {
-    P31MenuItem* holder = [P31MenuItem itemWithTitle:@"" handler:handler];
+    KathosMenuItem* holder = [KathosMenuItem itemWithTitle:@"" handler:handler];
     objc_setAssociatedObject(control, &kHandlerKey, holder, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     control.target = holder;
     control.action = holder.action;
@@ -292,4 +292,4 @@ void showNotices(NSURL* file, NSView* _Nullable anchor) {
     }
 }
 
-} // namespace p31::ui
+} // namespace kathos::ui

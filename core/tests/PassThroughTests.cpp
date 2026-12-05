@@ -1,13 +1,13 @@
 //
 //  PassThroughTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
 #include <doctest/doctest.h>
-#include <p31/core/DenormalGuard.h>
-#include <p31/core/PassThrough.h>
+#include <kathos/core/DenormalGuard.h>
+#include <kathos/core/PassThrough.h>
 
-using p31::passThrough;
+using kathos::passThrough;
 
 TEST_CASE("pass-through copies every channel unchanged") {
     float inL[] = {1, 2, 3}, inR[] = {4, 5, 6};
@@ -62,7 +62,7 @@ TEST_CASE("denormal guard flushes denormals to zero and restores the mode") {
     volatile float tiny = 1e-40f;   // denormal
     volatile float one = 1.0f;
     {
-        const p31::DenormalGuard guard;
+        const kathos::DenormalGuard guard;
         CHECK(tiny * one == 0.0f);
     }
     CHECK(tiny * one != 0.0f);

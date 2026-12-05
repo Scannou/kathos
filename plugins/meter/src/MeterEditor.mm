@@ -1,6 +1,6 @@
 //
 //  MeterEditor.mm
-//  p31-meter (ported from foo_jl_levelmeter_mac LevelMeterController.mm / LevelMeterPreferences.mm)
+//  kathos-meter (ported from foo_jl_levelmeter_mac LevelMeterController.mm / LevelMeterPreferences.mm)
 //
 //  Owns the meter view and, on every display frame, has the measurement take
 //  in the audio received since the previous frame and hands its readings to
@@ -10,11 +10,11 @@
 
 #include "MeterEditor.h"
 
-#import <p31/render/EditorRootView.h>
-#import <p31/render/Menus.h>
-#import <p31/render/MeterView.h>
+#import <kathos/render/EditorRootView.h>
+#import <kathos/render/Menus.h>
+#import <kathos/render/MeterView.h>
 
-#include <p31/plugin/EditorSupport.h>
+#include <kathos/plugin/EditorSupport.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -22,8 +22,8 @@
 
 namespace {
 
-using namespace p31::meter;
-using p31::ui::Form;
+using namespace kathos::meter;
+using kathos::ui::Form;
 
 std::string fmt(const char* format, double v) {
     char s[48];
@@ -61,25 +61,25 @@ std::vector<std::pair<std::string, MeterSettings>> factoryPresets() {
     return out;
 }
 
-class MeterEditor final : public p31::Editor {
+class MeterEditor final : public kathos::Editor {
 public:
     MeterEditor(MeterModule& module, MeterMeasurement& measurement, uint32_t width, uint32_t height)
         : _module(module), _plugin(module.plugin()), _measurement(measurement), _settings(module.settings()) {
         _params.changed(_plugin);
 
         const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[P31MeterView alloc] initWithFrame:frame];
-        _root = [[P31EditorRootView alloc] initWithFrame:frame content:_view title:@"Meter"];
-        [_root setVersion:@P31_VERSION
+        _view = [[KathosMeterView alloc] initWithFrame:frame];
+        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Meter"];
+        [_root setVersion:@KATHOS_VERSION
               description:@"Peak, RMS and loudness meter with an analog VU look"
-                      url:@P31_PROJECT_URL];
+                      url:@KATHOS_PROJECT_URL];
 
         MeterEditor* editor = this;
         _root.makeForm = ^Form { return editor->buildForm(); };
         _root.settingsPanel.onChange = ^{ editor->edited(); };
         _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
         _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ p31::editor::toggleFreeze(editor->_plugin); };
+        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
         _root.requestResize = ^BOOL(NSSize size) {
             return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
                                                        static_cast<uint32_t>(std::max(0.0, size.height)));
@@ -158,8 +158,8 @@ private:
 
     NSMenu* presetMenu() {
         MeterEditor* editor = this;
-        return p31::ui::makePresetMenu(
-            p31::editor::presetSource<MeterSettings>(_module, factoryPresets(),
+        return kathos::ui::makePresetMenu(
+            kathos::editor::presetSource<MeterSettings>(_module, factoryPresets(),
                                                      [editor](const MeterSettings& s) { editor->applyPreset(s); }),
             _root.dialogAnchor);
     }
@@ -184,15 +184,15 @@ private:
     void addMenuItems(NSMenu* menu) {
         MeterEditor* editor = this;
         [menu addItem:[NSMenuItem separatorItem]];
-        [menu addItem:[P31MenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
-        [menu addItem:[P31MenuItem itemWithTitle:@"Reset Loudness" handler:^{ editor->resetLoudness(); }]];
+        [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
+        [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Loudness" handler:^{ editor->resetLoudness(); }]];
         [menu addItem:[NSMenuItem separatorItem]];
         const auto style = [&](NSString* title, MeterStyle value) {
             // A block captures C++ references as references: through `&` the
             // handler would read `editor` from this function's stack after it
             // returned (a crash once the stack was reused). Copy it here.
             MeterEditor* const target = editor;
-            P31MenuItem* item = [P31MenuItem itemWithTitle:title handler:^{ target->setStyle(value); }];
+            KathosMenuItem* item = [KathosMenuItem itemWithTitle:title handler:^{ target->setStyle(value); }];
             const bool chosen = _settings.style == static_cast<int>(value);
             item.state = chosen ? NSControlStateValueOn : NSControlStateValueOff;
             [menu addItem:item];
@@ -221,17 +221,17 @@ private:
     }
 
     MeterModule& _module;
-    p31::PluginBase& _plugin;   // parameters and source
+    kathos::PluginBase& _plugin;   // parameters and source
     MeterMeasurement& _measurement;
     MeterSettings _settings;    // what the settings page edits
-    p31::editor::ParamWatch _params;
+    kathos::editor::ParamWatch _params;
     bool _settledShown = false;
-    P31MeterView* _view = nil;
-    P31EditorRootView* _root = nil;
+    KathosMeterView* _view = nil;
+    KathosEditorRootView* _root = nil;
 };
 
 Form MeterEditor::buildForm() {
-    using namespace p31::ui;
+    using namespace kathos::ui;
     MeterSettings& s = _settings;
     MeterSettings* p = &s;
     const auto digital = [p] { return p->style == static_cast<int>(MeterStyle::Digital); };
@@ -258,16 +258,6 @@ Form MeterEditor::buildForm() {
                              [p] { return p->orientation; }, [p](int v) { p->orientation = v; },
                              "Auto runs the bars along the editor's longer side."),
                        digital));
-    {
-        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
-        std::vector<std::pair<std::string, int>> sizes;
-        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
-            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
-        }
-        f.push_back(onlyIf(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
-                                 "Readouts, scales, labels and loudness figures."),
-                           digital));
-    }
     f.push_back(onlyIf(popup("Bars",
                              {{"Peak + RMS", static_cast<int>(BarMode::PeakAndRms)},
                               {"Peak", static_cast<int>(BarMode::Peak)},
@@ -352,6 +342,20 @@ Form MeterEditor::buildForm() {
                                 [p](bool v) { p->holdForever = v; },
                                 "The hold line stays at the highest peak until you click the bars."),
                        digital));
+    {
+        std::vector<std::pair<std::string, int>> runs;
+        for (int n : kOverSampleChoices) {
+            runs.emplace_back(n == 1 ? std::string("1 sample (any peak)")
+                                     : std::to_string(n) + " samples" + (n == 3 ? " (mastering)" : ""),
+                              n);
+        }
+        f.push_back(onlyIf(popup("Clip light after", runs, [p] { return p->overSamples; },
+                                 [p](int v) { p->overSamples = v; },
+                                 "The light above each bar comes on when this many samples in a row reach full "
+                                 "scale (0 dBFS), and stays on until clicked. 3 is the usual test for a real "
+                                 "clip; with 1 any peak at 0 dBFS lights it (a true peak with True peak on)."),
+                           digital));
+    }
     f.push_back(onlyIf(slider("Warning from", kMinZoneDb, 0, [p] { return p->warnDb; },
                               [p](double v) { p->warnDb = static_cast<int>(v); },
                               [](double v) { return fmt("%.0f dBFS", v); }),
@@ -415,24 +419,35 @@ Form MeterEditor::buildForm() {
         f.push_back(r);
     }
 
-    // In P31 Suite these are on the General tab, once for every panel.
-    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
+    // In Kathos Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
-    f.push_back(p31::editor::appearanceRow(s.appearance));
-    f.push_back(popup("Theme", p31::editor::themeChoices(kMeterThemes, kMeterThemeMenuOrder), [p] { return p->theme; },
+    f.back().lastColumn = true;
+    f.push_back(kathos::editor::appearanceRow(s.appearance));
+    f.push_back(popup("Theme", kathos::editor::themeChoices(kMeterThemes, kMeterThemeMenuOrder), [p] { return p->theme; },
                       [p](int v) {
                           if (v == 0) p->theme = 0;
                           else applyTheme(*p, v);
                       },
                       "A color preset for the levels, the loudness bars, text and background"));
+    {
+        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
+        std::vector<std::pair<std::string, int>> sizes;
+        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
+            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
+        }
+        f.push_back(onlyIf(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
+                                 "Readouts, scales, labels and loudness figures."),
+                           digital));
+    }
     for (int i = 0; i < kColorCount; ++i) f.push_back(colorPair(kColorNames[i], s.light[i], s.dark[i]));
     return f;
 }
 
 } // namespace
 
-std::unique_ptr<p31::Editor> makeMeterEditor(MeterModule& module, MeterMeasurement& measurement, uint32_t width,
+std::unique_ptr<kathos::Editor> makeMeterEditor(MeterModule& module, MeterMeasurement& measurement, uint32_t width,
                                              uint32_t height) {
     return std::make_unique<MeterEditor>(module, measurement, width, height);
 }

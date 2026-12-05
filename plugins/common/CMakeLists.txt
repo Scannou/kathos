@@ -1,6 +1,6 @@
-add_library(p31-plugin-common STATIC src/PluginBase.cpp src/SystemAudio.mm)
-target_include_directories(p31-plugin-common PUBLIC include)
-target_link_libraries(p31-plugin-common PUBLIC clap p31-core "-framework CoreAudio" "-framework Foundation"
-                      PRIVATE p31-warnings)
-target_compile_options(p31-plugin-common PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
-p31_cxx20(p31-plugin-common)
+add_library(kathos-plugin-common STATIC src/PluginBase.cpp src/SystemAudio.mm)
+target_include_directories(kathos-plugin-common PUBLIC include)
+target_link_libraries(kathos-plugin-common PUBLIC clap kathos-core "-framework CoreAudio" "-framework Foundation"
+                      PRIVATE kathos-warnings)
+target_compile_options(kathos-plugin-common PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+kathos_cxx20(kathos-plugin-common)

@@ -1,18 +1,20 @@
 //
 //  SuiteView.mm
-//  p31-render
+//  kathos-render
 //
 
-#import "p31/render/SuiteView.h"
+#import "kathos/render/SuiteView.h"
 
-#import "p31/render/EditorRootView.h"
+#import "kathos/render/AnimatedView.h"
+#import "kathos/render/EditorRootView.h"
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <optional>
 
-using p31::suite::Edge;
-using p31::suite::Layout;
+using kathos::suite::Edge;
+using kathos::suite::Layout;
 
 namespace {
     constexpr CGFloat kDividerGrab = 7.0;     // width of the strip that takes the mouse
@@ -21,16 +23,16 @@ namespace {
     constexpr CGFloat kHighlightInset = 4.0;
     constexpr CGFloat kDraggedAlpha = 0.5;
 
-    NSRect rectOf(const p31::suite::Rect &r) { return NSMakeRect(r.x, r.y, r.w, r.h); }
+    NSRect rectOf(const kathos::suite::Rect &r) { return NSMakeRect(r.x, r.y, r.w, r.h); }
 }
 
 #pragma mark - Pane
 
 // Holds one panel's editor and keeps it at its own size.
-@interface P31SuitePane : NSView
+@interface KathosSuitePane : NSView
 @end
 
-@implementation P31SuitePane
+@implementation KathosSuitePane
 
 - (void)didAddSubview:(NSView *)subview {
     [super didAddSubview:subview];
@@ -47,7 +49,7 @@ namespace {
 
 // The strip over the gap between two panes. Reports where a drag wants the
 // gap's middle, along the split's axis, in the superview's coordinates.
-@interface P31SuiteDivider : NSView
+@interface KathosSuiteDivider : NSView
 @property (nonatomic) BOOL sideBySide;
 @property (nonatomic, copy, nullable) void (^onDrag)(CGFloat position);
 @end
@@ -57,7 +59,7 @@ namespace {
 // (its event monitor swallows it), the drags that follow come here, to the
 // divider or handle used last. Each follows only drags it saw start.
 
-@implementation P31SuiteDivider {
+@implementation KathosSuiteDivider {
     CGFloat _grab;   // from the strip's middle to the mouse, at the mouse down
     BOOL _tracking;  // between our own mouse down and mouse up
 }
@@ -97,12 +99,12 @@ namespace {
 // The toolbar control a panel is dragged by. A control, so that the
 // standalone apps leave its clicks alone where a hidden title bar's top edge
 // otherwise moves the window.
-@interface P31SuiteHandle : NSControl
+@interface KathosSuiteHandle : NSControl
 // Every mouse move of a drag, then once more with `ended` at the mouse up.
 @property (nonatomic, copy, nullable) void (^onDrag)(NSEvent *event, BOOL ended);
 @end
 
-@implementation P31SuiteHandle {
+@implementation KathosSuiteHandle {
     BOOL _tracking;  // between our own mouse down and mouse up
 }
 
@@ -153,14 +155,15 @@ namespace {
 
 #pragma mark - Suite view
 
-@implementation P31SuiteView {
+@implementation KathosSuiteView {
     Layout _layout;
     Layout::Arrangement _arrangement;
     NSMutableDictionary<NSNumber *, NSView *> *_panes;          // by panel
     NSMutableDictionary<NSNumber *, NSButton *> *_hideButtons;  // by panel
-    NSMutableArray<P31SuiteDivider *> *_dividers;               // as in _arrangement
+    NSMutableDictionary<NSString *, KathosRightEdgeGroup *> *_edgeGroups;   // by column ("left:right")
+    NSMutableArray<KathosSuiteDivider *> *_dividers;               // as in _arrangement
     NSView *_highlight;   // where a dragged panel would land
-    P31ResizeGrip *_grip;
+    KathosResizeGrip *_grip;
     // The arrangement a panel drag would leave, while it is over a place to drop.
     std::optional<Layout> _drop;
 }
@@ -181,11 +184,11 @@ namespace {
     _highlight.hidden = YES;
     [self addSubview:_highlight];
 
-    _grip = [[P31ResizeGrip alloc] initWithFrame:NSZeroRect];
+    _grip = [[KathosResizeGrip alloc] initWithFrame:NSZeroRect];
     _grip.toolTip = @"Drag to resize";
-    __weak P31SuiteView *weakSelf = self;
+    __weak KathosSuiteView *weakSelf = self;
     _grip.onResize = ^BOOL(NSSize size) {
-        P31SuiteView *suite = weakSelf;
+        KathosSuiteView *suite = weakSelf;
         return suite.requestResize ? suite.requestResize(size) : NO;
     };
     [self addSubview:_grip];
@@ -221,7 +224,7 @@ namespace {
     }
     for (int panel : _layout.panels()) {
         if (_panes[@(panel)]) continue;
-        NSView *pane = [[P31SuitePane alloc] initWithFrame:NSZeroRect];
+        NSView *pane = [[KathosSuitePane alloc] initWithFrame:NSZeroRect];
         [self addSubview:pane positioned:NSWindowBelow relativeTo:nil];
         _panes[@(panel)] = pane;
     }
@@ -248,9 +251,9 @@ namespace {
         [_dividers.lastObject removeFromSuperview];
         [_dividers removeLastObject];
     }
-    __weak P31SuiteView *weakSelf = self;
+    __weak KathosSuiteView *weakSelf = self;
     while (_dividers.count < count) {
-        P31SuiteDivider *divider = [[P31SuiteDivider alloc] initWithFrame:NSZeroRect];
+        KathosSuiteDivider *divider = [[KathosSuiteDivider alloc] initWithFrame:NSZeroRect];
         const NSUInteger index = _dividers.count;
         divider.onDrag = ^(CGFloat position) { [weakSelf dividerAt:index draggedTo:position]; };
         [self addSubview:divider positioned:NSWindowBelow relativeTo:_highlight];
@@ -258,19 +261,58 @@ namespace {
     }
     for (NSUInteger i = 0; i < count; ++i) {
         const Layout::Divider &d = _arrangement.dividers[i];
-        P31SuiteDivider *divider = _dividers[i];
+        KathosSuiteDivider *divider = _dividers[i];
         divider.sideBySide = d.sideBySide;
-        const CGFloat grow = (kDividerGrab - p31::suite::kGap) / 2.0;
+        const CGFloat grow = (kDividerGrab - kathos::suite::kGap) / 2.0;
         divider.frame = d.sideBySide ? NSInsetRect(rectOf(d.rect), -grow, 0.0) : NSInsetRect(rectOf(d.rect), 0.0, -grow);
         [self.window invalidateCursorRectsForView:divider];
     }
 
-    const CGFloat grip = p31::ui::kResizeGripSize;
+    const CGFloat grip = kathos::ui::kResizeGripSize;
     _grip.frame = NSMakeRect(NSMaxX(b) - grip, NSMaxY(b) - grip, grip, grip);
     [self.window invalidateCursorRectsForView:_grip];
 
     // The last panel cannot be hidden.
     for (NSButton *button in _hideButtons.allValues) button.enabled = _layout.count() > 1;
+
+    [self lineUpColumns];
+    // Again once panels added with this arrangement have their editors.
+    __weak KathosSuiteView *later = self;
+    dispatch_async(dispatch_get_main_queue(), ^{ [later lineUpColumns]; });
+}
+
+// The analyzer view in a pane (inside its editor), if it has one yet.
+static KathosAnimatedView *analyzerViewIn(NSView *view) {
+    if ([view isKindOfClass:[KathosAnimatedView class]]) return (KathosAnimatedView *)view;
+    for (NSView *sub in view.subviews) {
+        if (KathosAnimatedView *found = analyzerViewIn(sub)) return found;
+    }
+    return nil;
+}
+
+// Panels stacked in one column (the same left and right edges) end their
+// plots at the same x: they share a right-edge group. Alone in a column, a
+// panel has none.
+- (void)lineUpColumns {
+    std::map<std::pair<long, long>, std::vector<KathosAnimatedView *>> columns;
+    for (const Layout::Pane &p : _arrangement.panes) {
+        KathosAnimatedView *view = analyzerViewIn(_panes[@(p.panel)]);
+        if (!view) continue;
+        const NSRect r = rectOf(p.rect);
+        columns[{std::lround(NSMinX(r)), std::lround(NSMaxX(r))}].push_back(view);
+    }
+    NSMutableDictionary<NSString *, KathosRightEdgeGroup *> *groups = [NSMutableDictionary dictionary];
+    for (const auto &[edges, views] : columns) {
+        KathosRightEdgeGroup *group = nil;
+        if (views.size() > 1) {
+            NSString *key = [NSString stringWithFormat:@"%ld:%ld", edges.first, edges.second];
+            group = _edgeGroups[key];
+            if (!group) group = [[KathosRightEdgeGroup alloc] init];
+            groups[key] = group;
+        }
+        for (KathosAnimatedView *view : views) view.rightEdgeGroup = group;
+    }
+    _edgeGroups = groups;
 }
 
 - (void)edit:(const Layout &)layout {
@@ -279,7 +321,7 @@ namespace {
 
 - (void)requestLayout:(const Layout &)layout {
     const Layout next = layout;
-    __weak P31SuiteView *weakSelf = self;
+    __weak KathosSuiteView *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf edit:next]; });
 }
 
@@ -294,8 +336,8 @@ namespace {
 #pragma mark - Panel toolbar
 
 - (NSArray<NSView *> *)toolbarItemsForPanel:(int)panel {
-    __weak P31SuiteView *weakSelf = self;
-    P31SuiteHandle *handle = [[P31SuiteHandle alloc] initWithFrame:NSZeroRect];
+    __weak KathosSuiteView *weakSelf = self;
+    KathosSuiteHandle *handle = [[KathosSuiteHandle alloc] initWithFrame:NSZeroRect];
     handle.toolTip = @"Drag to move this panel";
     handle.onDrag = ^(NSEvent *event, BOOL ended) { [weakSelf panel:panel draggedWith:event ended:ended]; };
 

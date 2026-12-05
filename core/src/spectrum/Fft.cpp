@@ -1,9 +1,9 @@
 //
 //  Fft.cpp
-//  p31-core
+//  kathos-core
 //
 
-#include "p31/spectrum/Fft.h"
+#include "kathos/spectrum/Fft.h"
 
 #include <pffft.h>
 
@@ -13,7 +13,7 @@
 #include <Accelerate/Accelerate.h>
 #endif
 
-namespace p31::spectrum {
+namespace kathos::spectrum {
 
 namespace {
 
@@ -123,4 +123,4 @@ std::unique_ptr<RealFft> RealFft::create(size_t n, FftBackend backend) {
     }
 }
 
-} // namespace p31::spectrum
+} // namespace kathos::spectrum

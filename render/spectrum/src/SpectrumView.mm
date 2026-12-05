@@ -1,23 +1,29 @@
 //
 //  SpectrumView.mm
-//  p31-render (ported from foo_jl_spectrum_mac SpectrumView.mm)
+//  kathos-render (ported from foo_jl_spectrum_mac SpectrumView.mm)
 //
 
-#import "p31/render/SpectrumView.h"
+#import "kathos/render/SpectrumView.h"
 
-#import "p31/render/AutoTag.h"
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/AutoTag.h"
+#import "kathos/render/ThemeColor.h"
 
-#include <p31/core/AutoTop.h>
-#include <p31/spectrum/BandMap.h>
+#import <QuartzCore/QuartzCore.h>
+
+#include <kathos/core/AutoTop.h>
+#include <kathos/spectrum/BandMap.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
-using namespace p31::spectrum;
+// LED afterglow: brightness steps it fades out in (see drawBarsBase).
+static constexpr int kLedGlowLevels = 8;   // brightness steps it fades out in
 
-@implementation P31SpectrumView {
+using namespace kathos::spectrum;
+
+@implementation KathosSpectrumView {
     std::vector<float> _bars;
     std::vector<float> _shadow;
     std::vector<float> _peaks;
@@ -26,17 +32,18 @@ using namespace p31::spectrum;
     // Cached settings (refreshed via applySettings:)
     int      _barStyle;
     int      _drawMode;
-    int      _curveStyle;  // p31::spectrum::CurveStyle
+    int      _curveStyle;  // kathos::spectrum::CurveStyle
     int      _colorBarBrightness;  // strength of the loudest color bar, %
     bool     _vertical;
     bool     _autoBars;
     int      _gapPercent;
-    int      _cfgMinHz;    // configured range
-    int      _cfgMaxHz;
+    double   _cfgMinHz;    // configured range (1/3-octave bars: their outer edges)
+    double   _cfgMaxHz;
+    int      _thirdOctaveFirst; // 1/3-octave bars: first band's index into kThirdOctaveNames; else -1
     double   _sampleRate;  // of the audio shown; 0 until known
     double   _minHz;       // range drawn: the configured one, limited to Nyquist
     double   _maxHz;
-    int      _freqScale;   // p31::spectrum::FreqScale
+    int      _freqScale;   // kathos::spectrum::FreqScale
 
     // Transient plot geometry (set each drawRect). Frequency runs along one
     // axis, magnitude along the other, depending on orientation.
@@ -52,6 +59,14 @@ using namespace p31::spectrum;
     bool     _showAutoTag;
     bool     _showFreqAxis;
     bool     _showLegend;  // Live / Peak hold key in Curve mode
+    CGFloat  _textSize;    // axis label size, pt (Text size)
+    bool     _ledSegments; // Bars: split into LED segments
+    bool     _showDbUnit;  // "dB" after the top dB label
+    std::vector<double> _ledLit;  // when each segment of each bar was last lit (CACurrentMediaTime)
+    NSInteger _ledBars, _ledSegs; // the grid _ledLit is laid out for
+    BOOL     _ledGlowing;  // some segment still glows: keep drawing
+    double   _ledGlowSeconds; // Afterglow; 0 = none
+    std::array<std::vector<CGRect>, kLedGlowLevels> _ledGlowRects;   // per brightness step, reused
     int      _gridOpacity;
     uint32_t _barColorLight;
     uint32_t _bgColorLight;
@@ -99,8 +114,18 @@ using namespace p31::spectrum;
     _gapPercent    = s.gapPercent;
     _cfgMinHz      = s.minHz;
     _cfgMaxHz      = s.maxHz;
-    [self updateFrequencyRange];
     _freqScale     = s.freqScale;
+    _thirdOctaveFirst = -1;
+    if (s.thirdOctaveBars()) {
+        // The same bands as the analyzer (analyzerSettings), so the labels
+        // and the readout line up with the bars.
+        const ThirdOctaveRange r = thirdOctaveRange(s.minHz, s.maxHz);
+        _cfgMinHz = r.loHz;
+        _cfgMaxHz = r.hiHz;
+        _freqScale = FreqScaleLog;
+        _thirdOctaveFirst = r.first;
+    }
+    [self updateFrequencyRange];
     _peakHold      = s.peakHold;
     _shadowFill    = s.shadowFill;
     _showDbGuides  = s.showDbGuides;
@@ -110,6 +135,10 @@ using namespace p31::spectrum;
     _showAutoTag   = s.showAutoTag;
     _showFreqAxis  = s.showFreqAxis;
     _showLegend    = s.showLegend;
+    _textSize      = s.textSize;
+    _ledSegments   = s.ledSegments;
+    _showDbUnit    = s.showDbUnit;
+    _ledGlowSeconds = s.ledGlowMs / 1000.0;
     _gridOpacity   = s.gridOpacity;
     _barColorLight = s.light.bar;
     _bgColorLight  = s.light.background;
@@ -165,7 +194,7 @@ template <class T>
 static T *orElse(T *a, T *b) { return a != nil ? a : b; }
 
 // Theme colours are Display P3 (ThemeColor.h).
-using p31::ui::colorFromARGB;
+using kathos::ui::colorFromARGB;
 
 // Mix in Display P3. blendedColorWithFraction: may convert to a
 // standard-gamut space first, which would clip saturated theme colours.
@@ -287,15 +316,16 @@ static NSGradient *gradientP3(NSColor *from, NSColor *to) {
 }
 
 // Axis labels: monospaced, large enough to read at a glance next to a busy
-// spectrum. Decade labels are set heavier.
+// spectrum. Decade labels are set heavier. The size is a setting (Text size);
+// this is its default, and what the margins below are given for.
 static const CGFloat kLabelFontSize = 11.0;
 static const NSFontWeight kLabelWeight = NSFontWeightRegular;
 static const NSFontWeight kDecadeLabelWeight = NSFontWeightSemibold;
 
-static NSFont *labelFont(NSFontWeight weight) {
-    NSFont *f = [NSFont monospacedSystemFontOfSize:kLabelFontSize weight:weight];
-    if (!f) f = [NSFont monospacedDigitSystemFontOfSize:kLabelFontSize weight:weight];
-    return orElse(f, [NSFont systemFontOfSize:kLabelFontSize]);
+static NSFont *labelFont(NSFontWeight weight, CGFloat size) {
+    NSFont *f = [NSFont monospacedSystemFontOfSize:size weight:weight];
+    if (!f) f = [NSFont monospacedDigitSystemFontOfSize:size weight:weight];
+    return orElse(f, [NSFont systemFontOfSize:size]);
 }
 
 // Text attributes that tolerate a nil font or color. A nil value in a
@@ -324,14 +354,11 @@ static const CGFloat kMarginRight = 4.0;
 static const CGFloat kMarginBottom = 10.0;
 
 // A vertical plot with no dB labels below it runs to the bottom edge too, so
-// its frequency scale lines up with a P31 Spectrogram beside it.
+// its frequency scale lines up with a Kathos Spectrogram beside it.
 static CGFloat marginBottom(bool vertical, BOOL drawDb) {
     return vertical && !drawDb ? 0.0 : kMarginBottom;
 }
 
-static NSFont *dbLabelFont() {
-    return labelFont(kLabelWeight);
-}
 
 // Frequency gridlines at these fractions of the grid opacity: the decades
 // (100 Hz, 1 kHz, 10 kHz) stand out without glaring, the lines between them
@@ -345,6 +372,15 @@ static const CGFloat kLiveLineWidth = 1.75;
 static const CGFloat kPeakLineWidth = 1.0;
 static const CGFloat kPeakLineAlpha = 0.45;
 
+// Bars with LED segments: a segment every kLedPitch along the magnitude
+// axis, kLedGap of it dark; unlit segments at this alpha of the bar color.
+static const CGFloat kLedPitch = 4.0;
+static const CGFloat kLedGap = 1.0;
+static const CGFloat kLedUnlitAlpha = 0.08;
+// The afterglow of a segment the level has left (LED segments): starts at
+// this fraction of full brightness and is gone after the Afterglow time.
+static const CGFloat kLedGlowStart = 0.34;
+
 // Plot length along the frequency axis. Only the dB-label margin shortens it
 // (the frequency-label margin runs across the other axis), so it is known
 // before bar labels are laid out.
@@ -355,7 +391,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
         *drawDb   = _showDbGuides && (H > 50.0);   // dB labels along the bottom
         *drawFreq = _showFreqAxis && (W > 80.0);   // freq labels along the right
         const CGFloat h = size.height - kMarginTop - marginBottom(_vertical, *drawDb);
-        return h - (*drawDb ? kFreqThick : 0.0);
+        return h - (*drawDb ? [self freqThick] : 0.0);
     }
     *drawDb   = _showDbGuides && (W > 80.0);       // dB labels along the right
     *drawFreq = _showFreqAxis && (H > 50.0);       // freq labels along the bottom
@@ -376,8 +412,8 @@ static const CGFloat kPeakLineAlpha = 0.45;
     const int step = range > 90 ? 20 : 10;
     const int startDb = static_cast<int>(std::floor(top / step) * step);   // at or below Top
     for (int db = startDb; db > floorDb; db -= step) {
-        guides.emplace_back(db, db == startDb ? [NSString stringWithFormat:@"%d dB", db]
-                                              : [NSString stringWithFormat:@"%d", db]);
+        guides.emplace_back(db, db == startDb && _showDbUnit ? [NSString stringWithFormat:@"%d dB", db]
+                                                             : [NSString stringWithFormat:@"%d", db]);
     }
     return guides;
 }
@@ -386,16 +422,22 @@ static const CGFloat kPeakLineAlpha = 0.45;
 // With auto gain also for the lowest top it can reach (the longest numbers),
 // so the plot does not change width as the top moves.
 - (CGFloat)dbColumnWidth {
-    NSDictionary *attrs = textAttrs(dbLabelFont(), nil);
+    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), nil);
     CGFloat widest = 0;
     for (const auto &g : [self dbGuides]) widest = std::max(widest, [g.second sizeWithAttributes:attrs].width);
     if (_autoTop) {
-        for (const auto &g : [self dbGuidesForTop:p31::AutoTop::Settings{}.minTopDb]) {
+        for (const auto &g : [self dbGuidesForTop:kathos::AutoTop::Settings{}.minTopDb]) {
             widest = std::max(widest, [g.second sizeWithAttributes:attrs].width);
         }
     }
-    return std::max(kDbThick, std::ceil(kDbLabelGap + widest + 2.0));
+    return std::max([self dbThick], std::ceil(kDbLabelGap + widest + 2.0));
 }
+
+// The label margins, grown with the text size.
+- (CGFloat)dbThick { return std::ceil(kDbThick * _textSize / kLabelFontSize); }
+- (CGFloat)freqThick { return std::ceil(kFreqThick * _textSize / kLabelFontSize); }
+
+- (BOOL)isGlowing { return _ledGlowing; }
 
 - (CGFloat)plotInsetRight {
     return std::max<CGFloat>(0.0, NSMaxX(self.bounds) - (_pOx + (_vertical ? _pMag : _pFreq)));
@@ -419,7 +461,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
     @try {
         [self drawSpectrum];
     } @catch (NSException *e) {
-        NSLog(@"P31 Spectrum: drawing failed: %@", e);
+        NSLog(@"Kathos Analyzer: drawing failed: %@", e);
     }
     CGContextRestoreGState(ctx);
 }
@@ -438,18 +480,27 @@ static const CGFloat kPeakLineAlpha = 0.45;
 
     BOOL drawDb, drawFreq;
     CGFloat rightMargin = 0, bottomMargin = 0;
-    const CGFloat freqLen = [self freqAxisLengthForSize:bounds.size
-                                                 drawDb:&drawDb
-                                               drawFreq:&drawFreq];
+    CGFloat freqLen = [self freqAxisLengthForSize:bounds.size
+                                           drawDb:&drawDb
+                                         drawFreq:&drawFreq];
     const CGFloat bottomEdge = marginBottom(_vertical, drawDb);
     const CGFloat H = bounds.size.height - kMarginTop - bottomEdge;
-    if (_vertical) bottomMargin = H - freqLen;
-    else           rightMargin  = W - freqLen;
+    if (_vertical) {
+        bottomMargin = H - freqLen;
+    } else {
+        // In a Suite column the plot ends where the column's plots end; the
+        // dB labels stay beside it, the rest is left empty on the right.
+        rightMargin = W - freqLen;
+        const CGFloat natural = kMarginRight + rightMargin;
+        const CGFloat extra = std::max<CGFloat>(0.0, [self rightInsetForNatural:natural] - natural);
+        rightMargin += extra;
+        freqLen -= extra;
+    }
 
     // The frequency-label margin does not change the plot's length along the
     // frequency axis, so bar labels can be laid out against that length first.
     const BOOL barLabels = drawFreq && _drawMode == DrawModeBars;
-    CGFloat freqMargin = _vertical ? kDbThick : kFreqThick;
+    CGFloat freqMargin = _vertical ? [self dbThick] : [self freqThick];
     if (barLabels) {
         if (freqLen <= 1.0) return;
         [self layoutBarLabelsForCount:n length:freqLen crossSpace:(_vertical ? W : H)];
@@ -457,6 +508,10 @@ static const CGFloat kPeakLineAlpha = 0.45;
     }
     if (drawFreq) {
         if (_vertical) rightMargin = freqMargin; else bottomMargin = freqMargin;
+    }
+    if (_vertical) {
+        const CGFloat natural = kMarginRight + rightMargin;
+        rightMargin += std::max<CGFloat>(0.0, [self rightInsetForNatural:natural] - natural);
     }
 
     // The plot runs to the view's top and loud end; the dB label at the loud
@@ -493,7 +548,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
 
     if (_autoTop && _showAutoTag) {
         const NSRect plot = NSMakeRect(_pOx, _pOy, _vertical ? _pMag : _pFreq, _vertical ? _pFreq : _pMag);
-        p31::ui::drawAutoTag(plot, [self gridLabelColor], [self bgColor]);
+        kathos::ui::drawAutoTag(plot, [self gridLabelColor], [self bgColor], self.toolbarRect);
     }
     if (_hovering) [self drawReadoutInContext:ctx];
 }
@@ -530,15 +585,94 @@ static const CGFloat kPeakLineAlpha = 0.45;
         spans[(size_t)i] = {off, th};
     }
 
-    auto clamp01 = [](float v) -> CGFloat { return v < 0 ? 0 : (v > 1 ? 1 : v); };
     auto barRect = [&](NSInteger i, CGFloat m) {
         return [self barRectAtOffset:spans[(size_t)i].off thickness:spans[(size_t)i].th magnitude:m];
     };
 
+    // LED segments: the bars and their shadow are drawn through stripes
+    // across the magnitude axis, light whole segments only, and the unlit
+    // segments glow faintly up to the top, as on a hardware analyzer.
+    const bool led = _ledSegments && _pMag >= 2.0 * kLedPitch;
+    const CGFloat pitch = std::max(2.0 * px, snap(kLedPitch));
+    auto clamp01 = [&](float v) -> CGFloat {
+        const CGFloat c = v < 0 ? 0 : (v > 1 ? 1 : v);
+        if (!led || c <= 0) return c;
+        return std::min<CGFloat>(1.0, std::ceil(c * _pMag / pitch - 0.05) * pitch / _pMag);
+    };
+    if (led) {
+        const CGFloat dark = std::max(px, snap(kLedGap));
+        std::vector<CGRect> stripes;
+        for (CGFloat t = 0; t < _pMag; t += pitch) {
+            const CGFloat lit = std::min(pitch - dark, _pMag - t);
+            stripes.push_back(_vertical ? CGRectMake(_pOx + t, _pOy, lit, _pFreq) : CGRectMake(_pOx, _pOy + t, _pFreq, lit));
+        }
+        CGContextSaveGState(ctx);
+        CGContextClipToRects(ctx, stripes.data(), stripes.size());
+        CGContextBeginPath(ctx);
+        for (NSInteger i = 0; i < n; ++i) CGContextAddRect(ctx, barRect(i, 1.0));
+        CGContextSetFillColorWithColor(ctx, [base colorWithAlphaComponent:kLedUnlitAlpha].CGColor);
+        CGContextFillPath(ctx);
+    }
+
     // Each layer is drawn for all bars before the next (bars never overlap),
     // and single-colour layers go out as one path fill. With an "Auto" bar
     // count there can be ~1000 bars per frame.
-    if (_shadowFill) {
+    // With LED segments the shadow is an afterglow instead: a segment the
+    // level has just left glows at kLedGlowStart of full brightness and fades
+    // out over the Afterglow time, so a falling level trails off like a
+    // phosphor.
+    _ledGlowing = false;
+    if (led && _ledGlowSeconds > 0) {
+        const NSInteger segs = (NSInteger)std::ceil(_pMag / pitch);
+        if (_ledBars != n || _ledSegs != segs) {
+            _ledLit.assign((size_t)(n * segs), -1e9);
+            _ledBars = n;
+            _ledSegs = segs;
+        }
+        // The glow goes out in kLedGlowLevels steps: each step's segments
+        // (neighbours in a bar merged into one rect) are filled at once.
+        // A fill per segment, each through the stripe clip, cost more to
+        // render than everything else in the frame together.
+        for (auto &rects : _ledGlowRects) rects.clear();
+        const double now = CACurrentMediaTime();
+        for (NSInteger i = 0; i < n; ++i) {
+            const NSInteger lit = std::min(segs, (NSInteger)std::lround(clamp01(_bars[i]) * _pMag / pitch));
+            double *row = _ledLit.data() + i * segs;
+            for (NSInteger s = 0; s < lit; ++s) row[s] = now;
+            const CGFloat off = spans[(size_t)i].off, th = spans[(size_t)i].th;
+            int runLevel = -1;
+            NSInteger runStart = 0;
+            const auto flush = [&](NSInteger end) {
+                if (runLevel < 0) return;
+                const CGFloat t = runStart * pitch, len = (end - runStart) * pitch;
+                _ledGlowRects[(size_t)runLevel].push_back(_vertical ? CGRectMake(_pOx + t, _pOy + off, len, th)
+                                                                    : CGRectMake(_pOx + off, _pOy + t, th, len));
+            };
+            for (NSInteger s = lit; s < segs; ++s) {
+                const double age = now - row[s];
+                int level = -1;
+                if (age < _ledGlowSeconds) {
+                    _ledGlowing = true;
+                    level = std::min(kLedGlowLevels - 1, (int)((1.0 - age / _ledGlowSeconds) * kLedGlowLevels));
+                }
+                if (level != runLevel) {
+                    flush(s);
+                    runLevel = level;
+                    runStart = s;
+                }
+            }
+            flush(segs);
+        }
+        for (int level = 0; level < kLedGlowLevels; ++level) {
+            const auto &rects = _ledGlowRects[(size_t)level];
+            if (rects.empty()) continue;
+            const CGFloat glow = kLedGlowStart * (CGFloat)(level + 1) / kLedGlowLevels;
+            const CGFloat alpha = kLedUnlitAlpha + (1.0 - kLedUnlitAlpha) * glow;
+            CGContextSetFillColorWithColor(ctx, [base colorWithAlphaComponent:alpha].CGColor);
+            CGContextFillRects(ctx, rects.data(), rects.size());
+        }
+    }
+    if (_shadowFill && !led) {
         CGContextBeginPath(ctx);
         for (NSInteger i = 0; i < n; ++i) {
             const CGFloat sv = clamp01(_shadow[i]);
@@ -581,6 +715,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
         CGContextSetFillColorWithColor(ctx, base.CGColor);
         CGContextFillPath(ctx);
     }
+    if (led) CGContextRestoreGState(ctx);
 
     [self drawSideLine];
 
@@ -660,7 +795,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
 // corner, so nothing has to be guessed. Left out where it would crowd.
 - (void)drawLegendBase:(NSColor *)base {
     if (!_showLegend || _gridOpacity <= 0 || _pFreq < 280.0 || _pMag < 120.0) return;
-    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight), [self gridLabelColor]);
+    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), [self gridLabelColor]);
     const CGFloat swatch = 16.0, gap = 6.0, spacing = 18.0;
     const CGFloat lineH = [@"Live" sizeWithAttributes:attrs].height;
     // Just below the loud end of the plot.
@@ -814,7 +949,7 @@ static CGFloat colorBarStrength(CGFloat level) {
     const double floorDb = _topDb - range;
     if (range <= 0) return;
 
-    NSDictionary *attrs = textAttrs(dbLabelFont(), [self gridLabelColor]);
+    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), [self gridLabelColor]);
     CGContextSetLineWidth(ctx, 1.0);
     NSColor *lineColor = [self gridLineColor];
     // Labels go top line first; one that would overlap the previous label is
@@ -861,8 +996,8 @@ static CGFloat colorBarStrength(CGFloat level) {
 
 // Frequency axis: lines of constant frequency across the magnitude axis.
 - (void)drawFreqAxisInContext:(CGContextRef)ctx {
-    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight), [self gridLabelColor]);
-    NSDictionary *decadeAttrs = textAttrs(labelFont(kDecadeLabelWeight), [self decadeLabelColor]);
+    NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), [self gridLabelColor]);
+    NSDictionary *decadeAttrs = textAttrs(labelFont(kDecadeLabelWeight, _textSize), [self decadeLabelColor]);
     CGContextSetLineWidth(ctx, 1.0);
     NSColor *full = [self gridLineColor];
     NSColor *major = [full colorWithAlphaComponent:full.alphaComponent * kDecadeGridAlpha];
@@ -999,7 +1134,7 @@ static NSString *compactHz(double f) {
 }
 
 - (NSDictionary *)barLabelAttrs {
-    return textAttrs([NSFont systemFontOfSize:kLabelFontSize - 1 weight:kLabelWeight], [self gridLabelColor]);
+    return textAttrs([NSFont systemFontOfSize:_textSize - 1 weight:kLabelWeight], [self gridLabelColor]);
 }
 
 // Label text matches the analyzer's band centres: geometric mean of the band
@@ -1010,7 +1145,10 @@ static NSString *compactHz(double f) {
     NSMutableArray<NSString *> *labels = [NSMutableArray arrayWithCapacity:n];
     CGFloat maxW = 0, h = 0;
     for (NSInteger i = 0; i < n; ++i) {
-        NSString *s = compactHz([self hzForFraction:((CGFloat)i + 0.5) / n]);
+        const NSInteger iso = _thirdOctaveFirst + i;
+        NSString *s = _thirdOctaveFirst >= 0 && iso < kThirdOctaveCount
+                          ? @(kThirdOctaveNames[iso])
+                          : compactHz([self hzForFraction:((CGFloat)i + 0.5) / n]);
         NSSize sz = [s sizeWithAttributes:attrs];
         maxW = MAX(maxW, sz.width);
         h = MAX(h, sz.height);
@@ -1021,8 +1159,8 @@ static NSString *compactHz(double f) {
     _barLabelH = std::ceil(h);
 }
 
-// One lane when every bar fits a label; otherwise two staggered lanes (as on
-// RME DigiCheck) and, if still too dense, a label every Nth bar.
+// One lane when every bar fits a label; otherwise two staggered lanes and,
+// if still too dense, a label every Nth bar.
 - (void)layoutBarLabelsForCount:(NSInteger)n length:(CGFloat)len crossSpace:(CGFloat)cross {
     [self ensureBarLabelsForCount:n];
     const CGFloat slot = len / (CGFloat)n;
@@ -1155,7 +1293,7 @@ static NSString *noteName(double f) {
     [dot stroke];
 
     // Box: "702 Hz  F5 +9¢  -21.6 dB", the note in the theme colour.
-    NSFont *font = labelFont(NSFontWeightMedium);
+    NSFont *font = labelFont(NSFontWeightMedium, _textSize);
     NSDictionary *inkAttrs = textAttrs(font, ink);
     NSDictionary *noteAttrs = textAttrs(font, base);
     NSMutableAttributedString *text = [[NSMutableAttributedString alloc]
@@ -1187,7 +1325,7 @@ static NSString *noteName(double f) {
     if (!_freqAxisDrawn || _drawMode != DrawModeCurve) return;
     NSString *tag = hz >= 1000.0 ? [NSString stringWithFormat:@"%.2fk", hz / 1000.0]
                                  : [NSString stringWithFormat:@"%.0f", hz];
-    NSDictionary *tagAttrs = textAttrs(labelFont(NSFontWeightSemibold), bg);
+    NSDictionary *tagAttrs = textAttrs(labelFont(NSFontWeightSemibold, _textSize), bg);
     const NSSize ts = [tag sizeWithAttributes:tagAttrs];
     const CGFloat tw = std::ceil(ts.width) + 10.0, th = std::ceil(ts.height) + 2.0;
     CGRect pill;
@@ -1207,7 +1345,7 @@ static NSString *noteName(double f) {
 }
 
 - (void)drawPlaceholder:(CGRect)bounds {
-    NSString *msg = @"P31 Spectrum";
+    NSString *msg = @"Kathos Analyzer";
     NSDictionary *attrs = textAttrs([NSFont systemFontOfSize:11], [NSColor tertiaryLabelColor]);
     NSSize sz = [msg sizeWithAttributes:attrs];
     NSPoint p = NSMakePoint((bounds.size.width - sz.width) / 2,
@@ -1236,6 +1374,15 @@ static NSString *noteName(double f) {
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
 - (BOOL)mouseDownCanMoveWindow { return NO; }
+
+- (void)mouseDown:(NSEvent *)event {
+    const NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+    if (mods == 0 && self.onClick) {
+        self.onClick();
+        return;
+    }
+    [super mouseDown:event];
+}
 
 // The readout follows the mouse while it is over the view.
 - (void)updateTrackingAreas {

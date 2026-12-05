@@ -1,24 +1,27 @@
 //
 //  PluginBase.cpp
-//  p31-plugin-common
+//  kathos-plugin-common
 //
 
-#include "p31/plugin/PluginBase.h"
+#include "kathos/plugin/PluginBase.h"
 
-#include <p31/core/DenormalGuard.h>
-#include <p31/core/PassThrough.h>
-#include <p31/core/PresetStore.h>
-#include <p31/core/StateCodec.h>
+#include <kathos/core/DenormalGuard.h>
+#include <kathos/core/PassThrough.h>
+#include <kathos/core/PresetStore.h>
+#include <kathos/core/StateCodec.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <string_view>
 #include <strings.h>
 #include <vector>
 
-namespace p31 {
+namespace kathos {
 
 namespace {
     constexpr clap_id kInputPortId = 0;
@@ -26,6 +29,28 @@ namespace {
 
     // host->name of clap-wrapper's standalone app.
     constexpr const char* kStandaloneHostName = "CLAP-Wrapper-As-Standalone";
+
+    // clap-wrapper saves an app's settings (audio device, input channels,
+    // sample rate, the plugin's state) in a folder named after the plugin
+    // ID. Before the rename (0.3.0) the IDs were com.scannou.p31.<plugin>:
+    // the old folder is copied once, during init(), which clap-wrapper calls
+    // before it loads the settings.
+    void copyP31StandaloneSettings(std::string_view id) {
+        constexpr std::string_view prefix = "com.scannou.kathos.";
+        const char* home = std::getenv("HOME");
+        if (!home || id.rfind(prefix, 0) != 0) return;
+        const std::filesystem::path base =
+            std::filesystem::path(home) / "Library" / "Application Support" / "clap-wrapper-standalone";
+        // Two plugins were renamed along with the brand.
+        std::string plugin(id.substr(prefix.size()));
+        if (plugin == "analyzer") plugin = "spectrum";
+        else if (plugin == "vectorscope") plugin = "scope";
+        const auto from = base / ("com.scannou.p31." + plugin);
+        const auto to = base / std::string(id);
+        std::error_code ec;
+        if (std::filesystem::exists(to, ec) || !std::filesystem::is_directory(from, ec)) return;
+        std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, ec);
+    }
 
     // Plugin extension the standalone app asks which audio devices to open
     // (patches/clap-wrapper/0003). The input only while that is the source;
@@ -172,6 +197,7 @@ PluginBase* PluginBase::self(const clap_plugin* plugin) {
 
 bool PluginBase::init() {
     _standalone = _host->name != nullptr && std::strcmp(_host->name, kStandaloneHostName) == 0;
+    if (_standalone) copyP31StandaloneSettings(_plugin.desc->id);
     // The apps show what the Mac is playing unless told otherwise. The
     // stream starts with the first activation or editor, after any saved
     // choice has been loaded.
@@ -736,7 +762,7 @@ bool PluginBase::guiCreate(const char* api, bool isFloating) {
         _editorHeight = limits.defaultHeight;
     }
     _editor = createEditor(_editorWidth, _editorHeight);
-    // The apps' General tab; P31 Suite has one in a host too, for the values
+    // The apps' General tab; Kathos Suite has one in a host too, for the values
     // its panels share.
     if (_editor && (_standalone || hasPanels())) _appSettings = makeAppSettings(*this, *_editor);
     // The app may show its editor before (or without) starting an audio device.
@@ -823,4 +849,4 @@ const clap_plugin_gui PluginBase::s_gui{
     },
 };
 
-} // namespace p31
+} // namespace kathos

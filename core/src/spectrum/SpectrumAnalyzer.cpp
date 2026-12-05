@@ -1,15 +1,15 @@
 //
 //  SpectrumAnalyzer.cpp
-//  p31-core (ported from foo_jl_spectrum_mac SpectrumAnalyzer.cpp)
+//  kathos-core (ported from foo_jl_spectrum_mac SpectrumAnalyzer.cpp)
 //
 
-#include "p31/spectrum/SpectrumAnalyzer.h"
+#include "kathos/spectrum/SpectrumAnalyzer.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace p31::spectrum {
+namespace kathos::spectrum {
 
 namespace {
     // Nearest-neighbour resample along the frequency axis (bars share the same
@@ -55,10 +55,11 @@ void SpectrumAnalyzer::configure(const Settings& settings) {
     s.barCount = std::clamp(s.barCount, kMinBarCount, kMaxBarCount);
     s.fftSize = nextPow2(std::clamp(s.fftSize, static_cast<int>(kMinFftSize), static_cast<int>(kMaxFftSize)));
     if (s.window != WindowBlackmanHarris) s.window = WindowHann;
-    s.minHz = std::max(s.minHz, 10);
-    s.maxHz = std::max(s.maxHz, s.minHz + 100);
+    s.minHz = std::max(s.minHz, 10.0);
+    s.maxHz = std::max(s.maxHz, s.minHz + 100.0);
     s.smoothing = std::clamp(s.smoothing, 0, 100);
-    if (s.smoothingMode != SmoothingRms) s.smoothingMode = SmoothingAttackDecay;
+    if (s.smoothingMode != SmoothingRms && s.smoothingMode != SmoothingPeak) s.smoothingMode = SmoothingAttackDecay;
+    s.releaseDbPerSec = std::max(s.releaseDbPerSec, 0.1f);
     s.rmsMs = std::max(s.rmsMs, 0);
     s.octaveFraction = std::max(s.octaveFraction, 0);
     s.shadowFall = std::max(s.shadowFall, 0.0005f);
@@ -66,7 +67,8 @@ void SpectrumAnalyzer::configure(const Settings& settings) {
     s.peakHoldSec = std::clamp(s.peakHoldSec, 0.0f, kMaxPeakHoldSec);
     s.rangeDb = std::max(s.rangeDb, 10.0f);
 
-    if (first || s.fftSize != old.fftSize || s.window != old.window || s.side != old.side) {
+    if (first || s.fftSize != old.fftSize || s.window != old.window || s.side != old.side ||
+        s.input != old.input) {
         configureStft();
     } else if (s.rmsMs != old.rmsMs) {
         const double hopSec = static_cast<double>(_stft.config().hop) / (_sampleRate > 0 ? _sampleRate : 48000.0);
@@ -109,6 +111,7 @@ void SpectrumAnalyzer::configureStft() {
     c.window = _settings.window;
     c.hop = Stft::defaultHop(c.fftSize, sr);
     c.side = _settings.side;
+    c.input = _settings.input;
     _stft.configure(c);
 
     const size_t bins = _stft.binCount();
@@ -190,6 +193,17 @@ void SpectrumAnalyzer::updateLayer(std::vector<float>& layer, std::vector<float>
     } else if (!live) {
         std::fill(target.begin(), target.end(), 0.0f);
     }
+    if (_settings.smoothingMode == SmoothingPeak) {
+        // Up at once, down in a straight line at the release rate (display
+        // units: the range is 0..1).
+        const float fall = static_cast<float>(_settings.releaseDbPerSec * dt / rangeDb);
+        for (int i = 0; i < bars; ++i) {
+            const float prev = layer[i];
+            layer[i] = target[i] >= prev ? target[i] : std::max(target[i], prev - fall);
+            if (target[i] <= 0.0f && layer[i] < kSilentLevel) layer[i] = 0.0f;
+        }
+        return;
+    }
     // Between spectra (a fast display) the bars keep easing towards the
     // latest one.
     for (int i = 0; i < bars; ++i) {
@@ -212,6 +226,13 @@ void SpectrumAnalyzer::updateLayer(std::vector<float>& layer, std::vector<float>
 void SpectrumAnalyzer::updatePeaks(double dtSec) {
     _clock += dtSec;
     const size_t n = _bars.size();
+    if (_settings.peakHoldForever) {
+        // Highest level since the last reset; no fall, so no history.
+        if (!_peakTimes.empty()) clearPeakHistory();
+        if (_peaks.size() != n) _peaks.assign(n, 0.0f);
+        for (size_t i = 0; i < n; ++i) _peaks[i] = std::max(_peaks[i], _bars[i]);
+        return;
+    }
     const double hold = _settings.peakHoldSec;
     const double fallPerSec = _settings.peakFall * 60.0;
 
@@ -254,6 +275,11 @@ void SpectrumAnalyzer::updatePeaks(double dtSec) {
         for (size_t i = 0; i < n; ++i) _peaks[i] = std::max(_peaks[i], v[i]);
     }
     for (size_t i = 0; i < n; ++i) _peaks[i] = std::max(_peaks[i], 0.0f);
+}
+
+void SpectrumAnalyzer::resetPeaks() {
+    clearPeakHistory();
+    std::fill(_peaks.begin(), _peaks.end(), 0.0f);
 }
 
 void SpectrumAnalyzer::clearPeakHistory() {
@@ -385,4 +411,4 @@ void SpectrumAnalyzer::reset() {
     _active = false;
 }
 
-} // namespace p31::spectrum
+} // namespace kathos::spectrum

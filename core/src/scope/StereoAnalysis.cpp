@@ -1,13 +1,13 @@
 //
 //  StereoAnalysis.cpp
-//  p31-core (ported from foo_jl_vectorscope_mac)
+//  kathos-core (ported from foo_jl_vectorscope_mac)
 //
 
-#include "p31/scope/StereoAnalysis.h"
+#include "kathos/scope/StereoAnalysis.h"
 #include <algorithm>
 #include <cmath>
 
-namespace p31 {
+namespace kathos {
 
 namespace stereo {
 
@@ -311,4 +311,4 @@ void StereoAnalyzer::idle(double seconds) {
 
 } // namespace stereo
 
-} // namespace p31
+} // namespace kathos

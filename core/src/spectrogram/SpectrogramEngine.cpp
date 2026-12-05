@@ -1,15 +1,15 @@
 //
 //  SpectrogramEngine.cpp
-//  p31-core (ported from foo_jl_spectrogram_mac SpectrogramEngine.cpp)
+//  kathos-core (ported from foo_jl_spectrogram_mac SpectrogramEngine.cpp)
 //
 
-#include "p31/spectrogram/SpectrogramEngine.h"
+#include "kathos/spectrogram/SpectrogramEngine.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace p31::spectrogram {
+namespace kathos::spectrogram {
 
 namespace {
     constexpr int kMinFft = 256;
@@ -342,4 +342,4 @@ void SpectrogramEngine::reassignStage(Stage& st) {
     }
 }
 
-} // namespace p31::spectrogram
+} // namespace kathos::spectrogram

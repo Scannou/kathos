@@ -1,11 +1,11 @@
 //
 //  MeterMeasurement.cpp
-//  p31-meter
+//  kathos-meter
 //
 
 #include "MeterMeasurement.h"
 
-#include <p31/core/AudioRing.h>
+#include <kathos/core/AudioRing.h>
 
 #include <dispatch/dispatch.h>
 
@@ -25,7 +25,7 @@ namespace {
     // Longest time one update moves the ballistics on by.
     constexpr double kMaxStep = 0.25;
     // A host hands audio over a buffer at a time, so an update often finds
-    // nothing new. Only a gap longer than this (as in P31 Spectrogram) is a
+    // nothing new. Only a gap longer than this (as in Kathos Spectrogram) is a
     // stop: from then on the levels fall as if fed silence.
     constexpr double kStallSeconds = 0.6;
 }
@@ -37,8 +37,8 @@ struct MeterMeasurement::State {
     bool alive = true;       // false once the measurement is gone: the module is too
     bool running = true;
     MeterModule& module;
-    p31::AudioRingReader reader;
-    p31::meter::MeterEngine engine;
+    kathos::AudioRingReader reader;
+    kathos::meter::MeterEngine engine;
     std::vector<float> lr;   // interleaved L/R read by one update
     Clock::time_point lastUpdate{};
     bool updated = false;
@@ -87,8 +87,8 @@ struct MeterMeasurement::State {
 };
 
 MeterMeasurement::MeterMeasurement(MeterModule& module) : _state(new State(module)) {
-    _state->engine.configure(p31::meter::engineSettings(module.settings()));
-    _state->restDb = p31::meter::displaySettings(module.settings(), true).restDb();
+    _state->engine.configure(kathos::meter::engineSettings(module.settings()));
+    _state->restDb = kathos::meter::displaySettings(module.settings(), true).restDb();
     _state->timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
     if (!_state->timer) return;
     dispatch_set_context(_state->timer, _state);
@@ -122,8 +122,8 @@ void MeterMeasurement::setRunning(bool running) {
 
 void MeterMeasurement::settingsChanged() {
     const std::lock_guard<std::mutex> lock(_state->mutex);
-    _state->engine.configure(p31::meter::engineSettings(_state->module.settings()));
-    _state->restDb = p31::meter::displaySettings(_state->module.settings(), true).restDb();
+    _state->engine.configure(kathos::meter::engineSettings(_state->module.settings()));
+    _state->restDb = kathos::meter::displaySettings(_state->module.settings(), true).restDb();
 }
 
 void MeterMeasurement::update() {
@@ -131,7 +131,7 @@ void MeterMeasurement::update() {
     if (_state->running) _state->update();
 }
 
-p31::meter::Snapshot MeterMeasurement::snapshot() const {
+kathos::meter::Snapshot MeterMeasurement::snapshot() const {
     const std::lock_guard<std::mutex> lock(_state->mutex);
     return _state->engine.snapshot();
 }

@@ -1,13 +1,13 @@
 //
 //  Stft.cpp
-//  p31-core
+//  kathos-core
 //
 
-#include "p31/spectrum/Stft.h"
+#include "kathos/spectrum/Stft.h"
 
 #include <cmath>
 
-namespace p31::spectrum {
+namespace kathos::spectrum {
 
 namespace {
     constexpr double kTwoPi = 6.283185307179586476925286766559;
@@ -60,13 +60,15 @@ bool Stft::configure(const Config& config) {
     const double ampScale = 2.0 / sum;
     _powerScale = static_cast<float>(ampScale * ampScale);
 
+    _withSide = config.side && config.input == InputMid;
+    _second = _withSide || config.input == InputLouder;
     _mid.assign(n, 0.0f);
-    _side.assign(config.side ? n : 0, 0.0f);
+    _side.assign(_second ? n : 0, 0.0f);
     _frame.assign(n, 0.0f);
     _re.assign(n / 2 + 1, 0.0f);
     _im.assign(n / 2 + 1, 0.0f);
     _midPower.assign(n / 2, 0.0f);
-    _sidePower.assign(config.side ? n / 2 : 0, 0.0f);
+    _sidePower.assign(_second ? n / 2 : 0, 0.0f);
     reset();
     return true;
 }
@@ -82,8 +84,18 @@ void Stft::append(const float* lr, size_t frames) {
     const size_t n = _mid.size();
     for (size_t i = 0; i < frames; ++i) {
         const float l = cleanSample(lr[2 * i]), r = cleanSample(lr[2 * i + 1]);
-        _mid[_writeIndex] = 0.5f * (l + r);
-        if (_config.side) _side[_writeIndex] = 0.5f * (l - r);
+        switch (_config.input) {
+            case InputLeft: _mid[_writeIndex] = l; break;
+            case InputRight: _mid[_writeIndex] = r; break;
+            case InputLouder:
+                _mid[_writeIndex] = l;
+                _side[_writeIndex] = r;
+                break;
+            default:
+                _mid[_writeIndex] = 0.5f * (l + r);
+                if (_withSide) _side[_writeIndex] = 0.5f * (l - r);
+                break;
+        }
         if (++_writeIndex == n) _writeIndex = 0;
     }
 }
@@ -113,7 +125,10 @@ void Stft::spectrumOf(const std::vector<float>& history, std::vector<float>& pow
 
 void Stft::analyse() {
     spectrumOf(_mid, _midPower);
-    if (_config.side) spectrumOf(_side, _sidePower);
+    if (_second) spectrumOf(_side, _sidePower);
+    if (_config.input == InputLouder) {
+        for (size_t k = 0; k < _midPower.size(); ++k) _midPower[k] = std::max(_midPower[k], _sidePower[k]);
+    }
 }
 
-} // namespace p31::spectrum
+} // namespace kathos::spectrum

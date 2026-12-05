@@ -1,0 +1,146 @@
+//
+//  EditorSupport.h
+//  kathos-plugin-common
+//
+//  Pieces every editor shares: settings rows for the parameters and the
+//  appearance, the freeze toggle, and the Presets menu's source. Header-only
+//  Objective-C++, included by the editors' .mm files (the AppKit types it
+//  uses are compiled into each plugin with its own class names).
+//
+
+#pragma once
+
+#include "kathos/plugin/Module.h"
+#include "kathos/plugin/PluginBase.h"
+
+#include <kathos/core/Appearance.h>
+#include <kathos/core/PresetStore.h>
+#include <kathos/core/StateCodec.h>
+#include <kathos/render/Form.h>
+#include <kathos/render/Menus.h>
+
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+namespace kathos::editor {
+
+inline void toggleFreeze(PluginBase& plugin) {
+    plugin.beginParamEdit(PluginBase::kParamFreeze);
+    plugin.setParamFromEditor(PluginBase::kParamFreeze, plugin.frozen() ? 0.0 : 1.0);
+    plugin.endParamEdit(PluginBase::kParamFreeze);
+}
+
+// In Kathos Suite one parameter serves every panel: said in its help.
+inline std::string sharedNote(const PluginBase& plugin, const char* what) {
+    return plugin.hasPanels() ? std::string(" In Kathos Suite ") + what + " applies to every panel at once." : "";
+}
+
+inline ui::Row inputGainRow(PluginBase& plugin) {
+    PluginBase* p = &plugin;
+    ui::Row r = ui::slider(
+        "Input gain", PluginBase::kGainMinDb, PluginBase::kGainMaxDb,
+        [p] { return p->paramValue(PluginBase::kParamGain); },
+        [p](double v) { p->setParamFromEditor(PluginBase::kParamGain, v); },
+        [](double v) {
+            char s[32];
+            std::snprintf(s, sizeof(s), "%+.1f dB", v);
+            return std::string(s);
+        },
+        "Boosts or cuts the signal before it is analysed. The audio passing through is never changed." +
+            sharedNote(plugin, "the input gain"));
+    r.step = 0.5;
+    r.begin = [p] { p->beginParamEdit(PluginBase::kParamGain); };
+    r.end = [p] { p->endParamEdit(PluginBase::kParamGain); };
+    return r;
+}
+
+inline ui::Row freezeRow(PluginBase& plugin) {
+    PluginBase* p = &plugin;
+    ui::Row r = ui::checkbox(
+        "Freeze display", [p] { return p->frozen(); },
+        [p](bool v) { p->setParamFromEditor(PluginBase::kParamFreeze, v ? 1.0 : 0.0); },
+        "Hold the picture still. Also available as an automatable parameter." + sharedNote(plugin, "freezing"));
+    r.begin = [p] { p->beginParamEdit(PluginBase::kParamFreeze); };
+    r.end = [p] { p->endParamEdit(PluginBase::kParamFreeze); };
+    return r;
+}
+
+// Input gain and Freeze display under an "Input" heading. A single
+// plugin shows them on its own tab; Kathos Suite, where one value serves every
+// panel, shows them once on the General tab instead.
+inline void addInputSection(ui::Form& f, PluginBase& plugin) {
+    f.push_back(ui::section("Input"));
+    f.push_back(inputGainRow(plugin));
+    f.push_back(freezeRow(plugin));
+}
+
+// Standalone apps only: where the audio comes from.
+inline ui::Row inputSourceRow(PluginBase& plugin) {
+    PluginBase* p = &plugin;
+    ui::Row r = ui::popup(
+        "Source", {{"System audio", PluginBase::SourceSystemAudio}, {"Input device", PluginBase::SourceInput}},
+        [p] { return p->inputSource(); }, [p](int v) { p->setInputSource(v); },
+        "System audio: everything this Mac plays. Input device: the device chosen under Input device.");
+    r.visible = [p] { return p->systemAudioAvailable(); };
+    return r;
+}
+
+inline ui::Row appearanceRow(int& appearance) {
+    int* a = &appearance;
+    return ui::popup(
+        "Appearance", {{"Follow system", AppearanceAuto}, {"Light", AppearanceLight}, {"Dark", AppearanceDark}},
+        [a] { return *a; }, [a](int v) { *a = v; }, "Light or dark colors for this instance");
+}
+
+// Theme popup items from a theme table with a `name` per entry.
+template <class Themes>
+std::vector<std::pair<std::string, int>> themeChoices(const Themes& themes) {
+    std::vector<std::pair<std::string, int>> out;
+    int i = 0;
+    for (const auto& t : themes) out.emplace_back(t.name, i++);
+    return out;
+}
+
+// The same, listed in `order` (theme indices).
+template <class Themes, class Order>
+std::vector<std::pair<std::string, int>> themeChoices(const Themes& themes, const Order& order) {
+    std::vector<std::pair<std::string, int>> out;
+    for (int i : order) out.emplace_back(themes[i].name, i);
+    return out;
+}
+
+// Gain and freeze as last seen, to notice host automation once per frame.
+struct ParamWatch {
+    double gain = 0.0;
+    bool frozen = false;
+
+    // True when either changed since the last call.
+    bool changed(const PluginBase& plugin) {
+        const double g = plugin.paramValue(PluginBase::kParamGain);
+        const bool f = plugin.frozen();
+        const bool c = g != gain || f != frozen;
+        gain = g;
+        frozen = f;
+        return c;
+    }
+};
+
+// Presets for a module whose settings type `S` has visitFields. Applying a
+// preset keeps the instance's appearance: that is a viewing preference, not
+// part of a sound or look someone shares.
+template <class S, class Apply>
+ui::PresetSource presetSource(Module<S>& module, std::vector<std::pair<std::string, S>> factory, Apply apply) {
+    ui::PresetSource src{{}, module.presets(), {}, {}};
+    for (const auto& [name, settings] : factory) src.factory.emplace_back(name, encodeSettings(settings));
+    Module<S>* m = &module;
+    src.currentText = [m] { return m->encode(); };
+    src.apply = [apply](const std::string& text) {
+        S s;
+        decodeSettings(text, s);
+        apply(s);
+    };
+    return src;
+}
+
+} // namespace kathos::editor

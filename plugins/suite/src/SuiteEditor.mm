@@ -1,6 +1,6 @@
 //
 //  SuiteEditor.mm
-//  p31-suite
+//  kathos-suite
 //
 //  Owns the suite view and one editor per shown panel: the same editors the
 //  analyzers' own plugins have, each in its pane. A panel's editor exists
@@ -20,11 +20,11 @@
 #include "SpectrumEditor.h"
 #include "SuitePlugin.h"
 
-#import <p31/render/EditorRootView.h>
-#import <p31/render/Menus.h>
-#import <p31/render/SuiteView.h>
+#import <kathos/render/EditorRootView.h>
+#import <kathos/render/Menus.h>
+#import <kathos/render/SuiteView.h>
 
-#include <p31/suite/SuiteTheme.h>
+#include <kathos/suite/SuiteTheme.h>
 
 #include <algorithm>
 #include <array>
@@ -33,12 +33,12 @@
 
 namespace {
 
-using namespace p31::suite;
+using namespace kathos::suite;
 
 // As the Panels menu lists them.
 constexpr std::array<std::pair<int, const char*>, kPanelCount> kPanelNames{{
-    {PanelSpectrum, "Spectrum"},
-    {PanelScope, "Scope"},
+    {PanelSpectrum, "Analyzer"},
+    {PanelScope, "Vectorscope"},
     {PanelSpectrogram, "Spectrogram"},
     {PanelMeter, "Meter"},
 }};
@@ -54,12 +54,12 @@ uint32_t points(CGFloat length) {
     return static_cast<uint32_t>(std::max<CGFloat>(0.0, length));
 }
 
-class SuiteEditor final : public p31::Editor {
+class SuiteEditor final : public kathos::Editor {
 public:
     SuiteEditor(SuitePlugin& plugin, uint32_t width, uint32_t height) : _plugin(plugin) {
-        _view = [[P31SuiteView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
+        _view = [[KathosSuiteView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
         // One settings window for every panel, a tab each.
-        _settings = [[P31SettingsWindow alloc] initWithTitle:@"P31 Suite Settings"];
+        _settings = [[KathosSettingsWindow alloc] initWithTitle:@"Kathos Suite Settings"];
 
         SuiteEditor* editor = this;
         _view.onLayoutEdit = ^(const Layout& layout) {
@@ -101,14 +101,14 @@ public:
     // The suite's own About, in the spectrum's colour as the theme has it.
     void showAbout() override {
         const auto& spectrum = _plugin.spectrum().settings();
-        p31::ui::AboutInfo info;
+        kathos::ui::AboutInfo info;
         info.name = SuitePlugin::descriptor.name;
         info.version = SuitePlugin::descriptor.version;
         info.description = SuitePlugin::descriptor.description;
         info.url = SuitePlugin::descriptor.url;
         info.lightColor = spectrum.light.bar;
         info.darkColor = spectrum.dark.bar;
-        p31::ui::showAbout(info, _view);
+        kathos::ui::showAbout(info, _view);
     }
 
     void setVisible(bool visible) override {
@@ -126,7 +126,7 @@ public:
     }
 
 private:
-    std::unique_ptr<p31::Editor> makePanel(int panel, uint32_t width, uint32_t height) {
+    std::unique_ptr<kathos::Editor> makePanel(int panel, uint32_t width, uint32_t height) {
         switch (panel) {
             case PanelSpectrum: return makeSpectrumEditor(_plugin.spectrum(), width, height);
             case PanelScope: return makeScopeEditor(_plugin.scope(), width, height);
@@ -153,13 +153,13 @@ private:
             // In a pane, the editor has no grip of its own, shows its
             // settings in the suite's settings window and can be moved and
             // hidden. Tabs are in the order of the Panels menu.
-            P31EditorRootView* root = (__bridge P31EditorRootView*)_panels[panel]->view();
+            KathosEditorRootView* root = (__bridge KathosEditorRootView*)_panels[panel]->view();
             root.requestResize = nil;
             [root useSettingsWindow:_settings order:panel];
             root.toolbarAccessories = [_view toolbarItemsForPanel:panel];
             // After the items the panel adds itself.
             void (^own)(NSMenu*) = root.extendMenu;
-            __weak P31EditorRootView* weakRoot = root;
+            __weak KathosEditorRootView* weakRoot = root;
             NSString* presetsTitle = [NSString stringWithFormat:@"%s Presets", panelName(panel)];
             root.extendMenu = ^(NSMenu* menu) {
                 if (own) own(menu);
@@ -177,7 +177,7 @@ private:
         const NSSize size = _view.bounds.size;
         // The handlers run while the menu's panel may be on its way out:
         // they only ask the view, which comes back once the menu is done.
-        P31SuiteView* view = _view;
+        KathosSuiteView* view = _view;
         SuitePlugin* plugin = &_plugin;
 
         NSMenu* panels = [[NSMenu alloc] initWithTitle:@"Panels"];
@@ -185,7 +185,7 @@ private:
         for (const auto& [panel, name] : kPanelNames) {
             const int id = panel;
             const bool shown = layout.contains(id);
-            P31MenuItem* item = [P31MenuItem itemWithTitle:@(name) handler:^{
+            KathosMenuItem* item = [KathosMenuItem itemWithTitle:@(name) handler:^{
                 Layout next = layout;
                 if (shown ? next.remove(id) : next.show(id, size.width, size.height)) [view requestLayout:next];
             }];
@@ -195,7 +195,7 @@ private:
             [panels addItem:item];
         }
         [panels addItem:[NSMenuItem separatorItem]];
-        [panels addItem:[P31MenuItem itemWithTitle:@"Reset Layout" handler:^{
+        [panels addItem:[KathosMenuItem itemWithTitle:@"Reset Layout" handler:^{
             [view requestLayout:plugin->defaultLayout()];
         }]];
 
@@ -208,7 +208,7 @@ private:
     // Suite Presets and Theme. Both can replace every panel's editor, the
     // one whose menu is open too, so they wait until the menu is done.
     void addSuiteMenus(NSMenu* menu, NSView* anchor) {
-        p31::ui::PresetSource source{SuitePlugin::factoryPresets(), _plugin.presets(), {}, {}};
+        kathos::ui::PresetSource source{SuitePlugin::factoryPresets(), _plugin.presets(), {}, {}};
         SuitePlugin* plugin = &_plugin;
         source.currentText = [plugin] { return plugin->setup(); };
         std::weak_ptr<SuiteEditor*> weak = _self;
@@ -220,15 +220,15 @@ private:
             });
         };
         NSMenuItem* presets = [[NSMenuItem alloc] initWithTitle:@"Suite Presets" action:nil keyEquivalent:@""];
-        presets.submenu = p31::ui::makePresetMenu(source, anchor);
+        presets.submenu = kathos::ui::makePresetMenu(source, anchor);
         [menu addItem:presets];
 
         NSMenu* themes = [[NSMenu alloc] initWithTitle:@"Suite Theme"];
         themes.autoenablesItems = NO;
         const int current = _plugin.theme();
-        for (int index : p31::suite::kThemeMenuOrder) {
+        for (int index : kathos::suite::kThemeMenuOrder) {
             if (index == 0) continue;   // Custom: each panel's own colours
-            P31MenuItem* item = [P31MenuItem itemWithTitle:@(p31::suite::themeName(index)) handler:^{
+            KathosMenuItem* item = [KathosMenuItem itemWithTitle:@(kathos::suite::themeName(index)) handler:^{
                 later(weak, [index](SuiteEditor& editor) {
                     editor._plugin.applyTheme(index);
                     editor.settingsChanged();
@@ -237,7 +237,7 @@ private:
             item.state = index == current ? NSControlStateValueOn : NSControlStateValueOff;
             [themes addItem:item];
             // The phosphors first, then the rest.
-            if (index == p31::suite::kThemeMenuOrder[4]) [themes addItem:[NSMenuItem separatorItem]];
+            if (index == kathos::suite::kThemeMenuOrder[4]) [themes addItem:[NSMenuItem separatorItem]];
         }
         NSMenuItem* theme = [[NSMenuItem alloc] initWithTitle:@"Suite Theme" action:nil keyEquivalent:@""];
         theme.submenu = themes;
@@ -263,15 +263,15 @@ private:
     }
 
     SuitePlugin& _plugin;
-    P31SuiteView* _view = nil;
-    P31SettingsWindow* _settings = nil;
-    std::array<std::unique_ptr<p31::Editor>, kPanelCount> _panels;
+    KathosSuiteView* _view = nil;
+    KathosSettingsWindow* _settings = nil;
+    std::array<std::unique_ptr<kathos::Editor>, kPanelCount> _panels;
     // What deferred menu actions hold on to; gone with the editor.
     std::shared_ptr<SuiteEditor*> _self = std::make_shared<SuiteEditor*>(this);
 };
 
 } // namespace
 
-std::unique_ptr<p31::Editor> makeSuiteEditor(SuitePlugin& plugin, uint32_t width, uint32_t height) {
+std::unique_ptr<kathos::Editor> makeSuiteEditor(SuitePlugin& plugin, uint32_t width, uint32_t height) {
     return std::make_unique<SuiteEditor>(plugin, width, height);
 }

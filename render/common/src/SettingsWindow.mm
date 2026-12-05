@@ -1,29 +1,39 @@
 //
 //  SettingsWindow.mm
-//  p31-render
+//  kathos-render
 //
 
-#import "p31/render/SettingsWindow.h"
+#import "kathos/render/SettingsWindow.h"
+
+#import <QuartzCore/QuartzCore.h>
 
 #include <algorithm>
 #include <vector>
 
 namespace {
     constexpr CGFloat kTabBarHeight = 36.0;
-    constexpr NSSize kInitialSize = {780.0, 760.0};
+    // Wide enough for three columns of cards; the height follows each tab.
+    constexpr NSSize kInitialSize = {1000.0, 760.0};
     constexpr NSSize kMinSize = {360.0, 280.0};
     constexpr CGFloat kGapToEditor = 12.0;
+    constexpr double kResizeSeconds = 0.15;   // height change between tabs
+    constexpr CGFloat kScreenMargin = 12.0;   // kept free around a first-time window
+
+    NSRect screenFrame(NSWindow *window, NSWindow *_Nullable fallback) {
+        NSScreen *screen = window.screen ? window.screen : fallback.screen;
+        return (screen ? screen : NSScreen.mainScreen).visibleFrame;
+    }
 }
 
 // Content view: the tab bar along the top (with more than one page), the
 // selected page below it.
-@interface P31SettingsWindowContent : NSView
+@interface KathosSettingsWindowContent : NSView
 @property (nonatomic) BOOL showsTabs;
 @property (nonatomic, strong, nullable) NSSegmentedControl *tabs;
 @property (nonatomic, weak, nullable) NSView *page;
 @end
 
-@implementation P31SettingsWindowContent
+@implementation KathosSettingsWindowContent
 
 - (BOOL)isFlipped { return YES; }
 
@@ -51,19 +61,19 @@ namespace {
 
 @end
 
-@interface P31SettingsWindow () <NSWindowDelegate>
+@interface KathosSettingsWindow () <NSWindowDelegate>
 @end
 
-@implementation P31SettingsWindow {
+@implementation KathosSettingsWindow {
     struct Page {
-        P31SettingsPanel *panel;
+        KathosSettingsPanel *panel;
         NSString *title;
         NSInteger order;
         void (^prepare)(void);
     };
     std::vector<Page> _pages;           // in tab order
-    P31SettingsPanel *_selected;
-    P31SettingsWindowContent *_content;
+    KathosSettingsPanel *_selected;
+    KathosSettingsWindowContent *_content;
     BOOL _placed;                       // positioned beside an editor once
 }
 
@@ -82,7 +92,7 @@ namespace {
     self.contentMinSize = kMinSize;
     self.delegate = self;
 
-    _content = [[P31SettingsWindowContent alloc] initWithFrame:NSMakeRect(0, 0, kInitialSize.width, kInitialSize.height)];
+    _content = [[KathosSettingsWindowContent alloc] initWithFrame:NSMakeRect(0, 0, kInitialSize.width, kInitialSize.height)];
     _content.wantsLayer = YES;
     NSSegmentedControl *tabs = [NSSegmentedControl segmentedControlWithLabels:@[]
                                                                  trackingMode:NSSegmentSwitchTrackingSelectOne
@@ -97,14 +107,14 @@ namespace {
 
 #pragma mark - Pages
 
-- (NSInteger)indexOfPage:(P31SettingsPanel *)panel {
+- (NSInteger)indexOfPage:(KathosSettingsPanel *)panel {
     for (size_t i = 0; i < _pages.size(); ++i) {
         if (_pages[i].panel == panel) return static_cast<NSInteger>(i);
     }
     return -1;
 }
 
-- (void)addPage:(P31SettingsPanel *)page
+- (void)addPage:(KathosSettingsPanel *)page
        tabTitle:(NSString *)tabTitle
           order:(NSInteger)order
         prepare:(void (^)(void))prepare {
@@ -118,7 +128,7 @@ namespace {
     [self updateTabs];
 }
 
-- (void)removePage:(P31SettingsPanel *)page {
+- (void)removePage:(KathosSettingsPanel *)page {
     const NSInteger i = [self indexOfPage:page];
     if (i < 0) return;
     _pages.erase(_pages.begin() + i);
@@ -126,8 +136,18 @@ namespace {
     if (page == _selected) {
         _selected = nil;
         // Another tab takes its place; with none left the window goes.
-        if (_pages.empty()) [self close];
-        else if (self.visible) [self select:_pages.front().panel];
+        // Picked later: an editor going away removes its pages one after
+        // another, and selecting (building) each next one would be wasted.
+        if (_pages.empty()) {
+            [self close];
+        } else {
+            __weak KathosSettingsWindow *weakSelf = self;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                KathosSettingsWindow *window = weakSelf;
+                if (!window || window->_selected || window->_pages.empty() || !window.visible) return;
+                [window select:window->_pages.front().panel];
+            });
+        }
     }
     [self updateTabs];
 }
@@ -145,7 +165,7 @@ namespace {
     _content.needsLayout = YES;
 }
 
-- (void)select:(P31SettingsPanel *)page {
+- (void)select:(KathosSettingsPanel *)page {
     const NSInteger i = [self indexOfPage:page];
     if (i < 0) return;
     if (_pages[static_cast<size_t>(i)].prepare) _pages[static_cast<size_t>(i)].prepare();
@@ -158,6 +178,36 @@ namespace {
     _content.tabs.selectedSegment = i;
     _content.needsLayout = YES;
     [_content layoutSubtreeIfNeeded];
+    [self fitToSelectedPage];
+}
+
+// As tall as the selected page needs, up to the screen's height, the
+// window's top staying where it is (as macOS settings windows do when
+// switching tabs). The width is the user's to choose.
+- (void)fitToSelectedPage {
+    if (!_selected) return;
+    const NSRect screen = screenFrame(self, nil);
+    const CGFloat tabs = _content.showsTabs ? kTabBarHeight : 0.0;
+    const CGFloat width = [self contentRectForFrameRect:self.frame].size.width;
+    const CGFloat wanted = tabs + [_selected fittingHeightForWidth:width];
+    const NSRect current = self.frame;
+    const CGFloat chrome = current.size.height - [self contentRectForFrameRect:current].size.height;
+    const CGFloat height = std::round(std::clamp(wanted + chrome, kMinSize.height + chrome, screen.size.height));
+    NSRect f = current;
+    f.size.height = height;
+    f.origin.y = std::max(NSMinY(screen), NSMaxY(current) - height);
+    if (NSEqualRects(f, current)) return;
+    if (!self.visible) {
+        [self setFrame:f display:NO];
+        return;
+    }
+    // Through the animator: setFrame:display:animate: runs the animation
+    // before it returns, holding up every analyzer on screen meanwhile.
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = kResizeSeconds;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [[self animator] setFrame:f display:YES];
+    }];
 }
 
 - (void)tabChosen:(NSSegmentedControl *)sender {
@@ -167,8 +217,15 @@ namespace {
 
 #pragma mark - Showing
 
-- (void)showPage:(P31SettingsPanel *)page besideWindow:(NSWindow *)editorWindow {
+- (void)showPage:(KathosSettingsPanel *)page besideWindow:(NSWindow *)editorWindow {
     if ([self indexOfPage:page] < 0) return;
+    if (!_placed) {
+        // Narrower on a small screen, so it does not start cut off.
+        const NSRect screen = screenFrame(self, editorWindow);
+        NSRect f = self.frame;
+        f.size.width = std::min(f.size.width, screen.size.width - 2 * kScreenMargin);
+        [self setFrame:f display:NO];
+    }
     [self select:page];
     if (!_placed && editorWindow) {
         [self placeBeside:editorWindow];
@@ -177,7 +234,7 @@ namespace {
     [self makeKeyAndOrderFront:nil];
 }
 
-- (BOOL)isShowingPage:(P31SettingsPanel *)page {
+- (BOOL)isShowingPage:(KathosSettingsPanel *)page {
     return self.visible && _selected == page;
 }
 

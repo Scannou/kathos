@@ -1,14 +1,14 @@
 //
 //  AudioRing.cpp
-//  p31-core
+//  kathos-core
 //
 
-#include "p31/core/AudioRing.h"
+#include "kathos/core/AudioRing.h"
 
 #include <algorithm>
 #include <cstring>
 
-namespace p31 {
+namespace kathos {
 
 namespace {
     constexpr size_t kMaxCapacity = size_t{1} << 24;
@@ -114,4 +114,4 @@ AudioRingReader::Result AudioRingReader::readNew(float* out, size_t maxFrames) {
     return r;
 }
 
-} // namespace p31
+} // namespace kathos

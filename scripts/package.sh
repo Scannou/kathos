@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the macOS installer: dist/P31-Plugins-<version>.pkg. It has one box
+# Build the macOS installer: dist/Kathos-Plugins-<version>.pkg. It has one box
 # per plugin and one per format (CLAP, VST3, Audio Unit, standalone app), all
 # on one list, and installs the ticked plugins in the ticked formats.
 #
@@ -8,14 +8,14 @@
 # Signing and notarization are optional; without them the bundles are
 # ad-hoc signed and the package is unsigned (fine for local testing only).
 #
-#   P31_SIGN_ID          "Developer ID Application: Name (TEAMID)" for the bundles
-#   P31_INSTALLER_ID     "Developer ID Installer: Name (TEAMID)" for the .pkg
+#   KATHOS_SIGN_ID          "Developer ID Application: Name (TEAMID)" for the bundles
+#   KATHOS_INSTALLER_ID     "Developer ID Installer: Name (TEAMID)" for the .pkg
 #   Notarization, either
-#   P31_NOTARY_PROFILE   a notarytool keychain profile (xcrun notarytool store-credentials)
+#   KATHOS_NOTARY_PROFILE   a notarytool keychain profile (xcrun notarytool store-credentials)
 #   or an App Store Connect API key:
-#   P31_NOTARY_KEY       path to the .p8 file
-#   P31_NOTARY_KEY_ID    key ID
-#   P31_NOTARY_ISSUER    issuer ID
+#   KATHOS_NOTARY_KEY       path to the .p8 file
+#   KATHOS_NOTARY_KEY_ID    key ID
+#   KATHOS_NOTARY_ISSUER    issuer ID
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,29 +30,29 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-SIGN_ID=${P31_SIGN_ID:-}
-INSTALLER_ID=${P31_INSTALLER_ID:-}
+SIGN_ID=${KATHOS_SIGN_ID:-}
+INSTALLER_ID=${KATHOS_INSTALLER_ID:-}
 NOTARIZE=0
-if [[ -n "${P31_NOTARY_PROFILE:-}" || -n "${P31_NOTARY_KEY:-}" ]]; then NOTARIZE=1; fi
+if [[ -n "${KATHOS_NOTARY_PROFILE:-}" || -n "${KATHOS_NOTARY_KEY:-}" ]]; then NOTARIZE=1; fi
 if [[ $NOTARIZE == 1 && ( -z "$SIGN_ID" || -z "$INSTALLER_ID" ) ]]; then
-    echo "notarization needs P31_SIGN_ID and P31_INSTALLER_ID" >&2
+    echo "notarization needs KATHOS_SIGN_ID and KATHOS_INSTALLER_ID" >&2
     exit 2
 fi
 
-VERSION=$(sed -n 's/^project(p31-plugins VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+VERSION=$(sed -n 's/^project(kathos VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
 DIST=dist
 STAGE=$DIST/stage
-PKG=$DIST/P31-Plugins-$VERSION.pkg
+PKG=$DIST/Kathos-Plugins-$VERSION.pkg
 
 # What the installer offers. Each plugin x format is its own component
-# package (com.scannou.p31.<plugin>.<format>).
-#   plugin: id | name | description
+# package (com.scannou.kathos.<plugin>.<format>).
+#   plugin: id | name | description | id and name before the rename to Kathos
 PLUGIN_ROWS=(
-    "spectrum|P31 Spectrum|Real-time spectrum analyzer"
-    "scope|P31 Scope|Vectorscope with tri-band phase correlation"
-    "spectrogram|P31 Spectrogram|Scrolling spectrogram"
-    "meter|P31 Meter|Peak, RMS and loudness meter with an analog VU look"
-    "suite|P31 Suite|Spectrum analyzer, vectorscope, spectrogram and level meter in one window"
+    "analyzer|Kathos Analyzer|Real-time spectrum analyzer|spectrum|P31 Spectrum"
+    "vectorscope|Kathos Vectorscope|Vectorscope with tri-band phase correlation|scope|P31 Scope"
+    "spectrogram|Kathos Spectrogram|Scrolling spectrogram|spectrogram|P31 Spectrogram"
+    "meter|Kathos Meter|Peak, RMS and loudness meter with an analog VU look|meter|P31 Meter"
+    "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram and level meter in one window|suite|P31 Suite"
 )
 #   format: id | box title | bundle extension | install location | what for
 FORMAT_ROWS=(
@@ -100,17 +100,32 @@ for b in "$STAGE"/*/*/*.{clap,vst3,component,app}; do
 done
 
 step "Component packages"
-mkdir -p "$DIST/scripts-au"
-{
-    echo '#!/bin/sh'
-    echo '# Make hosts see new or updated Audio Units without a log out.'
-    echo 'killall -9 AudioComponentRegistrar 2>/dev/null || true'
-    echo 'exit 0'
-} > "$DIST/scripts-au/postinstall"
-chmod +x "$DIST/scripts-au/postinstall"
+# Each component package removes the bundle it replaces from before the
+# rename (0.3.0), "P31 <plugin>.<ext>", and forgets that bundle's receipt, so
+# hosts do not list both. Audio Units also make hosts see the new component.
+scripts_dir() {  # plugin id, format id, bundle extension, install location, P31 id, P31 name
+    local dir="$DIST/scripts/$1.$2" old="$4/$6.$3"
+    mkdir -p "$dir"
+    {
+        echo '#!/bin/sh'
+        echo "rm -rf \"$old\""
+        echo "pkgutil --forget com.scannou.p31.$5.$2 >/dev/null 2>&1 || true"
+        echo 'exit 0'
+    } > "$dir/preinstall"
+    chmod +x "$dir/preinstall"
+    if [[ "$2" == au ]]; then
+        {
+            echo '#!/bin/sh'
+            echo '# Make hosts see new or updated Audio Units without a log out.'
+            echo 'killall -9 AudioComponentRegistrar 2>/dev/null || true'
+            echo 'exit 0'
+        } > "$dir/postinstall"
+        chmod +x "$dir/postinstall"
+    fi
+}
 
-component() {  # plugin id, format id, install location, [scripts dir]
-    local id="$1.$2" root="$STAGE/$1/$2" location=$3 scripts=${4:-}
+component() {  # plugin id, format id, install location, scripts dir
+    local id="$1.$2" root="$STAGE/$1/$2" location=$3 scripts=$4
     local plist="$DIST/pkgs/$id.plist"
     pkgbuild --analyze --root "$root" "$plist" >/dev/null
     # Installed bundles must land where we say, not "relocate" onto a copy
@@ -121,21 +136,18 @@ component() {  # plugin id, format id, install location, [scripts dir]
         /usr/libexec/PlistBuddy -c "Delete :$i:BundleIsRelocatable" "$plist" 2>/dev/null || true
         /usr/libexec/PlistBuddy -c "Add :$i:BundleIsRelocatable bool false" "$plist"
     done
-    local args=(--root "$root" --component-plist "$plist" --identifier "com.scannou.p31.$id"
+    local args=(--root "$root" --component-plist "$plist" --identifier "com.scannou.kathos.$id"
                 --version "$VERSION" --install-location "$location")
-    if [[ -n "$scripts" ]]; then args+=(--scripts "$scripts"); fi
+    args+=(--scripts "$scripts")
     pkgbuild "${args[@]}" "$DIST/pkgs/$id.pkg" >/dev/null
     echo "$id -> $location"
 }
 for prow in "${PLUGIN_ROWS[@]}"; do
-    pid=$(field "$prow" 1)
+    pid=$(field "$prow" 1); old_id=$(field "$prow" 4); old_name=$(field "$prow" 5)
     for frow in "${FORMAT_ROWS[@]}"; do
-        fid=$(field "$frow" 1); location=$(field "$frow" 4)
-        if [[ "$fid" == au ]]; then
-            component "$pid" "$fid" "$location" "$DIST/scripts-au"
-        else
-            component "$pid" "$fid" "$location"
-        fi
+        fid=$(field "$frow" 1); ext=$(field "$frow" 3); location=$(field "$frow" 4)
+        scripts_dir "$pid" "$fid" "$ext" "$location" "$old_id" "$old_name"
+        component "$pid" "$fid" "$location" "$DIST/scripts/$pid.$fid"
     done
 done
 
@@ -146,13 +158,13 @@ step "Installer"
     cat THIRD_PARTY_NOTICES.txt
 } > "$DIST/resources/license.txt"
 {
-    echo "P31 Plugins $VERSION"
+    echo "Kathos Plugins $VERSION"
     echo
-    echo "P31 Spectrum: real-time spectrum analyzer."
-    echo "P31 Scope: vectorscope with tri-band phase correlation."
-    echo "P31 Spectrogram: scrolling spectrogram."
-    echo "P31 Meter: peak, RMS and loudness meter with an analog VU look."
-    echo "P31 Suite: all four in one window, arranged as you like."
+    echo "Kathos Analyzer: real-time spectrum analyzer."
+    echo "Kathos Vectorscope: vectorscope with tri-band phase correlation."
+    echo "Kathos Spectrogram: scrolling spectrogram."
+    echo "Kathos Meter: peak, RMS and loudness meter with an analog VU look."
+    echo "Kathos Suite: all four in one window, arranged as you like."
     echo
     echo "All pass audio through untouched."
     echo
@@ -170,7 +182,7 @@ xml=$DIST/distribution.xml
 {
     echo '<?xml version="1.0" encoding="utf-8"?>'
     echo '<installer-gui-script minSpecVersion="2">'
-    echo "    <title>P31 Plugins $VERSION</title>"
+    echo "    <title>Kathos Plugins $VERSION</title>"
     echo '    <welcome file="welcome.txt" mime-type="text/plain"/>'
     echo '    <license file="license.txt" mime-type="text/plain"/>'
     echo '    <options customize="always" require-scripts="false" hostArchitectures="arm64,x86_64"/>'
@@ -205,7 +217,7 @@ xml=$DIST/distribution.xml
         for frow in "${FORMAT_ROWS[@]}"; do
             fid=$(field "$frow" 1)
             echo "    <choice id=\"$pid.$fid\" visible=\"false\" selected=\"choices['$pid'].selected &amp;&amp; choices['format.$fid'].selected\">"
-            echo "        <pkg-ref id=\"com.scannou.p31.$pid.$fid\"/>"
+            echo "        <pkg-ref id=\"com.scannou.kathos.$pid.$fid\"/>"
             echo '    </choice>'
         done
     done
@@ -213,7 +225,7 @@ xml=$DIST/distribution.xml
         pid=$(field "$prow" 1)
         for frow in "${FORMAT_ROWS[@]}"; do
             fid=$(field "$frow" 1)
-            echo "    <pkg-ref id=\"com.scannou.p31.$pid.$fid\" version=\"$VERSION\">$pid.$fid.pkg</pkg-ref>"
+            echo "    <pkg-ref id=\"com.scannou.kathos.$pid.$fid\" version=\"$VERSION\">$pid.$fid.pkg</pkg-ref>"
         done
     done
     echo '</installer-gui-script>'
@@ -225,10 +237,10 @@ productbuild "${args[@]}" "$PKG"
 
 if [[ $NOTARIZE == 1 ]]; then
     step "Notarize"
-    if [[ -n "${P31_NOTARY_PROFILE:-}" ]]; then
-        auth=(--keychain-profile "$P31_NOTARY_PROFILE")
+    if [[ -n "${KATHOS_NOTARY_PROFILE:-}" ]]; then
+        auth=(--keychain-profile "$KATHOS_NOTARY_PROFILE")
     else
-        auth=(--key "$P31_NOTARY_KEY" --key-id "$P31_NOTARY_KEY_ID" --issuer "$P31_NOTARY_ISSUER")
+        auth=(--key "$KATHOS_NOTARY_KEY" --key-id "$KATHOS_NOTARY_KEY_ID" --issuer "$KATHOS_NOTARY_ISSUER")
     fi
     xcrun notarytool submit "$PKG" "${auth[@]}" --wait
     xcrun stapler staple "$PKG"

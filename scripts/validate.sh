@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Run every plugin validator against a build. Usage: scripts/validate.sh [build-dir]
 # AU validation needs the .component installed in ~/Library/Audio/Plug-Ins/Components
-# (P31_COPY_AFTER_BUILD=ON does that).
+# (KATHOS_COPY_AFTER_BUILD=ON does that).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 BUILD=${1:-build/dev}
 OUT="$BUILD/plugins"
 PLUGINVAL=${PLUGINVAL:-/Applications/pluginval.app/Contents/MacOS/pluginval}
-PLUGINS=("P31 Spectrum:P31S" "P31 Scope:P31V" "P31 Spectrogram:P31G" "P31 Meter:P31M" "P31 Suite:P31U")
+PLUGINS=("Kathos Analyzer:KthA" "Kathos Vectorscope:KthV" "Kathos Spectrogram:KthG" "Kathos Meter:KthM" "Kathos Suite:KthU")
 AU_MANUFACTURER=Scnu
 
 failures=()

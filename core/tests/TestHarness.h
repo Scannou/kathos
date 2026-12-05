@@ -1,6 +1,6 @@
 //
 //  TestHarness.h
-//  p31-core-tests
+//  kathos-core-tests
 //
 //  Maps the check macros of the original fb2k component test suites
 //  (foo_jl_vectorscope_mac, foo_jl_spectrogram_mac) onto doctest, so the

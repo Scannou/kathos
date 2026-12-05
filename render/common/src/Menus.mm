@@ -1,22 +1,22 @@
 //
 //  Menus.mm
-//  p31-render
+//  kathos-render
 //
 
-#import "p31/render/Menus.h"
+#import "kathos/render/Menus.h"
 
-#import "p31/render/Logo.h"
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/Logo.h"
+#import "kathos/render/ThemeColor.h"
 
 #include <filesystem>
 #include <memory>
 
-@implementation P31MenuItem {
+@implementation KathosMenuItem {
     void (^_handler)(void);
 }
 
 + (instancetype)itemWithTitle:(NSString *)title handler:(void (^)(void))handler {
-    P31MenuItem *item = [[self alloc] initWithTitle:title action:@selector(fire:) keyEquivalent:@""];
+    KathosMenuItem *item = [[self alloc] initWithTitle:title action:@selector(fire:) keyEquivalent:@""];
     item->_handler = [handler copy];
     item.target = item;
     return item;
@@ -28,7 +28,7 @@
 
 @end
 
-namespace p31::ui {
+namespace kathos::ui {
 
 namespace {
 
@@ -150,7 +150,7 @@ void showAbout(const AboutInfo& info, NSView* anchor) {
     // A link to the donation page; it only opens the browser.
     [alert addButtonWithTitle:@"Support on Ko-fi"];
     // Packaged builds carry the notices in the bundle (scripts/package.sh).
-    NSBundle* bundle = [NSBundle bundleForClass:[P31MenuItem class]];
+    NSBundle* bundle = [NSBundle bundleForClass:[KathosMenuItem class]];
     NSURL* notices = [bundle URLForResource:@"THIRD_PARTY_NOTICES" withExtension:@"txt"];
     if (notices) [alert addButtonWithTitle:@"Third-Party Notices"];
     runAlert(alert, anchor, ^(NSModalResponse r) {
@@ -172,7 +172,7 @@ NSMenu* makePresetMenu(const PresetSource& sourceRef, NSView* anchor) {
     [menu addItem:header(@"Factory")];
     for (const auto& [name, text] : source->factory) {
         const std::string t = text;
-        [menu addItem:[P31MenuItem itemWithTitle:str(name) handler:^{ source->apply(t); }]];
+        [menu addItem:[KathosMenuItem itemWithTitle:str(name) handler:^{ source->apply(t); }]];
     }
 
     [menu addItem:[NSMenuItem separatorItem]];
@@ -183,23 +183,23 @@ NSMenu* makePresetMenu(const PresetSource& sourceRef, NSView* anchor) {
     for (const std::string& entry : names) {
         // Blocks capture C++ references as references: take a copy.
         const std::string name = entry;
-        [menu addItem:[P31MenuItem itemWithTitle:str(name) handler:^{
+        [menu addItem:[KathosMenuItem itemWithTitle:str(name) handler:^{
             if (const auto text = source->store.load(name)) source->apply(*text);
             else reportFailure(@"The preset could not be read.", weakAnchor);
         }]];
-        [deleteMenu addItem:[P31MenuItem itemWithTitle:str(name) handler:^{
+        [deleteMenu addItem:[KathosMenuItem itemWithTitle:str(name) handler:^{
             confirm([NSString stringWithFormat:@"Delete “%@”?", str(name)], @"This cannot be undone.",
                     @"Delete", weakAnchor, ^{ source->store.remove(name); });
         }]];
     }
 
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[P31MenuItem itemWithTitle:@"Save Preset…" handler:^{ savePreset(source, weakAnchor); }]];
+    [menu addItem:[KathosMenuItem itemWithTitle:@"Save Preset…" handler:^{ savePreset(source, weakAnchor); }]];
     NSMenuItem* deleteItem = [[NSMenuItem alloc] initWithTitle:@"Delete Preset" action:nil keyEquivalent:@""];
     deleteItem.submenu = deleteMenu;
     deleteItem.enabled = !names.empty();
     [menu addItem:deleteItem];
-    [menu addItem:[P31MenuItem itemWithTitle:@"Show Presets in Finder" handler:^{
+    [menu addItem:[KathosMenuItem itemWithTitle:@"Show Presets in Finder" handler:^{
         std::error_code ec;
         std::filesystem::create_directories(source->store.presetDir(), ec);
         NSURL* url = [NSURL fileURLWithPath:str(source->store.presetDir().string()) isDirectory:YES];
@@ -207,12 +207,12 @@ NSMenu* makePresetMenu(const PresetSource& sourceRef, NSView* anchor) {
     }]];
 
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[P31MenuItem itemWithTitle:@"Use Current Settings for New Instances" handler:^{
+    [menu addItem:[KathosMenuItem itemWithTitle:@"Use Current Settings for New Instances" handler:^{
         if (!source->store.saveDefault(source->currentText())) {
             reportFailure(@"The default could not be saved.", weakAnchor);
         }
     }]];
-    P31MenuItem* clear = [P31MenuItem itemWithTitle:@"Reset New Instances to Factory Settings" handler:^{
+    KathosMenuItem* clear = [KathosMenuItem itemWithTitle:@"Reset New Instances to Factory Settings" handler:^{
         source->store.clearDefault();
     }];
     clear.enabled = source->store.hasDefault();
@@ -220,4 +220,4 @@ NSMenu* makePresetMenu(const PresetSource& sourceRef, NSView* anchor) {
     return menu;
 }
 
-} // namespace p31::ui
+} // namespace kathos::ui
