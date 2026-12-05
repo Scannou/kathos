@@ -1,6 +1,6 @@
 //
 //  SpectrogramClockTests.cpp
-//  p31-core-tests (ported from foo_jl_spectrogram_mac)
+//  kathos-core-tests (ported from foo_jl_spectrogram_mac)
 //
 //  Unit tests for the column clock: an even column count per frame from an
 //  unevenly stepping stream time, coasting through gaps, and restarts; and,
@@ -8,14 +8,14 @@
 //
 
 #include "../TestHarness.h"
-#include <p31/spectrogram/SpectrogramClock.h>
+#include <kathos/spectrogram/SpectrogramClock.h>
 
 #include <cmath>
 #include <cstdlib>
 #include <string>
 #include <vector>
 
-using p31::spectrogram::SpectrogramClock;
+using kathos::spectrogram::SpectrogramClock;
 
 namespace {
 

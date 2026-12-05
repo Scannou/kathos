@@ -1,20 +1,20 @@
 //
 //  AppSettings.mm
-//  p31-plugin-common
+//  kathos-plugin-common
 //
 //  Compiled into each plugin, beside its editor: it uses the render
 //  library's Objective-C classes, whose names differ per plugin.
 //
 
-#include "p31/plugin/AppSettings.h"
+#include "kathos/plugin/AppSettings.h"
 
-#include "p31/plugin/Editor.h"
-#include "p31/plugin/EditorSupport.h"
-#include "p31/plugin/PluginBase.h"
+#include "kathos/plugin/Editor.h"
+#include "kathos/plugin/EditorSupport.h"
+#include "kathos/plugin/PluginBase.h"
 
-#import <p31/render/Menus.h>
-#import <p31/render/SettingsPanel.h>
-#import <p31/render/SettingsWindow.h>
+#import <kathos/render/Menus.h>
+#import <kathos/render/SettingsPanel.h>
+#import <kathos/render/SettingsWindow.h>
 
 #include <algorithm>
 #include <memory>
@@ -22,11 +22,11 @@
 #include <utility>
 #include <vector>
 
-namespace p31 {
+namespace kathos {
 
 namespace {
 
-using namespace p31::ui;
+using namespace kathos::ui;
 
 constexpr int kNoInput = -1;
 // Tried in this order when the devices chosen do not offer the current rate.
@@ -35,16 +35,16 @@ constexpr uint32_t kPreferredRates[] = {48000, 44100};
 class AppSettingsPage final : public AppSettings {
 public:
     AppSettingsPage(PluginBase& plugin, Editor& editor) : _plugin(plugin) {
-        _window = (__bridge P31SettingsWindow*)editor.settingsWindow();
+        _window = (__bridge KathosSettingsWindow*)editor.settingsWindow();
         _editorView = (__bridge NSView*)editor.view();
-        _panel = [[P31SettingsPanel alloc] initWithFrame:NSMakeRect(0, 0, 540, 600) title:@"General"];
-        _panel.version = @"v" P31_VERSION;
+        _panel = [[KathosSettingsPanel alloc] initWithFrame:NSMakeRect(0, 0, 540, 600) title:@"General"];
+        _panel.version = @"v" KATHOS_VERSION;
 
         AppSettingsPage* page = this;
-        P31SettingsWindow* window = _window;
+        KathosSettingsWindow* window = _window;
         _panel.onDone = ^{ [window close]; };
         [_window addPage:_panel tabTitle:@"General" order:-1 prepare:^{ page->prepare(); }];
-        // In a host (P31 Suite) the page holds only the shared input values:
+        // In a host (Kathos Suite) the page holds only the shared input values:
         // the window and the menus are the host's.
         if (!plugin.hasAppSettings()) return;
         // The editor is in its window once the app has attached it.
@@ -59,7 +59,7 @@ public:
         _aboutItem = findAboutItem();
         if (_aboutItem) {
             Editor* target = &editor;
-            _aboutHandler = [P31MenuItem itemWithTitle:@"" handler:^{ target->showAbout(); }];
+            _aboutHandler = [KathosMenuItem itemWithTitle:@"" handler:^{ target->showAbout(); }];
             _aboutItem.target = _aboutHandler;
             _aboutItem.action = _aboutHandler.action;
         }
@@ -108,7 +108,7 @@ private:
         Form f;
         f.push_back(section("Audio"));
         f.back().visible = appOnly;
-        f.push_back(p31::editor::inputSourceRow(_plugin));
+        f.push_back(kathos::editor::inputSourceRow(_plugin));
 
         std::vector<std::pair<std::string, int>> inputs{{"None", kNoInput}};
         for (const auto& d : _inputs) inputs.emplace_back(d.name, static_cast<int>(d.id));
@@ -172,9 +172,9 @@ private:
         reset.visible = appOnly;
         f.push_back(std::move(reset));
 
-        // P31 Suite's panels share these, so they are here instead of on
+        // Kathos Suite's panels share these, so they are here instead of on
         // each panel's tab.
-        if (_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
+        if (_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
 
         f.push_back(section("Window"));
         f.back().visible = appOnly;
@@ -230,7 +230,7 @@ private:
         }
         _plugin.setAudioSetup(s);
         // After the control that called this has finished with its row.
-        __weak P31SettingsPanel* panel = _panel;
+        __weak KathosSettingsPanel* panel = _panel;
         std::weak_ptr<int> alive = _alive;
         AppSettingsPage* page = this;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -249,11 +249,11 @@ private:
         return nil;
     }
 
-    P31SettingsWindow* _window = nil;
+    KathosSettingsWindow* _window = nil;
     NSView* _editorView = nil;
     NSMenuItem* _aboutItem = nil;
-    P31MenuItem* _aboutHandler = nil;   // the About item's target, which it does not retain
-    P31SettingsPanel* _panel = nil;
+    KathosMenuItem* _aboutHandler = nil;   // the About item's target, which it does not retain
+    KathosSettingsPanel* _panel = nil;
     std::vector<PluginBase::AudioDevice> _inputs;   // as the form lists them
     std::shared_ptr<int> _alive = std::make_shared<int>(0);
 };
@@ -265,4 +265,4 @@ std::unique_ptr<AppSettings> makeAppSettings(PluginBase& plugin, Editor& editor)
     return std::make_unique<AppSettingsPage>(plugin, editor);
 }
 
-} // namespace p31
+} // namespace kathos

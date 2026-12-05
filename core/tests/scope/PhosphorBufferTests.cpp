@@ -1,12 +1,12 @@
 //
 //  PhosphorBufferTests.cpp
-//  p31-core-tests (ported from foo_jl_vectorscope_mac)
+//  kathos-core-tests (ported from foo_jl_vectorscope_mac)
 //
 //  Unit tests for the afterglow intensity buffer and its colour table.
 //
 
 #include "../TestHarness.h"
-#include <p31/scope/PhosphorBuffer.h>
+#include <kathos/scope/PhosphorBuffer.h>
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +15,7 @@
 #include <limits>
 #include <vector>
 
-using namespace p31;
+using namespace kathos;
 
 namespace {
 

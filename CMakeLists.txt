@@ -6,10 +6,10 @@ if (NOT DEFINED CMAKE_OSX_ARCHITECTURES)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Build architectures")
 endif()
 
-project(p31-plugins VERSION 0.2.3 LANGUAGES C CXX OBJC OBJCXX)
+project(kathos VERSION 0.2.3 LANGUAGES C CXX OBJC OBJCXX)
 
 # SDKs and clap-wrapper build as C++17 (the VST3 wrapper does not compile as
-# C++20). Our own targets opt into C++20 through p31_cxx20() instead, which
+# C++20). Our own targets opt into C++20 through kathos_cxx20() instead, which
 # does not propagate to the wrapper targets that link them.
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,14 +19,14 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(P31_COPY_AFTER_BUILD "Copy built plugins into ~/Library/Audio/Plug-Ins" ON)
-option(P31_BUILD_TESTS "Build unit tests" ON)
-option(P31_BUILD_DEV_TOOLS "Build developer tools (dev/)" ON)
-set(P31_SANITIZER "" CACHE STRING "Build everything with a sanitizer: thread, address or empty")
+option(KATHOS_COPY_AFTER_BUILD "Copy built plugins into ~/Library/Audio/Plug-Ins" ON)
+option(KATHOS_BUILD_TESTS "Build unit tests" ON)
+option(KATHOS_BUILD_DEV_TOOLS "Build developer tools (dev/)" ON)
+set(KATHOS_SANITIZER "" CACHE STRING "Build everything with a sanitizer: thread, address or empty")
 
-if (P31_SANITIZER)
-    add_compile_options(-fsanitize=${P31_SANITIZER} -fno-omit-frame-pointer)
-    add_link_options(-fsanitize=${P31_SANITIZER})
+if (KATHOS_SANITIZER)
+    add_compile_options(-fsanitize=${KATHOS_SANITIZER} -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=${KATHOS_SANITIZER})
 endif()
 
 # --- SDKs (git submodules in libs/, see scripts/bootstrap.sh) ---
@@ -39,12 +39,12 @@ set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(libs/clap EXCLUDE_FROM_ALL)
 add_subdirectory(libs/clap-wrapper EXCLUDE_FROM_ALL)
-if (P31_BUILD_TESTS)
+if (KATHOS_BUILD_TESTS)
     enable_testing()
     add_subdirectory(libs/doctest EXCLUDE_FROM_ALL)
 endif()
 
-include(cmake/P31Plugin.cmake)
+include(cmake/KathosPlugin.cmake)
 
 add_subdirectory(core)
 add_subdirectory(render)
@@ -55,6 +55,6 @@ add_subdirectory(plugins/spectrogram)
 add_subdirectory(plugins/meter)
 add_subdirectory(plugins/suite)
 
-if (P31_BUILD_DEV_TOOLS)
+if (KATHOS_BUILD_DEV_TOOLS)
     add_subdirectory(dev)
 endif()

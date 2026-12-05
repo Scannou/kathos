@@ -1,16 +1,16 @@
 //
 //  DetectorsTests.cpp
-//  p31-core-tests (ported from foo_jl_levelmeter_mac)
+//  kathos-core-tests (ported from foo_jl_levelmeter_mac)
 //
 //  RMS window, VU movement and quasi-peak rectifier.
 //
 
 #include "../TestHarness.h"
-#include <p31/meter/Detectors.h>
+#include <kathos/meter/Detectors.h>
 
 #include <cmath>
 
-using namespace p31::meter;
+using namespace kathos::meter;
 
 namespace {
 

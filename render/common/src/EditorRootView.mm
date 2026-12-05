@@ -1,14 +1,14 @@
 //
 //  EditorRootView.mm
-//  p31-render
+//  kathos-render
 //
 
-#import "p31/render/EditorRootView.h"
+#import "kathos/render/EditorRootView.h"
 
-#import "p31/render/Menus.h"
-#import "p31/render/PixelSnap.h"
+#import "kathos/render/Menus.h"
+#import "kathos/render/PixelSnap.h"
 
-#include <p31/core/Appearance.h>
+#include <kathos/core/Appearance.h>
 
 #include <cmath>
 
@@ -18,10 +18,10 @@ namespace {
     constexpr CGFloat kButtonSize = 30.0;   // each button a rounded chip
     constexpr CGFloat kButtonGap = 6.0;
     constexpr NSTimeInterval kFade = 0.15;
-    constexpr CGFloat kGripSize = p31::ui::kResizeGripSize;
+    constexpr CGFloat kGripSize = kathos::ui::kResizeGripSize;
 }
 
-@implementation P31ResizeGrip {
+@implementation KathosResizeGrip {
     NSPoint _start;        // screen location of the mouse down
     NSSize _startSize;     // editor size at the mouse down
 }
@@ -74,10 +74,10 @@ namespace {
 
 @end
 
-@implementation P31EditorRootView {
+@implementation KathosEditorRootView {
     NSView *_content;
-    P31SettingsPanel *_panel;
-    P31SettingsWindow *_settingsWindow;   // nil until the settings first open
+    KathosSettingsPanel *_panel;
+    KathosSettingsWindow *_settingsWindow;   // nil until the settings first open
     BOOL _ownsSettingsWindow;
     NSView *_toolbar;
     NSVisualEffectView *_freezeChip;
@@ -85,7 +85,7 @@ namespace {
     NSArray<NSView *> *_accessoryChips;
     NSButton *_freezeButton;
     NSButton *_settingsButton;
-    P31ResizeGrip *_grip;
+    KathosResizeGrip *_grip;
     NSTrackingArea *_tracking;
     BOOL _hovering;
     BOOL _frozenShown;
@@ -124,17 +124,17 @@ namespace {
     [_toolbar addSubview:_settingsChip];
     [self addSubview:_toolbar];
 
-    _panel = [[P31SettingsPanel alloc] initWithFrame:NSZeroRect title:title];
+    _panel = [[KathosSettingsPanel alloc] initWithFrame:NSZeroRect title:title];
     _panel.hidden = YES;
-    __weak P31EditorRootView *weakSelf = self;
+    __weak KathosEditorRootView *weakSelf = self;
     _panel.onDone = ^{ [weakSelf hideSettings]; };
     _panel.onLogoClick = ^{ [weakSelf showAbout]; };
 
-    _grip = [[P31ResizeGrip alloc] initWithFrame:NSZeroRect];
+    _grip = [[KathosResizeGrip alloc] initWithFrame:NSZeroRect];
     _grip.toolTip = @"Drag to resize";
     _grip.hidden = YES;
     _grip.onResize = ^BOOL(NSSize size) {
-        P31EditorRootView *root = weakSelf;
+        KathosEditorRootView *root = weakSelf;
         return root.requestResize ? root.requestResize(size) : NO;
     };
     [self addSubview:_grip];
@@ -192,7 +192,7 @@ namespace {
 }
 
 - (NSView *)content { return _content; }
-- (P31SettingsPanel *)settingsPanel { return _panel; }
+- (KathosSettingsPanel *)settingsPanel { return _panel; }
 - (BOOL)settingsVisible { return [_settingsWindow isShowingPage:_panel]; }
 
 - (void)setPresetMenu:(NSMenu * (^)(void))presetMenu {
@@ -220,7 +220,7 @@ namespace {
 
 // The host may place the editor between pixels; keep the drawing on whole ones.
 - (void)snapContentToPixels {
-    p31::ui::pixelSnapContent(self, _content);
+    kathos::ui::pixelSnapContent(self, _content);
 }
 
 #pragma mark - Toolbar visibility
@@ -285,25 +285,25 @@ namespace {
 }
 
 // The window of the editor's own, made the first time the settings open.
-- (P31SettingsWindow *)settingsWindow {
+- (KathosSettingsWindow *)settingsWindow {
     if (!_settingsWindow) {
-        NSString *title = [NSString stringWithFormat:@"P31 %@ Settings", _title];
-        _settingsWindow = [[P31SettingsWindow alloc] initWithTitle:title];
+        NSString *title = [NSString stringWithFormat:@"Kathos %@ Settings", _title];
+        _settingsWindow = [[KathosSettingsWindow alloc] initWithTitle:title];
         _ownsSettingsWindow = YES;
         [self addPageTo:_settingsWindow order:0];
     }
     return _settingsWindow;
 }
 
-- (void)useSettingsWindow:(P31SettingsWindow *)window order:(NSInteger)order {
+- (void)useSettingsWindow:(KathosSettingsWindow *)window order:(NSInteger)order {
     [self dropSettingsWindow];
     _settingsWindow = window;
     _ownsSettingsWindow = NO;
     [self addPageTo:window order:order];
 }
 
-- (void)addPageTo:(P31SettingsWindow *)window order:(NSInteger)order {
-    __weak P31EditorRootView *weakSelf = self;
+- (void)addPageTo:(KathosSettingsWindow *)window order:(NSInteger)order {
+    __weak KathosEditorRootView *weakSelf = self;
     [window addPage:_panel tabTitle:_title order:order prepare:^{ [weakSelf prepareSettings]; }];
 }
 
@@ -347,8 +347,8 @@ namespace {
 
 - (void)setAppearanceMode:(int)mode {
     switch (mode) {
-        case p31::AppearanceLight: self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua]; break;
-        case p31::AppearanceDark: self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; break;
+        case kathos::AppearanceLight: self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua]; break;
+        case kathos::AppearanceDark: self.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; break;
         default: self.appearance = nil; break;
     }
     _panel.appearance = self.appearance;
@@ -371,28 +371,28 @@ namespace {
 }
 
 - (void)showAbout {
-    p31::ui::AboutInfo info;
-    info.name = std::string("P31 ") + _title.UTF8String;
+    kathos::ui::AboutInfo info;
+    info.name = std::string("Kathos ") + _title.UTF8String;
     info.version = _version.UTF8String;
     info.description = _description.UTF8String;
     info.url = _url.UTF8String;
     info.lightColor = _brandLight;
     info.darkColor = _brandDark;
-    p31::ui::showAbout(info, self.dialogAnchor);
+    kathos::ui::showAbout(info, self.dialogAnchor);
 }
 
 #pragma mark - Context menu
 
 - (void)rightMouseDown:(NSEvent *)event {
-    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"P31"];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@"Kathos"];
     menu.autoenablesItems = NO;
-    __weak P31EditorRootView *weakSelf = self;
+    __weak KathosEditorRootView *weakSelf = self;
 
-    NSString *about = [NSString stringWithFormat:@"About P31 %@\u2026", _title];
-    [menu addItem:[P31MenuItem itemWithTitle:about handler:^{ [weakSelf showAbout]; }]];
+    NSString *about = [NSString stringWithFormat:@"About Kathos %@\u2026", _title];
+    [menu addItem:[KathosMenuItem itemWithTitle:about handler:^{ [weakSelf showAbout]; }]];
     [menu addItem:[NSMenuItem separatorItem]];
 
-    P31MenuItem *freeze = [P31MenuItem itemWithTitle:@"Freeze" handler:^{ [weakSelf freezePressed:nil]; }];
+    KathosMenuItem *freeze = [KathosMenuItem itemWithTitle:@"Freeze" handler:^{ [weakSelf freezePressed:nil]; }];
     freeze.state = (self.isFrozen && self.isFrozen()) ? NSControlStateValueOn : NSControlStateValueOff;
     freeze.enabled = self.toggleFreeze != nil;
     [menu addItem:freeze];
@@ -403,7 +403,7 @@ namespace {
         [menu addItem:presets];
     }
     [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[P31MenuItem itemWithTitle:@"Settings…" handler:^{ [weakSelf showSettings]; }]];
+    [menu addItem:[KathosMenuItem itemWithTitle:@"Settings…" handler:^{ [weakSelf showSettings]; }]];
     if (self.extendMenu) self.extendMenu(menu);
 
     [NSMenu popUpContextMenu:menu withEvent:event forView:self];

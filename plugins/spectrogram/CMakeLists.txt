@@ -1,9 +1,9 @@
-p31_add_plugin(
-    NAME p31-spectrogram
-    ID "com.scannou.p31.spectrogram"
-    DISPLAY_NAME "P31 Spectrogram"
-    AU_SUBTYPE "P31G"
+kathos_add_plugin(
+    NAME kathos-spectrogram
+    ID "com.scannou.kathos.spectrogram"
+    DISPLAY_NAME "Kathos Spectrogram"
+    AU_SUBTYPE "KthG"
     ENTRY "${CMAKE_CURRENT_SOURCE_DIR}/src/Entry.cpp"
     SOURCES src/SpectrogramPlugin.cpp src/SpectrogramEditor.mm
-    LINK p31-render-spectrogram
+    LINK kathos-render-spectrogram
 )

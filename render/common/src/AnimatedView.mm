@@ -1,24 +1,24 @@
 //
 //  AnimatedView.mm
-//  p31-render
+//  kathos-render
 //
 
-#import "p31/render/AnimatedView.h"
+#import "kathos/render/AnimatedView.h"
 
 #import <QuartzCore/QuartzCore.h>
 
 // CADisplayLink retains its target; this weak trampoline keeps the link from
 // holding the view alive.
-@interface P31DisplayLinkTarget : NSObject
-@property (nonatomic, weak) P31AnimatedView *view;
+@interface KathosDisplayLinkTarget : NSObject
+@property (nonatomic, weak) KathosAnimatedView *view;
 - (void)fire:(id)link;
 @end
 
-@interface P31AnimatedView ()
+@interface KathosAnimatedView ()
 - (void)frameAt:(double)timestamp;
 @end
 
-@implementation P31DisplayLinkTarget
+@implementation KathosDisplayLinkTarget
 - (void)fire:(id)link {
     double t = CACurrentMediaTime();
     if (@available(macOS 14.0, *)) t = ((CADisplayLink *)link).timestamp;
@@ -32,7 +32,7 @@ namespace {
     constexpr double kMinFrameInterval = 0.0105;
 }
 
-@implementation P31AnimatedView {
+@implementation KathosAnimatedView {
     id _displayLink;   // CADisplayLink on macOS 14+
     NSTimer *_timer;
     double _lastFrame;
@@ -69,7 +69,7 @@ namespace {
     // A display link fires in step with the screen's refresh, so each shown
     // frame carries exactly one update; a free-running timer drifts against
     // the refresh and shows repeated and skipped frames.
-    P31DisplayLinkTarget *target = [[P31DisplayLinkTarget alloc] init];
+    KathosDisplayLinkTarget *target = [[KathosDisplayLinkTarget alloc] init];
     target.view = self;
     if (@available(macOS 14.0, *)) {
         CADisplayLink *link = [self displayLinkWithTarget:target selector:@selector(fire:)];

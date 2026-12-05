@@ -1,20 +1,20 @@
 //
 //  SpectrogramEngineTests.cpp
-//  p31-core-tests (ported from foo_jl_spectrogram_mac)
+//  kathos-core-tests (ported from foo_jl_spectrogram_mac)
 //
 //  Unit tests for the column renderer: axis mapping, dBFS calibration,
 //  multi-resolution windows, and level mapping, driven by synthetic tones.
 //
 
 #include "../TestHarness.h"
-#include <p31/spectrogram/SpectrogramEngine.h>
+#include <kathos/spectrogram/SpectrogramEngine.h>
 
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
 
-using p31::spectrogram::SpectrogramEngine;
+using kathos::spectrogram::SpectrogramEngine;
 
 namespace {
 

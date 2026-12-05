@@ -1,9 +1,9 @@
 //
 //  AutoTopTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/core/AutoTop.h>
+#include <kathos/core/AutoTop.h>
 
 #include <doctest/doctest.h>
 
@@ -11,7 +11,7 @@
 #include <cmath>
 #include <limits>
 
-using p31::AutoTop;
+using kathos::AutoTop;
 
 namespace {
 

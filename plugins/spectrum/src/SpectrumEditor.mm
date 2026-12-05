@@ -1,6 +1,6 @@
 //
 //  SpectrumEditor.mm
-//  p31-spectrum (ported from foo_jl_spectrum_mac SpectrumController.mm / SpectrumPreferences.mm)
+//  kathos-spectrum (ported from foo_jl_spectrum_mac SpectrumController.mm / SpectrumPreferences.mm)
 //
 //  Owns the spectrum view and, on every display frame, pulls the audio played
 //  since the previous frame from the plugin's ring buffer, runs it through the
@@ -10,13 +10,13 @@
 
 #include "SpectrumEditor.h"
 
-#import <p31/render/EditorRootView.h>
-#import <p31/render/SpectrumView.h>
+#import <kathos/render/EditorRootView.h>
+#import <kathos/render/SpectrumView.h>
 
-#include <p31/core/AudioRing.h>
-#include <p31/core/AutoTop.h>
-#include <p31/plugin/EditorSupport.h>
-#include <p31/spectrum/SpectrumAnalyzer.h>
+#include <kathos/core/AudioRing.h>
+#include <kathos/core/AutoTop.h>
+#include <kathos/plugin/EditorSupport.h>
+#include <kathos/spectrum/SpectrumAnalyzer.h>
 
 #include <algorithm>
 #include <cmath>
@@ -25,8 +25,8 @@
 
 namespace {
 
-using namespace p31::spectrum;
-using p31::ui::Form;
+using namespace kathos::spectrum;
+using kathos::ui::Form;
 
 // Longest stretch read in one frame. After a stall (window hidden, UI
 // blocked) the analyzer resumes near "now" instead of replaying the gap.
@@ -78,7 +78,7 @@ std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     return out;
 }
 
-class SpectrumEditor final : public p31::Editor {
+class SpectrumEditor final : public kathos::Editor {
 public:
     SpectrumEditor(SpectrumModule& module, uint32_t width, uint32_t height)
         : _module(module), _plugin(module.plugin()), _reader(module.ring()), _settings(module.settings()) {
@@ -86,16 +86,16 @@ public:
         _params.changed(_plugin);
 
         const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[P31SpectrumView alloc] initWithFrame:frame];
-        _root = [[P31EditorRootView alloc] initWithFrame:frame content:_view title:@"Spectrum"];
-        [_root setVersion:@P31_VERSION description:@"Real-time spectrum analyzer" url:@P31_PROJECT_URL];
+        _view = [[KathosSpectrumView alloc] initWithFrame:frame];
+        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Spectrum"];
+        [_root setVersion:@KATHOS_VERSION description:@"Real-time spectrum analyzer" url:@KATHOS_PROJECT_URL];
 
         SpectrumEditor* editor = this;
         _root.makeForm = ^Form { return editor->buildForm(); };
         _root.settingsPanel.onChange = ^{ editor->edited(); };
         _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
         _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ p31::editor::toggleFreeze(editor->_plugin); };
+        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
         _root.requestResize = ^BOOL(NSSize size) {
             return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
                                                        static_cast<uint32_t>(std::max(0.0, size.height)));
@@ -155,7 +155,7 @@ private:
         [_view applySettings:_settings];
         // Auto gain starts from the Top setting when it is switched on.
         if (_settings.autoGain) {
-            _autoTop.configure(p31::AutoTop::Settings::forDisplay(static_cast<float>(_settings.rangeDb)));
+            _autoTop.configure(kathos::AutoTop::Settings::forDisplay(static_cast<float>(_settings.rangeDb)));
             if (!_autoTopOn) _autoTop.reset(static_cast<float>(_settings.topDb));
             _shownTop = _autoTop.topDb();
             [_view setTopDb:_shownTop];
@@ -188,8 +188,8 @@ private:
 
     NSMenu* presetMenu() {
         SpectrumEditor* editor = this;
-        return p31::ui::makePresetMenu(
-            p31::editor::presetSource<SpectrumSettings>(_module, factoryPresets(),
+        return kathos::ui::makePresetMenu(
+            kathos::editor::presetSource<SpectrumSettings>(_module, factoryPresets(),
                                                          [editor](const SpectrumSettings& s) { editor->applyPreset(s); }),
             _root.dialogAnchor);
     }
@@ -276,24 +276,24 @@ private:
     }
 
     SpectrumModule& _module;
-    p31::PluginBase& _plugin;   // parameters and source
-    p31::AudioRingReader _reader;
+    kathos::PluginBase& _plugin;   // parameters and source
+    kathos::AudioRingReader _reader;
     SpectrumSettings _settings;   // what the settings page edits
     SpectrumAnalyzer _analyzer;
-    p31::editor::ParamWatch _params;
-    p31::AutoTop _autoTop;        // the top while auto gain is on
+    kathos::editor::ParamWatch _params;
+    kathos::AutoTop _autoTop;        // the top while auto gain is on
     bool _autoTopOn = false;
     float _shownTop = 0.0f;       // the top the analyzer and view have
     std::vector<float> _lr;       // interleaved L/R read this frame
     double _lastTick = 0.0;
     bool _wasActive = false;
     bool _wasFrozen = false;
-    P31SpectrumView* _view = nil;
-    P31EditorRootView* _root = nil;
+    KathosSpectrumView* _view = nil;
+    KathosEditorRootView* _root = nil;
 };
 
 Form SpectrumEditor::buildForm() {
-    using namespace p31::ui;
+    using namespace kathos::ui;
     SpectrumSettings& s = _settings;
     SpectrumSettings* p = &s;
     const auto curve = [p] { return p->drawMode == DrawModeCurve; };
@@ -471,12 +471,12 @@ Form SpectrumEditor::buildForm() {
         f.push_back(r);
     }
 
-    // In P31 Suite these are on the General tab, once for every panel.
-    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
+    // In Kathos Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
-    f.push_back(p31::editor::appearanceRow(s.appearance));
-    f.push_back(popup("Theme", p31::editor::themeChoices(kThemes, kThemeMenuOrder), [p] { return p->theme; },
+    f.push_back(kathos::editor::appearanceRow(s.appearance));
+    f.push_back(popup("Theme", kathos::editor::themeChoices(kThemes, kThemeMenuOrder), [p] { return p->theme; },
                       [p](int v) {
                           if (v == 0) p->theme = 0;
                           else applyTheme(*p, v);
@@ -494,6 +494,6 @@ Form SpectrumEditor::buildForm() {
 
 } // namespace
 
-std::unique_ptr<p31::Editor> makeSpectrumEditor(SpectrumModule& module, uint32_t width, uint32_t height) {
+std::unique_ptr<kathos::Editor> makeSpectrumEditor(SpectrumModule& module, uint32_t width, uint32_t height) {
     return std::make_unique<SpectrumEditor>(module, width, height);
 }

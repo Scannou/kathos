@@ -1,12 +1,12 @@
 //
 //  Logo.mm
-//  p31-render
+//  kathos-render
 //
 
-#import "p31/render/Logo.h"
+#import "kathos/render/Logo.h"
 
-#include "p31/render/LogoData.h"
-#import "p31/render/ThemeColor.h"
+#include "kathos/render/LogoData.h"
+#import "kathos/render/ThemeColor.h"
 
 #include <algorithm>
 #include <cctype>
@@ -16,7 +16,7 @@
 #include <string>
 #include <string_view>
 
-namespace p31::ui {
+namespace kathos::ui {
 
 namespace {
 
@@ -194,13 +194,13 @@ NSImage* logoImage(LogoKind kind, CGFloat height, NSColor* color) {
                    }];
 }
 
-} // namespace p31::ui
+} // namespace kathos::ui
 
-@implementation P31LogoView {
-    p31::ui::LogoKind _kind;
+@implementation KathosLogoView {
+    kathos::ui::LogoKind _kind;
 }
 
-- (instancetype)initWithKind:(p31::ui::LogoKind)kind {
+- (instancetype)initWithKind:(kathos::ui::LogoKind)kind {
     self = [super initWithFrame:NSZeroRect];
     if (self) {
         _kind = kind;
@@ -222,7 +222,7 @@ NSImage* logoImage(LogoKind kind, CGFloat height, NSColor* color) {
 
 - (CGFloat)widthForHeight:(CGFloat)height {
     CGSize size;
-    p31::ui::logoPath(_kind, &size);
+    kathos::ui::logoPath(_kind, &size);
     return size.height > 0 ? std::ceil(height * size.width / size.height) : height;
 }
 
@@ -235,8 +235,8 @@ NSImage* logoImage(LogoKind kind, CGFloat height, NSColor* color) {
 - (void)drawRect:(NSRect)dirtyRect {
     const uint32_t argb = [self isDark] ? _darkColor : _lightColor;
     // Left-aligned at full height; the frame is sized with widthForHeight:.
-    p31::ui::drawLogo(NSGraphicsContext.currentContext.CGContext, _kind, self.bounds,
-                      p31::ui::colorFromARGB(argb));
+    kathos::ui::drawLogo(NSGraphicsContext.currentContext.CGContext, _kind, self.bounds,
+                      kathos::ui::colorFromARGB(argb));
 }
 
 - (void)viewDidChangeEffectiveAppearance {

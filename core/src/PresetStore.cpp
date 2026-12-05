@@ -1,9 +1,9 @@
 //
 //  PresetStore.cpp
-//  p31-core
+//  kathos-core
 //
 
-#include "p31/core/PresetStore.h"
+#include "kathos/core/PresetStore.h"
 
 #include <algorithm>
 #include <cctype>
@@ -14,7 +14,7 @@
 
 namespace fs = std::filesystem;
 
-namespace p31 {
+namespace kathos {
 
 namespace {
     // Larger files are not presets.
@@ -63,8 +63,8 @@ PresetStore PresetStore::forPlugin(std::string_view pluginName) {
     const char* home = std::getenv("HOME");
     const fs::path base = home ? fs::path(home) / "Library" : fs::path();
     const std::string plugin = cleanName(pluginName);
-    return PresetStore(base / "Audio" / "Presets" / "P31" / plugin,
-                       base / "Application Support" / "P31" / plugin / (std::string("default") + kExtension));
+    return PresetStore(base / "Audio" / "Presets" / "Kathos" / plugin,
+                       base / "Application Support" / "Kathos" / plugin / (std::string("default") + kExtension));
 }
 
 std::string PresetStore::cleanName(std::string_view name) {
@@ -138,4 +138,4 @@ bool PresetStore::hasDefault() const {
     return fs::is_regular_file(_defaultFile, ec);
 }
 
-} // namespace p31
+} // namespace kathos

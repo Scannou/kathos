@@ -1,19 +1,19 @@
 //
 //  ScopeView.mm
-//  p31-render (ported from foo_jl_vectorscope_mac VectorscopeView.mm)
+//  kathos-render (ported from foo_jl_vectorscope_mac VectorscopeView.mm)
 //
 
-#import "p31/render/ScopeView.h"
+#import "kathos/render/ScopeView.h"
 
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/ThemeColor.h"
 
 #include "PhosphorGpu.h"
 
 #import <QuartzCore/QuartzCore.h>
 
-#include <p31/scope/PhosphorBuffer.h>
-#include <p31/scope/ScopeLayout.h>
-#include <p31/scope/StereoAnalysis.h>
+#include <kathos/scope/PhosphorBuffer.h>
+#include <kathos/scope/ScopeLayout.h>
+#include <kathos/scope/StereoAnalysis.h>
 
 #include <algorithm>
 #include <cmath>
@@ -21,8 +21,8 @@
 #include <memory>
 #include <vector>
 
-using namespace p31;
-namespace scope_layout = p31::scope_layout;
+using namespace kathos;
+namespace scope_layout = kathos::scope_layout;
 
 namespace {
     // Trace image resolution: device pixels, in steps so a live resize does
@@ -50,12 +50,12 @@ namespace {
     const double kFullRedrawInterval = 1.0;
 }
 
-@implementation P31ScopeView {
-    // The afterglow on the GPU; without one (or with P31_SCOPE_CPU set, as
+@implementation KathosScopeView {
+    // The afterglow on the GPU; without one (or with KATHOS_SCOPE_CPU set, as
     // the snapshot tool does: it cannot capture a Metal layer) in
     // _phosphor: one buffer, or one per band when the trace is coloured by
     // band.
-    std::unique_ptr<p31::ui::PhosphorGpu> _gpu;
+    std::unique_ptr<kathos::ui::PhosphorGpu> _gpu;
     PhosphorBuffer _phosphor[kPhosphorBands];
     int      _traceSide;     // the afterglow image's side in pixels
     uint32_t _lut[256];      // in _imageColorSpace
@@ -97,7 +97,7 @@ namespace {
     bool     _shownSilent[kMaxRows];
     // How far each shown reading has swung recently; off when the hold is 0.
     double   _rangeHold;     // seconds
-    p31::stereo::HeldRange _range[kMaxRows];
+    kathos::stereo::HeldRange _range[kMaxRows];
     double   _sinceFullRedraw; // seconds
     NSDictionary *_labelAttrs; // built on first use after a settings or appearance change
 }
@@ -107,7 +107,7 @@ namespace {
     if (self) {
         self.wantsLayer = YES;
         // The afterglow image is built from theme colours: Display P3.
-        _colorSpace = p31::ui::createThemeColorSpace();
+        _colorSpace = kathos::ui::createThemeColorSpace();
         _imageColorSpace = CGColorSpaceRetain(_colorSpace);
         _traceEmpty = true;
         for (int i = 0; i < kMaxRows; ++i) {
@@ -115,7 +115,7 @@ namespace {
             _targetSilent[i] = _shownSilent[i] = true;
         }
 
-        if (!std::getenv("P31_SCOPE_CPU")) _gpu = p31::ui::PhosphorGpu::create();
+        if (!std::getenv("KATHOS_SCOPE_CPU")) _gpu = kathos::ui::PhosphorGpu::create();
         if (_gpu) _gpu->setColorSpace(_imageColorSpace);
         _traceLayer = _gpu ? _gpu->layer() : [CALayer layer];
         _traceLayer.contentsGravity = kCAGravityResize;
@@ -126,7 +126,7 @@ namespace {
                                  @"position": [NSNull null], @"hidden": [NSNull null] };
         [self.layer addSublayer:_traceLayer];
 
-        [self applySettings:p31::scope::ScopeSettings{}];
+        [self applySettings:kathos::scope::ScopeSettings{}];
     }
     return self;
 }
@@ -138,8 +138,8 @@ namespace {
 
 - (BOOL)isFlipped { return NO; }  // origin bottom-left: y grows upward like the scope
 
-- (void)applySettings:(const p31::scope::ScopeSettings &)settings {
-    using namespace p31::scope;
+- (void)applySettings:(const kathos::scope::ScopeSettings &)settings {
+    using namespace kathos::scope;
     const ScopeSettings s = settings.sanitized();
     _lissajous    = s.style == ScopeStyleLissajous;
     _connect      = s.drawMode != DrawModeDots;
@@ -308,7 +308,7 @@ namespace {
 #pragma mark - Color helpers
 
 // Theme colours are Display P3 (ThemeColor.h).
-using p31::ui::colorFromARGB;
+using kathos::ui::colorFromARGB;
 
 - (uint32_t)traceARGB {
     return [self isDarkAppearance] ? _traceColorDark : _traceColorLight;

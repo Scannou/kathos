@@ -1,4 +1,4 @@
-add_executable(p31-core-tests
+add_executable(kathos-core-tests
     main.cpp
     AudioRingTests.cpp
     AutoTopTests.cpp
@@ -27,7 +27,7 @@ add_executable(p31-core-tests
     suite/SuiteLayoutTests.cpp
     suite/SuiteThemeTests.cpp
 )
-target_link_libraries(p31-core-tests PRIVATE p31-core doctest::doctest p31-warnings)
-p31_cxx20(p31-core-tests)
+target_link_libraries(kathos-core-tests PRIVATE kathos-core doctest::doctest kathos-warnings)
+kathos_cxx20(kathos-core-tests)
 
-add_test(NAME p31-core-tests COMMAND p31-core-tests)
+add_test(NAME kathos-core-tests COMMAND kathos-core-tests)

@@ -1,16 +1,16 @@
 //
 //  SpectrogramSettingsTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/core/StateCodec.h>
-#include <p31/spectrogram/SpectrogramSettings.h>
+#include <kathos/core/StateCodec.h>
+#include <kathos/spectrogram/SpectrogramSettings.h>
 
 #include <doctest/doctest.h>
 
 #include <string>
 
-using namespace p31::spectrogram;
+using namespace kathos::spectrogram;
 
 TEST_CASE("Spectrogram defaults are the fb2k component's") {
     const SpectrogramSettings s;
@@ -38,7 +38,7 @@ TEST_CASE("Spectrogram settings survive the state text") {
     s.dark.grid = 0xFFABCDEF;
 
     SpectrogramSettings back;
-    p31::decodeSettings(p31::encodeSettings(s), back);
+    kathos::decodeSettings(kathos::encodeSettings(s), back);
     CHECK(back.fftSize == 8192);
     CHECK(back.analysisMode == SpectrogramEngine::ModeMultiRes);
     CHECK(back.channel == ChannelSide);
@@ -122,10 +122,10 @@ TEST_CASE("Choosing a colormap fills in the colors it brings") {
     CHECK(s.dark.grid == dark.grid);
 
     // A theme ramp also brings its panel colors.
-    const int p31 = kMapCount - 4;
-    REQUIRE(std::string(kMaps[p31].name) == "P31 green");
-    applyColormap(s, p31);
-    CHECK(s.colormap == p31);
+    const int green = kMapCount - 4;
+    REQUIRE(std::string(kMaps[green].name) == "P31 green");
+    applyColormap(s, green);
+    CHECK(s.colormap == green);
     CHECK(s.dark.background == 0xFF0C120E);
     CHECK(s.dark.grid == 0xFFB8E6C4);
     CHECK(s.light.background == 0xFFF1F5F2);

@@ -1,13 +1,13 @@
 //
 //  Stft.cpp
-//  p31-core
+//  kathos-core
 //
 
-#include "p31/spectrum/Stft.h"
+#include "kathos/spectrum/Stft.h"
 
 #include <cmath>
 
-namespace p31::spectrum {
+namespace kathos::spectrum {
 
 namespace {
     constexpr double kTwoPi = 6.283185307179586476925286766559;
@@ -116,4 +116,4 @@ void Stft::analyse() {
     if (_config.side) spectrumOf(_side, _sidePower);
 }
 
-} // namespace p31::spectrum
+} // namespace kathos::spectrum

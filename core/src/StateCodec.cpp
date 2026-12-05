@@ -1,15 +1,15 @@
 //
 //  StateCodec.cpp
-//  p31-core
+//  kathos-core
 //
 
-#include "p31/core/StateCodec.h"
+#include "kathos/core/StateCodec.h"
 
 #include <charconv>
 #include <limits>
 #include <utility>
 
-namespace p31 {
+namespace kathos {
 
 namespace {
     bool validKey(std::string_view key) {
@@ -160,4 +160,4 @@ void StateReader::operator()(std::string_view key, bool& value) const {
     if (get(key, v) && (v == 0 || v == 1)) value = v == 1;
 }
 
-} // namespace p31
+} // namespace kathos

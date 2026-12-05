@@ -1,13 +1,13 @@
 //
 //  MeterScale.cpp
-//  p31-core (ported from foo_jl_levelmeter_mac)
+//  kathos-core (ported from foo_jl_levelmeter_mac)
 //
 
-#include "p31/meter/MeterScale.h"
+#include "kathos/meter/MeterScale.h"
 #include <algorithm>
 #include <cmath>
 
-namespace p31::meter {
+namespace kathos::meter {
 
 namespace {
 
@@ -119,4 +119,4 @@ const std::vector<double> &minorMarks() {
 
 } // namespace vu_face
 
-} // namespace p31::meter
+} // namespace kathos::meter

@@ -1,15 +1,15 @@
 //
 //  ScopeLayoutTests.cpp
-//  p31-core-tests (ported from foo_jl_vectorscope_mac)
+//  kathos-core-tests (ported from foo_jl_vectorscope_mac)
 //
 //  Unit tests for the panel geometry (scope square, correlation meter
 //  placement, bar tracks).
 //
 
 #include "../TestHarness.h"
-#include <p31/scope/ScopeLayout.h>
+#include <kathos/scope/ScopeLayout.h>
 
-using namespace p31::scope_layout;
+using namespace kathos::scope_layout;
 
 namespace {
 

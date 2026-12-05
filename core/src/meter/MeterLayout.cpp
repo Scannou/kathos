@@ -1,13 +1,13 @@
 //
 //  MeterLayout.cpp
-//  p31-core (ported from foo_jl_levelmeter_mac)
+//  kathos-core (ported from foo_jl_levelmeter_mac)
 //
 
-#include "p31/meter/MeterLayout.h"
+#include "kathos/meter/MeterLayout.h"
 #include <algorithm>
 #include <cmath>
 
-namespace p31::meter_layout {
+namespace kathos::meter_layout {
 
 namespace {
 
@@ -197,4 +197,4 @@ Result layout(const Input &in) {
     return vert ? vertical(in) : horizontal(in);
 }
 
-} // namespace p31::meter_layout
+} // namespace kathos::meter_layout

@@ -1,14 +1,14 @@
 //
 //  PhosphorBuffer.cpp
-//  p31-core (ported from foo_jl_vectorscope_mac)
+//  kathos-core (ported from foo_jl_vectorscope_mac)
 //
 
-#include "p31/scope/PhosphorBuffer.h"
+#include "kathos/scope/PhosphorBuffer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 
-namespace p31 {
+namespace kathos {
 
 namespace {
     // Below this a pixel maps to table entry 0 anyway; snapping it to zero
@@ -261,4 +261,4 @@ void renderPhosphorBands(const PhosphorBuffer bands[kPhosphorBands], const uint3
     }
 }
 
-} // namespace p31
+} // namespace kathos

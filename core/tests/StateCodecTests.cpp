@@ -1,18 +1,18 @@
 //
 //  StateCodecTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/core/StateCodec.h>
-#include <p31/scope/ScopeSettings.h>
-#include <p31/spectrum/SpectrumSettings.h>
+#include <kathos/core/StateCodec.h>
+#include <kathos/scope/ScopeSettings.h>
+#include <kathos/spectrum/SpectrumSettings.h>
 
 #include <doctest/doctest.h>
 
 #include <set>
 #include <string>
 
-using namespace p31;
+using namespace kathos;
 
 namespace {
 

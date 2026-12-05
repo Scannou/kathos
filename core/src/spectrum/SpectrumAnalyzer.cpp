@@ -1,15 +1,15 @@
 //
 //  SpectrumAnalyzer.cpp
-//  p31-core (ported from foo_jl_spectrum_mac SpectrumAnalyzer.cpp)
+//  kathos-core (ported from foo_jl_spectrum_mac SpectrumAnalyzer.cpp)
 //
 
-#include "p31/spectrum/SpectrumAnalyzer.h"
+#include "kathos/spectrum/SpectrumAnalyzer.h"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace p31::spectrum {
+namespace kathos::spectrum {
 
 namespace {
     // Nearest-neighbour resample along the frequency axis (bars share the same
@@ -385,4 +385,4 @@ void SpectrumAnalyzer::reset() {
     _active = false;
 }
 
-} // namespace p31::spectrum
+} // namespace kathos::spectrum

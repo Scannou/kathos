@@ -44,7 +44,7 @@ jobs:
       - name: Tag matches the project version and has a changelog entry
         if: env.RELEASE == 'true'
         run: |
-          version=$(sed -n 's/^project(p31-plugins VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          version=$(sed -n 's/^project(kathos VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "tag $GITHUB_REF_NAME does not match project version $version" >&2
             exit 1
@@ -104,16 +104,16 @@ jobs:
       - name: Package, sign and notarize
         if: env.RELEASE == 'true' && env.SIGNING == 'true'
         env:
-          P31_SIGN_ID: ${{ vars.P31_SIGN_ID }}
-          P31_INSTALLER_ID: ${{ vars.P31_INSTALLER_ID }}
+          KATHOS_SIGN_ID: ${{ vars.KATHOS_SIGN_ID }}
+          KATHOS_INSTALLER_ID: ${{ vars.KATHOS_INSTALLER_ID }}
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
-          P31_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          P31_NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+          KATHOS_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          KATHOS_NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: |
-          export P31_NOTARY_KEY="$RUNNER_TEMP/notary.p8"
-          echo "$NOTARY_KEY_P8" | base64 --decode > "$P31_NOTARY_KEY"
+          export KATHOS_NOTARY_KEY="$RUNNER_TEMP/notary.p8"
+          echo "$NOTARY_KEY_P8" | base64 --decode > "$KATHOS_NOTARY_KEY"
           scripts/package.sh --skip-build
-          rm "$P31_NOTARY_KEY"
+          rm "$KATHOS_NOTARY_KEY"
 
       - name: Remove signing keychain
         if: always() && env.SIGNING_KEYCHAIN != ''
@@ -125,7 +125,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: P31-Plugins
+          name: Kathos-Plugins
           path: dist/*.pkg
           if-no-files-found: error
 
@@ -142,7 +142,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
-          name: P31-Plugins
+          name: Kathos-Plugins
           path: dist
       - name: Publish GitHub release
         env:
@@ -164,11 +164,11 @@ jobs:
 
           - macOS 15 or later: double-click the .pkg, then open System Settings → Privacy & Security and click *Open Anyway*.
           - macOS 12–14: right-click (Control-click) the .pkg and choose *Open*.
-          - Or in Terminal: `xattr -d com.apple.quarantine P31-Plugins-*.pkg`
+          - Or in Terminal: `xattr -d com.apple.quarantine Kathos-Plugins-*.pkg`
 
           The installed plugins then load normally in your DAW.
           EOF
           fi
           { echo; scripts/release-notes.sh "$GITHUB_REF_NAME" commits; } >> "$notes"
           gh release create "$GITHUB_REF_NAME" dist/*.pkg --repo "$GITHUB_REPOSITORY" \
-            --title "P31 Plugins ${GITHUB_REF_NAME#v}" --notes-file "$notes"
+            --title "Kathos Plugins ${GITHUB_REF_NAME#v}" --notes-file "$notes"

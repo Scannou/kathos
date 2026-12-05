@@ -1,6 +1,6 @@
 //
 //  FactoryPresets.h
-//  p31-suite
+//  kathos-suite
 //
 //  The text of factory suite presets that were saved from the suite rather
 //  than built in code (SuitePlugin::factoryPresets).

@@ -1,9 +1,9 @@
 //
 //  FftTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/spectrum/Fft.h>
+#include <kathos/spectrum/Fft.h>
 
 #include <doctest/doctest.h>
 
@@ -11,7 +11,7 @@
 #include <random>
 #include <vector>
 
-using namespace p31::spectrum;
+using namespace kathos::spectrum;
 
 namespace {
 

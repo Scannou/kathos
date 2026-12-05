@@ -1,6 +1,6 @@
 //
 //  ScopeEditor.mm
-//  p31-scope (ported from foo_jl_vectorscope_mac VectorscopeController.mm / VectorscopePreferences.mm)
+//  kathos-scope (ported from foo_jl_vectorscope_mac VectorscopeController.mm / VectorscopePreferences.mm)
 //
 //  Owns the scope view and, on every display frame, pulls the audio played
 //  since the previous frame from the plugin's ring buffer, analyses it and
@@ -10,12 +10,12 @@
 
 #include "ScopeEditor.h"
 
-#import <p31/render/EditorRootView.h>
-#import <p31/render/ScopeView.h>
+#import <kathos/render/EditorRootView.h>
+#import <kathos/render/ScopeView.h>
 
-#include <p31/core/AudioRing.h>
-#include <p31/plugin/EditorSupport.h>
-#include <p31/scope/StereoAnalysis.h>
+#include <kathos/core/AudioRing.h>
+#include <kathos/plugin/EditorSupport.h>
+#include <kathos/scope/StereoAnalysis.h>
 
 #include <algorithm>
 #include <cmath>
@@ -24,9 +24,9 @@
 
 namespace {
 
-using namespace p31::scope;
-using p31::stereo::StereoAnalyzer;
-using p31::ui::Form;
+using namespace kathos::scope;
+using kathos::stereo::StereoAnalyzer;
+using kathos::ui::Form;
 
 // Longest stretch analysed in one frame. After a stall (window hidden, UI
 // blocked) the scope resumes at "now" instead of replaying the gap.
@@ -71,7 +71,7 @@ std::vector<std::pair<std::string, ScopeSettings>> factoryPresets() {
     return out;
 }
 
-class ScopeEditor final : public p31::Editor {
+class ScopeEditor final : public kathos::Editor {
 public:
     ScopeEditor(ScopeModule& module, uint32_t width, uint32_t height)
         : _module(module), _plugin(module.plugin()), _reader(module.ring()), _settings(module.settings()) {
@@ -80,16 +80,16 @@ public:
         _params.changed(_plugin);
 
         const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[P31ScopeView alloc] initWithFrame:frame];
-        _root = [[P31EditorRootView alloc] initWithFrame:frame content:_view title:@"Scope"];
-        [_root setVersion:@P31_VERSION description:@"Vectorscope with tri-band phase correlation" url:@P31_PROJECT_URL];
+        _view = [[KathosScopeView alloc] initWithFrame:frame];
+        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Scope"];
+        [_root setVersion:@KATHOS_VERSION description:@"Vectorscope with tri-band phase correlation" url:@KATHOS_PROJECT_URL];
 
         ScopeEditor* editor = this;
         _root.makeForm = ^Form { return editor->buildForm(); };
         _root.settingsPanel.onChange = ^{ editor->edited(); };
         _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
         _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ p31::editor::toggleFreeze(editor->_plugin); };
+        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
         _root.requestResize = ^BOOL(NSSize size) {
             return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
                                                        static_cast<uint32_t>(std::max(0.0, size.height)));
@@ -172,8 +172,8 @@ private:
 
     NSMenu* presetMenu() {
         ScopeEditor* editor = this;
-        return p31::ui::makePresetMenu(
-            p31::editor::presetSource<ScopeSettings>(_module, factoryPresets(),
+        return kathos::ui::makePresetMenu(
+            kathos::editor::presetSource<ScopeSettings>(_module, factoryPresets(),
                                                      [editor](const ScopeSettings& s) { editor->applyPreset(s); }),
             _root.dialogAnchor);
     }
@@ -217,7 +217,7 @@ private:
         }
         if (frames > 0) {
             _analyzer.process(_lr.data(), frames, sampleRate, _xy.data());
-            if (p31::stereo::blockPeak(_lr.data(), frames) < kTraceGate) frames = 0;
+            if (kathos::stereo::blockPeak(_lr.data(), frames) < kTraceGate) frames = 0;
         } else {
             _analyzer.idle(dt);
         }
@@ -242,21 +242,21 @@ private:
     }
 
     ScopeModule& _module;
-    p31::PluginBase& _plugin;   // parameters and source
-    p31::AudioRingReader _reader;
+    kathos::PluginBase& _plugin;   // parameters and source
+    kathos::AudioRingReader _reader;
     ScopeSettings _settings;   // what the settings page edits
     StereoAnalyzer _analyzer;
-    p31::editor::ParamWatch _params;
+    kathos::editor::ParamWatch _params;
     std::vector<float> _lr;   // interleaved L/R read this frame
     std::vector<float> _xy;   // its goniometer points
     double _lastTick = 0.0;
     bool _wasFrozen = false;
-    P31ScopeView* _view = nil;
-    P31EditorRootView* _root = nil;
+    KathosScopeView* _view = nil;
+    KathosEditorRootView* _root = nil;
 };
 
 Form ScopeEditor::buildForm() {
-    using namespace p31::ui;
+    using namespace kathos::ui;
     ScopeSettings& s = _settings;
     ScopeSettings* p = &s;
     Form f;
@@ -315,11 +315,11 @@ Form ScopeEditor::buildForm() {
               [p] { return p->correlationMode; }, [p](int v) { p->correlationMode = v; },
               "Three bands show which part of the spectrum is out of phase"));
     add(popup("Position",
-              {{"Auto", p31::scope_layout::MeterAuto},
-               {"Bottom", p31::scope_layout::MeterBottom},
-               {"Top", p31::scope_layout::MeterTop},
-               {"Left", p31::scope_layout::MeterLeft},
-               {"Right", p31::scope_layout::MeterRight}},
+              {{"Auto", kathos::scope_layout::MeterAuto},
+               {"Bottom", kathos::scope_layout::MeterBottom},
+               {"Top", kathos::scope_layout::MeterTop},
+               {"Left", kathos::scope_layout::MeterLeft},
+               {"Right", kathos::scope_layout::MeterRight}},
               [p] { return p->meterPosition; }, [p](int v) { p->meterPosition = v; },
               "Auto puts the meter below or to the right, whichever leaves the larger scope"));
     add(slider("Bar thickness", kMinBarThickness, kMaxBarThickness, [p] { return p->barThickness; },
@@ -344,12 +344,12 @@ Form ScopeEditor::buildForm() {
     add(number("Mid / high crossover (Hz)", kMinHighHz, kMaxHighHz, [p] { return p->highHz; },
                [p](int v) { p->highHz = v; }, "Split for the band meters and the band-colored trace"));
 
-    // In P31 Suite these are on the General tab, once for every panel.
-    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
+    // In Kathos Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
-    f.push_back(p31::editor::appearanceRow(s.appearance));
-    f.push_back(popup("Theme", p31::editor::themeChoices(kThemes, kThemeMenuOrder), [p] { return p->theme; },
+    f.push_back(kathos::editor::appearanceRow(s.appearance));
+    f.push_back(popup("Theme", kathos::editor::themeChoices(kThemes, kThemeMenuOrder), [p] { return p->theme; },
                       [p](int v) {
                           if (v == 0) p->theme = 0;
                           else applyTheme(*p, v);
@@ -374,6 +374,6 @@ Form ScopeEditor::buildForm() {
 
 } // namespace
 
-std::unique_ptr<p31::Editor> makeScopeEditor(ScopeModule& module, uint32_t width, uint32_t height) {
+std::unique_ptr<kathos::Editor> makeScopeEditor(ScopeModule& module, uint32_t width, uint32_t height) {
     return std::make_unique<ScopeEditor>(module, width, height);
 }

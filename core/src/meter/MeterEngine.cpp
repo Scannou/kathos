@@ -1,15 +1,15 @@
 //
 //  MeterEngine.cpp
-//  p31-core (ported from foo_jl_levelmeter_mac)
+//  kathos-core (ported from foo_jl_levelmeter_mac)
 //
 
-#include "p31/meter/MeterEngine.h"
-#include "p31/meter/MeterScale.h"
+#include "kathos/meter/MeterEngine.h"
+#include "kathos/meter/MeterScale.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace p31::meter {
+namespace kathos::meter {
 
 namespace {
 const double kNegInf = -std::numeric_limits<double>::infinity();
@@ -239,4 +239,4 @@ void MeterEngine::resetLoudness() {
     _snap.measuredSeconds = 0.0;
 }
 
-} // namespace p31::meter
+} // namespace kathos::meter

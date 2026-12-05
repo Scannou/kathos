@@ -1,19 +1,19 @@
 //
 //  MeterEngineTests.cpp
-//  p31-core-tests (ported from foo_jl_levelmeter_mac)
+//  kathos-core-tests (ported from foo_jl_levelmeter_mac)
 //
 //  Display ballistics, maxima, clip latching and the combined snapshot.
 //
 
 #include "../TestHarness.h"
-#include <p31/meter/DisplaySettings.h>
-#include <p31/meter/MeterEngine.h>
+#include <kathos/meter/DisplaySettings.h>
+#include <kathos/meter/MeterEngine.h>
 
 #include <cmath>
 #include <limits>
 #include <vector>
 
-using namespace p31::meter;
+using namespace kathos::meter;
 
 namespace {
 

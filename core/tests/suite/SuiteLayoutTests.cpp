@@ -1,19 +1,19 @@
 //
 //  SuiteLayoutTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
-//  Unit tests for P31 Suite's panel arrangement: the edits (hide, show, move,
+//  Unit tests for Kathos Suite's panel arrangement: the edits (hide, show, move,
 //  swap), the geometry and the stored text.
 //
 
-#include <p31/suite/SuiteLayout.h>
+#include <kathos/suite/SuiteLayout.h>
 
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cmath>
 
-using namespace p31::suite;
+using namespace kathos::suite;
 
 namespace {
 

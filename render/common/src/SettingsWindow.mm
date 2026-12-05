@@ -1,9 +1,9 @@
 //
 //  SettingsWindow.mm
-//  p31-render
+//  kathos-render
 //
 
-#import "p31/render/SettingsWindow.h"
+#import "kathos/render/SettingsWindow.h"
 
 #include <algorithm>
 #include <vector>
@@ -17,13 +17,13 @@ namespace {
 
 // Content view: the tab bar along the top (with more than one page), the
 // selected page below it.
-@interface P31SettingsWindowContent : NSView
+@interface KathosSettingsWindowContent : NSView
 @property (nonatomic) BOOL showsTabs;
 @property (nonatomic, strong, nullable) NSSegmentedControl *tabs;
 @property (nonatomic, weak, nullable) NSView *page;
 @end
 
-@implementation P31SettingsWindowContent
+@implementation KathosSettingsWindowContent
 
 - (BOOL)isFlipped { return YES; }
 
@@ -51,19 +51,19 @@ namespace {
 
 @end
 
-@interface P31SettingsWindow () <NSWindowDelegate>
+@interface KathosSettingsWindow () <NSWindowDelegate>
 @end
 
-@implementation P31SettingsWindow {
+@implementation KathosSettingsWindow {
     struct Page {
-        P31SettingsPanel *panel;
+        KathosSettingsPanel *panel;
         NSString *title;
         NSInteger order;
         void (^prepare)(void);
     };
     std::vector<Page> _pages;           // in tab order
-    P31SettingsPanel *_selected;
-    P31SettingsWindowContent *_content;
+    KathosSettingsPanel *_selected;
+    KathosSettingsWindowContent *_content;
     BOOL _placed;                       // positioned beside an editor once
 }
 
@@ -82,7 +82,7 @@ namespace {
     self.contentMinSize = kMinSize;
     self.delegate = self;
 
-    _content = [[P31SettingsWindowContent alloc] initWithFrame:NSMakeRect(0, 0, kInitialSize.width, kInitialSize.height)];
+    _content = [[KathosSettingsWindowContent alloc] initWithFrame:NSMakeRect(0, 0, kInitialSize.width, kInitialSize.height)];
     _content.wantsLayer = YES;
     NSSegmentedControl *tabs = [NSSegmentedControl segmentedControlWithLabels:@[]
                                                                  trackingMode:NSSegmentSwitchTrackingSelectOne
@@ -97,14 +97,14 @@ namespace {
 
 #pragma mark - Pages
 
-- (NSInteger)indexOfPage:(P31SettingsPanel *)panel {
+- (NSInteger)indexOfPage:(KathosSettingsPanel *)panel {
     for (size_t i = 0; i < _pages.size(); ++i) {
         if (_pages[i].panel == panel) return static_cast<NSInteger>(i);
     }
     return -1;
 }
 
-- (void)addPage:(P31SettingsPanel *)page
+- (void)addPage:(KathosSettingsPanel *)page
        tabTitle:(NSString *)tabTitle
           order:(NSInteger)order
         prepare:(void (^)(void))prepare {
@@ -118,7 +118,7 @@ namespace {
     [self updateTabs];
 }
 
-- (void)removePage:(P31SettingsPanel *)page {
+- (void)removePage:(KathosSettingsPanel *)page {
     const NSInteger i = [self indexOfPage:page];
     if (i < 0) return;
     _pages.erase(_pages.begin() + i);
@@ -145,7 +145,7 @@ namespace {
     _content.needsLayout = YES;
 }
 
-- (void)select:(P31SettingsPanel *)page {
+- (void)select:(KathosSettingsPanel *)page {
     const NSInteger i = [self indexOfPage:page];
     if (i < 0) return;
     if (_pages[static_cast<size_t>(i)].prepare) _pages[static_cast<size_t>(i)].prepare();
@@ -167,7 +167,7 @@ namespace {
 
 #pragma mark - Showing
 
-- (void)showPage:(P31SettingsPanel *)page besideWindow:(NSWindow *)editorWindow {
+- (void)showPage:(KathosSettingsPanel *)page besideWindow:(NSWindow *)editorWindow {
     if ([self indexOfPage:page] < 0) return;
     [self select:page];
     if (!_placed && editorWindow) {
@@ -177,7 +177,7 @@ namespace {
     [self makeKeyAndOrderFront:nil];
 }
 
-- (BOOL)isShowingPage:(P31SettingsPanel *)page {
+- (BOOL)isShowingPage:(KathosSettingsPanel *)page {
     return self.visible && _selected == page;
 }
 

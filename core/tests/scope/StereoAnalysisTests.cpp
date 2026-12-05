@@ -1,13 +1,13 @@
 //
 //  StereoAnalysisTests.cpp
-//  p31-core-tests (ported from foo_jl_vectorscope_mac)
+//  kathos-core-tests (ported from foo_jl_vectorscope_mac)
 //
 //  Unit tests for the stereo-field maths (goniometer mapping, correlation,
 //  band splitting, auto-gain).
 //
 
 #include "../TestHarness.h"
-#include <p31/scope/StereoAnalysis.h>
+#include <kathos/scope/StereoAnalysis.h>
 
 #include <algorithm>
 #include <cmath>
@@ -15,8 +15,8 @@
 #include <limits>
 #include <vector>
 
-using namespace p31;
-using namespace p31::stereo;
+using namespace kathos;
+using namespace kathos::stereo;
 
 namespace {
 

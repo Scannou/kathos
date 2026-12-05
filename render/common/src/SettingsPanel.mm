@@ -1,25 +1,25 @@
 //
 //  SettingsPanel.mm
-//  p31-render
+//  kathos-render
 //
 //  Each section of the form is a card: its heading, then the rows, each
 //  with its label above the control and its explanation below. The cards
 //  flow into two columns when the window is wide enough, else one.
 //
 
-#import "p31/render/SettingsPanel.h"
+#import "kathos/render/SettingsPanel.h"
 
-#import "p31/render/Logo.h"
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/Logo.h"
+#import "kathos/render/ThemeColor.h"
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-using p31::ui::Row;
+using kathos::ui::Row;
 // Stored colours are Display P3, matching how the views draw them.
-using p31::ui::argbFromColor;
-using p31::ui::colorFromARGB;
+using kathos::ui::argbFromColor;
+using kathos::ui::colorFromARGB;
 
 namespace {
     constexpr CGFloat kHeaderHeight = 40.0;
@@ -131,31 +131,31 @@ namespace {
     };
 }
 
-@interface P31SettingsPanel ()
+@interface KathosSettingsPanel ()
 - (void)controlChanged:(id)sender;
 - (void)colorChanged:(NSColorWell *)sender;
 @end
 
 // The cards' scrolling container: flipped so they start at the top.
-@interface P31FlippedView : NSView
+@interface KathosFlippedView : NSView
 @end
-@implementation P31FlippedView
+@implementation KathosFlippedView
 - (BOOL)isFlipped { return YES; }
 @end
 
-@implementation P31SettingsPanel {
-    p31::ui::Form _form;
+@implementation KathosSettingsPanel {
+    kathos::ui::Form _form;
     std::vector<RowControls> _controls;
     std::vector<Card> _cards;
     NSVisualEffectView *_background;
-    P31LogoView *_lockup;
+    KathosLogoView *_lockup;
     NSTextField *_title;
     NSTextField *_versionLabel;
     NSButton *_presetsButton;
     NSButton *_doneButton;
     NSBox *_divider;
     NSScrollView *_scroll;
-    P31FlippedView *_document;
+    KathosFlippedView *_document;
     NSInteger _trackingRow;   // slider in a drag, or -1
 }
 
@@ -171,7 +171,7 @@ namespace {
     _background.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     [self addSubview:_background];
 
-    _lockup = [[P31LogoView alloc] initWithKind:p31::ui::LogoKind::Lockup];
+    _lockup = [[KathosLogoView alloc] initWithKind:kathos::ui::LogoKind::Lockup];
     _lockup.toolTip = @"About";
     [self addSubview:_lockup];
 
@@ -207,7 +207,7 @@ namespace {
     _scroll.autohidesScrollers = YES;
     _scroll.drawsBackground = NO;
     _scroll.borderType = NSNoBorder;
-    _document = [[P31FlippedView alloc] initWithFrame:NSZeroRect];
+    _document = [[KathosFlippedView alloc] initWithFrame:NSZeroRect];
     _scroll.documentView = _document;
     [self addSubview:_scroll];
     return self;
@@ -270,7 +270,7 @@ namespace {
     return card;
 }
 
-- (void)setForm:(p31::ui::Form)form {
+- (void)setForm:(kathos::ui::Form)form {
     _form = std::move(form);
     for (const Card &c : _cards) [c.box removeFromSuperview];
     _cards.clear();

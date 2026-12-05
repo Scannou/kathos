@@ -1,16 +1,16 @@
 //
 //  StftTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/spectrum/Stft.h>
+#include <kathos/spectrum/Stft.h>
 
 #include <doctest/doctest.h>
 
 #include <cmath>
 #include <vector>
 
-using namespace p31::spectrum;
+using namespace kathos::spectrum;
 
 namespace {
 

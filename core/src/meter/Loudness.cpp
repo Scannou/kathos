@@ -1,14 +1,14 @@
 //
 //  Loudness.cpp
-//  p31-core (ported from foo_jl_levelmeter_mac)
+//  kathos-core (ported from foo_jl_levelmeter_mac)
 //
 
-#include "p31/meter/Loudness.h"
+#include "kathos/meter/Loudness.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 
-namespace p31::meter {
+namespace kathos::meter {
 
 namespace {
 const double kPi = 3.14159265358979323846;
@@ -251,4 +251,4 @@ double LoudnessMeter::measuredSeconds() const {
     return _sampleRate > 0 ? (double)_measuredSamples / _sampleRate : 0.0;
 }
 
-} // namespace p31::meter
+} // namespace kathos::meter

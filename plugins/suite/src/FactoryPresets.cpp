@@ -1,8 +1,8 @@
 //
 //  FactoryPresets.cpp
-//  p31-suite
+//  kathos-suite
 //
-//  Suite presets saved from P31 Suite (right-click > Suite Presets > Save
+//  Suite presets saved from Kathos Suite (right-click > Suite Presets > Save
 //  Preset…) and pasted here as they are, window size included. To update
 //  one, save it again and replace its text.
 //
@@ -11,7 +11,7 @@
 
 // The spectrogram over the spectrum (bars), the scope over the meter on the
 // right; Monokai colours on black.
-const char* const kSuitePresetHorizontal = R"p31(
+const char* const kSuitePresetHorizontal = R"kathos(
 editor_width=1602
 editor_height=872
 layout.count=7
@@ -170,11 +170,11 @@ meter.light.over=4291039322
 meter.dark.over=4294518386
 meter.light.loudness=4280262581
 meter.dark.loudness=4284930543
-)p31";
+)kathos";
 
 // The spectrogram and the spectrum side by side, both vertical, the scope
 // over the LED meter on the right; everything P3 amber.
-const char* const kSuitePresetVertical = R"p31(
+const char* const kSuitePresetVertical = R"kathos(
 editor_width=1799
 editor_height=579
 layout.count=7
@@ -335,11 +335,11 @@ meter.light.over=4292280341
 meter.dark.over=4294919482
 meter.light.loudness=4281298836
 meter.dark.loudness=4282223280
-)p31";
+)kathos";
 
 // A thin strip for the top of the screen, above the DAW: spectrogram,
 // spectrum, scope and a horizontal LED meter side by side; Solarized.
-const char* const kSuitePresetThin = R"p31(
+const char* const kSuitePresetThin = R"kathos(
 editor_width=1800
 editor_height=240
 layout.count=7
@@ -498,10 +498,10 @@ meter.light.over=4292280341
 meter.dark.over=4294919482
 meter.light.loudness=4279994938
 meter.dark.loudness=4283236220
-)p31";
+)kathos";
 
 // The thin strip with two analog VU meters.
-const char* const kSuitePresetThinVu = R"p31(
+const char* const kSuitePresetThinVu = R"kathos(
 editor_width=1800
 editor_height=240
 layout.count=7
@@ -660,4 +660,4 @@ meter.light.over=4292620847
 meter.dark.over=4292620847
 meter.light.loudness=4280716242
 meter.dark.loudness=4280716242
-)p31";
+)kathos";

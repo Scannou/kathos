@@ -1,18 +1,18 @@
 //
 //  SuiteThemeTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
-//  Unit tests for P31 Suite's shared theme: every panel takes the same
+//  Unit tests for Kathos Suite's shared theme: every panel takes the same
 //  theme, and the theme they share is read back.
 //
 
-#include <p31/suite/SuiteTheme.h>
+#include <kathos/suite/SuiteTheme.h>
 
 #include <doctest/doctest.h>
 
 #include <string>
 
-using namespace p31;
+using namespace kathos;
 
 TEST_CASE("every theme applies to all four panels and reads back") {
     for (int theme = 1; theme < suite::kThemeCount; ++theme) {

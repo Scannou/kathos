@@ -1,18 +1,18 @@
 //
 //  MeterLayoutTests.cpp
-//  p31-core-tests (ported from foo_jl_levelmeter_mac)
+//  kathos-core-tests (ported from foo_jl_levelmeter_mac)
 //
 //  Placement of the digital meter's parts across panel sizes.
 //
 
 #include "../TestHarness.h"
-#include <p31/meter/MeterLayout.h>
+#include <kathos/meter/MeterLayout.h>
 
 #include <string>
 #include <vector>
 
-using namespace p31;
-using namespace p31::meter_layout;
+using namespace kathos;
+using namespace kathos::meter_layout;
 
 namespace {
 

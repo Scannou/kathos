@@ -1,14 +1,14 @@
 //
 //  AutoTop.cpp
-//  p31-core
+//  kathos-core
 //
 
-#include "p31/core/AutoTop.h"
+#include "kathos/core/AutoTop.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace p31 {
+namespace kathos {
 
 namespace {
     // Close enough to the step to be on it: the top then stops changing
@@ -79,4 +79,4 @@ float AutoTop::process(float loudestDb, double seconds) {
     return _top;
 }
 
-} // namespace p31
+} // namespace kathos

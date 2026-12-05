@@ -1,23 +1,23 @@
 //
 //  SpectrogramView.mm
-//  p31-render (ported from foo_jl_spectrogram_mac SpectrogramView.mm)
+//  kathos-render (ported from foo_jl_spectrogram_mac SpectrogramView.mm)
 //
 
-#import "p31/render/SpectrogramView.h"
+#import "kathos/render/SpectrogramView.h"
 
-#import "p31/render/AutoTag.h"
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/AutoTag.h"
+#import "kathos/render/ThemeColor.h"
 
 #import <QuartzCore/QuartzCore.h>
 
-#include <p31/core/AutoTop.h>
+#include <kathos/core/AutoTop.h>
 
 #include <algorithm>
 #include <cmath>
 #include <deque>
 #include <vector>
 
-using namespace p31::spectrogram;
+using namespace kathos::spectrogram;
 
 namespace {
     // The image is a strip of tiles this many columns wide. Only the newest
@@ -34,13 +34,13 @@ namespace {
     const CGFloat kEdgeGap = 4.0;      // labels to the panel's right edge
     const CGFloat kAxisRowPad = 3.0;   // above and below the frequency labels (horizontal)
 
-    // Label colors, as in P31 Spectrum: the background pushed most
+    // Label colors, as in Kathos Spectrum: the background pushed most
     // of the way to white (or black on a light background), decades further.
     const CGFloat kLabelInk = 0.62;
     const CGFloat kDecadeInk = 0.92;
 
     // Theme and panel colours are Display P3 (ThemeColor.h).
-    using p31::ui::colorFromARGB;
+    using kathos::ui::colorFromARGB;
 
     // Mix in Display P3. blendedColorWithFraction: may convert to a
     // standard-gamut space first, which would clip saturated theme colours.
@@ -88,10 +88,10 @@ namespace {
 }
 
 // Layer-hosting view holding the tile layers.
-@interface P31SpectrogramPlotView : NSView
+@interface KathosSpectrogramPlotView : NSView
 @end
 
-@implementation P31SpectrogramPlotView
+@implementation KathosSpectrogramPlotView
 - (instancetype)initWithFrame:(NSRect)frameRect {
     self = [super initWithFrame:frameRect];
     if (self) {
@@ -113,11 +113,11 @@ namespace {
 @end
 
 // Transparent view above the plot for the axis, gridlines, legend, and probe.
-@interface P31SpectrogramOverlayView : NSView
+@interface KathosSpectrogramOverlayView : NSView
 @property (nonatomic, copy, nullable) void (^drawHandler)(void);
 @end
 
-@implementation P31SpectrogramOverlayView
+@implementation KathosSpectrogramOverlayView
 - (BOOL)isOpaque { return NO; }
 - (NSView *)hitTest:(NSPoint)point { return nil; }
 - (void)drawRect:(NSRect)dirtyRect {
@@ -125,9 +125,9 @@ namespace {
 }
 @end
 
-@implementation P31SpectrogramView {
-    P31SpectrogramPlotView *_plotView;
-    P31SpectrogramOverlayView *_overlayView;
+@implementation KathosSpectrogramView {
+    KathosSpectrogramPlotView *_plotView;
+    KathosSpectrogramOverlayView *_overlayView;
 
     std::deque<Tile> _tiles;        // oldest first; the last one is being filled
     int64_t  _columns;              // columns appended since the last clear
@@ -184,11 +184,11 @@ namespace {
         self.wantsLayer = YES;
         _scale = -1;  // no mapping yet, so the first applySettings: does not clear
 
-        _plotView = [[P31SpectrogramPlotView alloc] initWithFrame:self.bounds];
+        _plotView = [[KathosSpectrogramPlotView alloc] initWithFrame:self.bounds];
         [self addSubview:_plotView];
 
-        _overlayView = [[P31SpectrogramOverlayView alloc] initWithFrame:self.bounds];
-        __weak P31SpectrogramView *weakSelf = self;
+        _overlayView = [[KathosSpectrogramOverlayView alloc] initWithFrame:self.bounds];
+        __weak KathosSpectrogramView *weakSelf = self;
         _overlayView.drawHandler = ^{ [weakSelf drawOverlay]; };
         [self addSubview:_overlayView];
 
@@ -245,7 +245,7 @@ namespace {
     // Tiles, the legend, and the probe draw the LUT in its own color space.
     if (_colorSpace) CGColorSpaceRelease(_colorSpace);
     _lutIsP3 = isDisplayP3Map(_colormap);
-    _colorSpace = _lutIsP3 ? p31::ui::createThemeColorSpace() : CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    _colorSpace = _lutIsP3 ? kathos::ui::createThemeColorSpace() : CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     [self rebuildTileLut];
 
     // The not-yet-filled part of the plot reads as silence.
@@ -356,7 +356,7 @@ namespace {
     // Frequency labels are at most four characters ("12k5"); the font is
     // monospaced, so that size fits them all. Vertical: a column right of the
     // plot, before the dB scale. Horizontal: a row below the plot, as in
-    // P31 Spectrum. The dB scale is right of the plot either way.
+    // Kathos Spectrum. The dB scale is right of the plot either way.
     if (_horizontal) {
         _drawAxis = _showFreqAxis && b.size.height >= 80.0 && b.size.width >= 120.0;
         _drawLegend = _showLegend && b.size.height >= 60.0 && b.size.width >= 200.0;
@@ -643,7 +643,7 @@ static NSString *compactHz(double f) {
 
     if (_drawAxis || _gridOpacity > 0) [self drawFrequencyAxisInContext:ctx];
     if (_drawLegend) [self drawLegendInContext:ctx];
-    if (_autoTop && _showAutoTag) p31::ui::drawAutoTag(_plotRect, [self labelColorWithInk:kLabelInk], [self bgColor]);
+    if (_autoTop && _showAutoTag) kathos::ui::drawAutoTag(_plotRect, [self labelColorWithInk:kLabelInk], [self bgColor]);
     if (_probing) [self drawProbeInContext:ctx];
 }
 
@@ -696,14 +696,14 @@ static NSString *compactHz(double f) {
 
 // dB levels to label on the color bar for a panel of `height` points, top
 // first, and the legend width they need. The top label carries the unit, as
-// in P31 Spectrum. With auto gain the width also fits the labels of the
+// in Kathos Spectrum. With auto gain the width also fits the labels of the
 // lowest top it can reach, so the plot does not change size as it moves.
 - (void)layoutDbLabelsForHeight:(CGFloat)height {
     NSDictionary *attrs = @{NSFontAttributeName: labelFont(_dbFontSize, NSFontWeightRegular)};
     CGFloat widest = [self dbLabels:_dbLabels forTop:_topDb height:height attributes:attrs];
     if (_autoTop) {
         std::vector<std::pair<int, NSString *>> lowest;
-        widest = std::max(widest, [self dbLabels:lowest forTop:p31::AutoTop::Settings{}.minTopDb height:height
+        widest = std::max(widest, [self dbLabels:lowest forTop:kathos::AutoTop::Settings{}.minTopDb height:height
                                       attributes:attrs]);
     }
     _legendWidth = kLegendGap + kBarWidth + kBarLabelGap + std::ceil(widest) + kEdgeGap;
@@ -824,7 +824,7 @@ static NSString *noteName(double f) {
     CGContextAddLineToPoint(ctx, b.x, b.y);
     CGContextStrokePath(ctx);
 
-    // Box as in P31 Spectrum: "702 Hz   F5", the note in the accent.
+    // Box as in Kathos Spectrum: "702 Hz   F5", the note in the accent.
     const double hz = [self hzForFraction:t];
     NSFont *font = labelFont(_freqFontSize, NSFontWeightMedium);
     NSMutableAttributedString *text = [[NSMutableAttributedString alloc]

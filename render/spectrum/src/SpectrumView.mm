@@ -1,23 +1,23 @@
 //
 //  SpectrumView.mm
-//  p31-render (ported from foo_jl_spectrum_mac SpectrumView.mm)
+//  kathos-render (ported from foo_jl_spectrum_mac SpectrumView.mm)
 //
 
-#import "p31/render/SpectrumView.h"
+#import "kathos/render/SpectrumView.h"
 
-#import "p31/render/AutoTag.h"
-#import "p31/render/ThemeColor.h"
+#import "kathos/render/AutoTag.h"
+#import "kathos/render/ThemeColor.h"
 
-#include <p31/core/AutoTop.h>
-#include <p31/spectrum/BandMap.h>
+#include <kathos/core/AutoTop.h>
+#include <kathos/spectrum/BandMap.h>
 
 #include <algorithm>
 #include <cmath>
 #include <vector>
 
-using namespace p31::spectrum;
+using namespace kathos::spectrum;
 
-@implementation P31SpectrumView {
+@implementation KathosSpectrumView {
     std::vector<float> _bars;
     std::vector<float> _shadow;
     std::vector<float> _peaks;
@@ -26,7 +26,7 @@ using namespace p31::spectrum;
     // Cached settings (refreshed via applySettings:)
     int      _barStyle;
     int      _drawMode;
-    int      _curveStyle;  // p31::spectrum::CurveStyle
+    int      _curveStyle;  // kathos::spectrum::CurveStyle
     int      _colorBarBrightness;  // strength of the loudest color bar, %
     bool     _vertical;
     bool     _autoBars;
@@ -36,7 +36,7 @@ using namespace p31::spectrum;
     double   _sampleRate;  // of the audio shown; 0 until known
     double   _minHz;       // range drawn: the configured one, limited to Nyquist
     double   _maxHz;
-    int      _freqScale;   // p31::spectrum::FreqScale
+    int      _freqScale;   // kathos::spectrum::FreqScale
 
     // Transient plot geometry (set each drawRect). Frequency runs along one
     // axis, magnitude along the other, depending on orientation.
@@ -165,7 +165,7 @@ template <class T>
 static T *orElse(T *a, T *b) { return a != nil ? a : b; }
 
 // Theme colours are Display P3 (ThemeColor.h).
-using p31::ui::colorFromARGB;
+using kathos::ui::colorFromARGB;
 
 // Mix in Display P3. blendedColorWithFraction: may convert to a
 // standard-gamut space first, which would clip saturated theme colours.
@@ -324,7 +324,7 @@ static const CGFloat kMarginRight = 4.0;
 static const CGFloat kMarginBottom = 10.0;
 
 // A vertical plot with no dB labels below it runs to the bottom edge too, so
-// its frequency scale lines up with a P31 Spectrogram beside it.
+// its frequency scale lines up with a Kathos Spectrogram beside it.
 static CGFloat marginBottom(bool vertical, BOOL drawDb) {
     return vertical && !drawDb ? 0.0 : kMarginBottom;
 }
@@ -390,7 +390,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
     CGFloat widest = 0;
     for (const auto &g : [self dbGuides]) widest = std::max(widest, [g.second sizeWithAttributes:attrs].width);
     if (_autoTop) {
-        for (const auto &g : [self dbGuidesForTop:p31::AutoTop::Settings{}.minTopDb]) {
+        for (const auto &g : [self dbGuidesForTop:kathos::AutoTop::Settings{}.minTopDb]) {
             widest = std::max(widest, [g.second sizeWithAttributes:attrs].width);
         }
     }
@@ -419,7 +419,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
     @try {
         [self drawSpectrum];
     } @catch (NSException *e) {
-        NSLog(@"P31 Spectrum: drawing failed: %@", e);
+        NSLog(@"Kathos Spectrum: drawing failed: %@", e);
     }
     CGContextRestoreGState(ctx);
 }
@@ -493,7 +493,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
 
     if (_autoTop && _showAutoTag) {
         const NSRect plot = NSMakeRect(_pOx, _pOy, _vertical ? _pMag : _pFreq, _vertical ? _pFreq : _pMag);
-        p31::ui::drawAutoTag(plot, [self gridLabelColor], [self bgColor]);
+        kathos::ui::drawAutoTag(plot, [self gridLabelColor], [self bgColor]);
     }
     if (_hovering) [self drawReadoutInContext:ctx];
 }
@@ -1207,7 +1207,7 @@ static NSString *noteName(double f) {
 }
 
 - (void)drawPlaceholder:(CGRect)bounds {
-    NSString *msg = @"P31 Spectrum";
+    NSString *msg = @"Kathos Spectrum";
     NSDictionary *attrs = textAttrs([NSFont systemFontOfSize:11], [NSColor tertiaryLabelColor]);
     NSSize sz = [msg sizeWithAttributes:attrs];
     NSPoint p = NSMakePoint((bounds.size.width - sz.width) / 2,

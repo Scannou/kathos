@@ -1,0 +1,85 @@
+# Shared compile options and the per-plugin assembly helper.
+
+add_library(kathos-warnings INTERFACE)
+target_compile_options(kathos-warnings INTERFACE
+    -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion
+)
+
+# Shown as the creator/manufacturer in hosts (CLAP vendor, VST3 vendor, AU name).
+set(KATHOS_VENDOR "Kathos")
+set(KATHOS_PROJECT_URL "https://github.com/Scannou/kathos")
+
+# Compile a target of ours as C++20 without exporting the requirement.
+function(kathos_cxx20 target)
+    set_target_properties(${target} PROPERTIES CXX_STANDARD 20 OBJCXX_STANDARD 20)
+endfunction()
+
+# kathos_add_plugin(NAME <name> ID <clap id> DISPLAY_NAME <name> AU_SUBTYPE <4cc>
+#                ENTRY <entry.cpp> SOURCES <impl sources...> [LINK <libs...>])
+#
+# The standalone app takes its icon from assets/brand/app-icons/<NAME>.icns
+# (scripts/icons.sh renders it from the SVG beside it).
+#
+# Builds <NAME>-impl (static lib holding the whole plugin) and, through
+# clap-wrapper's make_clapfirst_plugins, <NAME>_clap/_vst3/_auv2/_standalone
+# plus the umbrella <NAME>_all target.
+function(kathos_add_plugin)
+    cmake_parse_arguments(P "" "NAME;ID;DISPLAY_NAME;AU_SUBTYPE;ENTRY" "SOURCES;LINK" ${ARGN})
+
+    set(impl ${P_NAME}-impl)
+    # AppSettings.mm uses the render library's classes, named per plugin.
+    add_library(${impl} STATIC ${P_SOURCES} "${PROJECT_SOURCE_DIR}/plugins/common/src/AppSettings.mm")
+    # LINK libraries go in PRIVATE: the render libraries carry sources, which
+    # must compile into this impl only, not again into every format target.
+    target_link_libraries(${impl} PUBLIC kathos-plugin-common PRIVATE ${P_LINK} kathos-warnings)
+    kathos_cxx20(${impl})
+    target_compile_options(${impl} PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    # Per-plugin, per-version suffix for Objective-C class names (ObjCNames.h).
+    string(MAKE_C_IDENTIFIER "${P_DISPLAY_NAME}_${PROJECT_VERSION}" objc_suffix)
+    target_compile_definitions(${impl} PRIVATE
+        KATHOS_OBJC_SUFFIX=${objc_suffix}
+        KATHOS_PLUGIN_ID="${P_ID}"
+        KATHOS_PLUGIN_NAME="${P_DISPLAY_NAME}"
+        KATHOS_VERSION="${PROJECT_VERSION}"
+        KATHOS_VENDOR="${KATHOS_VENDOR}"
+        KATHOS_PROJECT_URL="${KATHOS_PROJECT_URL}"
+    )
+
+    make_clapfirst_plugins(
+        TARGET_NAME ${P_NAME}
+        IMPL_TARGET ${impl}
+        OUTPUT_NAME "${P_DISPLAY_NAME}"
+        ENTRY_SOURCE "${P_ENTRY}"
+
+        BUNDLE_IDENTIFIER "${P_ID}"
+        BUNDLE_VERSION "${PROJECT_VERSION}"
+
+        COPY_AFTER_BUILD ${KATHOS_COPY_AFTER_BUILD}
+
+        PLUGIN_FORMATS CLAP VST3 AUV2
+        ASSET_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins"
+
+        AUV2_MANUFACTURER_NAME "${KATHOS_VENDOR}"
+        AUV2_MANUFACTURER_CODE "Scnu"
+        AUV2_SUBTYPE_CODE "${P_AU_SUBTYPE}"
+        AUV2_INSTRUMENT_TYPE "aufx"
+
+        STANDALONE_CONFIGURATIONS
+            standalone "${P_DISPLAY_NAME}" "${P_ID}"
+    )
+
+    # Bundle metadata clap-wrapper leaves empty or derives from the name.
+    set(copyright "Copyright (c) 2026 Scannou. MIT License.")
+    foreach(format clap vst3 auv2)
+        set_target_properties(${P_NAME}_${format} PROPERTIES MACOSX_BUNDLE_COPYRIGHT "${copyright}")
+    endforeach()
+    set(icon "${PROJECT_SOURCE_DIR}/assets/brand/app-icons/${P_NAME}.icns")
+    target_sources(${P_NAME}_standalone PRIVATE "${icon}")
+    set_source_files_properties("${icon}" PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(${P_NAME}_standalone PROPERTIES
+        MACOSX_BUNDLE_INFO_PLIST "${PROJECT_SOURCE_DIR}/cmake/Standalone-Info.plist.in"
+        MACOSX_BUNDLE_GUI_IDENTIFIER "${P_ID}.standalone"
+        MACOSX_BUNDLE_COPYRIGHT "${copyright}"
+        MACOSX_BUNDLE_ICON_FILE "${P_NAME}.icns"
+    )
+endfunction()

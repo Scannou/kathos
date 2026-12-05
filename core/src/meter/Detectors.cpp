@@ -1,12 +1,12 @@
 //
 //  Detectors.cpp
-//  p31-core (ported from foo_jl_levelmeter_mac)
+//  kathos-core (ported from foo_jl_levelmeter_mac)
 //
 
-#include "p31/meter/Detectors.h"
+#include "kathos/meter/Detectors.h"
 #include <algorithm>
 
-namespace p31::meter {
+namespace kathos::meter {
 
 void RmsWindow::configure(double sampleRate, double seconds) {
     if (sampleRate == _sampleRate && seconds == _seconds && !_buf.empty()) return;
@@ -59,4 +59,4 @@ void QuasiPeak::configure(double sampleRate, double attackSeconds, double fallDb
     _v = 0.0;
 }
 
-} // namespace p31::meter
+} // namespace kathos::meter

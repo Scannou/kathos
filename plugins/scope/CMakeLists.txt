@@ -1,9 +1,9 @@
-p31_add_plugin(
-    NAME p31-scope
-    ID "com.scannou.p31.scope"
-    DISPLAY_NAME "P31 Scope"
-    AU_SUBTYPE "P31V"
+kathos_add_plugin(
+    NAME kathos-scope
+    ID "com.scannou.kathos.scope"
+    DISPLAY_NAME "Kathos Scope"
+    AU_SUBTYPE "KthV"
     ENTRY "${CMAKE_CURRENT_SOURCE_DIR}/src/Entry.cpp"
     SOURCES src/ScopePlugin.cpp src/ScopeEditor.mm
-    LINK p31-render-scope
+    LINK kathos-render-scope
 )

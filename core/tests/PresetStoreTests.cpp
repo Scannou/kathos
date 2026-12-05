@@ -1,9 +1,9 @@
 //
 //  PresetStoreTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/core/PresetStore.h>
+#include <kathos/core/PresetStore.h>
 
 #include <doctest/doctest.h>
 
@@ -13,7 +13,7 @@
 #include <string>
 
 namespace fs = std::filesystem;
-using p31::PresetStore;
+using kathos::PresetStore;
 
 namespace {
 
@@ -22,7 +22,7 @@ struct TempDir {
     fs::path path;
     TempDir() {
         std::random_device rd;
-        path = fs::temp_directory_path() / ("p31-presets-" + std::to_string(rd()));
+        path = fs::temp_directory_path() / ("kathos-presets-" + std::to_string(rd()));
     }
     ~TempDir() {
         std::error_code ec;
@@ -34,7 +34,7 @@ struct TempDir {
 
 TEST_CASE("Presets save, list, load and delete") {
     TempDir dir;
-    const PresetStore store(dir.path / "presets", dir.path / "support" / "default.p31preset");
+    const PresetStore store(dir.path / "presets", dir.path / "support" / "default.kathospreset");
     CHECK(store.names().empty());   // folder does not exist yet
 
     CHECK(store.save("zeta", "a=1\n"));
@@ -65,16 +65,16 @@ TEST_CASE("Preset names cannot escape the folder") {
     CHECK(PresetStore::cleanName(std::string(300, 'x')).size() == 100);
 
     TempDir dir;
-    const PresetStore store(dir.path / "presets", dir.path / "default.p31preset");
+    const PresetStore store(dir.path / "presets", dir.path / "default.kathospreset");
     CHECK_FALSE(store.save("   ", "a=1\n"));
     CHECK(store.save("../escape", "a=1\n"));
-    CHECK_FALSE(fs::exists(dir.path / "escape.p31preset"));
+    CHECK_FALSE(fs::exists(dir.path / "escape.kathospreset"));
     CHECK(store.names() == std::vector<std::string>{"-.-escape"});
 }
 
 TEST_CASE("Default settings for new instances") {
     TempDir dir;
-    const PresetStore store(dir.path / "presets", dir.path / "support" / "default.p31preset");
+    const PresetStore store(dir.path / "presets", dir.path / "support" / "default.kathospreset");
     CHECK_FALSE(store.hasDefault());
     CHECK_FALSE(store.loadDefault().has_value());
     CHECK(store.saveDefault("b=5\n"));
@@ -86,7 +86,7 @@ TEST_CASE("Default settings for new instances") {
 }
 
 TEST_CASE("Standard locations") {
-    const PresetStore store = PresetStore::forPlugin("P31 Scope");
+    const PresetStore store = PresetStore::forPlugin("Kathos Scope");
     const std::string dir = store.presetDir().string();
-    CHECK(dir.find("Library/Audio/Presets/P31/P31 Scope") != std::string::npos);
+    CHECK(dir.find("Library/Audio/Presets/Kathos/Kathos Scope") != std::string::npos);
 }

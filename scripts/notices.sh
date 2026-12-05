@@ -15,7 +15,7 @@ section() {  # name, used in, version, license text file or "-" for stdin
 version() { git -C "libs/$1" describe --tags 2>/dev/null || git -C "libs/$1" rev-parse --short HEAD; }
 
 {
-    echo "P31 plugins include the following third-party software."
+    echo "Kathos plugins include the following third-party software."
     section "CLAP" "all formats" "$(version clap)" libs/clap/LICENSE
     section "clap-wrapper" "VST3, AU and standalone builds" "$(version clap-wrapper)" libs/clap-wrapper/LICENSE
     section "pffft" "all formats" "$(version pffft)" libs/pffft/LICENSE.txt

@@ -1,19 +1,19 @@
 //
 //  MeterView.mm
-//  p31-render (ported from foo_jl_levelmeter_mac LevelMeterView.mm)
+//  kathos-render (ported from foo_jl_levelmeter_mac LevelMeterView.mm)
 //
 
-#import "p31/render/MeterView.h"
+#import "kathos/render/MeterView.h"
 
-#import "p31/render/MeterRenderer.h"
+#import "kathos/render/MeterRenderer.h"
 
 // Transparent view over the meter for the parts that change every frame.
 // The overlay view above it uses the same class.
-@interface P31MeterLiveView : NSView
+@interface KathosMeterLiveView : NSView
 @property (nonatomic, copy, nullable) void (^drawHandler)(void);
 @end
 
-@implementation P31MeterLiveView
+@implementation KathosMeterLiveView
 - (BOOL)isFlipped { return YES; }
 - (BOOL)isOpaque { return NO; }
 - (NSView *)hitTest:(NSPoint)point { return nil; }  // clicks go to the meter view
@@ -28,13 +28,13 @@
 // readings themselves. The overlay view on top holds what the analog faces
 // draw over their needles (pivot, glass, window shadow); it changes when the
 // view does, not every frame.
-@implementation P31MeterView {
-    p31::meter::MeterRenderer _renderer;
-    p31::meter::MeterSettings _settings;
-    p31::meter::DisplaySettings _display;
-    p31::meter::Snapshot _snapshot;
-    P31MeterLiveView *_liveView;
-    P31MeterLiveView *_overlayView;
+@implementation KathosMeterView {
+    kathos::meter::MeterRenderer _renderer;
+    kathos::meter::MeterSettings _settings;
+    kathos::meter::DisplaySettings _display;
+    kathos::meter::Snapshot _snapshot;
+    KathosMeterLiveView *_liveView;
+    KathosMeterLiveView *_overlayView;
     bool _mono;   // last snapshot's source was mono (analog shows one face)
 }
 
@@ -44,19 +44,19 @@
         self.wantsLayer = YES;
         self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
 
-        _liveView = [[P31MeterLiveView alloc] initWithFrame:self.bounds];
+        _liveView = [[KathosMeterLiveView alloc] initWithFrame:self.bounds];
         _liveView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         _liveView.wantsLayer = YES;
         _liveView.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
-        __weak P31MeterView *weakSelf = self;
-        _liveView.drawHandler = ^{ [weakSelf drawPass:p31::meter::Pass::Live]; };
+        __weak KathosMeterView *weakSelf = self;
+        _liveView.drawHandler = ^{ [weakSelf drawPass:kathos::meter::Pass::Live]; };
         [self addSubview:_liveView];
 
-        _overlayView = [[P31MeterLiveView alloc] initWithFrame:self.bounds];
+        _overlayView = [[KathosMeterLiveView alloc] initWithFrame:self.bounds];
         _overlayView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
         _overlayView.wantsLayer = YES;
         _overlayView.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
-        _overlayView.drawHandler = ^{ [weakSelf drawPass:p31::meter::Pass::Overlay]; };
+        _overlayView.drawHandler = ^{ [weakSelf drawPass:kathos::meter::Pass::Overlay]; };
         [self addSubview:_overlayView];
 
         _mono = _snapshot.channels == 1;
@@ -69,19 +69,19 @@
 - (BOOL)isFlipped { return YES; }   // the renderer works top-down
 - (BOOL)isOpaque { return NO; }
 
-- (void)applySettings:(const p31::meter::MeterSettings &)settings {
+- (void)applySettings:(const kathos::meter::MeterSettings &)settings {
     _settings = settings.sanitized();
     [self reloadDisplay];
 }
 
 - (void)reloadDisplay {
-    _display = p31::meter::displaySettings(_settings, [self isDarkAppearance]);
+    _display = kathos::meter::displaySettings(_settings, [self isDarkAppearance]);
     [self setNeedsDisplay:YES];
     [_liveView setNeedsDisplay:YES];
     [_overlayView setNeedsDisplay:YES];
 }
 
-- (void)showSnapshot:(const p31::meter::Snapshot &)snapshot {
+- (void)showSnapshot:(const kathos::meter::Snapshot &)snapshot {
     _snapshot = snapshot;
     // Mono and stereo sources lay the analog faces out differently, so the
     // still layers follow a change.
@@ -102,10 +102,10 @@
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
-    [self drawPass:p31::meter::Pass::Static];
+    [self drawPass:kathos::meter::Pass::Static];
 }
 
-- (void)drawPass:(p31::meter::Pass)pass {
+- (void)drawPass:(kathos::meter::Pass)pass {
     CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
     _renderer.draw(ctx, self.bounds, _display, _snapshot, pass);
 }
@@ -127,10 +127,10 @@
     }
     const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
     switch (_renderer.hitTest(p)) {
-        case p31::meter::HitArea::Peaks:
+        case kathos::meter::HitArea::Peaks:
             if (self.onResetPeaks) self.onResetPeaks();
             break;
-        case p31::meter::HitArea::Loudness:
+        case kathos::meter::HitArea::Loudness:
             if (self.onResetLoudness) self.onResetLoudness();
             break;
         default:

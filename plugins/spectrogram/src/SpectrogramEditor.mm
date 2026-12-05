@@ -1,6 +1,6 @@
 //
 //  SpectrogramEditor.mm
-//  p31-spectrogram (ported from foo_jl_spectrogram_mac SpectrogramController.mm / SpectrogramPreferences.mm)
+//  kathos-spectrogram (ported from foo_jl_spectrogram_mac SpectrogramController.mm / SpectrogramPreferences.mm)
 //
 //  Owns the spectrogram view and, on every display frame, renders the columns
 //  the display clock has passed: each one reads its own analysis window from
@@ -10,14 +10,14 @@
 
 #include "SpectrogramEditor.h"
 
-#import <p31/render/EditorRootView.h>
-#import <p31/render/SpectrogramView.h>
+#import <kathos/render/EditorRootView.h>
+#import <kathos/render/SpectrogramView.h>
 
-#include <p31/core/AudioRing.h>
-#include <p31/core/AutoTop.h>
-#include <p31/plugin/EditorSupport.h>
-#include <p31/spectrogram/SpectrogramClock.h>
-#include <p31/spectrogram/SpectrogramEngine.h>
+#include <kathos/core/AudioRing.h>
+#include <kathos/core/AutoTop.h>
+#include <kathos/plugin/EditorSupport.h>
+#include <kathos/spectrogram/SpectrogramClock.h>
+#include <kathos/spectrogram/SpectrogramEngine.h>
 
 #include <algorithm>
 #include <cmath>
@@ -27,8 +27,8 @@
 
 namespace {
 
-using namespace p31::spectrogram;
-using p31::ui::Form;
+using namespace kathos::spectrogram;
+using kathos::ui::Form;
 
 // No new audio for this long means the host stopped processing: the picture
 // holds, as it did in foobar2000 on pause and stop. Longer than any host
@@ -46,7 +46,7 @@ std::string fmt(const char* format, double v) {
 }
 
 // Samples beyond +60 dBFS, NaN or infinite come from a broken plugin
-// upstream and read as silence, as in P31 Spectrum.
+// upstream and read as silence, as in Kathos Spectrum.
 inline float cleanSample(float v) {
     return std::fabs(v) <= 1000.0f ? v : 0.0f;
 }
@@ -80,7 +80,7 @@ std::vector<std::pair<std::string, SpectrogramSettings>> factoryPresets() {
     applyColormap(side, mapNamed("Ice"));
     out.emplace_back("Side channel", side);
 
-    // To sit under P31 Spectrum: its default theme, frequency along the same axis.
+    // To sit under Kathos Spectrum: its default theme, frequency along the same axis.
     SpectrogramSettings phosphor;
     applyColormap(phosphor, mapNamed("P7 blue"));
     phosphor.orientation = OrientationHorizontal;
@@ -88,7 +88,7 @@ std::vector<std::pair<std::string, SpectrogramSettings>> factoryPresets() {
     return out;
 }
 
-class SpectrogramEditor final : public p31::Editor {
+class SpectrogramEditor final : public kathos::Editor {
 public:
     SpectrogramEditor(SpectrogramModule& module, uint32_t width, uint32_t height)
         : _module(module), _plugin(module.plugin()), _settings(module.settings()) {
@@ -96,16 +96,16 @@ public:
         _written = module.ring().writePosition();
 
         const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[P31SpectrogramView alloc] initWithFrame:frame];
-        _root = [[P31EditorRootView alloc] initWithFrame:frame content:_view title:@"Spectrogram"];
-        [_root setVersion:@P31_VERSION description:@"Scrolling spectrogram" url:@P31_PROJECT_URL];
+        _view = [[KathosSpectrogramView alloc] initWithFrame:frame];
+        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Spectrogram"];
+        [_root setVersion:@KATHOS_VERSION description:@"Scrolling spectrogram" url:@KATHOS_PROJECT_URL];
 
         SpectrogramEditor* editor = this;
         _root.makeForm = ^Form { return editor->buildForm(); };
         _root.settingsPanel.onChange = ^{ editor->edited(); };
         _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
         _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ p31::editor::toggleFreeze(editor->_plugin); };
+        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
         _root.requestResize = ^BOOL(NSSize size) {
             return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
                                                        static_cast<uint32_t>(std::max(0.0, size.height)));
@@ -167,7 +167,7 @@ private:
         // Auto gain starts from the Top level setting when it is switched on.
         SpectrogramEngine::Settings e = engineSettings(s);
         if (s.autoGain) {
-            _autoTop.configure(p31::AutoTop::Settings::forDisplay(static_cast<float>(s.rangeDb)));
+            _autoTop.configure(kathos::AutoTop::Settings::forDisplay(static_cast<float>(s.rangeDb)));
             if (!_autoTopOn) _autoTop.reset(static_cast<float>(s.topDb));
             e.topDb = _autoTop.topDb();
             [_view setTopDb:e.topDb];
@@ -203,8 +203,8 @@ private:
 
     NSMenu* presetMenu() {
         SpectrogramEditor* editor = this;
-        return p31::ui::makePresetMenu(
-            p31::editor::presetSource<SpectrogramSettings>(
+        return kathos::ui::makePresetMenu(
+            kathos::editor::presetSource<SpectrogramSettings>(
                 _module, factoryPresets(), [editor](const SpectrogramSettings& s) { editor->applyPreset(s); }),
             _root.dialogAnchor);
     }
@@ -328,12 +328,12 @@ private:
     }
 
     SpectrogramModule& _module;
-    p31::PluginBase& _plugin;   // parameters and source
+    kathos::PluginBase& _plugin;   // parameters and source
     SpectrogramSettings _settings;   // what the settings page edits
     SpectrogramEngine _engine;
     SpectrogramClock _clock;
-    p31::editor::ParamWatch _params;
-    p31::AutoTop _autoTop;           // the top level while auto gain is on
+    kathos::editor::ParamWatch _params;
+    kathos::AutoTop _autoTop;           // the top level while auto gain is on
     bool _autoTopOn = false;
     float _drawnTop = 0.0f;          // the top the newest column was drawn with
     std::vector<float> _lr;          // interleaved L/R of one analysis window
@@ -346,12 +346,12 @@ private:
     double _lastTick = 0.0;
     double _lastAudio = 0.0;         // time of the last tick that found new audio
     bool _holding = false;           // the picture is at rest (frozen, no audio)
-    P31SpectrogramView* _view = nil;
-    P31EditorRootView* _root = nil;
+    KathosSpectrogramView* _view = nil;
+    KathosEditorRootView* _root = nil;
 };
 
 Form SpectrogramEditor::buildForm() {
-    using namespace p31::ui;
+    using namespace kathos::ui;
     SpectrogramSettings& s = _settings;
     SpectrogramSettings* p = &s;
     Form f;
@@ -361,7 +361,7 @@ Form SpectrogramEditor::buildForm() {
                       {{"Horizontal: frequency along X", OrientationHorizontal},
                        {"Vertical: frequency along Y", OrientationVertical}},
                       [p] { return p->orientation; }, [p](int v) { p->orientation = v; },
-                      "As in P31 Spectrum: the same setting lines up their frequency axes. Changing it clears the "
+                      "As in Kathos Spectrum: the same setting lines up their frequency axes. Changing it clears the "
                       "picture."));
     f.push_back(checkbox("Reverse scroll direction", [p] { return p->reverseScroll; },
                          [p](bool v) { p->reverseScroll = v; },
@@ -452,13 +452,13 @@ Form SpectrogramEditor::buildForm() {
     f.push_back(number("Highest frequency (Hz)", 1000, 96000, [p] { return p->maxHz; }, [p](int v) { p->maxHz = v; },
                        "Rows above half the sample rate stay empty"));
 
-    // In P31 Suite these are on the General tab, once for every panel.
-    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
+    // In Kathos Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
-    f.push_back(p31::editor::appearanceRow(s.appearance));
+    f.push_back(kathos::editor::appearanceRow(s.appearance));
     {
-        // Custom, the general-purpose maps, then the P31 Spectrum themes in
+        // Custom, the general-purpose maps, then the Kathos Spectrum themes in
         // its menu order: the phosphors first.
         std::vector<std::pair<std::string, int>> maps{{"Custom", kCustomMap}};
         for (int m = 0; m < kFirstThemeMap; ++m) maps.emplace_back(kMaps[m].name, m);
@@ -488,6 +488,6 @@ Form SpectrogramEditor::buildForm() {
 
 } // namespace
 
-std::unique_ptr<p31::Editor> makeSpectrogramEditor(SpectrogramModule& module, uint32_t width, uint32_t height) {
+std::unique_ptr<kathos::Editor> makeSpectrogramEditor(SpectrogramModule& module, uint32_t width, uint32_t height) {
     return std::make_unique<SpectrogramEditor>(module, width, height);
 }

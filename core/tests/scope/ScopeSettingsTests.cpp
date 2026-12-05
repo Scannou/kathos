@@ -1,19 +1,19 @@
 //
 //  ScopeSettingsTests.cpp
-//  p31-core-tests
+//  kathos-core-tests
 //
 
-#include <p31/scope/ScopeSettings.h>
-#include <p31/spectrum/SpectrumSettings.h>
+#include <kathos/scope/ScopeSettings.h>
+#include <kathos/spectrum/SpectrumSettings.h>
 
 #include <doctest/doctest.h>
 
 #include <string>
 
-namespace scope = p31::scope;
-namespace spectrum = p31::spectrum;
+namespace scope = kathos::scope;
+namespace spectrum = kathos::spectrum;
 
-TEST_CASE("Scope themes match P31 Spectrum's names, indices and menu order") {
+TEST_CASE("Scope themes match Kathos Spectrum's names, indices and menu order") {
     REQUIRE(scope::kThemeCount == spectrum::kThemeCount);
     for (int i = 1; i < scope::kThemeCount; ++i) {
         CAPTURE(i);

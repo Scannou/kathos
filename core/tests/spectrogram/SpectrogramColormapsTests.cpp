@@ -1,17 +1,17 @@
 //
 //  SpectrogramColormapsTests.cpp
-//  p31-core-tests (ported from foo_jl_spectrogram_mac)
+//  kathos-core-tests (ported from foo_jl_spectrogram_mac)
 //
 //  Unit tests for the color ramps and their lookup tables.
 //
 
 #include "../TestHarness.h"
-#include <p31/spectrogram/SpectrogramColormaps.h>
+#include <kathos/spectrogram/SpectrogramColormaps.h>
 
 #include <cstdlib>
 #include <string>
 
-using namespace p31::spectrogram;
+using namespace kathos::spectrogram;
 
 TEST_CASE("Spectrogram colormaps") {
     for (int m = 0; m < kMapCount; ++m) {

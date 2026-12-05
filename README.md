@@ -1,42 +1,42 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/p31-logo/readme/p31-lockup-dark.svg">
-  <img alt="P31" src="assets/brand/p31-logo/readme/p31-lockup-light.svg" height="48">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/kathos-logo/readme/kathos-lockup-dark.svg">
+  <img alt="Kathos" src="assets/brand/kathos-logo/readme/kathos-lockup-light.svg" height="48">
 </picture>
 
-# p31-plugins
+# kathos
 
 A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
-all four in one window as P31 Suite, or each on its own; as CLAP, VST3 and
+all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
 Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
 Audio passes through untouched, with zero latency.
 
 Status: the latest release is 0.2.2; `main` is working toward 0.2.3. macOS 12+
 (Apple silicon and Intel). Installers are on the
-[Releases](https://github.com/Scannou/p31-plugins/releases) page; they are not
+[Releases](https://github.com/Scannou/kathos/releases) page; they are not
 signed yet, and each release's notes explain how to open one.
 
-P31 is free. If it is useful to you, you can
+Kathos is free. If it is useful to you, you can
 [support it on Ko-fi](https://ko-fi.com/scannou).
 
-## P31 Suite
+## Kathos Suite
 
 Horizontal (Monokai) preset, the spectrum as bars under the spectrogram:
 
-![P31 Suite, Horizontal (Monokai) preset: the spectrogram over spectrum bars, the scope over the meter](assets/screenshots/p31-suite.png)
+![Kathos Suite, Horizontal (Monokai) preset: the spectrogram over spectrum bars, the scope over the meter](assets/screenshots/kathos-suite.png)
 
 Vertical (P3 amber) preset, the spectrum as a curve beside the spectrogram:
 
-![P31 Suite, Vertical (P3 amber) preset: the spectrogram and the spectrum side by side, both vertical](assets/screenshots/p31-suite-vertical.png)
+![Kathos Suite, Vertical (P3 amber) preset: the spectrogram and the spectrum side by side, both vertical](assets/screenshots/kathos-suite-vertical.png)
 
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
 
-![P31 Suite, Thin Strip (Solarized) preset](assets/screenshots/p31-suite-thin.png)
+![Kathos Suite, Thin Strip (Solarized) preset](assets/screenshots/kathos-suite-thin.png)
 
 Or with analog VU meters:
 
-![P31 Suite, Thin Strip, Analog VU (Solarized) preset](assets/screenshots/p31-suite-thin-vu.png)
+![Kathos Suite, Thin Strip, Analog VU (Solarized) preset](assets/screenshots/kathos-suite-thin-vu.png)
 
 - The spectrum, the scope, the spectrogram and the meter as panels of one
   window, on the same audio; each panel is the plugin of that name, with its
@@ -54,9 +54,9 @@ Or with analog VU meters:
   (above, plus Classic) and your own. Suite Theme puts every panel on one
   theme
 
-## P31 Spectrum
+## Kathos Spectrum
 
-![P31 Spectrum, hovering at 143 Hz](assets/screenshots/p31-spectrum.png)
+![Kathos Spectrum, hovering at 143 Hz](assets/screenshots/kathos-spectrum.png)
 
 - Live curve and peak hold, or bars; color bars that brighten where the
   spectrum is loud
@@ -71,18 +71,18 @@ Or with analog VU meters:
   can be hidden) says auto gain is on
 - Mid + side display; vertical layout
 
-## P31 Scope
+## Kathos Scope
 
-![P31 Scope, three-band trace and correlation meters](assets/screenshots/p31-scope.png)
+![Kathos Scope, three-band trace and correlation meters](assets/screenshots/kathos-scope.png)
 
 - Goniometer (mid / side) or Lissajous (left / right) with phosphor afterglow
 - Trace in one colour or split into low / mid / high bands
 - Correlation meter, single or per band, with a held range of recent swings
 - Auto gain, adjustable afterglow, brightness and crossovers
 
-## P31 Spectrogram
+## Kathos Spectrogram
 
-![P31 Spectrogram, music in the Inferno colormap](assets/screenshots/p31-spectrogram.png)
+![Kathos Spectrogram, music in the Inferno colormap](assets/screenshots/kathos-spectrogram.png)
 
 - Frequency over time, level as colour; the picture holds while the host is
   stopped or the display is frozen
@@ -94,14 +94,14 @@ Or with analog VU meters:
   quiet material uses the whole colour range; the dB scale moves with it, with
   an AUTO tag
 - Logarithmic, mel or linear frequency axis; vertical or horizontal, the
-  horizontal one lining up with P31 Spectrum
-- Nine colormaps, a ramp per P31 Spectrum theme, or four colours of your own
+  horizontal one lining up with Kathos Spectrum
+- Nine colormaps, a ramp per Kathos Spectrum theme, or four colours of your own
 
-## P31 Meter
+## Kathos Meter
 
 | Digital | Analog VU: Vintage and Dark faces |
 |---|---|
-| ![P31 Meter, peak / RMS bars, loudness bars and figures on a test signal](assets/screenshots/p31-meter.png) | ![P31 Meter as two analog VU faces, Vintage](assets/screenshots/p31-meter-analog.png)<br>![P31 Meter as two analog VU faces, Dark](assets/screenshots/p31-meter-analog-dark.png) |
+| ![Kathos Meter, peak / RMS bars, loudness bars and figures on a test signal](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
 
 - L / R bars: RMS as the wide bar, the peak as a slim column above it, a hold
   line, clip lights that stay lit, the highest peak above each bar
@@ -121,20 +121,20 @@ Or with analog VU meters:
 
 - **Settings**: hover over the editor and click the sliders icon (top right), or
   right-click anywhere. They open in a window of their own beside the editor,
-  grouped by topic, with a short explanation under each setting; in P31 Suite
+  grouped by topic, with a short explanation under each setting; in Kathos Suite
   one window has a tab per shown panel. Everything is saved with the project.
   Right-click → About (or the app menu's About in the standalone apps) shows
   the version and licenses.
 - **Presets**: the Presets button on the settings page (or the right-click
   menu) has factory presets, your own presets (saved in
-  `~/Library/Audio/Presets/P31/<plugin>/`) and "Use Current Settings for New
+  `~/Library/Audio/Presets/Kathos/<plugin>/`) and "Use Current Settings for New
   Instances". Loading a preset keeps the instance's light / dark appearance.
 - **Parameters** (automatable): *Freeze* holds the picture still, *Gain*
-  (±24 dB) changes the level the analyzer sees (in P31 Meter it shifts every
-  reading). Audio always passes through untouched. In P31 Suite both apply
+  (±24 dB) changes the level the analyzer sees (in Kathos Meter it shifts every
+  reading). Audio always passes through untouched. In Kathos Suite both apply
   to every panel at once.
-- **Readout**: in P31 Spectrum, hover over the spectrum for the frequency, the
-  nearest note with its offset in cents, and the level. In P31 Spectrogram,
+- **Readout**: in Kathos Spectrum, hover over the spectrum for the frequency, the
+  nearest note with its offset in cents, and the level. In Kathos Spectrogram,
   click and hold for the frequency and nearest note; drag to scrub.
 - **Themes**: P7 blue (Spectrum's default), P31 green, P3 amber and P4 white,
   named after CRT phosphors, plus more colour presets. Theme and custom
@@ -142,7 +142,7 @@ Or with analog VU meters:
 - **Appearance**: follow the system, or fixed light or dark per instance.
 - **Size**: drag the grip in the bottom-right corner. The size is saved with
   the project.
-- **P31 Suite**: the arrangement of the panels is saved with the project, with
+- **Kathos Suite**: the arrangement of the panels is saved with the project, with
   every panel's settings. Right-click → Suite Presets saves and loads whole
   setups (the arrangement and every panel's settings), say one for the studio
   and one for playing live, and has "Use Current Settings for New Instances".
@@ -152,7 +152,7 @@ Or with analog VU meters:
   the DAW.
   Right-click → Suite Theme puts every panel on one theme. Right-click →
   Panels has "Reset Layout". A panel's own presets (right-click → Spectrum
-  Presets and so on) are those of its plugin: a preset saved in P31 Spectrum
+  Presets and so on) are those of its plugin: a preset saved in Kathos Spectrum
   shows up in the suite's spectrum panel and the other way round.
 - **Standalone apps**: they show everything the Mac is playing (macOS 14.2 or
   later; macOS asks once for permission to record system audio). The settings
@@ -172,21 +172,21 @@ Or with analog VU meters:
 
 ## Install
 
-Download `P31-Plugins-<version>.pkg` from the latest
-[release](https://github.com/Scannou/p31-plugins/releases/latest) and run it.
+Download `Kathos-Plugins-<version>.pkg` from the latest
+[release](https://github.com/Scannou/kathos/releases/latest) and run it.
 The installer is not signed yet, so macOS will not open it directly:
 
 - macOS 15 or later: double-click the .pkg, then open System Settings →
   Privacy & Security and click *Open Anyway*.
 - macOS 12–14: right-click (Control-click) the .pkg and choose *Open*.
-- Or in Terminal: `xattr -d com.apple.quarantine P31-Plugins-*.pkg`
+- Or in Terminal: `xattr -d com.apple.quarantine Kathos-Plugins-*.pkg`
 
 The installed plugins then load normally in your DAW.
 
 The installer's Installation Type step has a box
 per plugin and, below them, a box per format, all ticked to begin with. Untick
 what you do not want: the ticked plugins are installed in the ticked formats,
-so you can install, say, only P31 Spectrum and P31 Meter as VST3 and Audio
+so you can install, say, only Kathos Spectrum and Kathos Meter as VST3 and Audio
 Unit:
 
 | Format | Installs to |
@@ -196,13 +196,13 @@ Unit:
 | Audio Unit | `/Library/Audio/Plug-Ins/Components` |
 | Standalone apps | `/Applications` |
 
-To uninstall, delete `P31 Spectrum.*`, `P31 Scope.*`, `P31 Spectrogram.*`,
-`P31 Meter.*` and `P31 Suite.*` from those folders, then
-`pkgutil --pkgs | grep com.scannou.p31 | xargs -n1 sudo pkgutil --forget`.
+To uninstall, delete `Kathos Spectrum.*`, `Kathos Scope.*`, `Kathos Spectrogram.*`,
+`Kathos Meter.*` and `Kathos Suite.*` from those folders, then
+`pkgutil --pkgs | grep com.scannou.kathos | xargs -n1 sudo pkgutil --forget`.
 
 ## Feedback
 
-Bugs and ideas: [GitHub Issues](https://github.com/Scannou/p31-plugins/issues).
+Bugs and ideas: [GitHub Issues](https://github.com/Scannou/kathos/issues).
 Tried in Ableton Live; every build passes clap-validator, the VST3 validator,
 `auval` and pluginval, so other hosts should work too. Please report one that
 does not, with the host's name and version.
@@ -223,11 +223,11 @@ cmake --build --preset dev
 
 `cmake --preset release` builds Release universal binaries into `build/release`.
 
-Bundles land in `<build>/plugins/`. With `P31_COPY_AFTER_BUILD=ON` (default for
+Bundles land in `<build>/plugins/`. With `KATHOS_COPY_AFTER_BUILD=ON` (default for
 `dev`) they are also copied to `~/Library/Audio/Plug-Ins/{CLAP,VST3,Components}`.
 
-In CLion: open the folder, enable the `dev` CMake preset, build `p31-spectrum_all`,
-`p31-scope_all`, `p31-spectrogram_all`, `p31-meter_all` or `p31-suite_all`.
+In CLion: open the folder, enable the `dev` CMake preset, build `kathos-spectrum_all`,
+`kathos-scope_all`, `kathos-spectrogram_all`, `kathos-meter_all` or `kathos-suite_all`.
 
 ## Test
 
@@ -240,7 +240,7 @@ cmake --preset asan && cmake --build --preset asan && ctest --preset asan
 ## Look at an editor without a DAW
 
 ```sh
-build/dev/dev/p31-snapshot "build/dev/plugins/P31 Scope.clap" scope.png mix 2
+build/dev/dev/kathos-snapshot "build/dev/plugins/Kathos Scope.clap" scope.png mix 2
 ```
 
 Loads the plugin, opens its editor, plays a test signal for the given seconds
@@ -254,26 +254,26 @@ window and saves that instead of the editor.
 
 | Variable | Effect |
 |---|---|
-| `P31_STATE=<file>` | load settings text (`key=value` lines) as the plugin state first |
-| `P31_TAB=<title>` | with `settings`: pick that tab of the settings window (P31 Suite) |
-| `P31_SELECT=<item>` | pick that item in a settings pop-up |
-| `P31_HOVER=x,y` | put the mouse at that fraction of the editor (hover readout; held down on the spectrogram) |
-| `P31_DRAG=dx,dy` | drag the resize grip, with the host resizing like a DAW |
-| `P31_ABOUT=1` | save the About dialog instead of the editor |
-| `P31_HOLD=1` | stop the audio a second before the capture, as a stopped DAW does |
-| `P31_CLICK=x,y` | click the editor at that fraction (0,0 is top left) just before the capture: resets P31 Meter's bars or figures |
-| `P31_DUMP_STATE=1` | print the saved state at the end |
+| `KATHOS_STATE=<file>` | load settings text (`key=value` lines) as the plugin state first |
+| `KATHOS_TAB=<title>` | with `settings`: pick that tab of the settings window (Kathos Suite) |
+| `KATHOS_SELECT=<item>` | pick that item in a settings pop-up |
+| `KATHOS_HOVER=x,y` | put the mouse at that fraction of the editor (hover readout; held down on the spectrogram) |
+| `KATHOS_DRAG=dx,dy` | drag the resize grip, with the host resizing like a DAW |
+| `KATHOS_ABOUT=1` | save the About dialog instead of the editor |
+| `KATHOS_HOLD=1` | stop the audio a second before the capture, as a stopped DAW does |
+| `KATHOS_CLICK=x,y` | click the editor at that fraction (0,0 is top left) just before the capture: resets Kathos Meter's bars or figures |
+| `KATHOS_DUMP_STATE=1` | print the saved state at the end |
 
-For P31 Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram` or `Meter`:
+For Kathos Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram` or `Meter`:
 
 | Variable | Effect |
 |---|---|
-| `P31_TOOLBAR=1` | show every panel's toolbar, as with the mouse over it |
-| `P31_DIVIDER=n,dx,dy` | drag the n-th line between panels by that many points |
-| `P31_MOVE=<panel>,x,y` | drag the panel by its handle to that fraction of the editor (0,0 is top left) and drop it |
-| `P31_MOVE_HOLD=1` | with `P31_MOVE`: capture before the drop, with the place lit up |
-| `P31_HIDE=<panel>` | click the panel's hide button |
-| `P31_PANELS=<item>` | pick that item in right-click → Panels |
+| `KATHOS_TOOLBAR=1` | show every panel's toolbar, as with the mouse over it |
+| `KATHOS_DIVIDER=n,dx,dy` | drag the n-th line between panels by that many points |
+| `KATHOS_MOVE=<panel>,x,y` | drag the panel by its handle to that fraction of the editor (0,0 is top left) and drop it |
+| `KATHOS_MOVE_HOLD=1` | with `KATHOS_MOVE`: capture before the drop, with the place lit up |
+| `KATHOS_HIDE=<panel>` | click the panel's hide button |
+| `KATHOS_PANELS=<item>` | pick that item in right-click → Panels |
 
 ## Validate
 
@@ -287,7 +287,7 @@ Runs clap-validator, the Steinberg VST3 validator, `auval -strict` and pluginval
 ## Releases
 
 ```sh
-scripts/package.sh            # Release build -> dist/P31-Plugins-<version>.pkg
+scripts/package.sh            # Release build -> dist/Kathos-Plugins-<version>.pkg
 ```
 
 Without signing variables the bundles are ad-hoc signed and the package is
@@ -296,13 +296,13 @@ unsigned: fine on this Mac, not for anyone else. For a distributable package:
 1. In the Apple Developer account, create a **Developer ID Application** and a
    **Developer ID Installer** certificate and install both in the login keychain.
 2. Store notarization credentials once:
-   `xcrun notarytool store-credentials p31-notary --apple-id <id> --team-id <TEAMID>`
+   `xcrun notarytool store-credentials kathos-notary --apple-id <id> --team-id <TEAMID>`
    (with an app-specific password).
 3. Build:
    ```sh
-   P31_SIGN_ID="Developer ID Application: <Name> (<TEAMID>)" \
-   P31_INSTALLER_ID="Developer ID Installer: <Name> (<TEAMID>)" \
-   P31_NOTARY_PROFILE=p31-notary scripts/package.sh
+   KATHOS_SIGN_ID="Developer ID Application: <Name> (<TEAMID>)" \
+   KATHOS_INSTALLER_ID="Developer ID Installer: <Name> (<TEAMID>)" \
+   KATHOS_NOTARY_PROFILE=kathos-notary scripts/package.sh
    ```
 
 The package is signed, notarized and stapled.
@@ -328,8 +328,8 @@ need a paid Apple Developer account) it is signed and notarized instead:
 
 | Kind | Name | Value |
 |---|---|---|
-| Variable | `P31_SIGN_ID` | `Developer ID Application: <Name> (<TEAMID>)` |
-| Variable | `P31_INSTALLER_ID` | `Developer ID Installer: <Name> (<TEAMID>)` |
+| Variable | `KATHOS_SIGN_ID` | `Developer ID Application: <Name> (<TEAMID>)` |
+| Variable | `KATHOS_INSTALLER_ID` | `Developer ID Installer: <Name> (<TEAMID>)` |
 | Secret | `DEVELOPER_ID_APP_P12_BASE64` | `base64 -i app.p12` of the exported certificate + key |
 | Secret | `DEVELOPER_ID_INSTALLER_P12_BASE64` | the same for the installer certificate |
 | Secret | `P12_PASSWORD` | password of both .p12 files |
@@ -348,7 +348,7 @@ plugins/scope/
 plugins/spectrogram/
 plugins/meter/
 plugins/suite/   the other plugins' editors as panels of one window
-dev/             developer tools (p31-snapshot)
+dev/             developer tools (kathos-snapshot)
 cmake/ scripts/  build helpers; bootstrap, validate, package, notices, icons
 patches/         fixes to submodules, applied by scripts/bootstrap.sh (see patches/README.md)
 .github/         CI

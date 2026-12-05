@@ -1,14 +1,14 @@
 //
 //  PluginBase.cpp
-//  p31-plugin-common
+//  kathos-plugin-common
 //
 
-#include "p31/plugin/PluginBase.h"
+#include "kathos/plugin/PluginBase.h"
 
-#include <p31/core/DenormalGuard.h>
-#include <p31/core/PassThrough.h>
-#include <p31/core/PresetStore.h>
-#include <p31/core/StateCodec.h>
+#include <kathos/core/DenormalGuard.h>
+#include <kathos/core/PassThrough.h>
+#include <kathos/core/PresetStore.h>
+#include <kathos/core/StateCodec.h>
 
 #include <algorithm>
 #include <array>
@@ -18,7 +18,7 @@
 #include <strings.h>
 #include <vector>
 
-namespace p31 {
+namespace kathos {
 
 namespace {
     constexpr clap_id kInputPortId = 0;
@@ -736,7 +736,7 @@ bool PluginBase::guiCreate(const char* api, bool isFloating) {
         _editorHeight = limits.defaultHeight;
     }
     _editor = createEditor(_editorWidth, _editorHeight);
-    // The apps' General tab; P31 Suite has one in a host too, for the values
+    // The apps' General tab; Kathos Suite has one in a host too, for the values
     // its panels share.
     if (_editor && (_standalone || hasPanels())) _appSettings = makeAppSettings(*this, *_editor);
     // The app may show its editor before (or without) starting an audio device.
@@ -823,4 +823,4 @@ const clap_plugin_gui PluginBase::s_gui{
     },
 };
 
-} // namespace p31
+} // namespace kathos
