@@ -33,8 +33,8 @@ public:
         int    barCount = 48;
         int    fftSize = 2048;          // power of 2
         int    window = WindowHann;
-        int    minHz = 20;
-        int    maxHz = 20000;
+        double minHz = 20.0;
+        double maxHz = 20000.0;
         int    smoothing = 60;          // attack/decay: 0-100, higher = smoother
         int    smoothingMode = SmoothingAttackDecay;
         int    rmsMs = 125;             // RMS: power averaging time constant (ms)

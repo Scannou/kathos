@@ -52,8 +52,54 @@ enum StereoMode {
     StereoMidSide = 1,  // Mid, plus the side (L-R)/2 as a second line
 };
 
+// --- 1/3-octave bands ---
+//
+// The ISO 266 1/3-octave bands from 20 Hz to 20 kHz by their nominal names.
+// Band i is centred on 1000 * 2^((i - 17) / 3) Hz and spans a sixth of an
+// octave either side, so a run of them divides a log axis evenly: the
+// analyzer builds exactly these bands from the run's outer edges and count.
+inline constexpr const char* kThirdOctaveNames[] = {
+    "20",  "25",  "31.5", "40",   "50",   "63",  "80",  "100", "125", "160", "200",
+    "250", "315", "400",  "500",  "630",  "800", "1k",  "1k25", "1k6", "2k", "2k5",
+    "3k15", "4k", "5k",   "6k3",  "8k",   "10k", "12k5", "16k", "20k"};
+constexpr int kThirdOctaveCount = 31;
+constexpr int kThirdOctave1k = 17;   // index of the 1 kHz band
+
+inline double thirdOctaveCentreHz(int band) { return 1000.0 * std::pow(2.0, (band - kThirdOctave1k) / 3.0); }
+
+struct ThirdOctaveRange {
+    int first = 0;            // index into kThirdOctaveNames
+    int count = 0;
+    double loHz = 0, hiHz = 0;   // outer band edges
+};
+
+// The bands centred within [minHz, maxHz] (with a little slack: the nominal
+// "20" is centred on 19.7 Hz), at least four of them.
+inline ThirdOctaveRange thirdOctaveRange(double minHz, double maxHz) {
+    int first = -1, last = -1;
+    for (int i = 0; i < kThirdOctaveCount; ++i) {
+        const double fc = thirdOctaveCentreHz(i);
+        if (fc < minHz * 0.97 || fc > maxHz * 1.03) continue;
+        if (first < 0) first = i;
+        last = i;
+    }
+    if (first < 0) first = last = std::clamp(static_cast<int>(std::round(3.0 * std::log2(minHz / 1000.0))) + kThirdOctave1k,
+                                             0, kThirdOctaveCount - 1);
+    while (last - first + 1 < 4) {
+        if (last < kThirdOctaveCount - 1) ++last;
+        else --first;
+    }
+    ThirdOctaveRange r;
+    r.first = first;
+    r.count = last - first + 1;
+    r.loHz = thirdOctaveCentreHz(first) / std::pow(2.0, 1.0 / 6.0);
+    r.hiHz = thirdOctaveCentreHz(last) * std::pow(2.0, 1.0 / 6.0);
+    return r;
+}
+
 // --- Ranges ---
 constexpr int    kBarCountAuto = 0;          // bar count follows the view size
+constexpr int    kBarCountThirdOctave = -1;  // the ISO 1/3-octave bands, see thirdOctaveRange()
 constexpr double kAutoBarPitch = 2.0;        // Auto bars: points per bar along the frequency axis
 constexpr double kCurvePointPitch = 1.0;     // Curve mode: points per curve knot
 constexpr int    kMaxBarCount = SpectrumAnalyzer::kMaxBarCount;
@@ -147,8 +193,9 @@ struct SpectrumSettings {
         s.curveStyle = pick(curveStyle, CurveStyleFilled, CurveStyleLineColorBars, CurveStyleLineColorBars);
         s.curveOctaveFraction = oneOf(curveOctaveFraction, kCurveOctaveFractions, 24);
         s.colorBarBrightness = std::clamp(colorBarBrightness, 10, 100);
-        s.barCount = barCount <= kBarCountAuto ? kBarCountAuto
-                                               : std::clamp(barCount, SpectrumAnalyzer::kMinBarCount, kMaxBarCount);
+        s.barCount = barCount == kBarCountThirdOctave ? kBarCountThirdOctave
+                     : barCount <= kBarCountAuto      ? kBarCountAuto
+                                                      : std::clamp(barCount, SpectrumAnalyzer::kMinBarCount, kMaxBarCount);
         s.barStyle = pick(barStyle, BarStyleSolid, BarStyleSpectrum, BarStyleGradient);
         s.gapPercent = std::clamp(gapPercent, 0, 80);
         s.orientation = pick(orientation, OrientationHorizontal, OrientationVertical, OrientationHorizontal);
@@ -163,6 +210,9 @@ struct SpectrumSettings {
 
     // The bar count follows the view size ("Auto" bars, or Curve mode).
     bool viewSizedBars() const { return barCount == kBarCountAuto || drawMode == DrawModeCurve; }
+
+    // Bars on the ISO 1/3-octave bands.
+    bool thirdOctaveBars() const { return drawMode == DrawModeBars && barCount == kBarCountThirdOctave; }
 
     // Curve mode with color bars and no line: no peak line and no legend.
     bool colorBarsOnly() const { return drawMode == DrawModeCurve && curveStyle == CurveStyleColorBars; }
@@ -236,6 +286,13 @@ inline SpectrumAnalyzer::Settings analyzerSettings(const SpectrumSettings& setti
     s.side = u.stereoMode == StereoMidSide;
     s.slopeDbPerOct = static_cast<float>(u.slopeTenths) / 10.0f;
     s.freqScale = u.freqScale;
+    if (u.thirdOctaveBars()) {
+        const ThirdOctaveRange r = thirdOctaveRange(u.minHz, u.maxHz);
+        s.barCount = r.count;
+        s.minHz = r.loHz;
+        s.maxHz = r.hiHz;
+        s.freqScale = FreqScaleLog;
+    }
     s.topDb = static_cast<float>(u.topDb);
     s.rangeDb = static_cast<float>(u.rangeDb);
 

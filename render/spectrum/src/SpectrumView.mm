@@ -31,8 +31,9 @@ using namespace kathos::spectrum;
     bool     _vertical;
     bool     _autoBars;
     int      _gapPercent;
-    int      _cfgMinHz;    // configured range
-    int      _cfgMaxHz;
+    double   _cfgMinHz;    // configured range (1/3-octave bars: their outer edges)
+    double   _cfgMaxHz;
+    int      _thirdOctaveFirst; // 1/3-octave bars: first band's index into kThirdOctaveNames; else -1
     double   _sampleRate;  // of the audio shown; 0 until known
     double   _minHz;       // range drawn: the configured one, limited to Nyquist
     double   _maxHz;
@@ -101,8 +102,18 @@ using namespace kathos::spectrum;
     _gapPercent    = s.gapPercent;
     _cfgMinHz      = s.minHz;
     _cfgMaxHz      = s.maxHz;
-    [self updateFrequencyRange];
     _freqScale     = s.freqScale;
+    _thirdOctaveFirst = -1;
+    if (s.thirdOctaveBars()) {
+        // The same bands as the analyzer (analyzerSettings), so the labels
+        // and the readout line up with the bars.
+        const ThirdOctaveRange r = thirdOctaveRange(s.minHz, s.maxHz);
+        _cfgMinHz = r.loHz;
+        _cfgMaxHz = r.hiHz;
+        _freqScale = FreqScaleLog;
+        _thirdOctaveFirst = r.first;
+    }
+    [self updateFrequencyRange];
     _peakHold      = s.peakHold;
     _shadowFill    = s.shadowFill;
     _showDbGuides  = s.showDbGuides;
@@ -1047,7 +1058,10 @@ static NSString *compactHz(double f) {
     NSMutableArray<NSString *> *labels = [NSMutableArray arrayWithCapacity:n];
     CGFloat maxW = 0, h = 0;
     for (NSInteger i = 0; i < n; ++i) {
-        NSString *s = compactHz([self hzForFraction:((CGFloat)i + 0.5) / n]);
+        const NSInteger iso = _thirdOctaveFirst + i;
+        NSString *s = _thirdOctaveFirst >= 0 && iso < kThirdOctaveCount
+                          ? @(kThirdOctaveNames[iso])
+                          : compactHz([self hzForFraction:((CGFloat)i + 0.5) / n]);
         NSSize sz = [s sizeWithAttributes:attrs];
         maxW = MAX(maxW, sz.width);
         h = MAX(h, sz.height);

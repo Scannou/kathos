@@ -331,10 +331,12 @@ Form SpectrumEditor::buildForm() {
         f.push_back(r);
     }
     {
-        std::vector<std::pair<std::string, int>> counts{{"Auto", kBarCountAuto}};
+        std::vector<std::pair<std::string, int>> counts{{"Auto", kBarCountAuto},
+                                                        {"1/3 octave (ISO)", kBarCountThirdOctave}};
         for (int n : {16, 24, 32, 48, 64, 96, 128, 192, 256, 384, 512}) counts.emplace_back(std::to_string(n), n);
         Row r = popup("Bars", counts, [p] { return p->barCount; }, [p](int v) { p->barCount = v; },
-                      "Auto draws one bar per 2 points of width");
+                      "Auto draws one bar per 2 points of width. 1/3 octave: the standard bands, 20, 25, "
+                      "31.5 Hz ... 16, 20 kHz, each showing its loudest part");
         r.visible = bars;
         f.push_back(r);
     }
@@ -421,13 +423,17 @@ Form SpectrumEditor::buildForm() {
     f.push_back(popup("Stereo", {{"Mono", StereoMono}, {"Mid + side", StereoMidSide}},
                       [p] { return p->stereoMode; }, [p](int v) { p->stereoMode = v; },
                       "Mid + side adds the stereo difference (L-R) as a second line"));
-    f.push_back(popup("Frequency scale",
+    {
+        Row r = popup("Frequency scale",
                       {{"Logarithmic", FreqScaleLog},
                        {"Linear", FreqScaleLinear},
                        {"Logarithmic (compact bass)", FreqScaleSoftLog}},
                       [p] { return p->freqScale; }, [p](int v) { p->freqScale = v; },
                       "Logarithmic gives every octave the same width. Compact bass keeps the highs logarithmic "
-                      "but gives the lowest octaves less room."));
+                      "but gives the lowest octaves less room. 1/3-octave bars are always logarithmic.");
+        r.enabled = [p] { return !p->thirdOctaveBars(); };
+        f.push_back(std::move(r));
+    }
     f.push_back(number("Lowest frequency (Hz)", 10, 1000, [p] { return p->minHz; }, [p](int v) { p->minHz = v; }));
     f.push_back(number("Highest frequency (Hz)", 1000, 96000, [p] { return p->maxHz; }, [p](int v) { p->maxHz = v; },
                        "Limited to half the sample rate"));

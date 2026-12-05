@@ -55,8 +55,8 @@ void SpectrumAnalyzer::configure(const Settings& settings) {
     s.barCount = std::clamp(s.barCount, kMinBarCount, kMaxBarCount);
     s.fftSize = nextPow2(std::clamp(s.fftSize, static_cast<int>(kMinFftSize), static_cast<int>(kMaxFftSize)));
     if (s.window != WindowBlackmanHarris) s.window = WindowHann;
-    s.minHz = std::max(s.minHz, 10);
-    s.maxHz = std::max(s.maxHz, s.minHz + 100);
+    s.minHz = std::max(s.minHz, 10.0);
+    s.maxHz = std::max(s.maxHz, s.minHz + 100.0);
     s.smoothing = std::clamp(s.smoothing, 0, 100);
     if (s.smoothingMode != SmoothingRms) s.smoothingMode = SmoothingAttackDecay;
     s.rmsMs = std::max(s.rmsMs, 0);

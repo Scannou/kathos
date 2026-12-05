@@ -423,3 +423,42 @@ TEST_CASE("Once silent and settled, ticks do nothing until audio returns") {
     CHECK(a.isActive());
     CHECK(maxOf(a.bars()) > 0.8f);
 }
+
+TEST_CASE("1/3-octave bars are the ISO bands") {
+    const ThirdOctaveRange all = thirdOctaveRange(20, 20000);
+    CHECK(all.first == 0);
+    CHECK(all.count == kThirdOctaveCount);
+    CHECK(std::string(kThirdOctaveNames[all.first]) == "20");
+    CHECK(std::string(kThirdOctaveNames[all.first + all.count - 1]) == "20k");
+    CHECK(all.loHz == doctest::Approx(17.54).epsilon(0.01));
+    CHECK(all.hiHz == doctest::Approx(22627).epsilon(0.01));
+
+    const ThirdOctaveRange mid = thirdOctaveRange(100, 5000);
+    CHECK(std::string(kThirdOctaveNames[mid.first]) == "100");
+    CHECK(std::string(kThirdOctaveNames[mid.first + mid.count - 1]) == "5k");
+    CHECK(thirdOctaveRange(1000, 1100).count == 4);   // never fewer than four
+
+    SpectrumSettings u;
+    u.drawMode = DrawModeBars;
+    u.barCount = kBarCountThirdOctave;
+    u.freqScale = FreqScaleLinear;   // ignored: the bands are logarithmic
+    CHECK(u.sanitized().barCount == kBarCountThirdOctave);
+    const SpectrumAnalyzer::Settings s = analyzerSettings(u.sanitized(), 321);
+    CHECK(s.barCount == kThirdOctaveCount);
+    CHECK(s.freqScale == FreqScaleLog);
+
+    // The analyzer's band centres are the exact ISO centres.
+    BandMap map;
+    BandMap::Config c;
+    c.bands = s.barCount;
+    c.fftSize = 8192;
+    c.sampleRate = 48000;
+    c.minHz = s.minHz;
+    c.maxHz = s.maxHz;
+    c.scale = s.freqScale;
+    map.build(c);
+    for (int i = 0; i < kThirdOctaveCount; ++i) {
+        CAPTURE(i);
+        CHECK(map.centreHz(i) == doctest::Approx(thirdOctaveCentreHz(i)).epsilon(1e-6));
+    }
+}
