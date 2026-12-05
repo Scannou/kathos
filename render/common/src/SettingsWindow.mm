@@ -5,6 +5,8 @@
 
 #import "kathos/render/SettingsWindow.h"
 
+#import <QuartzCore/QuartzCore.h>
+
 #include <algorithm>
 #include <vector>
 
@@ -14,6 +16,7 @@ namespace {
     constexpr NSSize kInitialSize = {1000.0, 760.0};
     constexpr NSSize kMinSize = {360.0, 280.0};
     constexpr CGFloat kGapToEditor = 12.0;
+    constexpr double kResizeSeconds = 0.15;   // height change between tabs
     constexpr CGFloat kScreenMargin = 12.0;   // kept free around a first-time window
 
     NSRect screenFrame(NSWindow *window, NSWindow *_Nullable fallback) {
@@ -184,7 +187,17 @@ namespace {
     f.size.height = height;
     f.origin.y = std::max(NSMinY(screen), NSMaxY(current) - height);
     if (NSEqualRects(f, current)) return;
-    [self setFrame:f display:YES animate:self.visible];
+    if (!self.visible) {
+        [self setFrame:f display:NO];
+        return;
+    }
+    // Through the animator: setFrame:display:animate: runs the animation
+    // before it returns, holding up every analyzer on screen meanwhile.
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
+        context.duration = kResizeSeconds;
+        context.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+        [[self animator] setFrame:f display:YES];
+    }];
 }
 
 - (void)tabChosen:(NSSegmentedControl *)sender {
