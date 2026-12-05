@@ -38,9 +38,9 @@ Or with analog VU meters:
 
 ![Kathos Suite, Thin Strip, Analog VU (Solarized) preset](assets/screenshots/kathos-suite-thin-vu.png)
 
-- The spectrum, the scope, the spectrogram and the meter as panels of one
-  window, on the same audio; each panel is the plugin of that name, with its
-  own settings and presets
+- The analyzer, the vectorscope, the spectrogram and the meter as panels of
+  one window, on the same audio; each panel is the plugin of that name, with
+  its own settings and presets
 - Drag the line between two panels to resize them
 - Hover over a panel and drag its move handle (the arrows, top right) to put
   the panel somewhere else: on a side of another panel, in the middle of one
@@ -49,6 +49,8 @@ Or with analog VU meters:
 - The × beside the handle hides a panel; right-click → Panels brings it back.
   A hidden panel does no work (the meter's loudness measurement pauses with
   it)
+- An Analyzer and a Spectrogram stacked in one column end their plots at the
+  same x, whatever labels each shows
 - Freeze, Gain and the standalone app's Source are shared by all panels
 - Suite presets keep a whole setup, window size included: five factory ones
   (above, plus Classic) and your own. Suite Theme puts every panel on one
@@ -60,11 +62,17 @@ Or with analog VU meters:
 
 - Live curve and peak hold, or bars; color bars that brighten where the
   spectrum is loud
+- Bars: a count of your choice, one per 2 points, or the 31 standard
+  1/3-octave bands (20, 25, 31.5 ... 16k, 20k); optional LED segments whose
+  unlit part glows briefly after the level falls
+- Peaks held for a set time, or until you click the plot
 - Hover readout: frequency, nearest note with cents, and level
 - Overlapping windowed FFT (1024 to 32768 points, Hann or Blackman-Harris),
   vDSP with a pffft fallback
 - Log, compact-bass log or linear frequency axis; adjustable slope (1 dB/oct
-  by default), range and smoothing (RMS or attack / decay)
+  by default), range (50 to 120 dB) and smoothing: RMS average, attack /
+  decay, or peak (rises at once, falls at a set rate in dB/s, like a hardware
+  analyzer; the Hardware RTA preset sets it all up)
 - Auto gain: the top of the display follows the loudest level in 5 dB steps,
   so quiet material fills it too, and stays put through beats and quiet bars.
   Levels stay exact: the dB scale moves with it, and a small AUTO tag (which
@@ -79,7 +87,7 @@ Or with analog VU meters:
 - Goniometer (mid / side) or Lissajous (left / right) with phosphor afterglow
 - Trace in one colour or split into low / mid / high bands
 - Correlation meter, single or per band, with a held range of recent swings
-- Auto gain, adjustable afterglow, brightness and crossovers
+- Auto gain, adjustable afterglow, brightness and crossovers; label size
 
 ## Kathos Spectrogram
 
@@ -95,7 +103,8 @@ Or with analog VU meters:
   quiet material uses the whole colour range; the dB scale moves with it, with
   an AUTO tag
 - Logarithmic, mel or linear frequency axis; vertical or horizontal, the
-  horizontal one lining up with Kathos Analyzer
+  horizontal one lining up with Kathos Analyzer. Frequency labels beside the
+  plot or inside it, where they take no room
 - Nine colormaps, a ramp per Kathos Analyzer theme, or four colours of your own
 
 ## Kathos Meter
@@ -105,7 +114,9 @@ Or with analog VU meters:
 | ![Kathos Meter, peak / RMS bars, loudness bars and figures on a test signal](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
 
 - L / R bars: RMS as the wide bar, the peak as a slim column above it, a hold
-  line, clip lights that stay lit, the highest peak above each bar
+  line, clip lights that stay lit, the highest peak above each bar. The clip
+  light can wait for several samples in a row at full scale (3 is the usual
+  test for a real clip)
 - Sample peak, or true peak (4x oversampled, as BS.1770 describes); dBFS or
   K-20 / K-14 / K-12 scales, extended-top or linear spacing, LED segments
 - Loudness after BS.1770 / EBU R128: momentary and short-term bars with a
@@ -122,8 +133,9 @@ Or with analog VU meters:
 
 - **Settings**: hover over the editor and click the sliders icon (top right), or
   right-click anywhere. They open in a window of their own beside the editor,
-  grouped by topic, with a short explanation under each setting; in Kathos Suite
-  one window has a tab per shown panel. Everything is saved with the project.
+  in cards by topic, with a short explanation under each setting; in Kathos
+  Suite one window has a tab per shown panel, and the window takes the height
+  each tab needs. Label sizes are under Appearance in every plugin. Everything is saved with the project.
   Right-click → About (or the app menu's About in the standalone apps) shows
   the version and licenses.
 - **Presets**: the Presets button on the settings page (or the right-click
@@ -135,8 +147,9 @@ Or with analog VU meters:
   reading). Audio always passes through untouched. In Kathos Suite both apply
   to every panel at once.
 - **Readout**: in Kathos Analyzer, hover over the spectrum for the frequency, the
-  nearest note with its offset in cents, and the level. In Kathos Spectrogram,
-  click and hold for the frequency and nearest note; drag to scrub.
+  nearest note with its offset in cents, and the level; click to reset held
+  peaks. In Kathos Spectrogram, click and hold for the frequency and nearest
+  note; drag to scrub.
 - **Themes**: P7 blue (Analyzer's default), P31 green, P3 amber and P4 white,
   named after CRT phosphors, plus more colour presets. Theme and custom
   colours are drawn in Display P3, at full saturation on wide-gamut screens.
