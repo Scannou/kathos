@@ -333,6 +333,9 @@ int main(int argc, const char* argv[]) {
     // The scope draws its trace with the CPU: renderInContext: cannot
     // capture the Metal layer it uses on screen.
     setenv("KATHOS_SCOPE_CPU", "1", 0);
+    // Analyzers skip frames while their window is covered; this one may sit
+    // behind a full-screen app and still has to animate.
+    setenv("KATHOS_IGNORE_OCCLUSION", "1", 0);
     @autoreleasepool {
         if (argc < 3) {
             std::fprintf(stderr, "usage: kathos-snapshot <plugin.clap> <out.png> [signal] [seconds] [w] [h]\n");

@@ -7,6 +7,8 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#include <cstdlib>
+
 // CADisplayLink retains its target; this weak trampoline keeps the link from
 // holding the view alive.
 @interface KathosDisplayLinkTarget : NSObject
@@ -106,7 +108,10 @@ namespace {
 
     NSWindow *window = self.window;
     if (!window || self.isHiddenOrHasHiddenAncestor) return;
-    if (!(window.occlusionState & NSWindowOcclusionStateVisible)) return;
+    // kathos-snapshot captures windows that may sit behind others (another
+    // app full screen); it sets KATHOS_IGNORE_OCCLUSION.
+    static const bool ignoreOcclusion = std::getenv("KATHOS_IGNORE_OCCLUSION") != nullptr;
+    if (!ignoreOcclusion && !(window.occlusionState & NSWindowOcclusionStateVisible)) return;
 
     @autoreleasepool {
         if (self.onFrame) self.onFrame(timestamp);
