@@ -51,6 +51,8 @@ namespace {
         char name[256];
         uint32_t sample_rate_count;
         uint32_t sample_rates[32];
+        uint32_t input_channels;
+        uint32_t output_channels;
     };
     struct StandaloneAudioSetup {
         uint32_t input_id;
@@ -58,6 +60,7 @@ namespace {
         uint32_t output_id;
         bool use_output;
         int32_t sample_rate;
+        uint32_t input_first_channel;   // patches/clap-wrapper/0005
     };
     struct StandaloneAppExtension {
         uint32_t(CLAP_ABI* audio_device_count)(const clap_host* host, bool is_input);
@@ -70,7 +73,7 @@ namespace {
     };
 
     PluginBase::AudioSetup audioSetupFrom(const StandaloneAudioSetup& s) {
-        return {s.input_id, s.use_input, s.output_id, s.use_output, s.sample_rate};
+        return {s.input_id, s.use_input, s.output_id, s.use_output, s.sample_rate, s.input_first_channel};
     }
 
     // State blob: magic, format version, payload size (all little endian),
@@ -317,7 +320,8 @@ std::vector<PluginBase::AudioDevice> PluginBase::audioDevices(bool input) const 
         if (!app->audio_device_get(_host, input, i, &d)) continue;
         d.name[sizeof(d.name) - 1] = 0;
         const uint32_t rates = std::min<uint32_t>(d.sample_rate_count, std::size(d.sample_rates));
-        out.push_back({d.id, d.name, std::vector<uint32_t>(d.sample_rates, d.sample_rates + rates)});
+        out.push_back({d.id, d.name, std::vector<uint32_t>(d.sample_rates, d.sample_rates + rates),
+                       input ? d.input_channels : d.output_channels});
     }
     return out;
 }
@@ -339,7 +343,8 @@ PluginBase::AudioSetup PluginBase::defaultAudioSetup() const {
 void PluginBase::setAudioSetup(const AudioSetup& setup) {
     const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
     if (!app) return;
-    const StandaloneAudioSetup s{setup.inputId, setup.useInput, setup.outputId, setup.useOutput, setup.sampleRate};
+    const StandaloneAudioSetup s{setup.inputId,   setup.useInput,   setup.outputId,
+                                 setup.useOutput, setup.sampleRate, setup.inputFirstChannel};
     app->audio_setup_set(_host, &s);
 }
 

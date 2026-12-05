@@ -93,6 +93,7 @@ public:
         uint32_t id = 0;
         std::string name;
         std::vector<uint32_t> sampleRates;
+        uint32_t channels = 0;   // inputs or outputs, as listed
     };
     struct AudioSetup {
         uint32_t inputId = 0;
@@ -100,6 +101,7 @@ public:
         uint32_t outputId = 0;
         bool useOutput = false;
         int32_t sampleRate = 0;
+        uint32_t inputFirstChannel = 0;   // the first of the two input channels read, 0-based
     };
     // Lists the devices with inputs (`input`) or outputs afresh.
     std::vector<AudioDevice> audioDevices(bool input) const;

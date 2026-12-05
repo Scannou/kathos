@@ -9,16 +9,28 @@ git submodule update --init
 git -C libs/vst3sdk submodule update --init --depth 1 base pluginterfaces public.sdk cmake
 
 # Our fixes to submodules, until they are upstream. Each patch is applied
-# once: a patch that already reverses cleanly is in place.
-for patch in patches/*/*.patch; do
-    [[ -e "$patch" ]] || continue
-    module="libs/$(basename "$(dirname "$patch")")"
-    if git -C "$module" apply --reverse --check "$PWD/$patch" 2>/dev/null; then
-        echo "already applied: $patch"
-    else
-        git -C "$module" apply "$PWD/$patch"
-        echo "applied: $patch"
-    fi
+# once, in order. A later patch can change lines an earlier one added, so
+# only the newest patch that reverses cleanly says how far a module is
+# patched: it and every patch before it are in place.
+for dir in patches/*/; do
+    module="libs/$(basename "$dir")"
+    patches=("$dir"*.patch)
+    [[ -e "${patches[0]}" ]] || continue
+    applied=0
+    for ((i = ${#patches[@]}; i > 0; i--)); do
+        if git -C "$module" apply --reverse --check "$PWD/${patches[i-1]}" 2>/dev/null; then
+            applied=$i
+            break
+        fi
+    done
+    for ((i = 0; i < ${#patches[@]}; i++)); do
+        if ((i < applied)); then
+            echo "already applied: ${patches[i]}"
+        else
+            git -C "$module" apply "$PWD/${patches[i]}"
+            echo "applied: ${patches[i]}"
+        fi
+    done
 done
 
 CLAP_VALIDATOR_VERSION=0.4.1

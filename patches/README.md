@@ -1,9 +1,11 @@
 # Submodule patches
 
 Fixes to third-party submodules that are not upstream yet. `scripts/bootstrap.sh`
-applies every `patches/<submodule>/*.patch` to `libs/<submodule>` once (a patch
-that already reverses cleanly is skipped). `.gitmodules` sets `ignore = dirty`
-for patched submodules so the applied patch does not show as a change.
+applies every `patches/<submodule>/*.patch` to `libs/<submodule>` once, in
+order (the newest patch that already reverses cleanly, and every one before
+it, is skipped: a later patch may change lines an earlier one added).
+`.gitmodules` sets `ignore = dirty` for patched submodules so the applied patch
+does not show as a change.
 
 To update a patch: edit the files in `libs/<submodule>`, then
 `git -C libs/<submodule> diff > patches/<submodule>/<name>.patch`.
@@ -60,6 +62,24 @@ Settings are kept. When an answer changes the plugin calls
 `host->request_restart()`, and the app reopens the stream with the devices
 needed then. A plugin without the extension behaves as before. `PluginBase`
 implements the plugin side.
+
+### 0005-standalone-input-only-stream-device-names-and-input-channels
+
+Three changes to the standalone app's audio, on top of 0003 and 0004:
+
+- **Input-only stream.** The app opened an output device beside the input,
+  only because `clapProcess()` always wrote to an output buffer. It now skips
+  that buffer when there is none, and opens the output only when the plugin
+  wants it (`wants_output`).
+- **Reconnected devices.** RtAudio's device IDs last only while a device stays
+  connected; one that reconnects gets a new ID. Reopening the stream with the
+  old ID failed with "RtApi::getDeviceInfo: deviceId argument not found". The
+  app now remembers the device names and finds a device again by name, or
+  falls back to the default device (keeping the name for the next restart).
+- **Input channels.** `StandaloneAudioSetup::input_first_channel` chooses the
+  first of the two input channels read, so an interface's loopback channels
+  (RME TotalMix FX Loopback) can be analysed. `StandaloneAudioDevice` gains
+  `input_channels` and `output_channels`.
 
 ## rtaudio
 

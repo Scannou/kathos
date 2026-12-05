@@ -1,0 +1,196 @@
+diff --git a/src/detail/standalone/standalone_app_extension.h b/src/detail/standalone/standalone_app_extension.h
+index 9832cc4..dd32629 100644
+--- a/src/detail/standalone/standalone_app_extension.h
++++ b/src/detail/standalone/standalone_app_extension.h
+@@ -29,6 +29,8 @@ struct StandaloneAudioDevice
+   char name[256];
+   uint32_t sample_rate_count;
+   uint32_t sample_rates[32];
++  uint32_t input_channels;
++  uint32_t output_channels;
+ };
+ struct StandaloneAudioSetup
+ {
+@@ -37,6 +39,8 @@ struct StandaloneAudioSetup
+   uint32_t output_id;
+   bool use_output;
+   int32_t sample_rate;
++  // the first of the two input channels read (0-based)
++  uint32_t input_first_channel;
+ };
+ struct StandaloneAppExtension
+ {
+diff --git a/src/detail/standalone/standalone_host.cpp b/src/detail/standalone/standalone_host.cpp
+index 397560c..5f31880 100644
+--- a/src/detail/standalone/standalone_host.cpp
++++ b/src/detail/standalone/standalone_host.cpp
+@@ -106,7 +106,8 @@ void StandaloneHost::clapProcess(void *pOutput, const void *pInput, uint32_t fra
+ 
+   if (!running)
+   {
+-    memset(f, 0, frameCount * currentOutputChannels * sizeof(float));
++    // an input-only stream has no output buffer
++    if (f) memset(f, 0, frameCount * currentOutputChannels * sizeof(float));
+     finishedRunning = true;
+     return;
+   }
+@@ -210,6 +211,7 @@ void StandaloneHost::clapProcess(void *pOutput, const void *pInput, uint32_t fra
+ 
+   clapPlugin->_plugin->process(clapPlugin->_plugin, &process);
+ 
++  if (!f) return;
+   for (auto i = 0U; i < frameCount; ++i)
+   {
+     f[2 * i] = utilityBuffer[mainOutIdx][i];
+diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
+index 9c40c2b..f0ec379 100644
+--- a/src/detail/standalone/standalone_host.h
++++ b/src/detail/standalone/standalone_host.h
+@@ -278,6 +278,13 @@ struct StandaloneHost : Clap::IHost
+   std::string audioApiName{RtAudio::getApiName(RtAudio::Api::UNSPECIFIED)};
+   std::string audioApiDisplayName{RtAudio::getApiDisplayName(RtAudio::Api::UNSPECIFIED)};
+   unsigned int audioInputDeviceID{0}, audioOutputDeviceID{0};
++  // RtAudio's device IDs last only while the device stays connected: a
++  // device that reconnects comes back under a new one. The names find it
++  // again.
++  std::string audioInputDeviceName, audioOutputDeviceName;
++  unsigned int resolveAudioDevice(unsigned int deviceID, std::string &name, bool isInput);
++  // The input channel the stream starts at (0-based); two are read from it.
++  uint32_t audioInputFirstChannel{0};
+   bool audioInputUsed{true}, audioOutputUsed{true};
+   int32_t currentSampleRate{0};
+   uint32_t currentBufferSize{0};
+diff --git a/src/detail/standalone/standalone_host_audio.cpp b/src/detail/standalone/standalone_host_audio.cpp
+index 62f80d8..98f80e9 100644
+--- a/src/detail/standalone/standalone_host_audio.cpp
++++ b/src/detail/standalone/standalone_host_audio.cpp
+@@ -78,11 +78,12 @@ std::tuple<unsigned int, unsigned int, int32_t> StandaloneHost::getDefaultAudioI
+   guaranteeRtAudioDAC();
+   auto iid = rtaDac->getDefaultInputDevice();
+   auto oid = rtaDac->getDefaultOutputDevice();
+-  auto outInfo = rtaDac->getDeviceInfo(oid);
+-  auto sr = outInfo.currentSampleRate;
++  // 0: no such device; RtAudio's IDs start above it
++  auto info = oid ? rtaDac->getDeviceInfo(oid) : iid ? rtaDac->getDeviceInfo(iid) : RtAudio::DeviceInfo{};
++  auto sr = (int)info.currentSampleRate;
+   if (sr < 1)
+   {
+-    sr = outInfo.preferredSampleRate;
++    sr = (int)info.preferredSampleRate;
+   }
+ 
+   return {iid, oid, (int32_t)sr};
+@@ -185,8 +186,15 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+   audioInputRequested = useInput;
+   audioOutputRequested = useOutput;
+   useInput = useInput && pluginWantsAudioInput();
+-  // the output also clocks the input, so it only goes when both do
+-  useOutput = useOutput && (useInput || pluginWantsAudioOutput());
++  // an input-only stream runs process() just as well
++  useOutput = useOutput && pluginWantsAudioOutput();
++
++  // IDs the devices no longer have (reconnected, or gone) become the same
++  // device's new ID, or the default device
++  if (useInput) inputDeviceID = resolveAudioDevice(inputDeviceID, audioInputDeviceName, true);
++  if (useOutput) outputDeviceID = resolveAudioDevice(outputDeviceID, audioOutputDeviceName, false);
++  useInput = useInput && inputDeviceID != 0;
++  useOutput = useOutput && outputDeviceID != 0;
+ 
+   audioInputDeviceID = inputDeviceID;
+   audioInputUsed = useInput;
+@@ -229,9 +237,21 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+   {
+     iParams.deviceId = inputDeviceID;
+     auto inInfo = rtaDac->getDeviceInfo(iParams.deviceId);
+-    iParams.nChannels = std::min(inputChannels, inInfo.inputChannels);
+-    iParams.firstChannel = 0;
+-    if (sampleRate < 0) sampleRate = inInfo.preferredSampleRate;
++    // a channel the device has, as many from it as it has left
++    if (audioInputFirstChannel >= inInfo.inputChannels) audioInputFirstChannel = 0;
++    iParams.firstChannel = audioInputFirstChannel;
++    iParams.nChannels = std::min(inputChannels, inInfo.inputChannels - iParams.firstChannel);
++    if (sampleRate < 0)
++    {
++      sampleRate = inInfo.preferredSampleRate;
++    }
++    else if (!useOutput)
++    {
++      // without an output the input alone sets the rate
++      bool isPossible{false};
++      for (auto sr : inInfo.sampleRates) isPossible = isPossible || ((int)sr == (int)sampleRate);
++      if (!isPossible) sampleRate = inInfo.preferredSampleRate;
++    }
+   }
+ 
+   if (sampleRate < 0)
+@@ -308,6 +328,39 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+   }
+ }
+ 
++unsigned int StandaloneHost::resolveAudioDevice(unsigned int deviceID, std::string &name, bool isInput)
++{
++  auto devices = isInput ? getInputAudioDevices() : getOutputAudioDevices();
++  for (const auto &d : devices)
++  {
++    if (d.ID == deviceID)
++    {
++      name = d.name;
++      return d.ID;
++    }
++  }
++  // the name stays: the device is looked for again on the next restart
++  for (const auto &d : devices)
++  {
++    if (!name.empty() && d.name == name)
++    {
++      LOGINFO("Audio device '{}' has a new ID", name);
++      return d.ID;
++    }
++  }
++  auto fallback = isInput ? rtaDac->getDefaultInputDevice() : rtaDac->getDefaultOutputDevice();
++  for (const auto &d : devices)
++  {
++    if (d.ID == fallback)
++    {
++      LOGINFO("Audio device '{}' not found, using the default '{}'", name, d.name);
++      if (name.empty()) name = d.name;
++      return d.ID;
++    }
++  }
++  return devices.empty() ? 0 : devices.front().ID;
++}
++
+ bool StandaloneHost::pluginWantsAudioInput()
+ {
+   if (!clapPlugin || !clapPlugin->_plugin) return true;
+@@ -395,6 +448,8 @@ bool CLAP_ABI appAudioDeviceGet(const clap_host_t *, bool isInput, uint32_t inde
+     if (device->sample_rate_count >= std::size(device->sample_rates)) break;
+     device->sample_rates[device->sample_rate_count++] = sr;
+   }
++  device->input_channels = d.inputChannels;
++  device->output_channels = d.outputChannels;
+   return true;
+ }
+ 
+@@ -407,6 +462,7 @@ void CLAP_ABI appAudioSetupGet(const clap_host_t *, StandaloneAudioSetup *setup)
+   setup->output_id = h->audioOutputDeviceID;
+   setup->use_output = h->audioOutputRequested;
+   setup->sample_rate = h->currentSampleRate;
++  setup->input_first_channel = h->audioInputFirstChannel;
+ }
+ 
+ void CLAP_ABI appAudioSetupGetDefault(const clap_host_t *, StandaloneAudioSetup *setup)
+@@ -419,11 +475,13 @@ void CLAP_ABI appAudioSetupGetDefault(const clap_host_t *, StandaloneAudioSetup
+   setup->output_id = out;
+   setup->use_output = true;
+   setup->sample_rate = sr;
++  setup->input_first_channel = 0;
+ }
+ 
+ void CLAP_ABI appAudioSetupSet(const clap_host_t *, const StandaloneAudioSetup *setup)
+ {
+   if (!setup) return;
++  getStandaloneHost()->audioInputFirstChannel = setup->input_first_channel;
+   getStandaloneHost()->startAudioThreadOn(setup->input_id, 2, setup->use_input, setup->output_id, 2,
+                                           setup->use_output, setup->sample_rate);
+ }

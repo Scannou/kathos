@@ -102,7 +102,6 @@ private:
     Form buildForm() {
         PluginBase* p = &_plugin;
         _inputs = p->audioDevices(true);
-        _outputs = p->audioDevices(false);
         const auto devicesUsed = [p] { return p->inputSource() == PluginBase::SourceInput; };
         const auto appOnly = [p] { return p->hasAppSettings(); };
 
@@ -130,23 +129,31 @@ private:
         in.visible = appOnly;
         f.push_back(std::move(in));
 
-        std::vector<std::pair<std::string, int>> outputs;
-        for (const auto& d : _outputs) outputs.emplace_back(d.name, static_cast<int>(d.id));
-        Row out = popup(
-            "Output device", std::move(outputs), [p] { return static_cast<int>(p->audioSetup().outputId); },
+        // Pairs: 1/2, 3/4, ... and a last odd channel alone.
+        std::vector<std::pair<std::string, int>> channels;
+        const PluginBase::AudioDevice* input = chosenInput(_plugin.audioSetup());
+        const uint32_t channelCount = input != nullptr ? input->channels : 0;
+        for (uint32_t c = 0; c < channelCount; c += 2) {
+            channels.emplace_back(c + 1 < channelCount ? std::to_string(c + 1) + "/" + std::to_string(c + 2)
+                                                       : std::to_string(c + 1),
+                                  static_cast<int>(c));
+        }
+        Row ch = popup(
+            "Input channels", std::move(channels), [p] { return static_cast<int>(p->audioSetup().inputFirstChannel); },
             [this](int v) {
                 auto s = _plugin.audioSetup();
-                s.outputId = static_cast<uint32_t>(v);
-                s.useOutput = true;
+                s.inputFirstChannel = static_cast<uint32_t>(v);
                 apply(s);
             },
-            "Opened together with the input device, whose clock it provides. Nothing is played through it.");
-        out.enabled = devicesUsed;
-        out.visible = appOnly;
-        f.push_back(std::move(out));
+            "The two channels read, as left and right. To analyse what an audio interface plays, send its "
+            "output back to one of its inputs (on RME interfaces: Loopback in TotalMix FX) and pick that "
+            "input's channels.");
+        ch.enabled = [p, channelCount] { return p->inputSource() == PluginBase::SourceInput && channelCount > 2; };
+        ch.visible = appOnly;
+        f.push_back(std::move(ch));
 
         std::vector<std::pair<std::string, int>> rates;
-        for (uint32_t r : commonRates(_plugin.audioSetup())) rates.emplace_back(std::to_string(r) + " Hz", static_cast<int>(r));
+        for (uint32_t r : inputRates(_plugin.audioSetup())) rates.emplace_back(std::to_string(r) + " Hz", static_cast<int>(r));
         Row rate = popup(
             "Sample rate", std::move(rates), [p] { return p->audioSetup().sampleRate; },
             [this](int v) {
@@ -154,13 +161,13 @@ private:
                 s.sampleRate = v;
                 apply(s);
             },
-            "Rates both devices offer.");
+            "Rates the input device offers.");
         rate.enabled = devicesUsed;
         rate.visible = appOnly;
         f.push_back(std::move(rate));
 
         Row reset = button("Reset to System Default", [this] { apply(_plugin.defaultAudioSetup()); },
-                           "The input and output devices chosen in System Settings > Sound.");
+                           "The input device chosen in System Settings > Sound, channels 1/2.");
         reset.enabled = devicesUsed;
         reset.visible = appOnly;
         f.push_back(std::move(reset));
@@ -187,28 +194,30 @@ private:
         return f;
     }
 
-    // Sample rates both devices of `s` offer (the output's alone without an input).
-    std::vector<uint32_t> commonRates(const PluginBase::AudioSetup& s) const {
-        const auto find = [](const std::vector<PluginBase::AudioDevice>& list, uint32_t id) {
-            const auto it = std::find_if(list.begin(), list.end(), [id](const auto& d) { return d.id == id; });
-            return it == list.end() ? nullptr : &*it;
-        };
-        const PluginBase::AudioDevice* out = find(_outputs, s.outputId);
-        if (out == nullptr) return {};
-        std::vector<uint32_t> rates = out->sampleRates;
-        if (const PluginBase::AudioDevice* in = s.useInput ? find(_inputs, s.inputId) : nullptr) {
-            std::erase_if(rates, [in](uint32_t r) {
-                return std::find(in->sampleRates.begin(), in->sampleRates.end(), r) == in->sampleRates.end();
-            });
-        }
+    // The input device `s` chooses, as the form lists it; null for none.
+    const PluginBase::AudioDevice* chosenInput(const PluginBase::AudioSetup& s) const {
+        if (!s.useInput) return nullptr;
+        const auto it = std::find_if(_inputs.begin(), _inputs.end(), [&s](const auto& d) { return d.id == s.inputId; });
+        return it == _inputs.end() ? nullptr : &*it;
+    }
+
+    // Sample rates the input device of `s` offers. The app opens no output
+    // device for the analyzers, so the input alone sets the rate.
+    std::vector<uint32_t> inputRates(const PluginBase::AudioSetup& s) const {
+        const PluginBase::AudioDevice* in = chosenInput(s);
+        if (in == nullptr) return {};
+        std::vector<uint32_t> rates = in->sampleRates;
         std::sort(rates.begin(), rates.end());
         return rates;
     }
 
-    // Reopen the audio with `s`, at a rate both devices offer, then show the
-    // rates the devices now chosen have.
+    // Reopen the audio with `s`, at a rate the input offers and channels it
+    // has, then show the rates and channels of the device now chosen.
     void apply(PluginBase::AudioSetup s) {
-        const std::vector<uint32_t> rates = commonRates(s);
+        if (const PluginBase::AudioDevice* in = chosenInput(s); in != nullptr && s.inputFirstChannel >= in->channels) {
+            s.inputFirstChannel = 0;
+        }
+        const std::vector<uint32_t> rates = inputRates(s);
         const auto offered = [&rates](uint32_t r) { return std::find(rates.begin(), rates.end(), r) != rates.end(); };
         if (!rates.empty() && (s.sampleRate <= 0 || !offered(static_cast<uint32_t>(s.sampleRate)))) {
             s.sampleRate = static_cast<int32_t>(rates.front());
@@ -245,7 +254,7 @@ private:
     NSMenuItem* _aboutItem = nil;
     P31MenuItem* _aboutHandler = nil;   // the About item's target, which it does not retain
     P31SettingsPanel* _panel = nil;
-    std::vector<PluginBase::AudioDevice> _inputs, _outputs;   // as the form lists them
+    std::vector<PluginBase::AudioDevice> _inputs;   // as the form lists them
     std::shared_ptr<int> _alive = std::make_shared<int>(0);
 };
 
