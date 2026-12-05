@@ -259,6 +259,36 @@ TEST_CASE("StereoAnalysis: auto gain") {
     EXPECT(std::fabs(cap.gain() - 31.6f) < 0.1f, "gain is capped");
 }
 
+TEST_CASE("StereoAnalysis: auto gain fits boosted input") {
+    g_context = "autogain boosted";
+    // Loud material after a raised analysis gain: peaks near +16 dBFS.
+    const size_t frames = 48000 * 4;
+    std::vector<float> lr(frames * 2);
+    Rng rng{4242};
+    for (size_t i = 0; i < frames; ++i) {
+        const double bass = std::sin(2.0 * kPi * 50.0 * (double)i / kSR);
+        lr[2 * i]     = (float)(6.3 * (0.7 * bass + 0.3 * rng.next()));
+        lr[2 * i + 1] = (float)(6.3 * (0.7 * bass + 0.3 * rng.next()));
+    }
+    StereoAnalyzer::Settings s;
+    s.bandTrace = true;
+    StereoAnalyzer an;
+    an.configure(s);
+
+    std::vector<float> xy(1600);
+    const size_t block = 800;
+    float worst = 0.0f;
+    for (size_t off = 0; off + block <= frames; off += block) {
+        an.process(lr.data() + off * 2, block, kSR, xy.data());
+        const float* sets[4] = {xy.data(), an.bandPoints(0), an.bandPoints(1), an.bandPoints(2)};
+        for (const float* p : sets) {
+            for (size_t i = 0; i < block; ++i) worst = std::max(worst, std::fabs(p[2 * i]) + std::fabs(p[2 * i + 1]));
+        }
+    }
+    EXPECT(worst <= 0.9f * 1.0001f, "every point stays inside the diamond");
+    EXPECT(an.gain() < 0.2f, "the gain goes below -6 dB to get there");
+}
+
 TEST_CASE("StereoAnalysis: held range") {
     g_context = "held range";
     const double frame = 1.0 / 60.0;

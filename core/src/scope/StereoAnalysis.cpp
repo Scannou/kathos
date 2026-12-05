@@ -257,8 +257,10 @@ void StereoAnalyzer::rebuild() {
     }
     _splitter.configure(_sampleRate, _settings.lowHz, _settings.highHz);
     _splitter.reset();
-    // Peak lands at 90% of the way to the edge; range -6 dB .. +30 dB.
-    _autoGain.configure(0.9f, 0.5f, 31.6f, 3.0);
+    // Peak lands at 90% of the way to the edge; range -30 dB .. +30 dB.
+    // Down as far as up: with the analysis gain raised (up to +24 dB), loud
+    // material must still come back inside the diamond.
+    _autoGain.configure(0.9f, 1.0f / 31.6f, 31.6f, 3.0);
     _dirty = false;
 }
 

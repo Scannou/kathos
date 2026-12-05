@@ -14,6 +14,8 @@ carries its section from here plus the list of its commits.
   and color rows did not fit a card at its narrowest.
 - A vertical P31 Spectrum with the dB guides off runs to the bottom edge,
   so its frequency scale lines up with a P31 Spectrogram beside it.
+- P31 Scope's auto gain keeps the trace inside the diamond with a raised
+  Analysis gain: it now turns loud material down by up to 30 dB (was 6 dB).
 
 ## [0.1.9] - 2026-12-05
 
