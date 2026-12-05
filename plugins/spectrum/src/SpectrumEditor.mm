@@ -431,9 +431,16 @@ Form SpectrumEditor::buildForm() {
                       [p] { return p->window; }, [p](int v) { p->window = v; },
                       "Blackman-Harris keeps loud tones from spilling into quiet neighbours, at the cost of wider "
                       "peaks"));
-    f.push_back(popup("Stereo", {{"Mono", StereoMono}, {"Mid + side", StereoMidSide}},
+    f.push_back(popup("Channels",
+                      {{"Mono (L + R)", StereoMono},
+                       {"Mid + side", StereoMidSide},
+                       {"Left", StereoLeft},
+                       {"Right", StereoRight},
+                       {"Louder of L / R", StereoLouder}},
                       [p] { return p->stereoMode; }, [p](int v) { p->stereoMode = v; },
-                      "Mid + side adds the stereo difference (L-R) as a second line"));
+                      "Mid + side adds the stereo difference (L-R) as a second line. Louder of L / R shows, at "
+                      "each frequency, the louder channel: a sound panned hard to one side reads its full "
+                      "level, where Mono shows it 6 dB lower"));
     {
         Row r = popup("Frequency scale",
                       {{"Logarithmic", FreqScaleLog},

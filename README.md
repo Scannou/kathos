@@ -69,7 +69,8 @@ Or with analog VU meters:
   so quiet material fills it too, and stays put through beats and quiet bars.
   Levels stay exact: the dB scale moves with it, and a small AUTO tag (which
   can be hidden) says auto gain is on
-- Mid + side display; vertical layout
+- Channels: mono, mid + side, left, right, or the louder of left and right;
+  vertical layout
 
 ## Kathos Vectorscope
 

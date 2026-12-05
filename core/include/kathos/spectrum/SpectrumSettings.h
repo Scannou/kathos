@@ -50,6 +50,9 @@ enum Orientation {
 enum StereoMode {
     StereoMono = 0,     // Mid (L+R)/2 only
     StereoMidSide = 1,  // Mid, plus the side (L-R)/2 as a second line
+    StereoLeft = 2,     // Left channel only
+    StereoRight = 3,    // Right channel only
+    StereoLouder = 4,   // Per frequency, the louder of left and right
 };
 
 // --- 1/3-octave bands ---
@@ -182,7 +185,7 @@ struct SpectrumSettings {
         s.minHz = std::clamp(minHz, 10, 1000);
         s.maxHz = std::clamp(maxHz, s.minHz + 100, 96000);
         s.freqScale = pick(freqScale, FreqScaleLog, FreqScaleSoftLog, FreqScaleLog);
-        s.stereoMode = pick(stereoMode, StereoMono, StereoMidSide, StereoMono);
+        s.stereoMode = pick(stereoMode, StereoMono, StereoLouder, StereoMono);
         s.slopeTenths = std::clamp(slopeTenths, 0, kMaxSlopeTenths);
         s.smoothingMode = pick(smoothingMode, SmoothingAttackDecay, SmoothingRms, SmoothingRms);
         s.smoothing = std::clamp(smoothing, 0, 100);
@@ -286,6 +289,10 @@ inline SpectrumAnalyzer::Settings analyzerSettings(const SpectrumSettings& setti
     s.smoothingMode = u.smoothingMode;
     s.rmsMs = u.rmsMs;
     s.side = u.stereoMode == StereoMidSide;
+    s.input = u.stereoMode == StereoLeft     ? InputLeft
+              : u.stereoMode == StereoRight  ? InputRight
+              : u.stereoMode == StereoLouder ? InputLouder
+                                             : InputMid;
     s.slopeDbPerOct = static_cast<float>(u.slopeTenths) / 10.0f;
     s.freqScale = u.freqScale;
     if (u.thirdOctaveBars()) {

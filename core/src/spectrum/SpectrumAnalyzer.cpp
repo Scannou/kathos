@@ -66,7 +66,8 @@ void SpectrumAnalyzer::configure(const Settings& settings) {
     s.peakHoldSec = std::clamp(s.peakHoldSec, 0.0f, kMaxPeakHoldSec);
     s.rangeDb = std::max(s.rangeDb, 10.0f);
 
-    if (first || s.fftSize != old.fftSize || s.window != old.window || s.side != old.side) {
+    if (first || s.fftSize != old.fftSize || s.window != old.window || s.side != old.side ||
+        s.input != old.input) {
         configureStft();
     } else if (s.rmsMs != old.rmsMs) {
         const double hopSec = static_cast<double>(_stft.config().hop) / (_sampleRate > 0 ? _sampleRate : 48000.0);
@@ -109,6 +110,7 @@ void SpectrumAnalyzer::configureStft() {
     c.window = _settings.window;
     c.hop = Stft::defaultHop(c.fftSize, sr);
     c.side = _settings.side;
+    c.input = _settings.input;
     _stft.configure(c);
 
     const size_t bins = _stft.binCount();

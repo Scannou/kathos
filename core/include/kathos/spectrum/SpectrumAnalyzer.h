@@ -39,6 +39,7 @@ public:
         int    smoothingMode = SmoothingAttackDecay;
         int    rmsMs = 125;             // RMS: power averaging time constant (ms)
         bool   side = false;            // also analyse the side channel
+        int    input = InputMid;        // what the spectrum is of (StftInput)
         int    octaveFraction = 0;      // 0 = per-bin detail, N = 1/N octave smoothing
         float  slopeDbPerOct = 0.0f;    // level tilt around 1 kHz (0 = flat)
         int    freqScale = FreqScaleLog;

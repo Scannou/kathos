@@ -3,7 +3,8 @@
 //  kathos-core
 //
 //  Short-time spectrum of a stereo stream: keeps the last fftSize samples of
-//  mid (L+R)/2 and, optionally, side (L-R)/2, and every `hop` new samples
+//  the input (mid (L+R)/2, left, right, or both channels for the louder of
+//  the two) and, optionally, side (L-R)/2, and every `hop` new samples
 //  windows them and produces a power spectrum. Overlapping frames mean every
 //  sample is analysed whatever the block size or display rate.
 //
@@ -28,6 +29,14 @@ enum WindowType {
     WindowBlackmanHarris = 1,   // 4-term, -92 dB sidelobes: clean floor, wider peaks
 };
 
+// What the main spectrum is of.
+enum StftInput {
+    InputMid = 0,      // (L+R)/2
+    InputLeft = 1,
+    InputRight = 2,
+    InputLouder = 3,   // per bin, the louder of left and right
+};
+
 // Periodic (DFT-even) window of `n` values into `out`.
 void makeWindow(int type, float* out, size_t n);
 
@@ -37,7 +46,8 @@ public:
         size_t fftSize = 2048;
         int window = WindowHann;
         size_t hop = 512;
-        bool side = false;   // also analyse the side signal
+        bool side = false;   // also analyse the side signal (with InputMid only)
+        int input = InputMid;
         FftBackend backend = FftBackend::Default;
     };
 
@@ -71,7 +81,7 @@ public:
                 _untilHop = _config.hop;
                 analyse();
                 onSpectrum(static_cast<const float*>(_midPower.data()),
-                           _config.side ? static_cast<const float*>(_sidePower.data()) : nullptr);
+                           _withSide ? static_cast<const float*>(_sidePower.data()) : nullptr);
             }
         }
     }
@@ -86,7 +96,11 @@ private:
     std::vector<float> _window;
     float _powerScale = 0.0f;
     float _windowSum = 0.0f;
-    std::vector<float> _mid, _side;   // circular histories, fftSize each
+    // Circular histories, fftSize each: _mid holds the input, _side the side
+    // signal, or the right channel for InputLouder.
+    std::vector<float> _mid, _side;
+    bool _withSide = false;           // side analysed and reported
+    bool _second = false;             // _side in use
     size_t _writeIndex = 0;
     size_t _untilHop = 0;
     std::vector<float> _frame;        // windowed, unrolled history
