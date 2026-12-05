@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 BUILD=${1:-build/dev}
 OUT="$BUILD/plugins"
 PLUGINVAL=${PLUGINVAL:-/Applications/pluginval.app/Contents/MacOS/pluginval}
-PLUGINS=("Kathos Analyzer:KathosS" "Kathos Vectorscope:KathosV" "Kathos Spectrogram:KathosG" "Kathos Meter:KathosM" "Kathos Suite:KathosU")
+PLUGINS=("Kathos Analyzer:KthA" "Kathos Vectorscope:KthV" "Kathos Spectrogram:KthG" "Kathos Meter:KthM" "Kathos Suite:KthU")
 AU_MANUFACTURER=Scnu
 
 failures=()
