@@ -8,6 +8,8 @@
 #import "kathos/render/AutoTag.h"
 #import "kathos/render/ThemeColor.h"
 
+#import <QuartzCore/QuartzCore.h>
+
 #include <kathos/core/AutoTop.h>
 #include <kathos/spectrum/BandMap.h>
 
@@ -55,6 +57,9 @@ using namespace kathos::spectrum;
     bool     _showLegend;  // Live / Peak hold key in Curve mode
     CGFloat  _textSize;    // axis label size, pt (Text size)
     bool     _ledSegments; // Bars: split into LED segments
+    std::vector<double> _ledLit;  // when each segment of each bar was last lit (CACurrentMediaTime)
+    NSInteger _ledBars, _ledSegs; // the grid _ledLit is laid out for
+    BOOL     _ledGlowing;  // some segment still glows: keep drawing
     int      _gridOpacity;
     uint32_t _barColorLight;
     uint32_t _bgColorLight;
@@ -363,6 +368,11 @@ static const CGFloat kPeakLineAlpha = 0.45;
 static const CGFloat kLedPitch = 4.0;
 static const CGFloat kLedGap = 1.0;
 static const CGFloat kLedUnlitAlpha = 0.08;
+// The afterglow of a segment the level has left (Shadow fill with LED
+// segments): starts at this fraction of full brightness, gone after this
+// long. Measured on RME DigiCheck NG with Phosphorescence 1 s.
+static const CGFloat kLedGlowStart = 0.34;
+static const double kLedGlowSeconds = 0.5;
 
 // Plot length along the frequency axis. Only the dB-label margin shortens it
 // (the frequency-label margin runs across the other axis), so it is known
@@ -419,6 +429,8 @@ static const CGFloat kLedUnlitAlpha = 0.08;
 // The label margins, grown with the text size.
 - (CGFloat)dbThick { return std::ceil(kDbThick * _textSize / kLabelFontSize); }
 - (CGFloat)freqThick { return std::ceil(kFreqThick * _textSize / kLabelFontSize); }
+
+- (BOOL)isGlowing { return _ledGlowing; }
 
 - (CGFloat)plotInsetRight {
     return std::max<CGFloat>(0.0, NSMaxX(self.bounds) - (_pOx + (_vertical ? _pMag : _pFreq)));
@@ -585,7 +597,38 @@ static const CGFloat kLedUnlitAlpha = 0.08;
     // Each layer is drawn for all bars before the next (bars never overlap),
     // and single-colour layers go out as one path fill. With an "Auto" bar
     // count there can be ~1000 bars per frame.
-    if (_shadowFill) {
+    // With LED segments the shadow is an afterglow instead: a segment the
+    // level has just left glows at kLedGlowStart of full brightness and fades
+    // out over kLedGlowSeconds, so a falling level trails off like a phosphor
+    // (as on RME DigiCheck).
+    _ledGlowing = false;
+    if (led && _shadowFill) {
+        const NSInteger segs = (NSInteger)std::ceil(_pMag / pitch);
+        if (_ledBars != n || _ledSegs != segs) {
+            _ledLit.assign((size_t)(n * segs), -1e9);
+            _ledBars = n;
+            _ledSegs = segs;
+        }
+        const double now = CACurrentMediaTime();
+        for (NSInteger i = 0; i < n; ++i) {
+            const NSInteger lit = std::min(segs, (NSInteger)std::lround(clamp01(_bars[i]) * _pMag / pitch));
+            double *row = _ledLit.data() + i * segs;
+            for (NSInteger s = 0; s < lit; ++s) row[s] = now;
+            for (NSInteger s = lit; s < segs; ++s) {
+                const double age = now - row[s];
+                if (age >= kLedGlowSeconds) continue;
+                _ledGlowing = true;
+                const CGFloat glow = kLedGlowStart * (CGFloat)(1.0 - age / kLedGlowSeconds);
+                const CGFloat alpha = kLedUnlitAlpha + (1.0 - kLedUnlitAlpha) * glow;
+                const CGFloat t = s * pitch, off = spans[(size_t)i].off, th = spans[(size_t)i].th;
+                const CGRect r = _vertical ? CGRectMake(_pOx + t, _pOy + off, pitch, th)
+                                           : CGRectMake(_pOx + off, _pOy + t, th, pitch);
+                CGContextSetFillColorWithColor(ctx, [base colorWithAlphaComponent:alpha].CGColor);
+                CGContextFillRect(ctx, r);
+            }
+        }
+    }
+    if (_shadowFill && !led) {
         CGContextBeginPath(ctx);
         for (NSInteger i = 0; i < n; ++i) {
             const CGFloat sv = clamp01(_shadow[i]);

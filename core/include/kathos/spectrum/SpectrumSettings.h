@@ -107,6 +107,8 @@ constexpr double kAutoBarPitch = 2.0;        // Auto bars: points per bar along 
 constexpr double kCurvePointPitch = 1.0;     // Curve mode: points per curve knot
 constexpr int    kMaxBarCount = SpectrumAnalyzer::kMaxBarCount;
 constexpr int    kMaxRmsMs = 500;
+constexpr int    kMinReleaseDbPerSec = 3;
+constexpr int    kMaxReleaseDbPerSec = 60;
 constexpr int    kMaxSlopeTenths = 60;
 constexpr int    kMinPeakFallDbPerSec = 1;
 constexpr int    kMaxPeakFallDbPerSec = 60;
@@ -139,6 +141,7 @@ struct SpectrumSettings {
     int  smoothingMode = SmoothingRms;
     int  smoothing = 82;           // attack/decay 0-100 (higher = smoother)
     int  rmsMs = 255;              // RMS power averaging time constant
+    int  releaseDbPerSec = 20;     // Peak smoothing: how fast bars fall
     bool shadowFill = true;        // slow-decaying dim fill behind the bars
     int  shadowFallSpeed = 76;     // 0-100 (higher = faster)
     bool peakHold = true;          // falling peak caps / line
@@ -187,7 +190,8 @@ struct SpectrumSettings {
         s.freqScale = pick(freqScale, FreqScaleLog, FreqScaleSoftLog, FreqScaleLog);
         s.stereoMode = pick(stereoMode, StereoMono, StereoLouder, StereoMono);
         s.slopeTenths = std::clamp(slopeTenths, 0, kMaxSlopeTenths);
-        s.smoothingMode = pick(smoothingMode, SmoothingAttackDecay, SmoothingRms, SmoothingRms);
+        s.smoothingMode = pick(smoothingMode, SmoothingAttackDecay, SmoothingPeak, SmoothingRms);
+        s.releaseDbPerSec = std::clamp(releaseDbPerSec, kMinReleaseDbPerSec, kMaxReleaseDbPerSec);
         s.smoothing = std::clamp(smoothing, 0, 100);
         s.rmsMs = std::clamp(rmsMs, 0, kMaxRmsMs);
         s.shadowFallSpeed = std::clamp(shadowFallSpeed, 0, 100);
@@ -243,6 +247,7 @@ void visitFields(SpectrumSettings& s, Visitor&& v) {
     v("smoothing_mode", s.smoothingMode);
     v("smoothing", s.smoothing);
     v("rms_ms", s.rmsMs);
+    v("release_db_s", s.releaseDbPerSec);
     v("shadow_fill", s.shadowFill);
     v("shadow_fall_speed", s.shadowFallSpeed);
     v("peak_hold", s.peakHold);
@@ -287,6 +292,7 @@ inline SpectrumAnalyzer::Settings analyzerSettings(const SpectrumSettings& setti
     s.maxHz = u.maxHz;
     s.smoothing = u.smoothing;
     s.smoothingMode = u.smoothingMode;
+    s.releaseDbPerSec = static_cast<float>(u.releaseDbPerSec);
     s.rmsMs = u.rmsMs;
     s.side = u.stereoMode == StereoMidSide;
     s.input = u.stereoMode == StereoLeft     ? InputLeft

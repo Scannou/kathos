@@ -487,3 +487,29 @@ TEST_CASE("Peaks held until reset do not fall") {
     a.resetPeaks();
     CHECK(*std::max_element(a.peaks().begin(), a.peaks().end()) == 0.0f);
 }
+
+TEST_CASE("Peak smoothing rises at once and falls at the release rate") {
+    SpectrumAnalyzer a;
+    SpectrumAnalyzer::Settings s;
+    s.barCount = 16;
+    s.smoothingMode = SmoothingPeak;
+    s.releaseDbPerSec = 20.0f;
+    s.rangeDb = 60.0f;
+    s.topDb = 0.0f;
+    a.configure(s);
+    a.setSampleRate(48000);
+    std::vector<float> tone(2 * 2048);
+    for (size_t i = 0; i < 2048; ++i) tone[2 * i] = tone[2 * i + 1] = 0.5f * std::sin(2.0 * M_PI * 1000.0 * i / 48000.0);
+    for (int k = 0; k < 4; ++k) a.process(tone.data(), 2048);
+    a.tick(1.0 / 60.0);
+    const auto loudest = [&] { return *std::max_element(a.bars().begin(), a.bars().end()); };
+    const float top = loudest();
+    CHECK(top > 0.8f);   // -6 dBFS on a 60 dB scale, in one frame
+    std::vector<float> silence(2 * 800, 0.0f);
+    for (int f = 0; f < 30; ++f) {   // half a second of silence
+        a.process(silence.data(), 800);
+        a.tick(1.0 / 60.0);
+    }
+    // 20 dB/s for 0.5 s is 10 dB, a sixth of the 60 dB range.
+    CHECK(loudest() == doctest::Approx(top - 10.0f / 60.0f).epsilon(0.02));
+}

@@ -58,7 +58,8 @@ void SpectrumAnalyzer::configure(const Settings& settings) {
     s.minHz = std::max(s.minHz, 10.0);
     s.maxHz = std::max(s.maxHz, s.minHz + 100.0);
     s.smoothing = std::clamp(s.smoothing, 0, 100);
-    if (s.smoothingMode != SmoothingRms) s.smoothingMode = SmoothingAttackDecay;
+    if (s.smoothingMode != SmoothingRms && s.smoothingMode != SmoothingPeak) s.smoothingMode = SmoothingAttackDecay;
+    s.releaseDbPerSec = std::max(s.releaseDbPerSec, 0.1f);
     s.rmsMs = std::max(s.rmsMs, 0);
     s.octaveFraction = std::max(s.octaveFraction, 0);
     s.shadowFall = std::max(s.shadowFall, 0.0005f);
@@ -191,6 +192,17 @@ void SpectrumAnalyzer::updateLayer(std::vector<float>& layer, std::vector<float>
         _bands.read(_mag.data(), topDb, rangeDb, target.data());
     } else if (!live) {
         std::fill(target.begin(), target.end(), 0.0f);
+    }
+    if (_settings.smoothingMode == SmoothingPeak) {
+        // Up at once, down in a straight line at the release rate (display
+        // units: the range is 0..1).
+        const float fall = static_cast<float>(_settings.releaseDbPerSec * dt / rangeDb);
+        for (int i = 0; i < bars; ++i) {
+            const float prev = layer[i];
+            layer[i] = target[i] >= prev ? target[i] : std::max(target[i], prev - fall);
+            if (target[i] <= 0.0f && layer[i] < kSilentLevel) layer[i] = 0.0f;
+        }
+        return;
     }
     // Between spectra (a fast display) the bars keep easing towards the
     // latest one.

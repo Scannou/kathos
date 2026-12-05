@@ -76,6 +76,25 @@ std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     ms.curveStyle = CurveStyleLine;
     ms.curveOctaveFraction = 12;
     out.emplace_back("Mid + side", ms);
+
+    // Like a hardware 1/3-octave analyzer; timings as RME DigiCheck NG's
+    // Totalyser (release 20 dB/s, peaks held 2 s then falling 15 dB/s).
+    SpectrumSettings hw;
+    hw.drawMode = DrawModeBars;
+    hw.barCount = kBarCountThirdOctave;
+    hw.ledSegments = true;
+    hw.shadowFill = true;   // the segments' afterglow
+    hw.smoothingMode = SmoothingPeak;
+    hw.releaseDbPerSec = 20;
+    hw.peakHold = true;
+    hw.peakHoldMs = 2000;
+    hw.peakFallDbPerSec = 15;
+    hw.stereoMode = StereoLouder;
+    hw.autoGain = false;
+    hw.topDb = 0;
+    hw.rangeDb = 50;
+    hw.slopeTenths = 0;
+    out.emplace_back("Hardware RTA", hw);
     return out;
 }
 
@@ -272,7 +291,7 @@ private:
 
         const bool live = _analyzer.tick(dt);
         // Redraw while there is audio or levels are still settling.
-        if (live || _analyzer.isActive() || _wasActive) pushToView();
+        if (live || _analyzer.isActive() || _wasActive || [_view isGlowing]) pushToView();
         _wasActive = _analyzer.isActive();
     }
 
@@ -461,10 +480,20 @@ Form SpectrumEditor::buildForm() {
                        "Tilts the spectrum around 1 kHz so high frequencies read higher"));
 
     f.push_back(section("Motion"));
-    f.push_back(popup("Smoothing mode", {{"Attack / decay", SmoothingAttackDecay}, {"RMS average", SmoothingRms}},
+    f.push_back(popup("Smoothing mode",
+                      {{"Attack / decay", SmoothingAttackDecay}, {"RMS average", SmoothingRms}, {"Peak", SmoothingPeak}},
                       [p] { return p->smoothingMode; }, [p](int v) { p->smoothingMode = v; },
                       "RMS average averages signal power over time, so levels rise and fall evenly like a "
-                      "real-time analyzer"));
+                      "real-time analyzer. Peak rises at once and falls at a steady rate, like a hardware "
+                      "analyzer"));
+    {
+        Row r = slider("Release", kMinReleaseDbPerSec, kMaxReleaseDbPerSec, [p] { return p->releaseDbPerSec; },
+                       [p](double v) { p->releaseDbPerSec = static_cast<int>(v); },
+                       [](double v) { return fmt("%.0f dB/s", v); },
+                       "How fast the bars fall; 20 dB/s is a common hardware setting");
+        r.visible = [p] { return p->smoothingMode == SmoothingPeak; };
+        f.push_back(r);
+    }
     {
         Row r = slider("Smoothing", 0, 100, [p] { return p->smoothing; },
                        [p](double v) { p->smoothing = static_cast<int>(v); }, [](double v) { return fmt("%.0f", v); },

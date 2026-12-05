@@ -38,6 +38,10 @@ NS_ASSUME_NONNULL_BEGIN
 // the frequency grid, labels and readout.
 - (void)setSampleRate:(double)rate;
 
+// LED segments still glowing after the level left them: the view needs
+// frames (new bars or not) until this turns false.
+- (BOOL)isGlowing;
+
 // A plain click on the view (the peak line starts again from there).
 @property (nonatomic, copy, nullable) void (^onClick)(void);
 
