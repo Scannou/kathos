@@ -16,5 +16,7 @@ macOS lays app icons out). The `.icns` is what the app bundle carries: CMake
 copies `<target name>.icns` into each standalone app. After editing an SVG,
 run `scripts/icons.sh` (needs Inkscape) and commit both files.
 
-The ring, the line weights and the figure come from `../kathos-logo/stroke/kathos-mark.svg`:
-its 100 × 100 box is scaled by 6.4 into the middle of the tile.
+The ring and the figure come from `../kathos-logo/stroke/kathos-mark.svg`: its
+100 × 100 box is scaled by 6.4 into the middle of the tile. The icons keep
+the mark's earlier, heavier lines (ring 2.5, figure 5 in that box; the mark
+itself is now 1.5 and 3), so they hold up at Dock and Finder sizes.
