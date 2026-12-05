@@ -1,11 +1,25 @@
 # Changelog
 
-What changed in each release of P31 Plugins. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
-[Semantic Versioning](https://semver.org/). Each release's page on GitHub
-carries its section from here plus the list of its commits.
+What changed in each release of Kathos (called P31 before 0.3.0). The
+format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [Semantic Versioning](https://semver.org/). Each release's
+page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
+
+### Changed
+
+- P31 is now called Kathos: Kathos Suite, Kathos Spectrum, Kathos Scope,
+  Kathos Spectrogram and Kathos Meter. Another company sells audio plugins
+  as "P31 Suite", and the two should not be confused. The project is now at
+  [github.com/Scannou/kathos](https://github.com/Scannou/kathos); the old
+  links still lead there.
+- Hosts see the Kathos plugins as new plugins. A project saved with a P31
+  plugin shows it as missing: insert the Kathos plugin of the same name in
+  its place. The installer removes the P31 plugins and apps it replaces.
+- Your presets, saved defaults and the standalone apps' settings (audio
+  device, input channels, sample rate) are copied from P31 the first time
+  each Kathos plugin or app opens. The P31 files are left in place.
 
 ## [0.2.2] - 2026-12-05
 
@@ -287,17 +301,17 @@ carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.2.2...HEAD
-[0.2.2]: https://github.com/Scannou/p31-plugins/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/Scannou/p31-plugins/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/Scannou/p31-plugins/compare/v0.1.9...v0.2.0
-[0.1.9]: https://github.com/Scannou/p31-plugins/compare/v0.1.8...v0.1.9
-[0.1.8]: https://github.com/Scannou/p31-plugins/compare/v0.1.7...v0.1.8
-[0.1.7]: https://github.com/Scannou/p31-plugins/compare/v0.1.6...v0.1.7
-[0.1.6]: https://github.com/Scannou/p31-plugins/compare/v0.1.5...v0.1.6
-[0.1.5]: https://github.com/Scannou/p31-plugins/compare/v0.1.4...v0.1.5
-[0.1.4]: https://github.com/Scannou/p31-plugins/compare/v0.1.3...v0.1.4
-[0.1.3]: https://github.com/Scannou/p31-plugins/compare/v0.1.2...v0.1.3
-[0.1.2]: https://github.com/Scannou/p31-plugins/compare/v0.1.1...v0.1.2
-[0.1.1]: https://github.com/Scannou/p31-plugins/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/Scannou/p31-plugins/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/Scannou/kathos/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/Scannou/kathos/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/Scannou/kathos/compare/v0.1.9...v0.2.0
+[0.1.9]: https://github.com/Scannou/kathos/compare/v0.1.8...v0.1.9
+[0.1.8]: https://github.com/Scannou/kathos/compare/v0.1.7...v0.1.8
+[0.1.7]: https://github.com/Scannou/kathos/compare/v0.1.6...v0.1.7
+[0.1.6]: https://github.com/Scannou/kathos/compare/v0.1.5...v0.1.6
+[0.1.5]: https://github.com/Scannou/kathos/compare/v0.1.4...v0.1.5
+[0.1.4]: https://github.com/Scannou/kathos/compare/v0.1.3...v0.1.4
+[0.1.3]: https://github.com/Scannou/kathos/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/Scannou/kathos/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/Scannou/kathos/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/Scannou/kathos/releases/tag/v0.1.0
