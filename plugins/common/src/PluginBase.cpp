@@ -32,7 +32,7 @@ namespace {
 
     // clap-wrapper saves an app's settings (audio device, input channels,
     // sample rate, the plugin's state) in a folder named after the plugin
-    // ID. Before the rename (0.3.0) the IDs were com.scannou.p31.<plugin>:
+    // ID. Before the rename (0.2.3) the IDs were com.scannou.p31.<plugin>:
     // the old folder is copied once, during init(), which clap-wrapper calls
     // before it loads the settings.
     void copyP31StandaloneSettings(std::string_view id) {

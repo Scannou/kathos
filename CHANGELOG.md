@@ -1,11 +1,13 @@
 # Changelog
 
-What changed in each release of Kathos (called P31 before 0.3.0). The
+What changed in each release of Kathos (called P31 before 0.2.3). The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/). Each release's
 page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
+
+## [0.2.3] - 2026-12-06
 
 ### Changed
 
@@ -343,7 +345,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/Scannou/kathos/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/Scannou/kathos/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Scannou/kathos/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Scannou/kathos/compare/v0.1.9...v0.2.0

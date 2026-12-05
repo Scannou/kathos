@@ -11,7 +11,7 @@
 //  Main thread only. Every call fails softly: a missing or unreadable folder
 //  reads as no presets.
 //
-//  Before the rename to Kathos (0.3.0) the same files lived under P31/P31
+//  Before the rename to Kathos (0.2.3) the same files lived under P31/P31
 //  <plugin>/ as .p31preset. forPlugin() copies them over the first time a
 //  Kathos folder is used; the old files stay where they are.
 //

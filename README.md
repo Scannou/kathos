@@ -9,7 +9,7 @@ A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
 all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
 Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
-Audio passes through untouched, with zero latency. Called P31 before 0.3.0.
+Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
 
 Status: the latest release is 0.2.2; `main` is working toward 0.2.3. macOS 12+
 (Apple silicon and Intel). Installers are on the

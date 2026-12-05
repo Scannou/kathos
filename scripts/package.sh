@@ -101,7 +101,7 @@ done
 
 step "Component packages"
 # Each component package removes the bundle it replaces from before the
-# rename (0.3.0), "P31 <plugin>.<ext>", and forgets that bundle's receipt, so
+# rename (0.2.3), "P31 <plugin>.<ext>", and forgets that bundle's receipt, so
 # hosts do not list both. Audio Units also make hosts see the new component.
 scripts_dir() {  # plugin id, format id, bundle extension, install location, P31 id, P31 name
     local dir="$DIST/scripts/$1.$2" old="$4/$6.$3"
