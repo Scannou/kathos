@@ -85,6 +85,23 @@ Four changes to the standalone app's audio, on top of 0003 and 0004:
   now what the audio starts with, instead of opening a stream that the
   default devices then replace.
 
+### 0006-standalone-keep-the-window-in-place-at-launch
+
+With the title bar hidden (0004), the app window lost a title bar's height
+at every launch: it moved down and the plugin's saved size shrank. Three
+causes, all at launch, while the window still has the nib's title bar:
+
+- macOS's window restoration brought the frame back a title bar's height
+  shorter. The window now has `restorable` off and saves its frame itself
+  (user default `ClapWrapperMainWindowFrame`, on move, resize and quit). It
+  comes back as saved when its top edge is on a connected display. A frame
+  autosave name was tried first: it moved a window saved on a secondary
+  display onto the main one.
+- `windowDidResize` passed that shorter content size to the plugin, which
+  saved it. It now does nothing until the window is set up.
+- Hiding the title bar kept the content in place, so the frame shrank. At
+  launch it now keeps the frame; later switches still keep the content.
+
 ## rtaudio
 
 ### 0001-core-remove-the-input-disconnect-listener-on-close

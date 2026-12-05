@@ -1,0 +1,126 @@
+diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
+index 05e4b7e..ed215f5 100644
+--- a/src/detail/standalone/macos/AppDelegate.mm
++++ b/src/detail/standalone/macos/AppDelegate.mm
+@@ -82,9 +82,12 @@
+ {
+   ClapWrapperTitleStrip *titleStrip;  // while the title bar is hidden
+   id dragMonitor;
++  BOOL windowPlaced;  // the title bar has been applied once, at launch
+ }
+ 
+ - (void)applyTitleBar;
++- (void)restoreWindowFrame;
++- (void)saveWindowFrame;
+ 
+ @end
+ 
+@@ -199,6 +202,13 @@
+     [self requestMicrophoneAccess];
+   }
+ 
++  // The window keeps its frame itself. macOS's window restoration put it
++  // back a title bar's height shorter when the plugin had hidden the title
++  // bar, so the window crept down at every launch, and a frame autosave
++  // name moves a window saved on a secondary display onto the main one.
++  [[self window] setRestorable:NO];
++  [self restoreWindowFrame];
++
+   [[self window] orderFrontRegardless];
+   [[self window] setDelegate:self];
+ 
+@@ -216,6 +226,7 @@
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onTitleBarChanged = [self]()
+   { [self applyTitleBar]; };
+   [self applyTitleBar];
++  windowPlaced = YES;
+ 
+   if (plugin->_ext._gui)
+   {
+@@ -329,6 +340,7 @@
+ 
+ - (void)applicationWillTerminate:(NSNotification *)aNotification
+ {
++  [self saveWindowFrame];
+   LOGDETAIL("Application terminating");
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->displayAudioError = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onRequestResize = nullptr;
+@@ -392,7 +404,8 @@
+   if (hidden != isHidden)
+   {
+     // the content keeps its size and place; the frame grows or shrinks
+-    const NSRect content = [w contentRectForFrameRect:[w frame]];
++    const NSRect oldFrame = [w frame];
++    const NSRect content = [w contentRectForFrameRect:oldFrame];
+     if (hidden)
+     {
+       [w setStyleMask:[w styleMask] | NSWindowStyleMaskFullSizeContentView];
+@@ -405,7 +418,13 @@
+       [w setTitlebarAppearsTransparent:NO];
+       [w setTitleVisibility:NSWindowTitleVisible];
+     }
+-    [w setFrame:[w frameRectForContentRect:content] display:YES];
++    // At launch the window has its saved frame, saved with this same title
++    // bar setting: that frame is where the window belongs. Keeping
++    // the content instead would shrink the window by the title bar's height
++    // at every launch. (setStyleMask: has kept the content size, so the
++    // frame is the one from before it.)
++    const NSRect frame = windowPlaced ? [w frameRectForContentRect:content] : oldFrame;
++    [w setFrame:frame display:YES];
+   }
+ 
+   if (hidden)
+@@ -517,11 +536,52 @@
+   return YES;
+ }
+ 
++#pragma mark - Window frame
++
++static NSString *const kWindowFrameKey = @"ClapWrapperMainWindowFrame";
++
++// The frame saved last, as it was, when its top edge (where the window is
++// dragged) is on a display that is connected now.
++- (void)restoreWindowFrame
++{
++  NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:kWindowFrameKey];
++  if (!saved) return;
++  const NSRect frame = NSRectFromString(saved);
++  if (NSWidth(frame) < 50 || NSHeight(frame) < 50) return;
++  const NSRect topEdge = NSMakeRect(NSMinX(frame), NSMaxY(frame) - 30, NSWidth(frame), 30);
++  for (NSScreen *screen in [NSScreen screens])
++  {
++    if (NSIntersectsRect(topEdge, [screen visibleFrame]))
++    {
++      [[self window] setFrame:frame display:NO];
++      return;
++    }
++  }
++}
++
++- (void)saveWindowFrame
++{
++  if (!windowPlaced) return;
++  [[NSUserDefaults standardUserDefaults] setObject:NSStringFromRect([[self window] frame])
++                                            forKey:kWindowFrameKey];
++}
++
++- (void)windowDidMove:(NSNotification *)notification
++{
++  [self saveWindowFrame];
++}
++
+ - (void)windowDidResize:(NSNotification *)notification
+ {
++  [self saveWindowFrame];
++
+   auto plugin = freeaudio::clap_wrapper::standalone::getMainPlugin();
+ 
+-  if (plugin && plugin->_ext._gui)
++  // Not while the app starts: the saved frame lands on the window as the
++  // nib made it, before the title bar is hidden, and its content size then
++  // is not the plugin's. The plugin's own size applies once the window
++  // is set up.
++  if (plugin && plugin->_ext._gui && windowPlaced)
+   {
+     auto canRS = plugin->_ext._gui->can_resize(plugin->_plugin);
+     if (canRS)
