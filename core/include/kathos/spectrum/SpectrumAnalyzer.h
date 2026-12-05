@@ -51,6 +51,7 @@ public:
         float  peakFall = 0.0025f;      // peak line linear fall per frame, after its hold
         float  peakHoldSec = 0.4f;      // how long a peak holds before falling
         bool   peakHold = true;         // keep the peak line; off: no peak history
+        bool   peakHoldForever = false; // peaks stay at the highest level until resetPeaks()
     };
 
     static constexpr int kMinBarCount = 4;
@@ -88,6 +89,8 @@ public:
 
     // Drop all levels and history (the editor was hidden).
     void reset();
+    // Let the peak line start again from the current levels.
+    void resetPeaks();
 
     // Display values (0..1), one per bar.
     const std::vector<float>& bars() const { return _bars; }

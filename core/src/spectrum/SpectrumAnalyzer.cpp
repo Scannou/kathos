@@ -212,6 +212,13 @@ void SpectrumAnalyzer::updateLayer(std::vector<float>& layer, std::vector<float>
 void SpectrumAnalyzer::updatePeaks(double dtSec) {
     _clock += dtSec;
     const size_t n = _bars.size();
+    if (_settings.peakHoldForever) {
+        // Highest level since the last reset; no fall, so no history.
+        if (!_peakTimes.empty()) clearPeakHistory();
+        if (_peaks.size() != n) _peaks.assign(n, 0.0f);
+        for (size_t i = 0; i < n; ++i) _peaks[i] = std::max(_peaks[i], _bars[i]);
+        return;
+    }
     const double hold = _settings.peakHoldSec;
     const double fallPerSec = _settings.peakFall * 60.0;
 
@@ -254,6 +261,11 @@ void SpectrumAnalyzer::updatePeaks(double dtSec) {
         for (size_t i = 0; i < n; ++i) _peaks[i] = std::max(_peaks[i], v[i]);
     }
     for (size_t i = 0; i < n; ++i) _peaks[i] = std::max(_peaks[i], 0.0f);
+}
+
+void SpectrumAnalyzer::resetPeaks() {
+    clearPeakHistory();
+    std::fill(_peaks.begin(), _peaks.end(), 0.0f);
 }
 
 void SpectrumAnalyzer::clearPeakHistory() {

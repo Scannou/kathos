@@ -165,7 +165,8 @@ TEST_CASE("Keys are stable") {
     visitFields(b, spectrumKeys);
     CHECK(scopeKeys.count == 34);      // + text_size
     CHECK(scopeKeys.keys.count("text_size") == 1);
-    CHECK(spectrumKeys.count == 41);   // + show_legend, auto_gain, show_auto_tag, text_size, led_segments
+    CHECK(spectrumKeys.count == 42);   // + show_legend, auto_gain, show_auto_tag, text_size, led_segments,
+                                       //   peak_hold_forever
     CHECK(spectrumKeys.keys.count("text_size") == 1);
     CHECK(scopeKeys.keys.count("persistence_ms") == 1);
     CHECK(scopeKeys.keys.count("dark.band_high") == 1);

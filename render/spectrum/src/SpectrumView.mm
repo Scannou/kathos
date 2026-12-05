@@ -1288,6 +1288,15 @@ static NSString *noteName(double f) {
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
 - (BOOL)mouseDownCanMoveWindow { return NO; }
 
+- (void)mouseDown:(NSEvent *)event {
+    const NSEventModifierFlags mods = event.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
+    if (mods == 0 && self.onClick) {
+        self.onClick();
+        return;
+    }
+    [super mouseDown:event];
+}
+
 // The readout follows the mouse while it is over the view.
 - (void)updateTrackingAreas {
     [super updateTrackingAreas];

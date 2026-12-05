@@ -38,6 +38,9 @@ NS_ASSUME_NONNULL_BEGIN
 // the frequency grid, labels and readout.
 - (void)setSampleRate:(double)rate;
 
+// A plain click on the view (the peak line starts again from there).
+@property (nonatomic, copy, nullable) void (^onClick)(void);
+
 // Latest bar levels, shadow fill, peak positions and, in Mid + side mode,
 // the side channel (NULL otherwise); each 0..1 with `count` entries.
 // Redraws.

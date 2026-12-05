@@ -141,6 +141,7 @@ struct SpectrumSettings {
     bool peakHold = true;          // falling peak caps / line
     int  peakFallDbPerSec = 12;
     int  peakHoldMs = 1080;
+    bool peakHoldForever = false;  // peaks stay until the plot is clicked
 
     // Display
     int  drawMode = DrawModeCurve;
@@ -244,6 +245,7 @@ void visitFields(SpectrumSettings& s, Visitor&& v) {
     v("peak_hold", s.peakHold);
     v("peak_fall_db_s", s.peakFallDbPerSec);
     v("peak_hold_ms", s.peakHoldMs);
+    v("peak_hold_forever", s.peakHoldForever);
     v("draw_mode", s.drawMode);
     v("curve_style", s.curveStyle);
     v("curve_octave_fraction", s.curveOctaveFraction);
@@ -310,6 +312,7 @@ inline SpectrumAnalyzer::Settings analyzerSettings(const SpectrumSettings& setti
     }
     s.peakFall = static_cast<float>(u.peakFallDbPerSec / 60.0 / u.rangeDb);
     s.peakHoldSec = static_cast<float>(u.peakHoldMs / 1000.0);
+    s.peakHoldForever = u.peakHoldForever;
     s.peakHold = u.peakHold && !u.colorBarsOnly();   // nothing drawn: keep no history
     return s;
 }

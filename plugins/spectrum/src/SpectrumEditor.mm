@@ -11,6 +11,7 @@
 #include "SpectrumEditor.h"
 
 #import <kathos/render/EditorRootView.h>
+#import <kathos/render/Menus.h>
 #import <kathos/render/SpectrumView.h>
 
 #include <kathos/core/AudioRing.h>
@@ -101,6 +102,11 @@ public:
                                                        static_cast<uint32_t>(std::max(0.0, size.height)));
         };
         _view.onFrame = ^(double timestamp) { editor->tick(timestamp); };
+        _view.onClick = ^{ editor->resetPeaks(); };
+        _root.extendMenu = ^(NSMenu* menu) {
+            [menu addItem:[NSMenuItem separatorItem]];
+            [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
+        };
 
         apply();
         pushToView();
@@ -126,6 +132,11 @@ public:
     }
 
     void* view() const override { return (__bridge void*)_root; }
+
+    void resetPeaks() {
+        _analyzer.resetPeaks();
+        pushToView();
+    }
     void showAbout() override { [_root showAbout]; }
 
     void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
@@ -481,6 +492,14 @@ Form SpectrumEditor::buildForm() {
                        [p](double v) { p->peakHoldMs = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f ms", v); }, "How long a peak stays before it falls");
         r.step = 10;
+        r.enabled = [p] { return p->peakHold && !p->colorBarsOnly() && !p->peakHoldForever; };
+        f.push_back(r);
+    }
+    {
+        Row r = checkbox("Hold peaks until clicked", [p] { return p->peakHoldForever; },
+                         [p](bool v) { p->peakHoldForever = v; },
+                         "The peaks stay at the highest level so far, e.g. over a whole song, until you click "
+                         "the plot or choose Reset Peaks");
         r.enabled = [p] { return p->peakHold && !p->colorBarsOnly(); };
         f.push_back(r);
     }
