@@ -25,7 +25,7 @@ namespace kathos::spectrum {
 enum SmoothingMode {
     SmoothingAttackDecay = 0,   // Fast attack, slower decay, applied to the display value
     SmoothingRms = 1,           // Exponential average of power per FFT bin (RTA-style)
-    SmoothingPeak = 2,          // Instant rise, linear fall at releaseDbPerSec (hardware RTA, DigiCheck)
+    SmoothingPeak = 2,          // Instant rise, linear fall at releaseDbPerSec (like a hardware RTA)
 };
 
 class SpectrumAnalyzer {

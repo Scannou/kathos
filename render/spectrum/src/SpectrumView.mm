@@ -60,6 +60,7 @@ using namespace kathos::spectrum;
     std::vector<double> _ledLit;  // when each segment of each bar was last lit (CACurrentMediaTime)
     NSInteger _ledBars, _ledSegs; // the grid _ledLit is laid out for
     BOOL     _ledGlowing;  // some segment still glows: keep drawing
+    double   _ledGlowSeconds; // Afterglow; 0 = none
     int      _gridOpacity;
     uint32_t _barColorLight;
     uint32_t _bgColorLight;
@@ -130,6 +131,7 @@ using namespace kathos::spectrum;
     _showLegend    = s.showLegend;
     _textSize      = s.textSize;
     _ledSegments   = s.ledSegments;
+    _ledGlowSeconds = s.ledGlowMs / 1000.0;
     _gridOpacity   = s.gridOpacity;
     _barColorLight = s.light.bar;
     _bgColorLight  = s.light.background;
@@ -368,11 +370,9 @@ static const CGFloat kPeakLineAlpha = 0.45;
 static const CGFloat kLedPitch = 4.0;
 static const CGFloat kLedGap = 1.0;
 static const CGFloat kLedUnlitAlpha = 0.08;
-// The afterglow of a segment the level has left (Shadow fill with LED
-// segments): starts at this fraction of full brightness, gone after this
-// long. Measured on RME DigiCheck NG with Phosphorescence 1 s.
+// The afterglow of a segment the level has left (LED segments): starts at
+// this fraction of full brightness and is gone after the Afterglow time.
 static const CGFloat kLedGlowStart = 0.34;
-static const double kLedGlowSeconds = 0.5;
 
 // Plot length along the frequency axis. Only the dB-label margin shortens it
 // (the frequency-label margin runs across the other axis), so it is known
@@ -599,10 +599,10 @@ static const double kLedGlowSeconds = 0.5;
     // count there can be ~1000 bars per frame.
     // With LED segments the shadow is an afterglow instead: a segment the
     // level has just left glows at kLedGlowStart of full brightness and fades
-    // out over kLedGlowSeconds, so a falling level trails off like a phosphor
-    // (as on RME DigiCheck).
+    // out over the Afterglow time, so a falling level trails off like a
+    // phosphor.
     _ledGlowing = false;
-    if (led && _shadowFill) {
+    if (led && _ledGlowSeconds > 0) {
         const NSInteger segs = (NSInteger)std::ceil(_pMag / pitch);
         if (_ledBars != n || _ledSegs != segs) {
             _ledLit.assign((size_t)(n * segs), -1e9);
@@ -616,9 +616,9 @@ static const double kLedGlowSeconds = 0.5;
             for (NSInteger s = 0; s < lit; ++s) row[s] = now;
             for (NSInteger s = lit; s < segs; ++s) {
                 const double age = now - row[s];
-                if (age >= kLedGlowSeconds) continue;
+                if (age >= _ledGlowSeconds) continue;
                 _ledGlowing = true;
-                const CGFloat glow = kLedGlowStart * (CGFloat)(1.0 - age / kLedGlowSeconds);
+                const CGFloat glow = kLedGlowStart * (CGFloat)(1.0 - age / _ledGlowSeconds);
                 const CGFloat alpha = kLedUnlitAlpha + (1.0 - kLedUnlitAlpha) * glow;
                 const CGFloat t = s * pitch, off = spans[(size_t)i].off, th = spans[(size_t)i].th;
                 const CGRect r = _vertical ? CGRectMake(_pOx + t, _pOy + off, pitch, th)
@@ -1115,8 +1115,8 @@ static NSString *compactHz(double f) {
     _barLabelH = std::ceil(h);
 }
 
-// One lane when every bar fits a label; otherwise two staggered lanes (as on
-// RME DigiCheck) and, if still too dense, a label every Nth bar.
+// One lane when every bar fits a label; otherwise two staggered lanes and,
+// if still too dense, a label every Nth bar.
 - (void)layoutBarLabelsForCount:(NSInteger)n length:(CGFloat)len crossSpace:(CGFloat)cross {
     [self ensureBarLabelsForCount:n];
     const CGFloat slot = len / (CGFloat)n;

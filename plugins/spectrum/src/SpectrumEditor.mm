@@ -77,13 +77,13 @@ std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     ms.curveOctaveFraction = 12;
     out.emplace_back("Mid + side", ms);
 
-    // Like a hardware 1/3-octave analyzer; timings as RME DigiCheck NG's
-    // Totalyser (release 20 dB/s, peaks held 2 s then falling 15 dB/s).
+    // Like a hardware 1/3-octave analyzer: release 20 dB/s, peaks held 2 s
+    // then falling 15 dB/s.
     SpectrumSettings hw;
     hw.drawMode = DrawModeBars;
     hw.barCount = kBarCountThirdOctave;
     hw.ledSegments = true;
-    hw.shadowFill = true;   // the segments' afterglow
+    hw.ledGlowMs = 500;
     hw.smoothingMode = SmoothingPeak;
     hw.releaseDbPerSec = 20;
     hw.peakHold = true;
@@ -390,6 +390,14 @@ Form SpectrumEditor::buildForm() {
         r.visible = bars;
         f.push_back(r);
     }
+    {
+        Row r = popup("Afterglow", {{"Off", 0}, {"0.25 s", 250}, {"0.5 s", 500}, {"1 s", 1000}},
+                      [p] { return p->ledGlowMs; }, [p](int v) { p->ledGlowMs = v; },
+                      "A segment the level has left glows dimly and fades out over this time, like a phosphor. "
+                      "Shorter follows the music more closely");
+        r.visible = [p] { return p->drawMode == DrawModeBars && p->ledSegments; };
+        f.push_back(r);
+    }
     f.push_back(popup("Orientation", {{"Horizontal", OrientationHorizontal}, {"Vertical", OrientationVertical}},
                       [p] { return p->orientation; }, [p](int v) { p->orientation = v; }));
     f.push_back(section("Levels"));
@@ -426,8 +434,12 @@ Form SpectrumEditor::buildForm() {
         r.enabled = peaksDrawn;
         f.push_back(r);
     }
-    f.push_back(checkbox("Shadow fill", [p] { return p->shadowFill; }, [p](bool v) { p->shadowFill = v; },
-                         "Dim, slow-falling fill behind the levels"));
+    {
+        Row r = checkbox("Shadow fill", [p] { return p->shadowFill; }, [p](bool v) { p->shadowFill = v; },
+                         "Dim, slow-falling fill behind the levels (LED bars have Afterglow instead)");
+        r.enabled = [p] { return !(p->drawMode == DrawModeBars && p->ledSegments); };
+        f.push_back(r);
+    }
     f.push_back(checkbox("Show dB scale", [p] { return p->showDbGuides; }, [p](bool v) { p->showDbGuides = v; }));
     f.push_back(checkbox("Show frequency axis", [p] { return p->showFreqAxis; }, [p](bool v) { p->showFreqAxis = v; },
                          "Frequency gridlines and labels (in Bars mode, each bar's centre frequency)"));
@@ -513,7 +525,7 @@ Form SpectrumEditor::buildForm() {
         Row r = slider("Shadow fall", 0, 100, [p] { return p->shadowFallSpeed; },
                        [p](double v) { p->shadowFallSpeed = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f", v); }, "How fast the shadow falls (higher = faster)");
-        r.enabled = [p] { return p->shadowFill; };
+        r.enabled = [p] { return p->shadowFill && !(p->drawMode == DrawModeBars && p->ledSegments); };
         f.push_back(r);
     }
     {
