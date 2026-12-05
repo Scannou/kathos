@@ -7,6 +7,8 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Changed
 
 - P31 Suite shows Input gain and Freeze display once, on the General
@@ -246,7 +248,8 @@ carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Scannou/p31-plugins/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/Scannou/p31-plugins/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/Scannou/p31-plugins/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/Scannou/p31-plugins/compare/v0.1.6...v0.1.7
