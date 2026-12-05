@@ -30,6 +30,9 @@
 
 namespace p31 {
 
+class StateReader;
+class StateWriter;
+
 class PluginBase {
 public:
     PluginBase(const clap_plugin_descriptor* desc, const clap_host* host);
@@ -262,6 +265,12 @@ private:
     const void* _hostApp = nullptr;               // the app's StandaloneAppExtension
     bool _titleBarVisible = true;
     bool _keepOnTop = false;
+    // The input device the saved state asked for while it was not connected:
+    // saved again instead of the default the app fell back to, until the
+    // device is chosen anew.
+    std::string _pendingInputDevice;
+    void saveAudioSetup(StateWriter& w) const;
+    void loadAudioSetup(const StateReader& r);
     uint32_t _editorWidth = 0;    // 0 until the first editor or a loaded state
     uint32_t _editorHeight = 0;
 

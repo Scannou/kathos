@@ -2,10 +2,12 @@
 //  StateCodec.h
 //  p31-core
 //
-//  Settings as text, one "key=value" line per field (integers only). Used
-//  for the plugin state and for preset files. Readers skip keys they do not
-//  know and keep defaults for keys that are missing, so state written by an
-//  older or newer version always loads.
+//  Settings as text, one "key=value" line per field. Values are integers,
+//  or strings in double quotes (key="text", with %, ", newlines and other
+//  control characters written as %XX). Used for the plugin state and for
+//  preset files. Readers skip keys they do not know and keep defaults for
+//  keys that are missing, so state written by an older or newer version
+//  always loads (readers from before strings skip string lines).
 //
 
 #pragma once
@@ -20,6 +22,7 @@ namespace p31 {
 class StateWriter {
 public:
     void put(std::string_view key, int64_t value);
+    void putString(std::string_view key, std::string_view value);
     const std::string& text() const { return _text; }
 
     // Field visitor (see visitFields in the settings headers).
@@ -33,12 +36,13 @@ private:
 
 class StateReader {
 public:
-    // Lines that are not "key=integer" are ignored.
+    // Lines that are not "key=integer" or "key=\"string\"" are ignored.
     explicit StateReader(std::string_view text);
 
     bool has(std::string_view key) const { return _values.count(std::string(key)) != 0; }
     // Leaves `out` alone when the key is missing.
     bool get(std::string_view key, int64_t& out) const;
+    bool getString(std::string_view key, std::string& out) const;
 
     // Field visitor: values out of the type's range count as missing.
     void operator()(std::string_view key, int& value) const;
@@ -47,6 +51,7 @@ public:
 
 private:
     std::unordered_map<std::string, int64_t> _values;
+    std::unordered_map<std::string, std::string> _strings;
 };
 
 // Several settings in one text, each under its own key prefix:

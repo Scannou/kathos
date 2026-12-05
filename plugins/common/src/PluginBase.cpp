@@ -91,6 +91,11 @@ namespace {
     constexpr const char* kKeySource = "standalone.source";
     constexpr const char* kKeyTitleBar = "standalone.title_bar";
     constexpr const char* kKeyKeepOnTop = "standalone.keep_on_top";
+    // The app's input device, by name: RtAudio's IDs change between launches.
+    constexpr const char* kKeyUseInput = "standalone.use_input";
+    constexpr const char* kKeyInputDevice = "standalone.input_device";
+    constexpr const char* kKeyInputChannel = "standalone.input_channel";
+    constexpr const char* kKeySampleRate = "standalone.sample_rate";
 
     // Editor gestures waiting for process() / flush().
     constexpr uint32_t kEditBegin = 1;
@@ -343,9 +348,51 @@ PluginBase::AudioSetup PluginBase::defaultAudioSetup() const {
 void PluginBase::setAudioSetup(const AudioSetup& setup) {
     const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
     if (!app) return;
+    _pendingInputDevice.clear();
     const StandaloneAudioSetup s{setup.inputId,   setup.useInput,   setup.outputId,
                                  setup.useOutput, setup.sampleRate, setup.inputFirstChannel};
     app->audio_setup_set(_host, &s);
+}
+
+void PluginBase::saveAudioSetup(StateWriter& w) const {
+    const AudioSetup s = audioSetup();
+    w.put(kKeyUseInput, s.useInput ? 1 : 0);
+    if (!s.useInput && _pendingInputDevice.empty()) return;
+    std::string name = _pendingInputDevice;
+    if (name.empty()) {
+        for (const AudioDevice& d : audioDevices(true)) {
+            if (d.id == s.inputId) name = d.name;
+        }
+    }
+    // Before the app has opened any device there is nothing to save yet.
+    if (name.empty()) return;
+    w.putString(kKeyInputDevice, name);
+    w.put(kKeyInputChannel, s.inputFirstChannel);
+    if (s.sampleRate > 0) w.put(kKeySampleRate, s.sampleRate);
+}
+
+// Called while the app starts, before it opens its audio: the setup given
+// here is what it opens. A device that is not connected leaves the app's
+// default, and is remembered for the next save.
+void PluginBase::loadAudioSetup(const StateReader& r) {
+    int64_t v = 0;
+    const bool useInput = !(r.get(kKeyUseInput, v) && v == 0);
+    std::string name;
+    if (useInput && !r.getString(kKeyInputDevice, name)) return;
+    AudioSetup s = audioSetup();
+    s.useInput = useInput;
+    if (s.useInput) {
+        const std::vector<AudioDevice> inputs = audioDevices(true);
+        const auto it = std::find_if(inputs.begin(), inputs.end(), [&name](const auto& d) { return d.name == name; });
+        if (it == inputs.end()) {
+            _pendingInputDevice = name;
+            return;
+        }
+        s.inputId = it->id;
+        s.inputFirstChannel = r.get(kKeyInputChannel, v) && v >= 0 && v < it->channels ? static_cast<uint32_t>(v) : 0;
+    }
+    if (r.get(kKeySampleRate, v) && v > 0 && v <= 1'000'000) s.sampleRate = static_cast<int32_t>(v);
+    setAudioSetup(s);
 }
 
 void PluginBase::setTitleBarVisible(bool visible) {
@@ -616,6 +663,7 @@ bool PluginBase::saveState(const clap_ostream* stream) {
     if (hasAppSettings()) {
         w.put(kKeyTitleBar, _titleBarVisible ? 1 : 0);
         w.put(kKeyKeepOnTop, _keepOnTop ? 1 : 0);
+        saveAudioSetup(w);
     }
     const std::string payload = w.text() + encodeSettings();
     if (payload.size() > kMaxStatePayload) return false;
@@ -665,6 +713,7 @@ bool PluginBase::loadState(const clap_istream* stream) {
     setTitleBarVisible(!(r.get(kKeyTitleBar, v) && v == 0));
     // Off unless the state says otherwise; the window follows in reload().
     if (hasAppSettings()) _keepOnTop = r.get(kKeyKeepOnTop, v) && v == 1;
+    if (hasAppSettings()) loadAudioSetup(r);
 
     decodeSettings(text);
     if (_editor) _editor->settingsChanged();

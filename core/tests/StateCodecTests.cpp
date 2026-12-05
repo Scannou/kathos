@@ -87,6 +87,37 @@ TEST_CASE("StateReader parses what it can and skips the rest") {
     CHECK(b);
 }
 
+TEST_CASE("String values survive a round trip, escaped") {
+    const std::string name = "RME-Audio: Babyface Pro (71967269) 100% \"x\"\nnext=1\t\xC3\xA9";
+    StateWriter w;
+    w.putString("dev.name", name);
+    w.putString("empty", "");
+    w.put("n", 5);
+    CHECK(w.text() == "dev.name=\"RME-Audio: Babyface Pro (71967269) 100%25 %22x%22%0Anext=1%09\xC3\xA9\"\n"
+                      "empty=\"\"\nn=5\n");
+
+    const StateReader r(w.text());
+    std::string out;
+    CHECK(r.getString("dev.name", out));
+    CHECK(out == name);
+    CHECK(r.getString("empty", out));
+    CHECK(out.empty());
+    CHECK_FALSE(r.has("dev.name"));   // not an integer
+    CHECK_FALSE(r.getString("n", out));
+    CHECK_FALSE(r.has("next"));       // the escaped newline started no line
+}
+
+TEST_CASE("Broken string values are skipped") {
+    const StateReader r("a=\"open\nb=\"bad%2\"\nc=\"bad%zz\"\nd=\"in\"side\"\ne=\"ok%41\"\n");
+    std::string out;
+    CHECK_FALSE(r.getString("a", out));
+    CHECK_FALSE(r.getString("b", out));
+    CHECK_FALSE(r.getString("c", out));
+    CHECK_FALSE(r.getString("d", out));
+    CHECK(r.getString("e", out));
+    CHECK(out == "okA");
+}
+
 TEST_CASE("Key prefixes keep several settings apart in one text") {
     const std::string a = "fft_size=8192\nlight.grid=7\n", b = "fft_size=4096\n";
     const std::string both = withKeyPrefix(a, "spectrum.") + "other=1\n" + withKeyPrefix(b, "spectrogram.");

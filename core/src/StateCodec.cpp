@@ -7,6 +7,7 @@
 
 #include <charconv>
 #include <limits>
+#include <utility>
 
 namespace p31 {
 
@@ -32,6 +33,35 @@ namespace {
         }
     }
 
+    bool escaped(unsigned char c) { return c < 0x20 || c == 0x7f || c == '%' || c == '"'; }
+
+    int hexDigit(char c) {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        return -1;
+    }
+
+    // The text of a quoted value; false if it is not one or a %XX is broken.
+    bool unquote(std::string_view value, std::string& out) {
+        if (value.size() < 2 || value.front() != '"' || value.back() != '"') return false;
+        value = value.substr(1, value.size() - 2);
+        out.clear();
+        for (size_t i = 0; i < value.size(); ++i) {
+            if (value[i] == '"') return false;
+            if (value[i] != '%') {
+                out.push_back(value[i]);
+                continue;
+            }
+            if (i + 2 >= value.size()) return false;   // %XX cut short
+            const int hi = hexDigit(value[i + 1]), lo = hexDigit(value[i + 2]);
+            if (hi < 0 || lo < 0) return false;
+            out.push_back(static_cast<char>(hi * 16 + lo));
+            i += 2;
+        }
+        return true;
+    }
+
     template <class T>
     void readInto(const StateReader& r, std::string_view key, T& value) {
         int64_t v = 0;
@@ -52,6 +82,24 @@ void StateWriter::put(std::string_view key, int64_t value) {
     _text.push_back('\n');
 }
 
+void StateWriter::putString(std::string_view key, std::string_view value) {
+    if (!validKey(key)) return;
+    static constexpr char kHex[] = "0123456789ABCDEF";
+    _text.append(key);
+    _text.append("=\"");
+    for (char c : value) {
+        const auto u = static_cast<unsigned char>(c);
+        if (escaped(u)) {
+            _text.push_back('%');
+            _text.push_back(kHex[u >> 4]);
+            _text.push_back(kHex[u & 0xf]);
+        } else {
+            _text.push_back(c);
+        }
+    }
+    _text.append("\"\n");
+}
+
 StateReader::StateReader(std::string_view text) {
     while (!text.empty()) {
         const size_t end = text.find('\n');
@@ -63,6 +111,10 @@ StateReader::StateReader(std::string_view text) {
         if (eq == std::string_view::npos) continue;
         const std::string_view key = line.substr(0, eq), value = line.substr(eq + 1);
         if (!validKey(key) || value.empty()) continue;
+        if (std::string s; unquote(value, s)) {
+            _strings[std::string(key)] = std::move(s);
+            continue;
+        }
         int64_t v = 0;
         const auto [ptr, ec] = std::from_chars(value.data(), value.data() + value.size(), v);
         if (ec != std::errc{} || ptr != value.data() + value.size()) continue;
@@ -73,6 +125,13 @@ StateReader::StateReader(std::string_view text) {
 bool StateReader::get(std::string_view key, int64_t& out) const {
     const auto it = _values.find(std::string(key));
     if (it == _values.end()) return false;
+    out = it->second;
+    return true;
+}
+
+bool StateReader::getString(std::string_view key, std::string& out) const {
+    const auto it = _strings.find(std::string(key));
+    if (it == _strings.end()) return false;
     out = it->second;
     return true;
 }

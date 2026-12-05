@@ -43,10 +43,10 @@ index 397560c..5f31880 100644
    {
      f[2 * i] = utilityBuffer[mainOutIdx][i];
 diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
-index 9c40c2b..f0ec379 100644
+index 9c40c2b..83dd816 100644
 --- a/src/detail/standalone/standalone_host.h
 +++ b/src/detail/standalone/standalone_host.h
-@@ -278,6 +278,13 @@ struct StandaloneHost : Clap::IHost
+@@ -278,6 +278,16 @@ struct StandaloneHost : Clap::IHost
    std::string audioApiName{RtAudio::getApiName(RtAudio::Api::UNSPECIFIED)};
    std::string audioApiDisplayName{RtAudio::getApiDisplayName(RtAudio::Api::UNSPECIFIED)};
    unsigned int audioInputDeviceID{0}, audioOutputDeviceID{0};
@@ -57,11 +57,14 @@ index 9c40c2b..f0ec379 100644
 +  unsigned int resolveAudioDevice(unsigned int deviceID, std::string &name, bool isInput);
 +  // The input channel the stream starts at (0-based); two are read from it.
 +  uint32_t audioInputFirstChannel{0};
++  // startAudioThread() has run. Until then a setup the plugin sets (from its
++  // saved state) is what the audio starts with.
++  bool audioStarted{false};
    bool audioInputUsed{true}, audioOutputUsed{true};
    int32_t currentSampleRate{0};
    uint32_t currentBufferSize{0};
 diff --git a/src/detail/standalone/standalone_host_audio.cpp b/src/detail/standalone/standalone_host_audio.cpp
-index 62f80d8..98f80e9 100644
+index 62f80d8..5ab333e 100644
 --- a/src/detail/standalone/standalone_host_audio.cpp
 +++ b/src/detail/standalone/standalone_host_audio.cpp
 @@ -78,11 +78,12 @@ std::tuple<unsigned int, unsigned int, int32_t> StandaloneHost::getDefaultAudioI
@@ -80,7 +83,15 @@ index 62f80d8..98f80e9 100644
    }
  
    return {iid, oid, (int32_t)sr};
-@@ -185,8 +186,15 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+@@ -90,6 +91,7 @@ std::tuple<unsigned int, unsigned int, int32_t> StandaloneHost::getDefaultAudioI
+ void StandaloneHost::startAudioThread()
+ {
+   guaranteeRtAudioDAC();
++  audioStarted = true;
+ 
+   if (startupAudioSet)
+   {
+@@ -185,8 +187,15 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
    audioInputRequested = useInput;
    audioOutputRequested = useOutput;
    useInput = useInput && pluginWantsAudioInput();
@@ -98,7 +109,7 @@ index 62f80d8..98f80e9 100644
  
    audioInputDeviceID = inputDeviceID;
    audioInputUsed = useInput;
-@@ -229,9 +237,21 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+@@ -229,9 +238,21 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
    {
      iParams.deviceId = inputDeviceID;
      auto inInfo = rtaDac->getDeviceInfo(iParams.deviceId);
@@ -123,7 +134,7 @@ index 62f80d8..98f80e9 100644
    }
  
    if (sampleRate < 0)
-@@ -308,6 +328,39 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+@@ -308,6 +329,39 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
    }
  }
  
@@ -163,7 +174,7 @@ index 62f80d8..98f80e9 100644
  bool StandaloneHost::pluginWantsAudioInput()
  {
    if (!clapPlugin || !clapPlugin->_plugin) return true;
-@@ -395,6 +448,8 @@ bool CLAP_ABI appAudioDeviceGet(const clap_host_t *, bool isInput, uint32_t inde
+@@ -395,6 +449,8 @@ bool CLAP_ABI appAudioDeviceGet(const clap_host_t *, bool isInput, uint32_t inde
      if (device->sample_rate_count >= std::size(device->sample_rates)) break;
      device->sample_rates[device->sample_rate_count++] = sr;
    }
@@ -172,7 +183,7 @@ index 62f80d8..98f80e9 100644
    return true;
  }
  
-@@ -407,6 +462,7 @@ void CLAP_ABI appAudioSetupGet(const clap_host_t *, StandaloneAudioSetup *setup)
+@@ -407,6 +463,7 @@ void CLAP_ABI appAudioSetupGet(const clap_host_t *, StandaloneAudioSetup *setup)
    setup->output_id = h->audioOutputDeviceID;
    setup->use_output = h->audioOutputRequested;
    setup->sample_rate = h->currentSampleRate;
@@ -180,7 +191,7 @@ index 62f80d8..98f80e9 100644
  }
  
  void CLAP_ABI appAudioSetupGetDefault(const clap_host_t *, StandaloneAudioSetup *setup)
-@@ -419,11 +475,13 @@ void CLAP_ABI appAudioSetupGetDefault(const clap_host_t *, StandaloneAudioSetup
+@@ -419,13 +476,27 @@ void CLAP_ABI appAudioSetupGetDefault(const clap_host_t *, StandaloneAudioSetup
    setup->output_id = out;
    setup->use_output = true;
    setup->sample_rate = sr;
@@ -190,7 +201,23 @@ index 62f80d8..98f80e9 100644
  void CLAP_ABI appAudioSetupSet(const clap_host_t *, const StandaloneAudioSetup *setup)
  {
    if (!setup) return;
-+  getStandaloneHost()->audioInputFirstChannel = setup->input_first_channel;
-   getStandaloneHost()->startAudioThreadOn(setup->input_id, 2, setup->use_input, setup->output_id, 2,
-                                           setup->use_output, setup->sample_rate);
+-  getStandaloneHost()->startAudioThreadOn(setup->input_id, 2, setup->use_input, setup->output_id, 2,
+-                                          setup->use_output, setup->sample_rate);
++  auto *h = getStandaloneHost();
++  h->audioInputFirstChannel = setup->input_first_channel;
++  if (!h->audioStarted)
++  {
++    // from the plugin's saved state, while the app starts: the setup the
++    // audio starts with, instead of the default devices
++    auto [defaultIn, defaultOut, defaultRate] = h->getDefaultAudioInOutSampleRate();
++    h->startupAudioSet = true;
++    h->startAudioIn = setup->use_input ? setup->input_id : 0;
++    h->startAudioOut = setup->output_id ? setup->output_id : defaultOut;
++    h->startSampleRate = setup->sample_rate > 0 ? setup->sample_rate : defaultRate;
++    return;
++  }
++  h->startAudioThreadOn(setup->input_id, 2, setup->use_input, setup->output_id, 2, setup->use_output,
++                        setup->sample_rate);
  }
+ 
+ void CLAP_ABI appSetTitleBarVisible(const clap_host_t *, bool visible)

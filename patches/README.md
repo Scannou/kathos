@@ -65,7 +65,7 @@ implements the plugin side.
 
 ### 0005-standalone-input-only-stream-device-names-and-input-channels
 
-Three changes to the standalone app's audio, on top of 0003 and 0004:
+Four changes to the standalone app's audio, on top of 0003 and 0004:
 
 - **Input-only stream.** The app opened an output device beside the input,
   only because `clapProcess()` always wrote to an output buffer. It now skips
@@ -80,6 +80,10 @@ Three changes to the standalone app's audio, on top of 0003 and 0004:
   first of the two input channels read, so an interface's loopback channels
   (RME TotalMix FX Loopback) can be analysed. `StandaloneAudioDevice` gains
   `input_channels` and `output_channels`.
+- **Saved setup.** The wrapper saves no devices. A setup the plugin sets
+  before the app starts its audio (from its saved state, while it loads) is
+  now what the audio starts with, instead of opening a stream that the
+  default devices then replace.
 
 ## rtaudio
 
