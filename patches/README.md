@@ -60,3 +60,16 @@ Settings are kept. When an answer changes the plugin calls
 `host->request_restart()`, and the app reopens the stream with the devices
 needed then. A plugin without the extension behaves as before. `PluginBase`
 implements the plugin side.
+
+## rtaudio
+
+### 0001-core-remove-the-input-disconnect-listener-on-close
+
+`RtApiCore::closeStream()` removes the input device's disconnect listener only
+when `disconnectListenerAdded[0]` (the output's flag) is set. After an
+input-only stream the listener stays registered, and the next `openStream()` on
+the same device fails with "RtApiCore::probeDeviceOpen: system error setting
+disconnect listener for device (N)". The patch checks `[1]`. Duplex streams
+hid it; clap-wrapper patch 0005 opens input-only streams.
+
+Upstream: thestk/rtaudio, affects 6.0.1 (latest release at the time).
