@@ -493,7 +493,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
 
     if (_autoTop && _showAutoTag) {
         const NSRect plot = NSMakeRect(_pOx, _pOy, _vertical ? _pMag : _pFreq, _vertical ? _pFreq : _pMag);
-        kathos::ui::drawAutoTag(plot, [self gridLabelColor], [self bgColor]);
+        kathos::ui::drawAutoTag(plot, [self gridLabelColor], [self bgColor], self.toolbarRect);
     }
     if (_hovering) [self drawReadoutInContext:ctx];
 }

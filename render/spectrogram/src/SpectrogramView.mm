@@ -643,7 +643,7 @@ static NSString *compactHz(double f) {
 
     if (_drawAxis || _gridOpacity > 0) [self drawFrequencyAxisInContext:ctx];
     if (_drawLegend) [self drawLegendInContext:ctx];
-    if (_autoTop && _showAutoTag) kathos::ui::drawAutoTag(_plotRect, [self labelColorWithInk:kLabelInk], [self bgColor]);
+    if (_autoTop && _showAutoTag) kathos::ui::drawAutoTag(_plotRect, [self labelColorWithInk:kLabelInk], [self bgColor], self.toolbarRect);
     if (_probing) [self drawProbeInContext:ctx];
 }
 

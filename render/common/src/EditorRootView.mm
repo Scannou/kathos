@@ -5,6 +5,8 @@
 
 #import "kathos/render/EditorRootView.h"
 
+#import "kathos/render/AnimatedView.h"
+
 #import "kathos/render/Menus.h"
 #import "kathos/render/PixelSnap.h"
 
@@ -88,6 +90,7 @@ namespace {
     KathosResizeGrip *_grip;
     NSTrackingArea *_tracking;
     BOOL _hovering;
+    BOOL _toolbarShown;   // where the fade is heading; alphaValue lags during it
     BOOL _frozenShown;
     NSString *_title;
     NSString *_version;
@@ -214,6 +217,7 @@ namespace {
     const CGFloat top = kToolbarInset + (self.safeAreaInsets.top > 0 ? kUnderTitleBarExtra : 0.0);
     _toolbar.frame = NSMakeRect(NSMaxX(b) - _toolbarInsetRight - w, NSMaxY(b) - top - h, w, h);
     for (NSUInteger i = 0; i < chips.count; ++i) chips[i].frame = NSMakeRect(i * step, 0.0, kButtonSize, kButtonSize);
+    [self publishToolbarRect];
     _grip.frame = NSMakeRect(NSMaxX(b) - kGripSize, 0.0, kGripSize, kGripSize);
     [self.window invalidateCursorRectsForView:_grip];
 }
@@ -252,6 +256,8 @@ namespace {
     _freezeButton.contentTintColor = frozen ? NSColor.controlAccentColor : NSColor.secondaryLabelColor;
     _freezeButton.toolTip = frozen ? @"Frozen: click to resume" : @"Freeze the display";
     const CGFloat alpha = _hovering || frozen ? 1.0 : 0.0;
+    _toolbarShown = alpha > 0.0;
+    [self publishToolbarRect];
     if (_toolbar.alphaValue == alpha) return;
     if (!animated) {
         _toolbar.alphaValue = alpha;
@@ -261,6 +267,13 @@ namespace {
         ctx.duration = kFade;
         self->_toolbar.animator.alphaValue = alpha;
     }];
+}
+
+// The content keeps what it draws in its top-right corner clear of the
+// toolbar while the toolbar shows (KathosAnimatedView.toolbarRect).
+- (void)publishToolbarRect {
+    if (![_content isKindOfClass:[KathosAnimatedView class]]) return;
+    ((KathosAnimatedView *)_content).toolbarRect = _toolbarShown ? [self convertRect:_toolbar.frame toView:_content] : NSZeroRect;
 }
 
 #pragma mark - Actions

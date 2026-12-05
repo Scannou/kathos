@@ -43,6 +43,13 @@ namespace {
     [self stopTimer];
 }
 
+- (void)setToolbarRect:(NSRect)rect {
+    if (NSEqualRects(rect, _toolbarRect)) return;
+    _toolbarRect = rect;
+    [self setNeedsDisplay:YES];
+    for (NSView *v in self.subviews) [v setNeedsDisplay:YES];
+}
+
 - (void)stopAnimating {
     _stopped = YES;
     self.onFrame = nil;

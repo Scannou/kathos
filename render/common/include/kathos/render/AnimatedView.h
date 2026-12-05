@@ -28,6 +28,12 @@ NS_ASSUME_NONNULL_BEGIN
 // The view's effective appearance is a dark one.
 - (BOOL)isDarkAppearance;
 
+// Where the editor's hover toolbar covers this view, in this view's
+// coordinates; NSZeroRect while the toolbar is hidden. Set by the editor
+// root view. What the view draws in its top-right corner (the AUTO tag)
+// moves left of it. Setting a new rect redraws the view and its subviews.
+@property (nonatomic) NSRect toolbarRect;
+
 @end
 
 NS_ASSUME_NONNULL_END
