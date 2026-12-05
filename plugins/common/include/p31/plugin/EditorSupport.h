@@ -66,6 +66,15 @@ inline ui::Row freezeRow(PluginBase& plugin) {
     return r;
 }
 
+// Input gain and Freeze display under an "Input" heading. A single
+// plugin shows them on its own tab; P31 Suite, where one value serves every
+// panel, shows them once on the General tab instead.
+inline void addInputSection(ui::Form& f, PluginBase& plugin) {
+    f.push_back(ui::section("Input"));
+    f.push_back(inputGainRow(plugin));
+    f.push_back(freezeRow(plugin));
+}
+
 // Standalone apps only: where the audio comes from.
 inline ui::Row inputSourceRow(PluginBase& plugin) {
     PluginBase* p = &plugin;

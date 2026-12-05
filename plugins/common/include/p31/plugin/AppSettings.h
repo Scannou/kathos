@@ -2,10 +2,11 @@
 //  AppSettings.h
 //  p31-plugin-common
 //
-//  The standalone apps' General settings: the audio devices (what the app's
-//  own Audio/MIDI Settings window offers), the source, the window's title
-//  bar and whether it stays on top, as the first tab of the editor's settings window. The app
-//  menu's Settings… item opens it there.
+//  The General settings tab, first in the editor's settings window. In the
+//  standalone apps: the audio devices (what the app's own Audio/MIDI
+//  Settings window offers), the source, the window's title bar and whether
+//  it stays on top; the app menu's Settings… item opens it there. P31 Suite
+//  has it in a host too, for the input gain and freeze its panels share.
 //
 
 #pragma once

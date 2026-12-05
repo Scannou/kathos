@@ -115,6 +115,9 @@ public:
     // The app's window above other apps' windows.
     bool keepOnTop() const { return _keepOnTop; }
     void setKeepOnTop(bool onTop);
+    // Re-read the General settings tab's values, if it is there (a parameter
+    // changed). Main thread.
+    void reloadAppSettings();
 
     // --- Settings ---
 
@@ -253,7 +256,7 @@ private:
     const clap_host_gui* _hostGui = nullptr;
 
     std::unique_ptr<Editor> _editor;
-    std::unique_ptr<AppSettings> _appSettings;   // with the editor, in the apps
+    std::unique_ptr<AppSettings> _appSettings;   // with the editor, in the apps and P31 Suite
     const void* _hostApp = nullptr;               // the app's StandaloneAppExtension
     bool _titleBarVisible = true;
     bool _keepOnTop = false;

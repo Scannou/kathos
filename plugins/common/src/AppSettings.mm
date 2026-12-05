@@ -44,6 +44,9 @@ public:
         P31SettingsWindow* window = _window;
         _panel.onDone = ^{ [window close]; };
         [_window addPage:_panel tabTitle:@"General" order:-1 prepare:^{ page->prepare(); }];
+        // In a host (P31 Suite) the page holds only the shared input values:
+        // the window and the menus are the host's.
+        if (!plugin.hasAppSettings()) return;
         // The editor is in its window once the app has attached it.
         std::weak_ptr<int> alive = _alive;
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -52,7 +55,7 @@ public:
 
         // The app menu's About item shows the plugin's own dialog (version,
         // description, link, third-party notices) instead of the standard
-        // panel. Only the app's own menu: this page exists only there.
+        // panel. Only the app's own menu.
         _aboutItem = findAboutItem();
         if (_aboutItem) {
             Editor* target = &editor;
@@ -83,6 +86,7 @@ public:
 
     // The settings window goes with it, so it is not left behind.
     void applyWindow() override {
+        if (!_plugin.hasAppSettings()) return;
         const NSWindowLevel level = _plugin.keepOnTop() ? NSFloatingWindowLevel : NSNormalWindowLevel;
         _editorView.window.level = level;
         _window.level = level;
@@ -104,6 +108,7 @@ private:
 
         Form f;
         f.push_back(section("Audio"));
+        f.back().visible = appOnly;
         f.push_back(p31::editor::inputSourceRow(_plugin));
 
         std::vector<std::pair<std::string, int>> inputs{{"None", kNoInput}};
@@ -159,6 +164,10 @@ private:
         reset.enabled = devicesUsed;
         reset.visible = appOnly;
         f.push_back(std::move(reset));
+
+        // P31 Suite's panels share these, so they are here instead of on
+        // each panel's tab.
+        if (_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
 
         f.push_back(section("Window"));
         f.back().visible = appOnly;

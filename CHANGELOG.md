@@ -9,6 +9,10 @@ carries its section from here plus the list of its commits.
 
 ### Changed
 
+- P31 Suite shows Input gain and Freeze display once, on the General
+  settings tab, instead of on every panel's tab: one value serves all
+  panels. In a plugin host the Suite now has a General tab for them too.
+  The single plugins and apps keep both on their own tab.
 - P31 Suite's Vertical (P3 amber) preset opens shorter (579 pt instead
   of 794) with the divider and spectrum colour bar retuned.
 

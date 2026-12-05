@@ -211,7 +211,10 @@ private:
 
     void tick(double now) {
         placeToolbar();
-        if (_params.changed(_plugin)) [_root reloadSettings];
+        if (_params.changed(_plugin)) {
+            [_root reloadSettings];
+            _plugin.reloadAppSettings();
+        }
         [_root refreshFreeze];
         [_root snapContentToPixels];
         // Frozen: the picture holds; on release it continues from "now".
@@ -468,9 +471,8 @@ Form SpectrumEditor::buildForm() {
         f.push_back(r);
     }
 
-    f.push_back(section("Input"));
-    f.push_back(p31::editor::inputGainRow(_plugin));
-    f.push_back(p31::editor::freezeRow(_plugin));
+    // In P31 Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
     f.push_back(p31::editor::appearanceRow(s.appearance));

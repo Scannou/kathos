@@ -255,7 +255,10 @@ private:
     // tick renders the grid points SpectrogramClock says the display has
     // passed. The stream time is the audio written to the ring so far.
     void tick(double now) {
-        if (_params.changed(_plugin)) [_root reloadSettings];
+        if (_params.changed(_plugin)) {
+            [_root reloadSettings];
+            _plugin.reloadAppSettings();
+        }
         [_root refreshFreeze];
         [_root snapContentToPixels];
         placeToolbar();
@@ -449,9 +452,8 @@ Form SpectrogramEditor::buildForm() {
     f.push_back(number("Highest frequency (Hz)", 1000, 96000, [p] { return p->maxHz; }, [p](int v) { p->maxHz = v; },
                        "Rows above half the sample rate stay empty"));
 
-    f.push_back(section("Input"));
-    f.push_back(p31::editor::inputGainRow(_plugin));
-    f.push_back(p31::editor::freezeRow(_plugin));
+    // In P31 Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
     f.push_back(p31::editor::appearanceRow(s.appearance));

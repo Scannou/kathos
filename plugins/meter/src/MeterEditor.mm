@@ -204,7 +204,10 @@ private:
     Form buildForm();
 
     void tick(double) {
-        if (_params.changed(_plugin)) [_root reloadSettings];
+        if (_params.changed(_plugin)) {
+            [_root reloadSettings];
+            _plugin.reloadAppSettings();
+        }
         [_root refreshFreeze];
         [_root snapContentToPixels];
         // The measurement goes on while the picture is frozen.
@@ -412,9 +415,8 @@ Form MeterEditor::buildForm() {
         f.push_back(r);
     }
 
-    f.push_back(section("Input"));
-    f.push_back(p31::editor::inputGainRow(_plugin));
-    f.push_back(p31::editor::freezeRow(_plugin));
+    // In P31 Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
     f.push_back(p31::editor::appearanceRow(s.appearance));

@@ -358,6 +358,10 @@ void PluginBase::setKeepOnTop(bool onTop) {
     settingsEdited();
 }
 
+void PluginBase::reloadAppSettings() {
+    if (_appSettings) _appSettings->reload();
+}
+
 bool PluginBase::showAppSettings() {
     if (!_appSettings) return false;
     _appSettings->show();
@@ -678,7 +682,9 @@ bool PluginBase::guiCreate(const char* api, bool isFloating) {
         _editorHeight = limits.defaultHeight;
     }
     _editor = createEditor(_editorWidth, _editorHeight);
-    if (_editor && _standalone) _appSettings = makeAppSettings(*this, *_editor);
+    // The apps' General tab; P31 Suite has one in a host too, for the values
+    // its panels share.
+    if (_editor && (_standalone || hasPanels())) _appSettings = makeAppSettings(*this, *_editor);
     // The app may show its editor before (or without) starting an audio device.
     updateSystemAudio();
     return _editor != nullptr;

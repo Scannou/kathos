@@ -181,7 +181,10 @@ private:
     Form buildForm();
 
     void tick(double now) {
-        if (_params.changed(_plugin)) [_root reloadSettings];
+        if (_params.changed(_plugin)) {
+            [_root reloadSettings];
+            _plugin.reloadAppSettings();
+        }
         [_root refreshFreeze];
         [_root snapContentToPixels];
         // Frozen: the trace and meter hold; on release they continue from "now".
@@ -341,9 +344,8 @@ Form ScopeEditor::buildForm() {
     add(number("Mid / high crossover (Hz)", kMinHighHz, kMaxHighHz, [p] { return p->highHz; },
                [p](int v) { p->highHz = v; }, "Split for the band meters and the band-colored trace"));
 
-    f.push_back(section("Input"));
-    f.push_back(p31::editor::inputGainRow(_plugin));
-    f.push_back(p31::editor::freezeRow(_plugin));
+    // In P31 Suite these are on the General tab, once for every panel.
+    if (!_plugin.hasPanels()) p31::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
     f.push_back(p31::editor::appearanceRow(s.appearance));
