@@ -21,7 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface KathosSettingsWindow : NSPanel
 
-// `title` is the window's title ("Kathos Spectrum Settings").
+// `title` is the window's title ("Kathos Analyzer Settings").
 - (instancetype)initWithTitle:(NSString *)title;
 
 // Add a page under the tab `tabTitle`. Tabs are sorted by `order`.

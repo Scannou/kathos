@@ -9,8 +9,8 @@ body:
       multiple: true
       options:
         - Kathos Suite
-        - Kathos Spectrum
-        - Kathos Scope
+        - Kathos Analyzer
+        - Kathos Vectorscope
         - Kathos Spectrogram
         - Kathos Meter
     validations:

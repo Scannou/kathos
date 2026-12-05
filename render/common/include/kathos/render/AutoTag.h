@@ -3,7 +3,7 @@
 //  kathos-render
 //
 //  "AUTO" in the top-right corner of a plot while auto gain moves its dB
-//  scale (Kathos Spectrum, Kathos Spectrogram): small, in the label colour, on a
+//  scale (Kathos Analyzer, Kathos Spectrogram): small, in the label colour, on a
 //  backing of the panel colour so it stays readable over the picture.
 //  Objective-C++ only.
 //

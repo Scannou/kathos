@@ -13,7 +13,7 @@
 namespace scope = kathos::scope;
 namespace spectrum = kathos::spectrum;
 
-TEST_CASE("Scope themes match Kathos Spectrum's names, indices and menu order") {
+TEST_CASE("Scope themes match Kathos Analyzer's names, indices and menu order") {
     REQUIRE(scope::kThemeCount == spectrum::kThemeCount);
     for (int i = 1; i < scope::kThemeCount; ++i) {
         CAPTURE(i);

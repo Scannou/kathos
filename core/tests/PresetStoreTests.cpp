@@ -87,8 +87,8 @@ TEST_CASE("Default settings for new instances") {
 
 TEST_CASE("Standard locations") {
     TempDir dir;
-    const PresetStore store = PresetStore::inLibrary(dir.path, "Kathos Scope");
-    CHECK(store.presetDir() == dir.path / "Audio" / "Presets" / "Kathos" / "Kathos Scope");
+    const PresetStore store = PresetStore::inLibrary(dir.path, "Kathos Vectorscope");
+    CHECK(store.presetDir() == dir.path / "Audio" / "Presets" / "Kathos" / "Kathos Vectorscope");
     CHECK_FALSE(fs::exists(store.presetDir()));   // nothing to copy, nothing created
 }
 
@@ -102,7 +102,7 @@ TEST_CASE("P31 presets are copied to the Kathos folders once") {
     { std::ofstream(oldPresets / "notes.txt") << "x"; }
     { std::ofstream(oldSupport / "default.p31preset") << "b=2\n"; }
 
-    const PresetStore store = PresetStore::inLibrary(dir.path, "Kathos Scope");
+    const PresetStore store = PresetStore::inLibrary(dir.path, "Kathos Vectorscope");
     CHECK(store.names() == std::vector<std::string>{"Wide"});
     CHECK(store.load("Wide").value() == "a=1\n");
     CHECK(store.loadDefault().value() == "b=2\n");
@@ -111,6 +111,22 @@ TEST_CASE("P31 presets are copied to the Kathos folders once") {
     // Once the Kathos folder exists, P31 is not read again.
     CHECK(store.remove("Wide"));
     { std::ofstream(oldPresets / "Late.p31preset") << "a=3\n"; }
-    const PresetStore again = PresetStore::inLibrary(dir.path, "Kathos Scope");
+    const PresetStore again = PresetStore::inLibrary(dir.path, "Kathos Vectorscope");
     CHECK(again.names().empty());
+}
+
+TEST_CASE("Each Kathos plugin reads its own P31 folder") {
+    TempDir dir;
+    const fs::path p31 = dir.path / "Audio" / "Presets" / "P31";
+    for (const char* name : {"P31 Spectrum", "P31 Scope", "P31 Spectrogram", "P31 Meter", "P31 Suite"}) {
+        fs::create_directories(p31 / name);
+        std::ofstream(p31 / name / "Mine.p31preset") << name;
+    }
+    const std::pair<const char*, const char*> pairs[] = {
+        {"Kathos Analyzer", "P31 Spectrum"}, {"Kathos Vectorscope", "P31 Scope"},
+        {"Kathos Spectrogram", "P31 Spectrogram"}, {"Kathos Meter", "P31 Meter"}, {"Kathos Suite", "P31 Suite"}};
+    for (const auto& [kathos, p31Name] : pairs) {
+        CAPTURE(kathos);
+        CHECK(PresetStore::inLibrary(dir.path, kathos).load("Mine").value() == p31Name);
+    }
 }

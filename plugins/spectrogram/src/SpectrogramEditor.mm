@@ -46,7 +46,7 @@ std::string fmt(const char* format, double v) {
 }
 
 // Samples beyond +60 dBFS, NaN or infinite come from a broken plugin
-// upstream and read as silence, as in Kathos Spectrum.
+// upstream and read as silence, as in Kathos Analyzer.
 inline float cleanSample(float v) {
     return std::fabs(v) <= 1000.0f ? v : 0.0f;
 }
@@ -80,7 +80,7 @@ std::vector<std::pair<std::string, SpectrogramSettings>> factoryPresets() {
     applyColormap(side, mapNamed("Ice"));
     out.emplace_back("Side channel", side);
 
-    // To sit under Kathos Spectrum: its default theme, frequency along the same axis.
+    // To sit under Kathos Analyzer: its default theme, frequency along the same axis.
     SpectrogramSettings phosphor;
     applyColormap(phosphor, mapNamed("P7 blue"));
     phosphor.orientation = OrientationHorizontal;
@@ -361,7 +361,7 @@ Form SpectrogramEditor::buildForm() {
                       {{"Horizontal: frequency along X", OrientationHorizontal},
                        {"Vertical: frequency along Y", OrientationVertical}},
                       [p] { return p->orientation; }, [p](int v) { p->orientation = v; },
-                      "As in Kathos Spectrum: the same setting lines up their frequency axes. Changing it clears the "
+                      "As in Kathos Analyzer: the same setting lines up their frequency axes. Changing it clears the "
                       "picture."));
     f.push_back(checkbox("Reverse scroll direction", [p] { return p->reverseScroll; },
                          [p](bool v) { p->reverseScroll = v; },
@@ -458,7 +458,7 @@ Form SpectrogramEditor::buildForm() {
     f.push_back(section("Appearance"));
     f.push_back(kathos::editor::appearanceRow(s.appearance));
     {
-        // Custom, the general-purpose maps, then the Kathos Spectrum themes in
+        // Custom, the general-purpose maps, then the Kathos Analyzer themes in
         // its menu order: the phosphors first.
         std::vector<std::pair<std::string, int>> maps{{"Custom", kCustomMap}};
         for (int m = 0; m < kFirstThemeMap; ++m) maps.emplace_back(kMaps[m].name, m);

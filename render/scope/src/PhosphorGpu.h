@@ -2,7 +2,7 @@
 //  PhosphorGpu.h
 //  kathos-render
 //
-//  Kathos Scope's afterglow on the GPU: what PhosphorBuffer does on the CPU,
+//  Kathos Vectorscope's afterglow on the GPU: what PhosphorBuffer does on the CPU,
 //  drawn with Metal into a layer of its own. The image lives in a float
 //  texture, one channel per band. Every frame the GPU fades it, adds the
 //  new trace (segments and dots, blended additively) and tone-maps it into

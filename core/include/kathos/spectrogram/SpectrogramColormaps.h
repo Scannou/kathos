@@ -69,7 +69,7 @@ inline constexpr ColorStop kGray[] = {
     {0.00f, 0x000000}, {1.00f, 0xFFFFFF}
 };
 
-// Ramps from the Kathos Spectrum color themes (dark variants): the theme's
+// Ramps from the Kathos Analyzer color themes (dark variants): the theme's
 // background, rising through its accent color to a near-white top.
 inline constexpr ColorStop kThemeBlue[] = {
     {0.00f, 0x141414}, {0.30f, 0x264057}, {0.65f, 0x4287C4}, {0.85f, 0x4DA3F0}, {1.00f, 0xD2E8FB}
@@ -146,7 +146,7 @@ inline constexpr Colormap kMaps[] = {
 constexpr int kMapCount = static_cast<int>(sizeof(kMaps) / sizeof(kMaps[0]));
 constexpr int kFirstThemeMap = 9;  // index of "Default (Blue)"
 
-// Panel colors of the Kathos Spectrum theme behind each theme ramp (ARGB), in
+// Panel colors of the Kathos Analyzer theme behind each theme ramp (ARGB), in
 // kMaps order from kFirstThemeMap. Choosing a theme ramp stamps these.
 struct ThemePanel {
     uint32_t bgLight, gridLight, bgDark, gridDark;

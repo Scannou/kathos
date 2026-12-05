@@ -81,7 +81,7 @@ public:
 
         const NSRect frame = NSMakeRect(0, 0, width, height);
         _view = [[KathosScopeView alloc] initWithFrame:frame];
-        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Scope"];
+        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Vectorscope"];
         [_root setVersion:@KATHOS_VERSION description:@"Vectorscope with tri-band phase correlation" url:@KATHOS_PROJECT_URL];
 
         ScopeEditor* editor = this;
@@ -261,7 +261,7 @@ Form ScopeEditor::buildForm() {
     ScopeSettings* p = &s;
     Form f;
 
-    f.push_back(section("Scope"));
+    f.push_back(section("Vectorscope"));
     f.push_back(popup("Style",
                       {{"Goniometer (Mid / Side)", ScopeStyleGoniometer}, {"Lissajous (Left / Right)", ScopeStyleLissajous}},
                       [p] { return p->style; }, [p](int v) { p->style = v; },

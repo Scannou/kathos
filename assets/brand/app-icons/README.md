@@ -5,8 +5,8 @@ on a dark tile, showing what the app shows, in one phosphor colour:
 
 | File | App | Colour | On the screen |
 |---|---|---|---|
-| `kathos-spectrum` | Kathos Spectrum | P7 blue `#6FB7FF` | a spectrum curve over its filled area |
-| `kathos-scope` | Kathos Scope | P31 green `#4CFF7C` | the mark's own 3:1 Lissajous figure |
+| `kathos-spectrum` | Kathos Analyzer | P7 blue `#6FB7FF` | a spectrum curve over its filled area |
+| `kathos-scope` | Kathos Vectorscope | P31 green `#4CFF7C` | the mark's own 3:1 Lissajous figure |
 | `kathos-spectrogram` | Kathos Spectrogram | P3 amber `#FFB000` | three notes, each a fundamental with its harmonics |
 | `kathos-meter` | Kathos Meter | P4 white `#E6EDF2` | the scale of a VU face, heavier above 0 VU, and its needle |
 | `kathos-suite` | Kathos Suite | P4 white `#E6EDF2` ring and dividers | the four panels as the app first shows them, each a small figure in its own app's colour (the meter as two level bars) |

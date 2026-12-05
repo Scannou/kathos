@@ -2,7 +2,7 @@
 //  SpectrumPlugin.h
 //  kathos-spectrum
 //
-//  Kathos Spectrum: the audio thread copies every block into a ring buffer; the
+//  Kathos Analyzer: the audio thread copies every block into a ring buffer; the
 //  editor reads it on the display refresh and runs the FFT pipeline there,
 //  as the fb2k component did with the visualisation stream.
 //

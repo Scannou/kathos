@@ -28,7 +28,7 @@ enum Channel {
     ChannelSide = 3         // (L - R) / 2
 };
 
-// Which way the frequency axis runs, as in Kathos Spectrum: the same setting in
+// Which way the frequency axis runs, as in Kathos Analyzer: the same setting in
 // both plugins lines up their frequency axes.
 enum Orientation {
     OrientationHorizontal = 0,  // Frequency along X, time flows vertically
@@ -183,7 +183,7 @@ inline SpectrogramEngine::Settings engineSettings(const SpectrogramSettings& set
 }
 
 // Choose a colormap. A preset also fills in the custom ramp's four colors,
-// and a theme ramp brings its Kathos Spectrum panel colors (theme ramp and panel
+// and a theme ramp brings its Kathos Analyzer panel colors (theme ramp and panel
 // numbers are already Display P3). kCustomMap keeps the colors as they are;
 // an invalid index changes nothing.
 inline void applyColormap(SpectrogramSettings& s, int index) {

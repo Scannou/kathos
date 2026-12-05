@@ -2,7 +2,7 @@
 //  SpectrumModule.h
 //  kathos-spectrum
 //
-//  The spectrum analyzer as a module: what Kathos Spectrum and Kathos Suite's spectrum
+//  The spectrum analyzer as a module: what Kathos Analyzer and Kathos Suite's spectrum
 //  panel both run.
 //
 
@@ -18,7 +18,7 @@ using SpectrumModule = kathos::Module<kathos::spectrum::SpectrumSettings>;
 inline constexpr size_t kSpectrumRingFrames = 65536;
 
 inline SpectrumModule makeSpectrumModule(kathos::PluginBase& plugin, const kathos::AudioRing& ring) {
-    return SpectrumModule(plugin, ring, "Kathos Spectrum", [](const kathos::spectrum::SpectrumSettings& settings) {
+    return SpectrumModule(plugin, ring, "Kathos Analyzer", [](const kathos::spectrum::SpectrumSettings& settings) {
         return settings.sanitized();
     });
 }

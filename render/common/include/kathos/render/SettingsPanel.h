@@ -23,7 +23,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface KathosSettingsPanel : NSView
 
-// `title` is the plugin's name after the brand ("Spectrum").
+// `title` is the plugin's name after the brand ("Analyzer").
 - (instancetype)initWithFrame:(NSRect)frame title:(NSString *)title;
 
 // Shown after the title, e.g. "v0.1.0".

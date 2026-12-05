@@ -2,7 +2,7 @@
 //  MeterThemes.h
 //  kathos-core (ported from foo_jl_levelmeter_mac)
 //
-//  Colour presets with the same names and order as Kathos Spectrum's and Kathos
+//  Colour presets with the same names and order as Kathos Analyzer's and Kathos
 //  Scope's themes. Each sets the six meter colours for light and dark appearance.
 //  Index 0 is "Custom" (never applied). Pure C++, no SDK.
 //
@@ -73,7 +73,7 @@ static const MeterTheme kMeterThemes[] = {
       { 0xFF0C120E, 0xFFB8E6C4, 0xFF4CFF7C, 0xFFFFB000, 0xFFFF453A, 0xFF6FB7FF } },
 
     // P3 amber keeps its accents dim and warm: loudness in steel blue (as
-    // Kathos Scope's high band) instead of a bright borrowed cyan.
+    // Kathos Vectorscope's high band) instead of a bright borrowed cyan.
     { "P3 amber",
       { 0xFFF7F3EA, 0xFF4D4030, 0xFFB86A00, 0xFF8A5A00, 0xFFD70015, 0xFF2F6F94 },
       { 0xFF130F07, 0xFFE8D4AE, 0xFFFFB000, 0xFFFFD27A, 0xFFFF453A, 0xFF3D8AB0 } },
@@ -90,7 +90,7 @@ static const MeterTheme kMeterThemes[] = {
 static const int kMeterThemeCount = (int)(sizeof(kMeterThemes) / sizeof(kMeterThemes[0]));
 static_assert(sizeof(kMeterThemes) / sizeof(kMeterThemes[0]) == 15, "update kMeterThemeMenuOrder");
 
-// Menu order: Custom, the phosphors, then the rest (as Kathos Spectrum and Kathos Scope).
+// Menu order: Custom, the phosphors, then the rest (as Kathos Analyzer and Kathos Vectorscope).
 static const int kMeterThemeMenuOrder[] = { 0, 11, 12, 13, 14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 
 constexpr int kDefaultMeterTheme = 2;   // Classic (Green)

@@ -84,9 +84,12 @@ PresetStore PresetStore::forPlugin(std::string_view pluginName) {
 
 PresetStore PresetStore::inLibrary(const fs::path& library, std::string_view pluginName) {
     const std::string plugin = cleanName(pluginName);
-    // The P31 folder of the same plugin: "Kathos Scope" was "P31 Scope".
+    // The P31 folder of the same plugin: "Kathos Meter" was "P31 Meter",
+    // and two plugins were renamed as well.
     std::string legacy = plugin;
-    if (legacy.rfind("Kathos ", 0) == 0) legacy.replace(0, 6, "P31");
+    if (legacy == "Kathos Analyzer") legacy = "P31 Spectrum";
+    else if (legacy == "Kathos Vectorscope") legacy = "P31 Scope";
+    else if (legacy.rfind("Kathos ", 0) == 0) legacy.replace(0, 6, "P31");
     const fs::path presets = library / "Audio" / "Presets";
     const fs::path support = library / "Application Support";
     copyLegacyPresets(presets / "P31" / legacy, presets / "Kathos" / plugin);

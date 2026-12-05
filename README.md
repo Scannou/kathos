@@ -54,9 +54,9 @@ Or with analog VU meters:
   (above, plus Classic) and your own. Suite Theme puts every panel on one
   theme
 
-## Kathos Spectrum
+## Kathos Analyzer
 
-![Kathos Spectrum, hovering at 143 Hz](assets/screenshots/kathos-spectrum.png)
+![Kathos Analyzer, hovering at 143 Hz](assets/screenshots/kathos-spectrum.png)
 
 - Live curve and peak hold, or bars; color bars that brighten where the
   spectrum is loud
@@ -71,9 +71,9 @@ Or with analog VU meters:
   can be hidden) says auto gain is on
 - Mid + side display; vertical layout
 
-## Kathos Scope
+## Kathos Vectorscope
 
-![Kathos Scope, three-band trace and correlation meters](assets/screenshots/kathos-scope.png)
+![Kathos Vectorscope, three-band trace and correlation meters](assets/screenshots/kathos-scope.png)
 
 - Goniometer (mid / side) or Lissajous (left / right) with phosphor afterglow
 - Trace in one colour or split into low / mid / high bands
@@ -94,8 +94,8 @@ Or with analog VU meters:
   quiet material uses the whole colour range; the dB scale moves with it, with
   an AUTO tag
 - Logarithmic, mel or linear frequency axis; vertical or horizontal, the
-  horizontal one lining up with Kathos Spectrum
-- Nine colormaps, a ramp per Kathos Spectrum theme, or four colours of your own
+  horizontal one lining up with Kathos Analyzer
+- Nine colormaps, a ramp per Kathos Analyzer theme, or four colours of your own
 
 ## Kathos Meter
 
@@ -133,10 +133,10 @@ Or with analog VU meters:
   (±24 dB) changes the level the analyzer sees (in Kathos Meter it shifts every
   reading). Audio always passes through untouched. In Kathos Suite both apply
   to every panel at once.
-- **Readout**: in Kathos Spectrum, hover over the spectrum for the frequency, the
+- **Readout**: in Kathos Analyzer, hover over the spectrum for the frequency, the
   nearest note with its offset in cents, and the level. In Kathos Spectrogram,
   click and hold for the frequency and nearest note; drag to scrub.
-- **Themes**: P7 blue (Spectrum's default), P31 green, P3 amber and P4 white,
+- **Themes**: P7 blue (Analyzer's default), P31 green, P3 amber and P4 white,
   named after CRT phosphors, plus more colour presets. Theme and custom
   colours are drawn in Display P3, at full saturation on wide-gamut screens.
 - **Appearance**: follow the system, or fixed light or dark per instance.
@@ -151,9 +151,9 @@ Or with analog VU meters:
   with an LED or an analog VU meter) to put along the top of the screen above
   the DAW.
   Right-click → Suite Theme puts every panel on one theme. Right-click →
-  Panels has "Reset Layout". A panel's own presets (right-click → Spectrum
-  Presets and so on) are those of its plugin: a preset saved in Kathos Spectrum
-  shows up in the suite's spectrum panel and the other way round.
+  Panels has "Reset Layout". A panel's own presets (right-click → Analyzer
+  Presets and so on) are those of its plugin: a preset saved in Kathos Analyzer
+  shows up in the suite's Analyzer panel and the other way round.
 - **Standalone apps**: they show everything the Mac is playing (macOS 14.2 or
   later; macOS asks once for permission to record system audio). The settings
   window's General tab (also the app menu's Settings…, ⌘,) has the Source:
@@ -186,7 +186,7 @@ The installed plugins then load normally in your DAW.
 The installer's Installation Type step has a box
 per plugin and, below them, a box per format, all ticked to begin with. Untick
 what you do not want: the ticked plugins are installed in the ticked formats,
-so you can install, say, only Kathos Spectrum and Kathos Meter as VST3 and Audio
+so you can install, say, only Kathos Analyzer and Kathos Meter as VST3 and Audio
 Unit:
 
 | Format | Installs to |
@@ -196,7 +196,7 @@ Unit:
 | Audio Unit | `/Library/Audio/Plug-Ins/Components` |
 | Standalone apps | `/Applications` |
 
-To uninstall, delete `Kathos Spectrum.*`, `Kathos Scope.*`, `Kathos Spectrogram.*`,
+To uninstall, delete `Kathos Analyzer.*`, `Kathos Vectorscope.*`, `Kathos Spectrogram.*`,
 `Kathos Meter.*` and `Kathos Suite.*` from those folders, then
 `pkgutil --pkgs | grep com.scannou.kathos | xargs -n1 sudo pkgutil --forget`.
 
@@ -240,7 +240,7 @@ cmake --preset asan && cmake --build --preset asan && ctest --preset asan
 ## Look at an editor without a DAW
 
 ```sh
-build/dev/dev/kathos-snapshot "build/dev/plugins/Kathos Scope.clap" scope.png mix 2
+build/dev/dev/kathos-snapshot "build/dev/plugins/Kathos Vectorscope.clap" scope.png mix 2
 ```
 
 Loads the plugin, opens its editor, plays a test signal for the given seconds
@@ -343,8 +343,8 @@ need a paid Apple Developer account) it is signed and notarized instead:
 core/            C++20 DSP; only platform code is the vDSP FFT backend (tests in core/tests)
 render/          AppKit views, compiled into each plugin (unique ObjC class names)
 plugins/common/  shared CLAP shell (ports, state, pass-through, editor hosting)
-plugins/spectrum/
-plugins/scope/
+plugins/spectrum/  Kathos Analyzer
+plugins/scope/     Kathos Vectorscope
 plugins/spectrogram/
 plugins/meter/
 plugins/suite/   the other plugins' editors as panels of one window

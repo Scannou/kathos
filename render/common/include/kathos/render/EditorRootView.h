@@ -31,7 +31,7 @@ constexpr CGFloat kResizeGripSize = 16.0;
 
 @interface KathosEditorRootView : NSView
 
-// `title` is the plugin's name after the brand ("Spectrum").
+// `title` is the plugin's name after the brand ("Analyzer").
 - (instancetype)initWithFrame:(NSRect)frame content:(NSView *)content title:(NSString *)title;
 
 // Version ("0.1.0"), one-line description and project page, for the

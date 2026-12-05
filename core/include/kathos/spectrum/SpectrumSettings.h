@@ -2,7 +2,7 @@
 //  SpectrumSettings.h
 //  kathos-core (ported from foo_jl_spectrum_mac SpectrumConfig.h / SpectrumThemes.h)
 //
-//  Every user setting of Kathos Spectrum as one plain value, with the defaults,
+//  Every user setting of Kathos Analyzer as one plain value, with the defaults,
 //  ranges and color themes of the fb2k component, and the mapping from these
 //  friendly values to the analyzer's concrete rates. Nothing here touches any
 //  platform API.

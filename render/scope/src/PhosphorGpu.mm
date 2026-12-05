@@ -197,7 +197,7 @@ std::unique_ptr<PhosphorGpu> PhosphorGpu::create() {
     NSError* error = nil;
     id<MTLLibrary> library = [device newLibraryWithSource:kShaders options:nil error:&error];
     if (library == nil) {
-        NSLog(@"Kathos Scope: GPU trace unavailable: %@", error);
+        NSLog(@"Kathos Vectorscope: GPU trace unavailable: %@", error);
         return nullptr;
     }
 
@@ -217,7 +217,7 @@ std::unique_ptr<PhosphorGpu> PhosphorGpu::create() {
         }
         NSError* e = nil;
         id<MTLRenderPipelineState> state = [device newRenderPipelineStateWithDescriptor:d error:&e];
-        if (state == nil) NSLog(@"Kathos Scope: GPU trace unavailable: %@", e);
+        if (state == nil) NSLog(@"Kathos Vectorscope: GPU trace unavailable: %@", e);
         return state;
     };
 

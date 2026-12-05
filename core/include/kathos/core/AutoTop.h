@@ -3,7 +3,7 @@
 //  kathos-core
 //
 //  The top of a dB display that follows the material, so quiet and loud
-//  material both fill it: Kathos Scope's auto gain (StereoAnalysis.h) for a
+//  material both fill it: Kathos Vectorscope's auto gain (StereoAnalysis.h) for a
 //  display with a dB scale, where the scale moves instead of the signal.
 //
 //  The top moves in steps (5 dB) and stands still between them, so the
@@ -33,7 +33,7 @@ public:
         double holdSeconds = 5.0;      // quiet this long before the top comes down
         double glideSeconds = 0.1;     // time constant of the shown top's move to a step
 
-        // For a display `rangeDb` tall, as Kathos Spectrum and Kathos Spectrogram
+        // For a display `rangeDb` tall, as Kathos Analyzer and Kathos Spectrogram
         // have: the loudest level 90% of the way up or lower, like the
         // scope's trace, and the top between -60 and 0 dBFS.
         static Settings forDisplay(float rangeDb) {

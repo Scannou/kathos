@@ -87,7 +87,7 @@ public:
 
         const NSRect frame = NSMakeRect(0, 0, width, height);
         _view = [[KathosSpectrumView alloc] initWithFrame:frame];
-        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Spectrum"];
+        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Analyzer"];
         [_root setVersion:@KATHOS_VERSION description:@"Real-time spectrum analyzer" url:@KATHOS_PROJECT_URL];
 
         SpectrumEditor* editor = this;

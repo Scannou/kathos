@@ -37,8 +37,8 @@ using namespace kathos::suite;
 
 // As the Panels menu lists them.
 constexpr std::array<std::pair<int, const char*>, kPanelCount> kPanelNames{{
-    {PanelSpectrum, "Spectrum"},
-    {PanelScope, "Scope"},
+    {PanelSpectrum, "Analyzer"},
+    {PanelScope, "Vectorscope"},
     {PanelSpectrogram, "Spectrogram"},
     {PanelMeter, "Meter"},
 }};

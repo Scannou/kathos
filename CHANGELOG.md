@@ -9,14 +9,17 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ### Changed
 
-- P31 is now called Kathos: Kathos Suite, Kathos Spectrum, Kathos Scope,
-  Kathos Spectrogram and Kathos Meter. Another company sells audio plugins
-  as "P31 Suite", and the two should not be confused. The project is now at
+- P31 is now called Kathos, because another company sells audio plugins as
+  "P31 Suite". Two plugins also have new names, as "Spectrum" and "Scope"
+  were easy to mix up: P31 Spectrum is now Kathos Analyzer and P31 Scope is
+  now Kathos Vectorscope. Kathos Suite, Kathos Spectrogram and Kathos Meter
+  keep their names; in the suite the panels are Analyzer, Vectorscope,
+  Spectrogram and Meter. The project is now at
   [github.com/Scannou/kathos](https://github.com/Scannou/kathos); the old
   links still lead there.
 - Hosts see the Kathos plugins as new plugins. A project saved with a P31
-  plugin shows it as missing: insert the Kathos plugin of the same name in
-  its place. The installer removes the P31 plugins and apps it replaces.
+  plugin shows it as missing: insert its Kathos plugin in its place. The
+  installer removes the P31 plugins and apps it replaces.
 - Your presets, saved defaults and the standalone apps' settings (audio
   device, input channels, sample rate) are copied from P31 the first time
   each Kathos plugin or app opens. The P31 files are left in place.

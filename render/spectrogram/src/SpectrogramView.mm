@@ -34,7 +34,7 @@ namespace {
     const CGFloat kEdgeGap = 4.0;      // labels to the panel's right edge
     const CGFloat kAxisRowPad = 3.0;   // above and below the frequency labels (horizontal)
 
-    // Label colors, as in Kathos Spectrum: the background pushed most
+    // Label colors, as in Kathos Analyzer: the background pushed most
     // of the way to white (or black on a light background), decades further.
     const CGFloat kLabelInk = 0.62;
     const CGFloat kDecadeInk = 0.92;
@@ -356,7 +356,7 @@ namespace {
     // Frequency labels are at most four characters ("12k5"); the font is
     // monospaced, so that size fits them all. Vertical: a column right of the
     // plot, before the dB scale. Horizontal: a row below the plot, as in
-    // Kathos Spectrum. The dB scale is right of the plot either way.
+    // Kathos Analyzer. The dB scale is right of the plot either way.
     if (_horizontal) {
         _drawAxis = _showFreqAxis && b.size.height >= 80.0 && b.size.width >= 120.0;
         _drawLegend = _showLegend && b.size.height >= 60.0 && b.size.width >= 200.0;
@@ -696,7 +696,7 @@ static NSString *compactHz(double f) {
 
 // dB levels to label on the color bar for a panel of `height` points, top
 // first, and the legend width they need. The top label carries the unit, as
-// in Kathos Spectrum. With auto gain the width also fits the labels of the
+// in Kathos Analyzer. With auto gain the width also fits the labels of the
 // lowest top it can reach, so the plot does not change size as it moves.
 - (void)layoutDbLabelsForHeight:(CGFloat)height {
     NSDictionary *attrs = @{NSFontAttributeName: labelFont(_dbFontSize, NSFontWeightRegular)};
@@ -824,7 +824,7 @@ static NSString *noteName(double f) {
     CGContextAddLineToPoint(ctx, b.x, b.y);
     CGContextStrokePath(ctx);
 
-    // Box as in Kathos Spectrum: "702 Hz   F5", the note in the accent.
+    // Box as in Kathos Analyzer: "702 Hz   F5", the note in the accent.
     const double hz = [self hzForFraction:t];
     NSFont *font = labelFont(_freqFontSize, NSFontWeightMedium);
     NSMutableAttributedString *text = [[NSMutableAttributedString alloc]

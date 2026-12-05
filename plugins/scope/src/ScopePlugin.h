@@ -2,7 +2,7 @@
 //  ScopePlugin.h
 //  kathos-scope
 //
-//  Kathos Scope: the audio thread copies every block into a ring buffer; the
+//  Kathos Vectorscope: the audio thread copies every block into a ring buffer; the
 //  editor reads it on the display refresh and does all the analysis there,
 //  as the fb2k component did with the visualisation stream.
 //

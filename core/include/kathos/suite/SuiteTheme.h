@@ -4,7 +4,7 @@
 //
 //  One theme for every panel of Kathos Suite. The four analyzers list the same
 //  themes under the same indices (1 to kThemeCount - 1; 0 is Custom):
-//  Kathos Spectrum, Kathos Scope and Kathos Meter stamp their colours, Kathos
+//  Kathos Analyzer, Kathos Vectorscope and Kathos Meter stamp their colours, Kathos
 //  Spectrogram switches to the theme's colour ramp and panel colours.
 //  Pure C++, no SDK.
 //

@@ -2,7 +2,7 @@
 //  ScopeSettings.h
 //  kathos-core (ported from foo_jl_vectorscope_mac VectorscopeConfig.h / VectorscopeThemes.h)
 //
-//  Every user setting of Kathos Scope as one plain value, with the defaults,
+//  Every user setting of Kathos Vectorscope as one plain value, with the defaults,
 //  ranges and color themes of the fb2k component. The plugin keeps one of
 //  these per instance (and will save it in its state); nothing here touches
 //  any platform API.
@@ -170,7 +170,7 @@ void visitFields(ScopeSettings& s, Visitor&& v) {
 
 // --- Themes ---
 //
-// Color presets matching Kathos Spectrum's themes: same names, indices, menu
+// Color presets matching Kathos Analyzer's themes: same names, indices, menu
 // order and trace/background/grid colors. A theme stamps the trace,
 // background, grid and band colors for both appearances at once. Band colors
 // come from each palette's own accents, warm to cool, and keep clear of red:

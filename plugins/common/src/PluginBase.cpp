@@ -41,7 +41,11 @@ namespace {
         if (!home || id.rfind(prefix, 0) != 0) return;
         const std::filesystem::path base =
             std::filesystem::path(home) / "Library" / "Application Support" / "clap-wrapper-standalone";
-        const auto from = base / ("com.scannou.p31." + std::string(id.substr(prefix.size())));
+        // Two plugins were renamed along with the brand.
+        std::string plugin(id.substr(prefix.size()));
+        if (plugin == "analyzer") plugin = "spectrum";
+        else if (plugin == "vectorscope") plugin = "scope";
+        const auto from = base / ("com.scannou.p31." + plugin);
         const auto to = base / std::string(id);
         std::error_code ec;
         if (std::filesystem::exists(to, ec) || !std::filesystem::is_directory(from, ec)) return;

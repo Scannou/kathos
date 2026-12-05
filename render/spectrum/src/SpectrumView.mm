@@ -419,7 +419,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
     @try {
         [self drawSpectrum];
     } @catch (NSException *e) {
-        NSLog(@"Kathos Spectrum: drawing failed: %@", e);
+        NSLog(@"Kathos Analyzer: drawing failed: %@", e);
     }
     CGContextRestoreGState(ctx);
 }
@@ -1207,7 +1207,7 @@ static NSString *noteName(double f) {
 }
 
 - (void)drawPlaceholder:(CGRect)bounds {
-    NSString *msg = @"Kathos Spectrum";
+    NSString *msg = @"Kathos Analyzer";
     NSDictionary *attrs = textAttrs([NSFont systemFontOfSize:11], [NSColor tertiaryLabelColor]);
     NSSize sz = [msg sizeWithAttributes:attrs];
     NSPoint p = NSMakePoint((bounds.size.width - sz.width) / 2,

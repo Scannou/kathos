@@ -28,7 +28,7 @@ public:
     // analyzer derives from them.
     using Normalize = Settings (*)(const Settings&);
 
-    // `name` is the name of the analyzer's own plugin ("Kathos Spectrum"): its
+    // `name` is the name of the analyzer's own plugin ("Kathos Analyzer"): its
     // presets are the same in every plugin that has the analyzer.
     Module(PluginBase& plugin, const AudioRing& ring, const char* name, Normalize normalize)
         : _plugin(plugin), _ring(ring), _name(name), _normalize(normalize), _settings(normalize(Settings())) {}

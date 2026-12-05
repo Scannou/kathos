@@ -39,7 +39,7 @@ struct PresetSource {
 NSMenu* makePresetMenu(const PresetSource& source, NSView* anchor);
 
 struct AboutInfo {
-    std::string name;          // "Kathos Spectrum"
+    std::string name;          // "Kathos Analyzer"
     std::string version;       // "0.1.0"
     std::string description;   // one line
     std::string url;           // project page, shown as a link; empty for none

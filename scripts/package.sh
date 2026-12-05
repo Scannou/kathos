@@ -46,13 +46,13 @@ PKG=$DIST/Kathos-Plugins-$VERSION.pkg
 
 # What the installer offers. Each plugin x format is its own component
 # package (com.scannou.kathos.<plugin>.<format>).
-#   plugin: id | name | description
+#   plugin: id | name | description | id and name before the rename to Kathos
 PLUGIN_ROWS=(
-    "spectrum|Kathos Spectrum|Real-time spectrum analyzer"
-    "scope|Kathos Scope|Vectorscope with tri-band phase correlation"
-    "spectrogram|Kathos Spectrogram|Scrolling spectrogram"
-    "meter|Kathos Meter|Peak, RMS and loudness meter with an analog VU look"
-    "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram and level meter in one window"
+    "analyzer|Kathos Analyzer|Real-time spectrum analyzer|spectrum|P31 Spectrum"
+    "vectorscope|Kathos Vectorscope|Vectorscope with tri-band phase correlation|scope|P31 Scope"
+    "spectrogram|Kathos Spectrogram|Scrolling spectrogram|spectrogram|P31 Spectrogram"
+    "meter|Kathos Meter|Peak, RMS and loudness meter with an analog VU look|meter|P31 Meter"
+    "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram and level meter in one window|suite|P31 Suite"
 )
 #   format: id | box title | bundle extension | install location | what for
 FORMAT_ROWS=(
@@ -103,17 +103,17 @@ step "Component packages"
 # Each component package removes the bundle it replaces from before the
 # rename (0.3.0), "P31 <plugin>.<ext>", and forgets that bundle's receipt, so
 # hosts do not list both. Audio Units also make hosts see the new component.
-scripts_dir() {  # plugin id, plugin name, format id, bundle extension, install location
-    local dir="$DIST/scripts/$1.$3" old="$5/P31 ${2#Kathos }.$4"
+scripts_dir() {  # plugin id, format id, bundle extension, install location, P31 id, P31 name
+    local dir="$DIST/scripts/$1.$2" old="$4/$6.$3"
     mkdir -p "$dir"
     {
         echo '#!/bin/sh'
         echo "rm -rf \"$old\""
-        echo "pkgutil --forget com.scannou.p31.$1.$3 >/dev/null 2>&1 || true"
+        echo "pkgutil --forget com.scannou.p31.$5.$2 >/dev/null 2>&1 || true"
         echo 'exit 0'
     } > "$dir/preinstall"
     chmod +x "$dir/preinstall"
-    if [[ "$3" == au ]]; then
+    if [[ "$2" == au ]]; then
         {
             echo '#!/bin/sh'
             echo '# Make hosts see new or updated Audio Units without a log out.'
@@ -143,10 +143,10 @@ component() {  # plugin id, format id, install location, scripts dir
     echo "$id -> $location"
 }
 for prow in "${PLUGIN_ROWS[@]}"; do
-    pid=$(field "$prow" 1); pname=$(field "$prow" 2)
+    pid=$(field "$prow" 1); old_id=$(field "$prow" 4); old_name=$(field "$prow" 5)
     for frow in "${FORMAT_ROWS[@]}"; do
         fid=$(field "$frow" 1); ext=$(field "$frow" 3); location=$(field "$frow" 4)
-        scripts_dir "$pid" "$pname" "$fid" "$ext" "$location"
+        scripts_dir "$pid" "$fid" "$ext" "$location" "$old_id" "$old_name"
         component "$pid" "$fid" "$location" "$DIST/scripts/$pid.$fid"
     done
 done
@@ -160,8 +160,8 @@ step "Installer"
 {
     echo "Kathos Plugins $VERSION"
     echo
-    echo "Kathos Spectrum: real-time spectrum analyzer."
-    echo "Kathos Scope: vectorscope with tri-band phase correlation."
+    echo "Kathos Analyzer: real-time spectrum analyzer."
+    echo "Kathos Vectorscope: vectorscope with tri-band phase correlation."
     echo "Kathos Spectrogram: scrolling spectrogram."
     echo "Kathos Meter: peak, RMS and loudness meter with an analog VU look."
     echo "Kathos Suite: all four in one window, arranged as you like."
