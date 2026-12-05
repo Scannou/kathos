@@ -7,6 +7,35 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-05
+
+### Added
+
+- The standalone apps can read any pair of an audio interface's inputs
+  (Settings > General > Input channels: 1/2, 3/4, ...). With the
+  interface's output sent back to one of its inputs (on RME interfaces:
+  Loopback in TotalMix FX), the analyzers show what the interface plays.
+- The standalone apps remember the input device, input channels and sample
+  rate between launches. A device that is not connected at launch is kept
+  for the next one.
+
+### Changed
+
+- With Source set to Input device, the standalone apps open only the input
+  device. The Output device setting is gone: nothing was ever played
+  through it.
+
+### Fixed
+
+- "Unable to configure audio: RtApi::getDeviceInfo: deviceId argument not
+  found" after an audio interface was unplugged and plugged back in: the
+  apps now find the device again by name.
+- "RtApiCore::probeDeviceOpen: system error setting disconnect listener"
+  when choosing an input device a second time.
+- With the title bar hidden, the app window no longer moves down and gets
+  shorter by a title bar's height at every launch. It now reopens where it
+  was, on the display it was on.
+
 ## [0.2.0] - 2026-12-05
 
 ### Changed
@@ -248,7 +277,8 @@ carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Scannou/p31-plugins/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Scannou/p31-plugins/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Scannou/p31-plugins/compare/v0.1.9...v0.2.0
 [0.1.9]: https://github.com/Scannou/p31-plugins/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/Scannou/p31-plugins/compare/v0.1.7...v0.1.8
