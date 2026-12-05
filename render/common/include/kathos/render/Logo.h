@@ -20,7 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 namespace kathos::ui {
 
 enum class LogoKind {
-    Lockup,   // small mark + "Kathos", for 24 pt tall headers
+    Lockup,   // small mark + "KATHOS", for 24 pt tall headers
     Mark,     // ring + figure, for 48 pt and up
 };
 

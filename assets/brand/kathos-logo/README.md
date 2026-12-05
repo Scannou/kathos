@@ -1,4 +1,4 @@
-# Kathos logo — direction A (Lissajous 3:1)
+# Kathos logo — Lissajous 3:1 mark, KATHOS wordmark
 
 Single colour. Every file paints with `currentColor`, so the theme decides the colour.
 The default phosphor green is `#4CFF7C`.
@@ -7,16 +7,20 @@ The default phosphor green is `#4CFF7C`.
 
 | File | Use at | Notes |
 |---|---|---|
-| `kathos-lockup.svg` | Settings panel header, 24 px tall (70×24) | small mark + "Kathos" wordmark; put "Spectrum" / "Scope" and the version in UI text next to it |
+| `kathos-lockup.svg` | Settings panel header, 24 px tall (115×24) | small mark + "KATHOS" wordmark; put "Spectrum" / "Scope" and the version in UI text next to it |
 | `kathos-mark.svg` | 48 px and up (About dialog, app icon) | ring + figure |
 | `kathos-mark-small.svg` | 20–40 px | figure only, heavier line |
 | `kathos-mark-16.svg` | 16 px | figure only, heaviest line |
-| `kathos-wordmark.svg` | lettering on its own | 208×112 |
+| `kathos-wordmark.svg` | lettering on its own | 488×112 |
 
 ## Two variants of each file
 
 - `outline/` — strokes converted to filled paths (`fill="currentColor"`). **Use these in the plugin**: no stroke rendering, so they scale identically in every renderer.
 - `stroke/` — the editable source (stroked paths, `stroke="currentColor"`). Keep these for future edits.
+
+After editing a stroke file, run `scripts/logo-outline.sh <name>` to remake
+its outline file (and, for the lockup, the `readme/` files). The app reads
+only `<path d>` with M L H V Q C Z, which the script makes sure of.
 
 To recolour in code, replace `currentColor` with the theme colour (or set the
 fill on the parsed drawable).
