@@ -53,6 +53,10 @@ struct Row {
     // Optional: greyed out / not shown when these return false.
     std::function<bool()> enabled;
     std::function<bool()> visible;
+
+    // Section: its card always goes in the rightmost column, so a section
+    // every plugin has (Appearance) sits in the same place in each.
+    bool lastColumn = false;
 };
 
 using Form = std::vector<Row>;

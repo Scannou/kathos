@@ -458,6 +458,7 @@ Form SpectrogramEditor::buildForm() {
     if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
+    f.back().lastColumn = true;
     f.push_back(kathos::editor::appearanceRow(s.appearance));
     {
         // Custom, the general-purpose maps, then the Kathos Analyzer themes in

@@ -132,6 +132,7 @@ namespace {
         NSStackView *stack = nil;
         NSLayoutConstraint *width = nil;
         long section = -1;             // its Section row, if it has one
+        bool lastColumn = false;       // the section's Row::lastColumn
     };
 }
 
@@ -291,6 +292,7 @@ namespace {
             _cards.push_back([self makeCardWithTitle:row.kind == Row::Kind::Section ? label : @""]);
             if (row.kind == Row::Kind::Section) {
                 _cards.back().section = static_cast<long>(i);
+                _cards.back().lastColumn = row.lastColumn;
                 rc.card = _cards.size() - 1;
                 continue;
             }
@@ -480,18 +482,20 @@ namespace {
 
 // The column of each card (`heights` in form order) that makes the tallest
 // column as short as possible, with `gap` between cards in a column. Every
-// arrangement is tried: the cards keep their form order within a column and
-// the first one stays top left; of equally good ones the first found (earlier
-// cards in earlier columns) wins. Beyond a dozen cards, each simply goes
-// into the shortest column.
-static std::vector<int> balancedColumns(const std::vector<CGFloat> &heights, int columns, CGFloat gap) {
+// arrangement is tried: the cards keep their form order within a column,
+// the first one stays top left and those marked in `last` go in the last
+// column; of equally good ones the first found (earlier cards in earlier
+// columns) wins. Beyond a dozen cards, each simply goes into the shortest
+// column.
+static std::vector<int> balancedColumns(const std::vector<CGFloat> &heights, const std::vector<bool> &last,
+                                        int columns, CGFloat gap) {
     const size_t n = heights.size();
     std::vector<int> best(n, 0);
     if (n == 0 || columns <= 1) return best;
     if (n > 12) {
         std::vector<CGFloat> col(static_cast<size_t>(columns), 0.0);
         for (size_t i = 0; i < n; ++i) {
-            const auto at = std::min_element(col.begin(), col.end());
+            const auto at = last[i] ? col.end() - 1 : std::min_element(col.begin(), col.end());
             best[i] = static_cast<int>(at - col.begin());
             *at += heights[i] + gap;
         }
@@ -508,7 +512,9 @@ static std::vector<int> balancedColumns(const std::vector<CGFloat> &heights, int
             best = pick;
             return;
         }
-        for (int c = 0; c < (i == 0 ? 1 : columns); ++c) {
+        const int first = last[i] ? columns - 1 : 0;
+        const int end = last[i] ? columns : (i == 0 ? 1 : columns);
+        for (int c = first; c < end; ++c) {
             const CGFloat before = col[static_cast<size_t>(c)];
             col[static_cast<size_t>(c)] = before + heights[i] + gap;
             pick[i] = c;
@@ -541,13 +547,15 @@ static std::vector<int> balancedColumns(const std::vector<CGFloat> &heights, int
 
     std::vector<const Card *> shownCards;
     std::vector<CGFloat> cardHeights;
+    std::vector<bool> lastColumn;
     for (const Card &c : _cards) {
         if (c.box.hidden) continue;
         c.width.constant = inner;
         shownCards.push_back(&c);
         cardHeights.push_back(std::ceil(c.stack.fittingSize.height) + 2 * kCardPadding);
+        lastColumn.push_back(c.lastColumn);
     }
-    const std::vector<int> column = balancedColumns(cardHeights, columns, kCardGap);
+    const std::vector<int> column = balancedColumns(cardHeights, lastColumn, columns, kCardGap);
 
     std::array<CGFloat, kMaxColumns> heights;
     heights.fill(kMargin - 4);

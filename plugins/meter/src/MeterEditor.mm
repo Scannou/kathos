@@ -419,6 +419,7 @@ Form MeterEditor::buildForm() {
     if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
 
     f.push_back(section("Appearance"));
+    f.back().lastColumn = true;
     f.push_back(kathos::editor::appearanceRow(s.appearance));
     f.push_back(popup("Theme", kathos::editor::themeChoices(kMeterThemes, kMeterThemeMenuOrder), [p] { return p->theme; },
                       [p](int v) {
