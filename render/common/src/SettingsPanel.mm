@@ -353,7 +353,12 @@ namespace {
             case Row::Kind::Color: {
                 rc.label = makeLabel(label);
                 rc.label.font = smallFont();
-                [rc.label.widthAnchor constraintEqualToConstant:kColorLabelWidth].active = YES;
+                // Below required: a card at its narrowest is 14 pt short of the
+                // label and two columns, and the label gives that up rather than
+                // breaking the row's constraints.
+                NSLayoutConstraint *labelWidth = [rc.label.widthAnchor constraintEqualToConstant:kColorLabelWidth];
+                labelWidth.priority = NSLayoutPriorityDefaultHigh - 1;
+                labelWidth.active = YES;
                 NSMutableArray<NSView *> *views = [NSMutableArray arrayWithObject:rc.label];
                 if (row.kind == Row::Kind::ColorPair) {
                     rc.lightWell = makeWell(tag * 2, @"Used with the light appearance");
@@ -461,8 +466,11 @@ namespace {
 
 // Cards in form order, each into the shorter column.
 - (void)layoutDocument {
-    if (_cards.empty()) return;
     const CGFloat width = _scroll.contentSize.width;
+    // A page not sized yet (a settings tab's first prepare runs before the
+    // window gives it a frame) would squeeze every card to zero width and
+    // break each row's constraints; the window's layout comes right after.
+    if (_cards.empty() || width < 1) return;
     const CGFloat available = std::max<CGFloat>(0, width - 2 * kMargin);
     const int columns = available >= 2 * kCardMinWidth + kCardGap ? 2 : 1;
     const CGFloat cardWidth = std::floor(

@@ -7,6 +7,12 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Fixed
+
+- The settings window no longer logs Auto Layout conflicts (hundreds when
+  clicking through P31 Suite's tabs): a tab laid out before it had a size,
+  and color rows did not fit a card at its narrowest.
+
 ## [0.1.9] - 2026-12-05
 
 ### Added
