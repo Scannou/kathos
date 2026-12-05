@@ -100,17 +100,32 @@ for b in "$STAGE"/*/*/*.{clap,vst3,component,app}; do
 done
 
 step "Component packages"
-mkdir -p "$DIST/scripts-au"
-{
-    echo '#!/bin/sh'
-    echo '# Make hosts see new or updated Audio Units without a log out.'
-    echo 'killall -9 AudioComponentRegistrar 2>/dev/null || true'
-    echo 'exit 0'
-} > "$DIST/scripts-au/postinstall"
-chmod +x "$DIST/scripts-au/postinstall"
+# Each component package removes the bundle it replaces from before the
+# rename (0.3.0), "P31 <plugin>.<ext>", and forgets that bundle's receipt, so
+# hosts do not list both. Audio Units also make hosts see the new component.
+scripts_dir() {  # plugin id, plugin name, format id, bundle extension, install location
+    local dir="$DIST/scripts/$1.$3" old="$5/P31 ${2#Kathos }.$4"
+    mkdir -p "$dir"
+    {
+        echo '#!/bin/sh'
+        echo "rm -rf \"$old\""
+        echo "pkgutil --forget com.scannou.p31.$1.$3 >/dev/null 2>&1 || true"
+        echo 'exit 0'
+    } > "$dir/preinstall"
+    chmod +x "$dir/preinstall"
+    if [[ "$3" == au ]]; then
+        {
+            echo '#!/bin/sh'
+            echo '# Make hosts see new or updated Audio Units without a log out.'
+            echo 'killall -9 AudioComponentRegistrar 2>/dev/null || true'
+            echo 'exit 0'
+        } > "$dir/postinstall"
+        chmod +x "$dir/postinstall"
+    fi
+}
 
-component() {  # plugin id, format id, install location, [scripts dir]
-    local id="$1.$2" root="$STAGE/$1/$2" location=$3 scripts=${4:-}
+component() {  # plugin id, format id, install location, scripts dir
+    local id="$1.$2" root="$STAGE/$1/$2" location=$3 scripts=$4
     local plist="$DIST/pkgs/$id.plist"
     pkgbuild --analyze --root "$root" "$plist" >/dev/null
     # Installed bundles must land where we say, not "relocate" onto a copy
@@ -123,19 +138,16 @@ component() {  # plugin id, format id, install location, [scripts dir]
     done
     local args=(--root "$root" --component-plist "$plist" --identifier "com.scannou.kathos.$id"
                 --version "$VERSION" --install-location "$location")
-    if [[ -n "$scripts" ]]; then args+=(--scripts "$scripts"); fi
+    args+=(--scripts "$scripts")
     pkgbuild "${args[@]}" "$DIST/pkgs/$id.pkg" >/dev/null
     echo "$id -> $location"
 }
 for prow in "${PLUGIN_ROWS[@]}"; do
-    pid=$(field "$prow" 1)
+    pid=$(field "$prow" 1); pname=$(field "$prow" 2)
     for frow in "${FORMAT_ROWS[@]}"; do
-        fid=$(field "$frow" 1); location=$(field "$frow" 4)
-        if [[ "$fid" == au ]]; then
-            component "$pid" "$fid" "$location" "$DIST/scripts-au"
-        else
-            component "$pid" "$fid" "$location"
-        fi
+        fid=$(field "$frow" 1); ext=$(field "$frow" 3); location=$(field "$frow" 4)
+        scripts_dir "$pid" "$pname" "$fid" "$ext" "$location"
+        component "$pid" "$fid" "$location" "$DIST/scripts/$pid.$fid"
     done
 done
 
