@@ -404,8 +404,22 @@ Form SpectrogramEditor::buildForm() {
     f.push_back(section("Labels"));
     f.push_back(checkbox("Show frequency axis", [p] { return p->showFreqAxis; }, [p](bool v) { p->showFreqAxis = v; },
                          "Frequency labels right of the plot (vertical) or below it (horizontal)"));
+    {
+        Row r = checkbox("Frequency labels inside the plot", [p] { return p->freqLabelsInside; },
+                         [p](bool v) { p->freqLabelsInside = v; },
+                         "Over the plot's edge instead of beside it, so they take no room: the dB scale then sits "
+                         "right next to the plot");
+        r.enabled = [p] { return p->showFreqAxis; };
+        f.push_back(r);
+    }
     f.push_back(checkbox("Show dB color scale", [p] { return p->showLegend; }, [p](bool v) { p->showLegend = v; },
                          "Color bar with its dB levels on the right"));
+    {
+        Row r = checkbox("dB unit on the scale", [p] { return p->showDbUnit; }, [p](bool v) { p->showDbUnit = v; },
+                         "\"dB\" after the top value; off, the scale is narrower");
+        r.enabled = [p] { return p->showLegend; };
+        f.push_back(r);
+    }
 
     f.push_back(section("Analysis"));
     f.push_back(popup("Resolution",

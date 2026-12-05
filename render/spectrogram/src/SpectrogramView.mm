@@ -155,6 +155,8 @@ namespace {
     int      _colormap;
     int      _gridOpacity;
     bool     _showFreqAxis;
+    bool     _axisInside;           // frequency labels over the plot's edge
+    bool     _showDbUnit;           // "dB" after the top dB label
     bool     _showLegend;
     CGFloat  _freqFontSize;
     CGFloat  _dbFontSize;
@@ -231,6 +233,8 @@ namespace {
     _colormap     = s.colormap;
     _gridOpacity  = s.gridOpacity;
     _showFreqAxis = s.showFreqAxis;
+    _axisInside   = s.freqLabelsInside;
+    _showDbUnit   = s.showDbUnit;
     _showLegend   = s.showLegend;
     _freqFontSize = s.freqFontSize;
     _dbFontSize   = s.dbFontSize;
@@ -368,11 +372,14 @@ namespace {
     _axisWidth = kAxisGap + std::ceil(freqLabel.width);
     _axisHeight = std::ceil(freqLabel.height) + 2.0 * kAxisRowPad;
 
-    const CGFloat bottom = (_horizontal && _drawAxis) ? _axisHeight : 0.0;
+    const CGFloat bottom = [self axisRow];
     const CGFloat plotH = std::floor(b.size.height - bottom);
     [self layoutDbLabelsForHeight:plotH];
 
-    const CGFloat right = (!_horizontal && _drawAxis ? _axisWidth : 0.0) + (_drawLegend ? _legendWidth : 0.0);
+    // In a Suite column the plot ends where the column's plots end; the
+    // labels stay beside it, the rest is left empty on the right.
+    const CGFloat natural = [self axisColumn] + (_drawLegend ? _legendWidth : 0.0);
+    const CGFloat right = [self rightInsetForNatural:natural];
     _plotRect = NSMakeRect(0.0, bottom,
                            std::max<CGFloat>(0.0, std::floor(b.size.width - right)),
                            std::max<CGFloat>(0.0, plotH));
@@ -387,6 +394,15 @@ namespace {
 
     [self positionTiles];
     [_overlayView setNeedsDisplay:YES];
+}
+
+// Room the frequency labels take beside the plot: a column right of it
+// (vertical), a row below it (horizontal); none when they sit inside it.
+- (CGFloat)axisColumn { return !_horizontal && _drawAxis && !_axisInside ? _axisWidth : 0.0; }
+- (CGFloat)axisRow { return _horizontal && _drawAxis && !_axisInside ? _axisHeight : 0.0; }
+
+- (void)rightEdgeGroupChanged {
+    [self layoutPlot];
 }
 
 // Plot size along the frequency axis and along the time axis, in points.
@@ -681,7 +697,23 @@ static NSString *compactHz(double f) {
 
         NSString *text = compactHz(hz);
         NSDictionary *a = isDecade(hz) ? decadeAttrs : attrs;
-        if (_horizontal) {
+        if (_axisInside) {
+            // Over the plot's right (vertical) or bottom (horizontal) edge, on
+            // a backing of the panel colour so they read over the picture.
+            const NSSize sz = [text sizeWithAttributes:a];
+            NSPoint at;
+            if (_horizontal) {
+                at.x = std::max<CGFloat>(NSMinX(p) + 2.0, std::min(NSMinX(p) + along - sz.width / 2.0, NSMaxX(p) - sz.width - 2.0));
+                at.y = NSMinY(p) + kAxisRowPad;
+            } else {
+                at.x = NSMaxX(p) - sz.width - kAxisGap;
+                at.y = std::max<CGFloat>(NSMinY(p), std::min(NSMinY(p) + along - sz.height / 2.0, NSMaxY(p) - sz.height));
+            }
+            const NSRect back = NSInsetRect(NSMakeRect(at.x, at.y, sz.width, sz.height), -2.0, 0.0);
+            [[[self bgColor] colorWithAlphaComponent:0.7] setFill];
+            [[NSBezierPath bezierPathWithRoundedRect:back xRadius:2.0 yRadius:2.0] fill];
+            [text drawAtPoint:at withAttributes:a];
+        } else if (_horizontal) {
             // Centred under its frequency, kept whole within the plot's width.
             const CGFloat w = [text sizeWithAttributes:a].width;
             const CGFloat tx = std::max<CGFloat>(NSMinX(p), std::min(NSMinX(p) + along - w / 2.0, NSMaxX(p) - w));
@@ -725,8 +757,8 @@ static NSString *compactHz(double f) {
     const double floorDb = top - _rangeDb;
     CGFloat widest = 0.0;
     for (int db = (int)std::floor(top / step) * step; db >= floorDb; db -= step) {
-        NSString *text = labels.empty() ? [NSString stringWithFormat:@"%d dB", db]
-                                        : [NSString stringWithFormat:@"%d", db];
+        NSString *text = labels.empty() && _showDbUnit ? [NSString stringWithFormat:@"%d dB", db]
+                                                       : [NSString stringWithFormat:@"%d", db];
         widest = std::max(widest, [text sizeWithAttributes:attrs].width);
         labels.emplace_back(db, text);
     }
@@ -748,7 +780,7 @@ static NSString *compactHz(double f) {
                             NSForegroundColorAttributeName: [self labelColorWithInk:kLabelInk]};
     const CGFloat labelH = [@"0" sizeWithAttributes:attrs].height;
     const CGFloat inset = std::ceil(labelH / 2.0) + 1.0;  // keeps the end labels inside
-    const CGFloat left = NSMaxX(_plotRect) + (!_horizontal && _drawAxis ? _axisWidth : 0.0) + kLegendGap;
+    const CGFloat left = NSMaxX(_plotRect) + [self axisColumn] + kLegendGap;
     const NSRect bar = NSMakeRect(left, NSMinY(_plotRect) + inset,
                                   kBarWidth, _plotRect.size.height - 2.0 * inset);
     if (bar.size.height < 20.0) return;

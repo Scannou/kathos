@@ -7,6 +7,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#include <algorithm>
 #include <cstdlib>
 
 // CADisplayLink retains its target; this weak trampoline keeps the link from
@@ -34,6 +35,42 @@ namespace {
     constexpr double kMinFrameInterval = 0.0105;
 }
 
+@implementation KathosRightEdgeGroup {
+    NSMapTable<NSView *, NSNumber *> *_needs;   // weak members
+    CGFloat _most;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) _needs = [NSMapTable weakToStrongObjectsMapTable];
+    return self;
+}
+
+- (CGFloat)member:(NSView *)member needs:(CGFloat)natural {
+    NSNumber *old = [_needs objectForKey:member];
+    if (!old || old.doubleValue != natural) [_needs setObject:@(natural) forKey:member];
+    CGFloat most = 0.0;
+    for (NSView *m in _needs) most = std::max<CGFloat>(most, [_needs objectForKey:m].doubleValue);
+    if (most != _most) {
+        _most = most;
+        // Later, not from inside the caller's layout or drawing.
+        NSArray<NSView *> *others = [_needs.keyEnumerator.allObjects
+            filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id m, NSDictionary *) { return m != member; }]];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            for (NSView *m in others) {
+                if ([m respondsToSelector:@selector(rightEdgeGroupChanged)]) [(KathosAnimatedView *)m rightEdgeGroupChanged];
+            }
+        });
+    }
+    return most;
+}
+
+- (void)removeMember:(NSView *)member {
+    [_needs removeObjectForKey:member];
+}
+
+@end
+
 @implementation KathosAnimatedView {
     id _displayLink;   // CADisplayLink on macOS 14+
     NSTimer *_timer;
@@ -43,6 +80,21 @@ namespace {
 
 - (void)dealloc {
     [self stopTimer];
+}
+
+- (void)setRightEdgeGroup:(KathosRightEdgeGroup *)group {
+    if (group == _rightEdgeGroup) return;
+    [_rightEdgeGroup removeMember:self];
+    _rightEdgeGroup = group;
+    [self rightEdgeGroupChanged];
+}
+
+- (CGFloat)rightInsetForNatural:(CGFloat)natural {
+    return _rightEdgeGroup ? std::max(natural, [_rightEdgeGroup member:self needs:natural]) : natural;
+}
+
+- (void)rightEdgeGroupChanged {
+    [self setNeedsDisplay:YES];
 }
 
 - (void)setToolbarRect:(NSRect)rect {

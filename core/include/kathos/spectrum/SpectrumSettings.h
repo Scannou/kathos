@@ -170,6 +170,7 @@ struct SpectrumSettings {
     bool showLegend = true;        // Live / Peak hold key in Curve mode
     int  textSize = 11;            // axis label size, one of kTextSizes
     bool ledSegments = false;      // Bars: split into LED segments
+    bool showDbUnit = true;        // "dB" after the top dB label
     int  ledGlowMs = 500;          // LED segments: afterglow of a segment the level left; 0 = none
     int  gridOpacity = 32;         // 0-100
     int  appearance = AppearanceAuto;
@@ -275,6 +276,7 @@ void visitFields(SpectrumSettings& s, Visitor&& v) {
     v("text_size", s.textSize);
     v("led_segments", s.ledSegments);
     v("led_glow_ms", s.ledGlowMs);
+    v("show_db_unit", s.showDbUnit);
     v("grid_opacity", s.gridOpacity);
     v("appearance", s.appearance);
     v("theme", s.theme);

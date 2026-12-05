@@ -61,6 +61,7 @@ using namespace kathos::spectrum;
     bool     _showLegend;  // Live / Peak hold key in Curve mode
     CGFloat  _textSize;    // axis label size, pt (Text size)
     bool     _ledSegments; // Bars: split into LED segments
+    bool     _showDbUnit;  // "dB" after the top dB label
     std::vector<double> _ledLit;  // when each segment of each bar was last lit (CACurrentMediaTime)
     NSInteger _ledBars, _ledSegs; // the grid _ledLit is laid out for
     BOOL     _ledGlowing;  // some segment still glows: keep drawing
@@ -136,6 +137,7 @@ using namespace kathos::spectrum;
     _showLegend    = s.showLegend;
     _textSize      = s.textSize;
     _ledSegments   = s.ledSegments;
+    _showDbUnit    = s.showDbUnit;
     _ledGlowSeconds = s.ledGlowMs / 1000.0;
     _gridOpacity   = s.gridOpacity;
     _barColorLight = s.light.bar;
@@ -410,8 +412,8 @@ static const CGFloat kLedGlowStart = 0.34;
     const int step = range > 90 ? 20 : 10;
     const int startDb = static_cast<int>(std::floor(top / step) * step);   // at or below Top
     for (int db = startDb; db > floorDb; db -= step) {
-        guides.emplace_back(db, db == startDb ? [NSString stringWithFormat:@"%d dB", db]
-                                              : [NSString stringWithFormat:@"%d", db]);
+        guides.emplace_back(db, db == startDb && _showDbUnit ? [NSString stringWithFormat:@"%d dB", db]
+                                                             : [NSString stringWithFormat:@"%d", db]);
     }
     return guides;
 }
@@ -478,13 +480,22 @@ static const CGFloat kLedGlowStart = 0.34;
 
     BOOL drawDb, drawFreq;
     CGFloat rightMargin = 0, bottomMargin = 0;
-    const CGFloat freqLen = [self freqAxisLengthForSize:bounds.size
-                                                 drawDb:&drawDb
-                                               drawFreq:&drawFreq];
+    CGFloat freqLen = [self freqAxisLengthForSize:bounds.size
+                                           drawDb:&drawDb
+                                         drawFreq:&drawFreq];
     const CGFloat bottomEdge = marginBottom(_vertical, drawDb);
     const CGFloat H = bounds.size.height - kMarginTop - bottomEdge;
-    if (_vertical) bottomMargin = H - freqLen;
-    else           rightMargin  = W - freqLen;
+    if (_vertical) {
+        bottomMargin = H - freqLen;
+    } else {
+        // In a Suite column the plot ends where the column's plots end; the
+        // dB labels stay beside it, the rest is left empty on the right.
+        rightMargin = W - freqLen;
+        const CGFloat natural = kMarginRight + rightMargin;
+        const CGFloat extra = std::max<CGFloat>(0.0, [self rightInsetForNatural:natural] - natural);
+        rightMargin += extra;
+        freqLen -= extra;
+    }
 
     // The frequency-label margin does not change the plot's length along the
     // frequency axis, so bar labels can be laid out against that length first.
@@ -497,6 +508,10 @@ static const CGFloat kLedGlowStart = 0.34;
     }
     if (drawFreq) {
         if (_vertical) rightMargin = freqMargin; else bottomMargin = freqMargin;
+    }
+    if (_vertical) {
+        const CGFloat natural = kMarginRight + rightMargin;
+        rightMargin += std::max<CGFloat>(0.0, [self rightInsetForNatural:natural] - natural);
     }
 
     // The plot runs to the view's top and loud end; the dB label at the loud

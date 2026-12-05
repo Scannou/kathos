@@ -16,6 +16,17 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Plots stacked in one column of Kathos Suite end at the same x: each member
+// says how much room its labels need right of its plot, and every member
+// leaves the most any of them needs (the rest of its room stays empty, right
+// of its labels).
+@interface KathosRightEdgeGroup : NSObject
+// `member` needs `natural` points right of its plot; returns what the group
+// needs. When that changes, the other members are told to lay out again.
+- (CGFloat)member:(NSView *)member needs:(CGFloat)natural;
+- (void)removeMember:(NSView *)member;
+@end
+
 @interface KathosAnimatedView : NSView
 
 // Called on the main thread with the frame's timestamp in seconds
@@ -33,6 +44,14 @@ NS_ASSUME_NONNULL_BEGIN
 // root view. What the view draws in its top-right corner (the AUTO tag)
 // moves left of it. Setting a new rect redraws the view and its subviews.
 @property (nonatomic) NSRect toolbarRect;
+
+// The column this view's plot lines up with (set by Kathos Suite); nil on
+// its own.
+@property (nonatomic, strong, nullable) KathosRightEdgeGroup *rightEdgeGroup;
+// Room to leave right of the plot when the view itself needs `natural`.
+- (CGFloat)rightInsetForNatural:(CGFloat)natural;
+// The group's room changed: lay out again. Default: redraw.
+- (void)rightEdgeGroupChanged;
 
 @end
 

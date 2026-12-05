@@ -5,10 +5,12 @@
 
 #import "kathos/render/SuiteView.h"
 
+#import "kathos/render/AnimatedView.h"
 #import "kathos/render/EditorRootView.h"
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <optional>
 
 using kathos::suite::Edge;
@@ -158,6 +160,7 @@ namespace {
     Layout::Arrangement _arrangement;
     NSMutableDictionary<NSNumber *, NSView *> *_panes;          // by panel
     NSMutableDictionary<NSNumber *, NSButton *> *_hideButtons;  // by panel
+    NSMutableDictionary<NSString *, KathosRightEdgeGroup *> *_edgeGroups;   // by column ("left:right")
     NSMutableArray<KathosSuiteDivider *> *_dividers;               // as in _arrangement
     NSView *_highlight;   // where a dragged panel would land
     KathosResizeGrip *_grip;
@@ -271,6 +274,45 @@ namespace {
 
     // The last panel cannot be hidden.
     for (NSButton *button in _hideButtons.allValues) button.enabled = _layout.count() > 1;
+
+    [self lineUpColumns];
+    // Again once panels added with this arrangement have their editors.
+    __weak KathosSuiteView *later = self;
+    dispatch_async(dispatch_get_main_queue(), ^{ [later lineUpColumns]; });
+}
+
+// The analyzer view in a pane (inside its editor), if it has one yet.
+static KathosAnimatedView *analyzerViewIn(NSView *view) {
+    if ([view isKindOfClass:[KathosAnimatedView class]]) return (KathosAnimatedView *)view;
+    for (NSView *sub in view.subviews) {
+        if (KathosAnimatedView *found = analyzerViewIn(sub)) return found;
+    }
+    return nil;
+}
+
+// Panels stacked in one column (the same left and right edges) end their
+// plots at the same x: they share a right-edge group. Alone in a column, a
+// panel has none.
+- (void)lineUpColumns {
+    std::map<std::pair<long, long>, std::vector<KathosAnimatedView *>> columns;
+    for (const Layout::Pane &p : _arrangement.panes) {
+        KathosAnimatedView *view = analyzerViewIn(_panes[@(p.panel)]);
+        if (!view) continue;
+        const NSRect r = rectOf(p.rect);
+        columns[{std::lround(NSMinX(r)), std::lround(NSMaxX(r))}].push_back(view);
+    }
+    NSMutableDictionary<NSString *, KathosRightEdgeGroup *> *groups = [NSMutableDictionary dictionary];
+    for (const auto &[edges, views] : columns) {
+        KathosRightEdgeGroup *group = nil;
+        if (views.size() > 1) {
+            NSString *key = [NSString stringWithFormat:@"%ld:%ld", edges.first, edges.second];
+            group = _edgeGroups[key];
+            if (!group) group = [[KathosRightEdgeGroup alloc] init];
+            groups[key] = group;
+        }
+        for (KathosAnimatedView *view : views) view.rightEdgeGroup = group;
+    }
+    _edgeGroups = groups;
 }
 
 - (void)edit:(const Layout &)layout {

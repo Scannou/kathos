@@ -441,6 +441,12 @@ Form SpectrumEditor::buildForm() {
         f.push_back(r);
     }
     f.push_back(checkbox("Show dB scale", [p] { return p->showDbGuides; }, [p](bool v) { p->showDbGuides = v; }));
+    {
+        Row r = checkbox("dB unit on the scale", [p] { return p->showDbUnit; }, [p](bool v) { p->showDbUnit = v; },
+                         "\"dB\" after the top value; off, the scale column is narrower");
+        r.enabled = [p] { return p->showDbGuides; };
+        f.push_back(r);
+    }
     f.push_back(checkbox("Show frequency axis", [p] { return p->showFreqAxis; }, [p](bool v) { p->showFreqAxis = v; },
                          "Frequency gridlines and labels (in Bars mode, each bar's centre frequency)"));
     {
