@@ -4,7 +4,7 @@
 //
 //  Each section of the form is a card: its heading, then the rows, each
 //  with its label above the control and its explanation below. The cards
-//  flow into two columns when the window is wide enough, else one.
+//  flow into up to three columns, as many as the window's width fits.
 //
 
 #import "kathos/render/SettingsPanel.h"
@@ -13,6 +13,7 @@
 #import "kathos/render/ThemeColor.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -27,8 +28,9 @@ namespace {
     constexpr CGFloat kMargin = 16.0;
     constexpr CGFloat kCardGap = 14.0;          // between cards, both ways
     constexpr CGFloat kCardPadding = 14.0;
-    constexpr CGFloat kCardMinWidth = 290.0;    // two columns from twice this
+    constexpr CGFloat kCardMinWidth = 290.0;    // a column per this much width
     constexpr CGFloat kCardMaxWidth = 400.0;
+    constexpr int kMaxColumns = 3;
     constexpr CGFloat kRowSpacing = 12.0;
     constexpr CGFloat kHelpIndent = 20.0;       // under a checkbox's title
     constexpr CGFloat kColorLabelWidth = 92.0;
@@ -464,15 +466,24 @@ namespace {
     [self layoutDocument];
 }
 
-// Cards in form order, each into the shorter column.
 - (void)layoutDocument {
     const CGFloat width = _scroll.contentSize.width;
     // A page not sized yet (a settings tab's first prepare runs before the
     // window gives it a frame) would squeeze every card to zero width and
     // break each row's constraints; the window's layout comes right after.
     if (_cards.empty() || width < 1) return;
+    const CGFloat height = [self placeCardsInWidth:width];
+    _document.frame = NSMakeRect(0, 0, width, std::max<CGFloat>(height, 0));
+}
+
+// Cards in form order, each into the shortest column: as many columns (up
+// to kMaxColumns) as fit at kCardMinWidth. Returns the document's height.
+- (CGFloat)placeCardsInWidth:(CGFloat)width {
     const CGFloat available = std::max<CGFloat>(0, width - 2 * kMargin);
-    const int columns = available >= 2 * kCardMinWidth + kCardGap ? 2 : 1;
+    // No more columns than cards: a page of one or two cards sits centred.
+    const int shown = static_cast<int>(std::count_if(_cards.begin(), _cards.end(), [](const Card &c) { return !c.box.hidden; }));
+    const int fit = static_cast<int>((available + kCardGap) / (kCardMinWidth + kCardGap));
+    const int columns = std::clamp(std::min(fit, shown), 1, kMaxColumns);
     const CGFloat cardWidth = std::floor(
         std::max<CGFloat>(0, std::min(kCardMaxWidth, (available - kCardGap * (columns - 1)) / columns)));
     const CGFloat total = columns * cardWidth + kCardGap * (columns - 1);
@@ -483,17 +494,28 @@ namespace {
         if (rc.help) rc.help.preferredMaxLayoutWidth = std::max<CGFloat>(0, inner - rc.helpIndent);
     }
 
-    CGFloat heights[2] = {kMargin - 4, kMargin - 4};
+    std::array<CGFloat, kMaxColumns> heights;
+    heights.fill(kMargin - 4);
     for (const Card &c : _cards) {
         if (c.box.hidden) continue;
         c.width.constant = inner;
         const CGFloat h = std::ceil(c.stack.fittingSize.height) + 2 * kCardPadding;
-        const int col = columns == 2 && heights[1] < heights[0] ? 1 : 0;
+        const int col = static_cast<int>(std::min_element(heights.begin(), heights.begin() + columns) - heights.begin());
         c.box.frame = NSMakeRect(left + col * (cardWidth + kCardGap), heights[col], cardWidth, h);
         heights[col] += h + kCardGap;
     }
-    const CGFloat height = std::max(heights[0], heights[1]) - kCardGap + kMargin;
-    _document.frame = NSMakeRect(0, 0, width, std::max<CGFloat>(height, 0));
+    return *std::max_element(heights.begin(), heights.begin() + columns) - kCardGap + kMargin;
+}
+
+- (CGFloat)fittingHeightForWidth:(CGFloat)width {
+    if (_cards.empty()) return kHeaderHeight;
+    // The scroller takes room from the cards only where it is not overlaid.
+    CGFloat contentWidth = width;
+    if (NSScroller.preferredScrollerStyle == NSScrollerStyleLegacy) {
+        contentWidth -= [NSScroller scrollerWidthForControlSize:NSControlSizeRegular
+                                                  scrollerStyle:NSScrollerStyleLegacy];
+    }
+    return kHeaderHeight + std::ceil([self placeCardsInWidth:contentWidth]);
 }
 
 #pragma mark - Values

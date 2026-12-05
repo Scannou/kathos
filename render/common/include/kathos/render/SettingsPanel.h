@@ -4,11 +4,11 @@
 //
 //  Settings page: a header with the Kathos lockup, the plugin's name and
 //  version, a Presets button and Done, and below it the rows of a
-//  kathos::ui::Form in a scrolling view: a card per section, in two columns
-//  when there is room, each row with its label above the control and its
-//  help text below. Every edit goes through the row's callbacks, then
-//  `onChange`, then the controls re-read their values (so they show what
-//  the settings sanitised them to).
+//  kathos::ui::Form in a scrolling view: a card per section, in up to
+//  three columns as the width allows, each row with its label above the
+//  control and its help text below. Every edit goes through the row's
+//  callbacks, then `onChange`, then the controls re-read their values (so
+//  they show what the settings sanitised them to).
 //  Objective-C++ only.
 //
 
@@ -37,6 +37,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setForm:(kathos::ui::Form)form;
 // Re-read every control's value, enabled and visible state.
 - (void)reload;
+
+// The page's height with nothing to scroll at `width`: the header plus
+// every shown card. The settings window fits itself to it.
+- (CGFloat)fittingHeightForWidth:(CGFloat)width;
 
 // After any row's set.
 @property (nonatomic, copy, nullable) void (^onChange)(void);

@@ -6,7 +6,9 @@
 //  with a tab per page when it holds several (Kathos Suite: one per shown
 //  panel). Pages are KathosSettingsPanels; the window shows the selected one
 //  and keeps the others hidden, so their owners can tell whether they are on
-//  screen. Objective-C++ only.
+//  screen. Its height follows the selected tab (as tall as the page needs,
+//  up to the screen), its top edge staying put; the width is the user's.
+//  Objective-C++ only.
 //
 
 #pragma once

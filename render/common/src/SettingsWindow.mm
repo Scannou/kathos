@@ -10,9 +10,16 @@
 
 namespace {
     constexpr CGFloat kTabBarHeight = 36.0;
-    constexpr NSSize kInitialSize = {780.0, 760.0};
+    // Wide enough for three columns of cards; the height follows each tab.
+    constexpr NSSize kInitialSize = {1000.0, 760.0};
     constexpr NSSize kMinSize = {360.0, 280.0};
     constexpr CGFloat kGapToEditor = 12.0;
+    constexpr CGFloat kScreenMargin = 12.0;   // kept free around a first-time window
+
+    NSRect screenFrame(NSWindow *window, NSWindow *_Nullable fallback) {
+        NSScreen *screen = window.screen ? window.screen : fallback.screen;
+        return (screen ? screen : NSScreen.mainScreen).visibleFrame;
+    }
 }
 
 // Content view: the tab bar along the top (with more than one page), the
@@ -158,6 +165,26 @@ namespace {
     _content.tabs.selectedSegment = i;
     _content.needsLayout = YES;
     [_content layoutSubtreeIfNeeded];
+    [self fitToSelectedPage];
+}
+
+// As tall as the selected page needs, up to the screen's height, the
+// window's top staying where it is (as macOS settings windows do when
+// switching tabs). The width is the user's to choose.
+- (void)fitToSelectedPage {
+    if (!_selected) return;
+    const NSRect screen = screenFrame(self, nil);
+    const CGFloat tabs = _content.showsTabs ? kTabBarHeight : 0.0;
+    const CGFloat width = [self contentRectForFrameRect:self.frame].size.width;
+    const CGFloat wanted = tabs + [_selected fittingHeightForWidth:width];
+    const NSRect current = self.frame;
+    const CGFloat chrome = current.size.height - [self contentRectForFrameRect:current].size.height;
+    const CGFloat height = std::round(std::clamp(wanted + chrome, kMinSize.height + chrome, screen.size.height));
+    NSRect f = current;
+    f.size.height = height;
+    f.origin.y = std::max(NSMinY(screen), NSMaxY(current) - height);
+    if (NSEqualRects(f, current)) return;
+    [self setFrame:f display:YES animate:self.visible];
 }
 
 - (void)tabChosen:(NSSegmentedControl *)sender {
@@ -169,6 +196,13 @@ namespace {
 
 - (void)showPage:(KathosSettingsPanel *)page besideWindow:(NSWindow *)editorWindow {
     if ([self indexOfPage:page] < 0) return;
+    if (!_placed) {
+        // Narrower on a small screen, so it does not start cut off.
+        const NSRect screen = screenFrame(self, editorWindow);
+        NSRect f = self.frame;
+        f.size.width = std::min(f.size.width, screen.size.width - 2 * kScreenMargin);
+        [self setFrame:f display:NO];
+    }
     [self select:page];
     if (!_placed && editorWindow) {
         [self placeBeside:editorWindow];
