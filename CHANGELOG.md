@@ -12,6 +12,8 @@ carries its section from here plus the list of its commits.
 - The settings window no longer logs Auto Layout conflicts (hundreds when
   clicking through P31 Suite's tabs): a tab laid out before it had a size,
   and color rows did not fit a card at its narrowest.
+- A vertical P31 Spectrum with the dB guides off runs to the bottom edge,
+  so its frequency scale lines up with a P31 Spectrogram beside it.
 
 ## [0.1.9] - 2026-12-05
 

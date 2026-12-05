@@ -323,6 +323,12 @@ static const CGFloat kMarginTop = 0.0;
 static const CGFloat kMarginRight = 4.0;
 static const CGFloat kMarginBottom = 10.0;
 
+// A vertical plot with no dB labels below it runs to the bottom edge too, so
+// its frequency scale lines up with a P31 Spectrogram beside it.
+static CGFloat marginBottom(bool vertical, BOOL drawDb) {
+    return vertical && !drawDb ? 0.0 : kMarginBottom;
+}
+
 static NSFont *dbLabelFont() {
     return labelFont(kLabelWeight);
 }
@@ -348,7 +354,8 @@ static const CGFloat kPeakLineAlpha = 0.45;
     if (_vertical) {
         *drawDb   = _showDbGuides && (H > 50.0);   // dB labels along the bottom
         *drawFreq = _showFreqAxis && (W > 80.0);   // freq labels along the right
-        return H - (*drawDb ? kFreqThick : 0.0);
+        const CGFloat h = size.height - kMarginTop - marginBottom(_vertical, *drawDb);
+        return h - (*drawDb ? kFreqThick : 0.0);
     }
     *drawDb   = _showDbGuides && (W > 80.0);       // dB labels along the right
     *drawFreq = _showFreqAxis && (H > 50.0);       // freq labels along the bottom
@@ -422,7 +429,6 @@ static const CGFloat kPeakLineAlpha = 0.45;
     const CGRect bounds = self.bounds;
     // The layout below works inside the outer margin.
     const CGFloat W = bounds.size.width - kMarginLeft - kMarginRight;
-    const CGFloat H = bounds.size.height - kMarginTop - kMarginBottom;
 
     CGContextSetFillColorWithColor(ctx, [self bgColor].CGColor);
     CGContextFillRect(ctx, bounds);
@@ -435,6 +441,8 @@ static const CGFloat kPeakLineAlpha = 0.45;
     const CGFloat freqLen = [self freqAxisLengthForSize:bounds.size
                                                  drawDb:&drawDb
                                                drawFreq:&drawFreq];
+    const CGFloat bottomEdge = marginBottom(_vertical, drawDb);
+    const CGFloat H = bounds.size.height - kMarginTop - bottomEdge;
     if (_vertical) bottomMargin = H - freqLen;
     else           rightMargin  = W - freqLen;
 
@@ -458,7 +466,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
     if (plotW <= 1.0 || plotH <= 1.0) return;
 
     _pOx = kMarginLeft;
-    _pOy = kMarginBottom + bottomMargin;
+    _pOy = bottomEdge + bottomMargin;
     _pFreq = _vertical ? plotH : plotW;
     _pMag  = _vertical ? plotW : plotH;
 
