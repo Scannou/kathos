@@ -14,8 +14,12 @@
 #include <kathos/spectrum/BandMap.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
+
+// LED afterglow: brightness steps it fades out in (see drawBarsBase).
+static constexpr int kLedGlowLevels = 8;   // brightness steps it fades out in
 
 using namespace kathos::spectrum;
 
@@ -61,6 +65,7 @@ using namespace kathos::spectrum;
     NSInteger _ledBars, _ledSegs; // the grid _ledLit is laid out for
     BOOL     _ledGlowing;  // some segment still glows: keep drawing
     double   _ledGlowSeconds; // Afterglow; 0 = none
+    std::array<std::vector<CGRect>, kLedGlowLevels> _ledGlowRects;   // per brightness step, reused
     int      _gridOpacity;
     uint32_t _barColorLight;
     uint32_t _bgColorLight;
@@ -609,23 +614,47 @@ static const CGFloat kLedGlowStart = 0.34;
             _ledBars = n;
             _ledSegs = segs;
         }
+        // The glow goes out in kLedGlowLevels steps: each step's segments
+        // (neighbours in a bar merged into one rect) are filled at once.
+        // A fill per segment, each through the stripe clip, cost more to
+        // render than everything else in the frame together.
+        for (auto &rects : _ledGlowRects) rects.clear();
         const double now = CACurrentMediaTime();
         for (NSInteger i = 0; i < n; ++i) {
             const NSInteger lit = std::min(segs, (NSInteger)std::lround(clamp01(_bars[i]) * _pMag / pitch));
             double *row = _ledLit.data() + i * segs;
             for (NSInteger s = 0; s < lit; ++s) row[s] = now;
+            const CGFloat off = spans[(size_t)i].off, th = spans[(size_t)i].th;
+            int runLevel = -1;
+            NSInteger runStart = 0;
+            const auto flush = [&](NSInteger end) {
+                if (runLevel < 0) return;
+                const CGFloat t = runStart * pitch, len = (end - runStart) * pitch;
+                _ledGlowRects[(size_t)runLevel].push_back(_vertical ? CGRectMake(_pOx + t, _pOy + off, len, th)
+                                                                    : CGRectMake(_pOx + off, _pOy + t, th, len));
+            };
             for (NSInteger s = lit; s < segs; ++s) {
                 const double age = now - row[s];
-                if (age >= _ledGlowSeconds) continue;
-                _ledGlowing = true;
-                const CGFloat glow = kLedGlowStart * (CGFloat)(1.0 - age / _ledGlowSeconds);
-                const CGFloat alpha = kLedUnlitAlpha + (1.0 - kLedUnlitAlpha) * glow;
-                const CGFloat t = s * pitch, off = spans[(size_t)i].off, th = spans[(size_t)i].th;
-                const CGRect r = _vertical ? CGRectMake(_pOx + t, _pOy + off, pitch, th)
-                                           : CGRectMake(_pOx + off, _pOy + t, th, pitch);
-                CGContextSetFillColorWithColor(ctx, [base colorWithAlphaComponent:alpha].CGColor);
-                CGContextFillRect(ctx, r);
+                int level = -1;
+                if (age < _ledGlowSeconds) {
+                    _ledGlowing = true;
+                    level = std::min(kLedGlowLevels - 1, (int)((1.0 - age / _ledGlowSeconds) * kLedGlowLevels));
+                }
+                if (level != runLevel) {
+                    flush(s);
+                    runLevel = level;
+                    runStart = s;
+                }
             }
+            flush(segs);
+        }
+        for (int level = 0; level < kLedGlowLevels; ++level) {
+            const auto &rects = _ledGlowRects[(size_t)level];
+            if (rects.empty()) continue;
+            const CGFloat glow = kLedGlowStart * (CGFloat)(level + 1) / kLedGlowLevels;
+            const CGFloat alpha = kLedUnlitAlpha + (1.0 - kLedUnlitAlpha) * glow;
+            CGContextSetFillColorWithColor(ctx, [base colorWithAlphaComponent:alpha].CGColor);
+            CGContextFillRects(ctx, rects.data(), rects.size());
         }
     }
     if (_shadowFill && !led) {
