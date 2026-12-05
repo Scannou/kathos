@@ -372,6 +372,7 @@ Form SpectrogramEditor::buildForm() {
         f.push_back(popup("Scroll speed", speeds, [p] { return p->scrollSpeed; }, [p](int v) { p->scrollSpeed = v; },
                           "Faster shows less time across the view, in finer detail."));
     }
+    f.push_back(section("Levels"));
     f.push_back(checkbox("Auto gain", [p] { return p->autoGain; }, [p](bool v) { p->autoGain = v; },
                          "Levels shown stay exact: only the color range moves, and the dB scale with it. Its top "
                          "follows the loudest level in 5 dB steps, so quiet and loud material both use every "
@@ -400,6 +401,7 @@ Form SpectrogramEditor::buildForm() {
                        [p](double v) { p->slopeTenths = static_cast<int>(v); },
                        [](double v) { return fmt("%.1f dB/oct", v / 10.0); },
                        "Tilt around 1 kHz that brightens treble; the dB scale is then exact only at 1 kHz"));
+    f.push_back(section("Labels"));
     f.push_back(checkbox("Show frequency axis", [p] { return p->showFreqAxis; }, [p](bool v) { p->showFreqAxis = v; },
                          "Frequency labels right of the plot (vertical) or below it (horizontal)"));
     f.push_back(checkbox("Show dB color scale", [p] { return p->showLegend; }, [p](bool v) { p->showLegend = v; },

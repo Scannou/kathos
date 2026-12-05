@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
+#include <limits>
 #include <vector>
 
 using kathos::ui::Row;
@@ -476,8 +478,51 @@ namespace {
     _document.frame = NSMakeRect(0, 0, width, std::max<CGFloat>(height, 0));
 }
 
-// Cards in form order, each into the shortest column: as many columns (up
-// to kMaxColumns) as fit at kCardMinWidth. Returns the document's height.
+// The column of each card (`heights` in form order) that makes the tallest
+// column as short as possible, with `gap` between cards in a column. Every
+// arrangement is tried: the cards keep their form order within a column and
+// the first one stays top left; of equally good ones the first found (earlier
+// cards in earlier columns) wins. Beyond a dozen cards, each simply goes
+// into the shortest column.
+static std::vector<int> balancedColumns(const std::vector<CGFloat> &heights, int columns, CGFloat gap) {
+    const size_t n = heights.size();
+    std::vector<int> best(n, 0);
+    if (n == 0 || columns <= 1) return best;
+    if (n > 12) {
+        std::vector<CGFloat> col(static_cast<size_t>(columns), 0.0);
+        for (size_t i = 0; i < n; ++i) {
+            const auto at = std::min_element(col.begin(), col.end());
+            best[i] = static_cast<int>(at - col.begin());
+            *at += heights[i] + gap;
+        }
+        return best;
+    }
+    std::vector<int> pick(n, 0);
+    std::vector<CGFloat> col(static_cast<size_t>(columns), 0.0);
+    CGFloat bestTallest = std::numeric_limits<CGFloat>::infinity();
+    // col[c] is the column's height plus a trailing gap once it has a card.
+    std::function<void(size_t, CGFloat)> place = [&](size_t i, CGFloat tallest) {
+        if (tallest >= bestTallest) return;
+        if (i == n) {
+            bestTallest = tallest;
+            best = pick;
+            return;
+        }
+        for (int c = 0; c < (i == 0 ? 1 : columns); ++c) {
+            const CGFloat before = col[static_cast<size_t>(c)];
+            col[static_cast<size_t>(c)] = before + heights[i] + gap;
+            pick[i] = c;
+            place(i + 1, std::max(tallest, before + heights[i]));
+            col[static_cast<size_t>(c)] = before;
+        }
+    };
+    place(0, 0.0);
+    return best;
+}
+
+// Cards in form order over as many columns (up to kMaxColumns) as fit at
+// kCardMinWidth, arranged so the columns come out as even as they can.
+// Returns the document's height.
 - (CGFloat)placeCardsInWidth:(CGFloat)width {
     const CGFloat available = std::max<CGFloat>(0, width - 2 * kMargin);
     // No more columns than cards: a page of one or two cards sits centred.
@@ -494,14 +539,22 @@ namespace {
         if (rc.help) rc.help.preferredMaxLayoutWidth = std::max<CGFloat>(0, inner - rc.helpIndent);
     }
 
-    std::array<CGFloat, kMaxColumns> heights;
-    heights.fill(kMargin - 4);
+    std::vector<const Card *> shownCards;
+    std::vector<CGFloat> cardHeights;
     for (const Card &c : _cards) {
         if (c.box.hidden) continue;
         c.width.constant = inner;
-        const CGFloat h = std::ceil(c.stack.fittingSize.height) + 2 * kCardPadding;
-        const int col = static_cast<int>(std::min_element(heights.begin(), heights.begin() + columns) - heights.begin());
-        c.box.frame = NSMakeRect(left + col * (cardWidth + kCardGap), heights[col], cardWidth, h);
+        shownCards.push_back(&c);
+        cardHeights.push_back(std::ceil(c.stack.fittingSize.height) + 2 * kCardPadding);
+    }
+    const std::vector<int> column = balancedColumns(cardHeights, columns, kCardGap);
+
+    std::array<CGFloat, kMaxColumns> heights;
+    heights.fill(kMargin - 4);
+    for (size_t i = 0; i < shownCards.size(); ++i) {
+        const int col = column[i];
+        const CGFloat h = cardHeights[i];
+        shownCards[i]->box.frame = NSMakeRect(left + col * (cardWidth + kCardGap), heights[col], cardWidth, h);
         heights[col] += h + kCardGap;
     }
     return *std::max_element(heights.begin(), heights.begin() + columns) - kCardGap + kMargin;

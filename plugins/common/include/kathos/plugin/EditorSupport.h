@@ -81,7 +81,7 @@ inline ui::Row inputSourceRow(PluginBase& plugin) {
     ui::Row r = ui::popup(
         "Source", {{"System audio", PluginBase::SourceSystemAudio}, {"Input device", PluginBase::SourceInput}},
         [p] { return p->inputSource(); }, [p](int v) { p->setInputSource(v); },
-        "System audio: everything this Mac plays. Input device: the input device chosen below.");
+        "System audio: everything this Mac plays. Input device: the device chosen under Input device.");
     r.visible = [p] { return p->systemAudioAvailable(); };
     return r;
 }

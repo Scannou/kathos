@@ -110,6 +110,9 @@ private:
         f.back().visible = appOnly;
         f.push_back(kathos::editor::inputSourceRow(_plugin));
 
+        f.push_back(section("Input device"));
+        f.back().visible = appOnly;
+
         std::vector<std::pair<std::string, int>> inputs{{"None", kNoInput}};
         for (const auto& d : _inputs) inputs.emplace_back(d.name, static_cast<int>(d.id));
         Row in = popup(

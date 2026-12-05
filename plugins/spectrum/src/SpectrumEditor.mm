@@ -354,6 +354,7 @@ Form SpectrumEditor::buildForm() {
     }
     f.push_back(popup("Orientation", {{"Horizontal", OrientationHorizontal}, {"Vertical", OrientationVertical}},
                       [p] { return p->orientation; }, [p](int v) { p->orientation = v; }));
+    f.push_back(section("Levels"));
     f.push_back(checkbox("Auto gain", [p] { return p->autoGain; }, [p](bool v) { p->autoGain = v; },
                          "Levels shown stay exact: only the visible window moves, and the dB scale with it. Its top "
                          "follows the loudest level in 5 dB steps, so quiet and loud material both fill the "
@@ -378,6 +379,7 @@ Form SpectrumEditor::buildForm() {
         f.push_back(popup("Range", ranges, [p] { return p->rangeDb; }, [p](int v) { p->rangeDb = v; },
                           "dB from the top of the display to the bottom"));
     }
+    f.push_back(section("Show"));
     // Color bars alone draw no line: no peak line and no legend either.
     const auto peaksDrawn = [p] { return !p->colorBarsOnly(); };
     {
