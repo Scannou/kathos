@@ -33,7 +33,12 @@ jobs:
       # release is built unsigned.
       SIGNING: ${{ secrets.DEVELOPER_ID_APP_P12_BASE64 != '' && secrets.DEVELOPER_ID_INSTALLER_P12_BASE64 != '' }}
     steps:
+      # Without the job token in git's config: the submodules are public,
+      # and a token GitHub refuses (seen right after the repo was renamed)
+      # made every submodule clone ask for a username and fail.
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Tools
         run: brew install ninja
