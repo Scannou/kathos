@@ -320,3 +320,24 @@ TEST_CASE("Meter engine: loudness and stereo") { testLoudnessAndStereo(); }
 TEST_CASE("Meter engine: sample rate change") { testSampleRateChange(); }
 TEST_CASE("Meter engine: non-finite samples") { testNonFinite(); }
 TEST_CASE("Meter engine: settled") { testSettled(); }
+
+TEST_CASE("Meter engine: clip light after samples in a row at full scale") {
+    g_context = "over samples";
+    const auto withRun = [](int overSamples, int run) {
+        MeterEngine e;
+        EngineSettings s;
+        s.overSamples = overSamples;
+        e.configure(s);
+        // Quiet audio with `run` samples in a row at full scale on the left only.
+        std::vector<float> lr(480 * 2, 0.25f);
+        for (int i = 0; i < run; ++i) lr[2 * (100 + i)] = 1.0f;
+        e.process(lr.data(), 480, 48000.0, 2);
+        e.advance(0.01);
+        return std::make_pair(e.snapshot().ch[0].clip, e.snapshot().ch[1].clip);
+    };
+    EXPECT(withRun(1, 1).first, "1: a single full-scale sample lights it");
+    EXPECT(!withRun(3, 2).first, "3: two in a row do not");
+    EXPECT(withRun(3, 3).first, "3: three in a row do");
+    EXPECT(!withRun(3, 3).second, "only on that channel");
+    EXPECT(!withRun(10, 9).first, "10: nine in a row do not");
+}

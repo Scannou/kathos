@@ -37,6 +37,7 @@ constexpr int kMaxPeakHoldMs = 5000;
 constexpr int kMinReferenceDb = -24;
 constexpr int kMaxReferenceDb = -6;
 constexpr int kMinPeakLedDb = -20;
+constexpr int kOverSampleChoices[] = {1, 2, 3, 4, 5, 8, 10};   // clip light: samples in a row at full scale
 
 // The six colours of one appearance, in the order the themes list them.
 enum ColorIndex {
@@ -78,6 +79,7 @@ struct MeterSettings {
     bool holdForever = false;      // hold until clicked
     int  warnDb = -6;              // dBFS where the warning colour starts (dBFS scale)
     int  overDb = 0;               // dBFS where the over colour starts
+    int  overSamples = 1;          // clip light after this many samples in a row at full scale
 
     // Loudness
     int  targetLufs = -14;         // one of kTargetChoices
@@ -118,6 +120,7 @@ struct MeterSettings {
         s.peakHoldMs = std::clamp(peakHoldMs, 0, kMaxPeakHoldMs);
         s.warnDb = std::clamp(warnDb, kMinZoneDb, 0);
         s.overDb = std::max(s.warnDb, std::clamp(overDb, kMinZoneDb, 0));
+        s.overSamples = oneOf(overSamples, kOverSampleChoices, 1);
         s.targetLufs = oneOf(targetLufs, kTargetChoices, -14);
         s.face = pick(face, 0, static_cast<int>(FaceStyle::Theme), 0);
         s.needleLayout = pick(needleLayout, 0, static_cast<int>(NeedleLayout::Single), 0);
@@ -153,6 +156,7 @@ void visitFields(MeterSettings& s, Visitor&& v) {
     v("peak_hold_forever", s.holdForever);
     v("warn_db", s.warnDb);
     v("over_db", s.overDb);
+    v("over_samples", s.overSamples);
     v("target_lufs", s.targetLufs);
     v("face", s.face);
     v("needle_layout", s.needleLayout);
@@ -203,6 +207,7 @@ inline EngineSettings engineSettings(const MeterSettings& settings) {
     s.peakFallDbPerSecond = m.peakFallTenths / 10.0;
     s.peakHoldSeconds = m.peakHoldMs / 1000.0;
     s.peakHoldForever = m.holdForever;
+    s.overSamples = m.overSamples;
     s.truePeak = m.truePeak;
     s.needle = static_cast<NeedleBallistics>(m.needle);
     s.referenceDbfs = m.referenceDb;

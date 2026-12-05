@@ -342,6 +342,20 @@ Form MeterEditor::buildForm() {
                                 [p](bool v) { p->holdForever = v; },
                                 "The hold line stays at the highest peak until you click the bars."),
                        digital));
+    {
+        std::vector<std::pair<std::string, int>> runs;
+        for (int n : kOverSampleChoices) {
+            runs.emplace_back(n == 1 ? std::string("1 sample (any peak)")
+                                     : std::to_string(n) + " samples" + (n == 3 ? " (mastering)" : ""),
+                              n);
+        }
+        f.push_back(onlyIf(popup("Clip light after", runs, [p] { return p->overSamples; },
+                                 [p](int v) { p->overSamples = v; },
+                                 "The light above each bar comes on when this many samples in a row reach full "
+                                 "scale (0 dBFS), and stays on until clicked. 3 is the usual test for a real "
+                                 "clip; with 1 any peak at 0 dBFS lights it (a true peak with True peak on)."),
+                           digital));
+    }
     f.push_back(onlyIf(slider("Warning from", kMinZoneDb, 0, [p] { return p->warnDb; },
                               [p](double v) { p->warnDb = static_cast<int>(v); },
                               [](double v) { return fmt("%.0f dBFS", v); }),
