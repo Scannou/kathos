@@ -1,4 +1,4 @@
-# Kathos logo — Lissajous 3:1 mark, KATHOS wordmark
+# Kathos logo — Lissajous 3:1 mark, light tracked KATHOS wordmark
 
 Single colour. Every file paints with `currentColor`, so the theme decides the colour.
 The default phosphor green is `#4CFF7C`.
@@ -7,11 +7,11 @@ The default phosphor green is `#4CFF7C`.
 
 | File | Use at | Notes |
 |---|---|---|
-| `kathos-lockup.svg` | Settings panel header, 24 px tall (115×24) | small mark + "KATHOS" wordmark; put "Spectrum" / "Scope" and the version in UI text next to it |
+| `kathos-lockup.svg` | Settings panel header, 24 px tall (148×24) | small mark + "KATHOS" at header weight (letters a little heavier than the wordmark, so they hold at 24 px); put "Spectrum" / "Scope" and the version in UI text next to it |
 | `kathos-mark.svg` | 48 px and up (About dialog, app icon) | ring + figure |
 | `kathos-mark-small.svg` | 20–40 px | figure only, heavier line |
 | `kathos-mark-16.svg` | 16 px | figure only, heaviest line |
-| `kathos-wordmark.svg` | lettering on its own | 488×112 |
+| `kathos-wordmark.svg` | lettering on its own | 688×112, light (stroke 6) and widely spaced: for large use (README hero, About, website) |
 
 ## Two variants of each file
 

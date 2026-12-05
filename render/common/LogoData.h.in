@@ -9,7 +9,7 @@
 
 namespace kathos::ui::logo_data {
 
-// Small mark + "KATHOS" wordmark, 115 x 24.
+// Small mark + "KATHOS" wordmark, 148 x 24.
 inline constexpr const char* kLockupSvg = R"kathossvg(@KATHOS_LOGO_LOCKUP@)kathossvg";
 
 // Ring + Lissajous figure, 100 x 100.
