@@ -115,6 +115,7 @@ struct SpectrumSettings {
     bool showFreqAxis = true;
     bool showLegend = true;        // Live / Peak hold key in Curve mode
     int  textSize = 11;            // axis label size, one of kTextSizes
+    bool ledSegments = false;      // Bars: split into LED segments
     int  gridOpacity = 32;         // 0-100
     int  appearance = AppearanceAuto;
     int  theme = 14;               // index into kThemes (P7 blue); 0 = custom colors
@@ -209,6 +210,7 @@ void visitFields(SpectrumSettings& s, Visitor&& v) {
     v("show_freq_axis", s.showFreqAxis);
     v("show_legend", s.showLegend);
     v("text_size", s.textSize);
+    v("led_segments", s.ledSegments);
     v("grid_opacity", s.gridOpacity);
     v("appearance", s.appearance);
     v("theme", s.theme);

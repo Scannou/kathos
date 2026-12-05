@@ -352,6 +352,12 @@ Form SpectrumEditor::buildForm() {
         r.visible = bars;
         f.push_back(r);
     }
+    {
+        Row r = checkbox("LED segments", [p] { return p->ledSegments; }, [p](bool v) { p->ledSegments = v; },
+                         "Bars split into segments like a hardware analyzer; unlit segments glow faintly");
+        r.visible = bars;
+        f.push_back(r);
+    }
     f.push_back(popup("Orientation", {{"Horizontal", OrientationHorizontal}, {"Vertical", OrientationVertical}},
                       [p] { return p->orientation; }, [p](int v) { p->orientation = v; }));
     f.push_back(section("Levels"));

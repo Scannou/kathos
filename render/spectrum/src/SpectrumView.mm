@@ -53,6 +53,7 @@ using namespace kathos::spectrum;
     bool     _showFreqAxis;
     bool     _showLegend;  // Live / Peak hold key in Curve mode
     CGFloat  _textSize;    // axis label size, pt (Text size)
+    bool     _ledSegments; // Bars: split into LED segments
     int      _gridOpacity;
     uint32_t _barColorLight;
     uint32_t _bgColorLight;
@@ -112,6 +113,7 @@ using namespace kathos::spectrum;
     _showFreqAxis  = s.showFreqAxis;
     _showLegend    = s.showLegend;
     _textSize      = s.textSize;
+    _ledSegments   = s.ledSegments;
     _gridOpacity   = s.gridOpacity;
     _barColorLight = s.light.bar;
     _bgColorLight  = s.light.background;
@@ -345,6 +347,12 @@ static const CGFloat kLiveLineWidth = 1.75;
 static const CGFloat kPeakLineWidth = 1.0;
 static const CGFloat kPeakLineAlpha = 0.45;
 
+// Bars with LED segments: a segment every kLedPitch along the magnitude
+// axis, kLedGap of it dark; unlit segments at this alpha of the bar color.
+static const CGFloat kLedPitch = 4.0;
+static const CGFloat kLedGap = 1.0;
+static const CGFloat kLedUnlitAlpha = 0.08;
+
 // Plot length along the frequency axis. Only the dB-label margin shortens it
 // (the frequency-label margin runs across the other axis), so it is known
 // before bar labels are laid out.
@@ -534,10 +542,34 @@ static const CGFloat kPeakLineAlpha = 0.45;
         spans[(size_t)i] = {off, th};
     }
 
-    auto clamp01 = [](float v) -> CGFloat { return v < 0 ? 0 : (v > 1 ? 1 : v); };
     auto barRect = [&](NSInteger i, CGFloat m) {
         return [self barRectAtOffset:spans[(size_t)i].off thickness:spans[(size_t)i].th magnitude:m];
     };
+
+    // LED segments: the bars and their shadow are drawn through stripes
+    // across the magnitude axis, light whole segments only, and the unlit
+    // segments glow faintly up to the top, as on a hardware analyzer.
+    const bool led = _ledSegments && _pMag >= 2.0 * kLedPitch;
+    const CGFloat pitch = std::max(2.0 * px, snap(kLedPitch));
+    auto clamp01 = [&](float v) -> CGFloat {
+        const CGFloat c = v < 0 ? 0 : (v > 1 ? 1 : v);
+        if (!led || c <= 0) return c;
+        return std::min<CGFloat>(1.0, std::ceil(c * _pMag / pitch - 0.05) * pitch / _pMag);
+    };
+    if (led) {
+        const CGFloat dark = std::max(px, snap(kLedGap));
+        std::vector<CGRect> stripes;
+        for (CGFloat t = 0; t < _pMag; t += pitch) {
+            const CGFloat lit = std::min(pitch - dark, _pMag - t);
+            stripes.push_back(_vertical ? CGRectMake(_pOx + t, _pOy, lit, _pFreq) : CGRectMake(_pOx, _pOy + t, _pFreq, lit));
+        }
+        CGContextSaveGState(ctx);
+        CGContextClipToRects(ctx, stripes.data(), stripes.size());
+        CGContextBeginPath(ctx);
+        for (NSInteger i = 0; i < n; ++i) CGContextAddRect(ctx, barRect(i, 1.0));
+        CGContextSetFillColorWithColor(ctx, [base colorWithAlphaComponent:kLedUnlitAlpha].CGColor);
+        CGContextFillPath(ctx);
+    }
 
     // Each layer is drawn for all bars before the next (bars never overlap),
     // and single-colour layers go out as one path fill. With an "Auto" bar
@@ -585,6 +617,7 @@ static const CGFloat kPeakLineAlpha = 0.45;
         CGContextSetFillColorWithColor(ctx, base.CGColor);
         CGContextFillPath(ctx);
     }
+    if (led) CGContextRestoreGState(ctx);
 
     [self drawSideLine];
 
