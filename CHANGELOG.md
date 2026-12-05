@@ -7,6 +7,14 @@ carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Fixed
+
+- With Source set to System audio, the standalone apps read 17 dB low when
+  the output is an audio interface with many channels (an RME Babyface Pro
+  has 14): macOS mixed all of its channels down to stereo. The apps now read
+  the channels macOS plays stereo on (1/2 unless changed in Audio MIDI
+  Setup > Configure Speakers).
+
 ## [0.2.1] - 2026-12-05
 
 ### Added

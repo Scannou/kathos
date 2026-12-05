@@ -45,6 +45,50 @@ namespace {
         return AudioObjectGetPropertyData(object, &address, 0, nullptr, &size, &value) == noErr && size == sizeof(T);
     }
 
+    // The default output device, as the tap needs it.
+    struct OutputDevice {
+        NSString* uid = nil;
+        uint32_t streamChannels = 0;   // channels of its first output stream
+        uint32_t left = 0, right = 1;  // its stereo pair in that stream, 0-based
+    };
+
+    OutputDevice defaultOutputDevice() {
+        OutputDevice out;
+        AudioObjectID device = kAudioObjectUnknown;
+        if (!getProperty(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultOutputDevice, device) ||
+            device == kAudioObjectUnknown)
+            return out;
+        CFStringRef uid = nullptr;
+        if (getProperty(device, kAudioDevicePropertyDeviceUID, uid) && uid != nullptr)
+            out.uid = (__bridge_transfer NSString*)uid;
+
+        const AudioObjectPropertyAddress configAddress{kAudioDevicePropertyStreamConfiguration,
+                                                       kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain};
+        UInt32 size = 0;
+        if (AudioObjectGetPropertyDataSize(device, &configAddress, 0, nullptr, &size) == noErr &&
+            size >= sizeof(AudioBufferList)) {
+            std::vector<uint8_t> bytes(size);
+            auto* list = reinterpret_cast<AudioBufferList*>(bytes.data());
+            if (AudioObjectGetPropertyData(device, &configAddress, 0, nullptr, &size, list) == noErr &&
+                list->mNumberBuffers > 0)
+                out.streamChannels = list->mBuffers[0].mNumberChannels;
+        }
+
+        // The channels macOS plays stereo on (System Settings > Sound, or
+        // Audio MIDI Setup > Configure Speakers), 1-based.
+        UInt32 stereo[2] = {1, 2};
+        const AudioObjectPropertyAddress stereoAddress{kAudioDevicePropertyPreferredChannelsForStereo,
+                                                       kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain};
+        size = sizeof(stereo);
+        if (AudioObjectGetPropertyData(device, &stereoAddress, 0, nullptr, &size, stereo) == noErr &&
+            size == sizeof(stereo) && stereo[0] >= 1 && stereo[1] >= 1 && stereo[0] <= out.streamChannels &&
+            stereo[1] <= out.streamChannels) {
+            out.left = stereo[0] - 1;
+            out.right = stereo[1] - 1;
+        }
+        return out;
+    }
+
 } // namespace
 
 struct SystemAudioCapture::Impl {
@@ -59,7 +103,8 @@ struct SystemAudioCapture::Impl {
     // Set before the IO proc starts.
     double sampleRate = 0.0;
     bool planarTap = false;          // the tap delivers one buffer per channel
-    uint32_t tapChannels = 2;
+    uint32_t tapChannels = 2;        // all of them
+    uint32_t left = 0, right = 1;    // the two read, 0-based
     float scratch[2][kChunkFrames];  // deinterleaved channels, IO thread only
 
     // What arrived since the stream started, for the log.
@@ -116,16 +161,19 @@ void SystemAudioCapture::Impl::deliver(const AudioBufferList* input) {
     const float* interleaved = nullptr;
     uint32_t stride = 0;
 
-    if (tapBuffer->mNumberChannels > 1) {
+    if (!planarTap && tapBuffer->mNumberChannels > 1) {
         interleaved = static_cast<const float*>(tapBuffer->mData);
         stride = tapBuffer->mNumberChannels;
+        if (left >= stride || right >= stride) return;
         channels = 2;
         total = tapBuffer->mDataByteSize / (sizeof(float) * stride);
     } else {
         channels = std::min<uint32_t>(tapBuffers, 2);
-        total = tapBuffer->mDataByteSize / sizeof(float);
+        const uint32_t picked[2] = {channels == 2 ? left : 0, channels == 2 ? right : 0};
+        total = UINT32_MAX;
         for (uint32_t c = 0; c < channels; ++c) {
-            const AudioBuffer& b = tapBuffer[c];
+            if (picked[c] >= tapBuffers) return;
+            const AudioBuffer& b = tapBuffer[picked[c]];
             if (b.mData == nullptr) return;
             planar[c] = static_cast<const float*>(b.mData);
             total = std::min<uint32_t>(total, b.mDataByteSize / sizeof(float));
@@ -139,8 +187,8 @@ void SystemAudioCapture::Impl::deliver(const AudioBufferList* input) {
         if (interleaved != nullptr) {
             const float* src = interleaved + static_cast<size_t>(done) * stride;
             for (uint32_t i = 0; i < n; ++i) {
-                scratch[0][i] = src[static_cast<size_t>(i) * stride];
-                scratch[1][i] = src[static_cast<size_t>(i) * stride + 1];
+                scratch[0][i] = src[static_cast<size_t>(i) * stride + left];
+                scratch[1][i] = src[static_cast<size_t>(i) * stride + right];
             }
             out[0] = scratch[0];
             out[1] = scratch[1];
@@ -158,9 +206,16 @@ void SystemAudioCapture::Impl::deliver(const AudioBufferList* input) {
 
 bool SystemAudioCapture::Impl::open() {
     if (@available(macOS 14.2, *)) {
-        // Every process, mixed down to stereo. This app plays nothing itself,
-        // so it needs no exclusion.
-        CATapDescription* description = [[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:@[]];
+        // Every process. This app plays nothing itself, so it needs no
+        // exclusion. A device with more than two output channels is tapped
+        // as it is, and its stereo pair read: the stereo tap mixes all of
+        // its channels down, which on a 14-channel interface playing on 1/2
+        // reads 17 dB low (2/14).
+        const OutputDevice output = defaultOutputDevice();
+        const bool deviceTap = output.uid != nil && output.streamChannels > 2;
+        CATapDescription* description =
+            deviceTap ? [[CATapDescription alloc] initExcludingProcesses:@[] andDeviceUID:output.uid withStream:0]
+                      : [[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:@[]];
         description.name = @"P31 system audio";
         description.privateTap = YES;
         description.muteBehavior = CATapUnmuted;
@@ -180,7 +235,13 @@ bool SystemAudioCapture::Impl::open() {
         }
 
         planarTap = (format.mFormatFlags & kAudioFormatFlagIsNonInterleaved) != 0;
-        tapChannels = std::clamp<uint32_t>(format.mChannelsPerFrame, 1, 2);
+        tapChannels = std::max<uint32_t>(format.mChannelsPerFrame, 1);
+        left = 0;
+        right = tapChannels > 1 ? 1 : 0;
+        if (deviceTap && output.left < tapChannels && output.right < tapChannels) {
+            left = output.left;
+            right = output.right;
+        }
 
         // A private aggregate device carries the tap's stream. It holds the
         // tap alone: with the output device in it, an audio interface's own
@@ -238,8 +299,10 @@ bool SystemAudioCapture::Impl::open() {
             os_log_error(logger(), "cannot start the stream (%d)", static_cast<int>(status));
             return false;
         }
-        os_log(logger(), "started: %.0f Hz, tap %.0f Hz, %u channels, %{public}s", sampleRate, format.mSampleRate,
-               static_cast<unsigned>(format.mChannelsPerFrame), planarTap ? "planar" : "interleaved");
+        os_log(logger(), "started: %.0f Hz, tap %.0f Hz, %u channels, %{public}s, %{public}s, reading %u/%u",
+               sampleRate, format.mSampleRate, static_cast<unsigned>(format.mChannelsPerFrame),
+               planarTap ? "planar" : "interleaved", deviceTap ? "output device tap" : "stereo mixdown tap",
+               static_cast<unsigned>(left + 1), static_cast<unsigned>(right + 1));
         return true;
     }
     return false;
