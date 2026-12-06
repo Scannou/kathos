@@ -5,6 +5,7 @@
 
 #include <kathos/spectrum/SpectrumAnalyzer.h>
 #include <kathos/spectrum/SpectrumSettings.h>
+#include <kathos/core/StateCodec.h>
 
 #include <doctest/doctest.h>
 
@@ -512,4 +513,30 @@ TEST_CASE("Peak smoothing rises at once and falls at the release rate") {
     }
     // 20 dB/s for 0.5 s is 10 dB, a sixth of the 60 dB range.
     CHECK(loudest() == doctest::Approx(top - 10.0f / 60.0f).epsilon(0.02));
+}
+
+TEST_CASE("Curve and Bars keep their own smoothing") {
+    SpectrumSettings u;
+    CHECK(u.activeSmoothingMode() == SmoothingRms);   // curve by default
+    u.drawMode = DrawModeBars;
+    CHECK(u.activeSmoothingMode() == SmoothingPeak);
+    u.setActiveSmoothingMode(SmoothingAttackDecay);
+    u.drawMode = DrawModeCurve;
+    CHECK(u.activeSmoothingMode() == SmoothingRms);   // untouched
+    u.drawMode = DrawModeBars;
+    CHECK(u.activeSmoothingMode() == SmoothingAttackDecay);
+    CHECK(analyzerSettings(u, 64).smoothingMode == SmoothingAttackDecay);
+
+    // Saved before Bars had their own: both keep the one smoothing.
+    SpectrumSettings old;
+    kathos::decodeSettings("draw_mode=0\nsmoothing_mode=1\n", old);
+    CHECK(old.barsSmoothingMode == SmoothingRms);
+    // Saved with it: as saved.
+    SpectrumSettings saved;
+    kathos::decodeSettings("draw_mode=0\nsmoothing_mode=1\nbars_smoothing_mode=0\n", saved);
+    CHECK(saved.barsSmoothingMode == SmoothingAttackDecay);
+    // Nothing saved (a new instance): the defaults.
+    SpectrumSettings fresh;
+    kathos::decodeSettings("", fresh);
+    CHECK(fresh.barsSmoothingMode == SmoothingPeak);
 }

@@ -49,7 +49,7 @@ std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     SpectrumSettings bars;
     bars.drawMode = DrawModeBars;
     bars.barCount = 48;
-    bars.smoothingMode = SmoothingAttackDecay;
+    bars.barsSmoothingMode = SmoothingAttackDecay;
     bars.smoothing = 60;
     bars.freqScale = FreqScaleLog;
     out.emplace_back("Classic bars", bars);
@@ -84,7 +84,7 @@ std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     hw.barCount = kBarCountThirdOctave;
     hw.ledSegments = true;
     hw.ledGlowMs = 500;
-    hw.smoothingMode = SmoothingPeak;
+    hw.barsSmoothingMode = SmoothingPeak;
     hw.releaseDbPerSec = 20;
     hw.peakHold = true;
     hw.peakHoldMs = 2000;
@@ -500,7 +500,7 @@ Form SpectrumEditor::buildForm() {
     f.push_back(section("Motion"));
     f.push_back(popup("Smoothing mode",
                       {{"Attack / decay", SmoothingAttackDecay}, {"RMS average", SmoothingRms}, {"Peak", SmoothingPeak}},
-                      [p] { return p->smoothingMode; }, [p](int v) { p->smoothingMode = v; },
+                      [p] { return p->activeSmoothingMode(); }, [p](int v) { p->setActiveSmoothingMode(v); },
                       "RMS average averages signal power over time, so levels rise and fall evenly like a "
                       "real-time analyzer. Peak rises at once and falls at a steady rate, like a hardware "
                       "analyzer"));
@@ -509,14 +509,14 @@ Form SpectrumEditor::buildForm() {
                        [p](double v) { p->releaseDbPerSec = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f dB/s", v); },
                        "How fast the bars fall; 20 dB/s is a common hardware setting");
-        r.visible = [p] { return p->smoothingMode == SmoothingPeak; };
+        r.visible = [p] { return p->activeSmoothingMode() == SmoothingPeak; };
         f.push_back(r);
     }
     {
         Row r = slider("Smoothing", 0, 100, [p] { return p->smoothing; },
                        [p](double v) { p->smoothing = static_cast<int>(v); }, [](double v) { return fmt("%.0f", v); },
                        "Higher values make levels rise and fall more slowly.");
-        r.visible = [p] { return p->smoothingMode == SmoothingAttackDecay; };
+        r.visible = [p] { return p->activeSmoothingMode() == SmoothingAttackDecay; };
         f.push_back(r);
     }
     {
@@ -524,7 +524,7 @@ Form SpectrumEditor::buildForm() {
                        [p](double v) { p->rmsMs = static_cast<int>(v); }, [](double v) { return fmt("%.0f ms", v); },
                        "Time the power is averaged over: longer is steadier, shorter follows transients.");
         r.step = 10;
-        r.visible = [p] { return p->smoothingMode == SmoothingRms; };
+        r.visible = [p] { return p->activeSmoothingMode() == SmoothingRms; };
         f.push_back(r);
     }
     {

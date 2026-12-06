@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 namespace kathos::spectrum {
 
@@ -139,7 +140,9 @@ struct SpectrumSettings {
     int  slopeTenths = 10;         // spectral tilt around 1 kHz, 0.1 dB/octave
 
     // Motion
-    int  smoothingMode = SmoothingRms;
+    // Smoothing per draw mode: RMS suits a curve, Peak suits bars.
+    int  smoothingMode = SmoothingRms;       // Curve
+    int  barsSmoothingMode = SmoothingPeak;  // Bars
     int  smoothing = 82;           // attack/decay 0-100 (higher = smoother)
     int  rmsMs = 255;              // RMS power averaging time constant
     int  releaseDbPerSec = 20;     // Peak smoothing: how fast bars fall
@@ -194,6 +197,7 @@ struct SpectrumSettings {
         s.stereoMode = pick(stereoMode, StereoMono, StereoLouder, StereoMono);
         s.slopeTenths = std::clamp(slopeTenths, 0, kMaxSlopeTenths);
         s.smoothingMode = pick(smoothingMode, SmoothingAttackDecay, SmoothingPeak, SmoothingRms);
+        s.barsSmoothingMode = pick(barsSmoothingMode, SmoothingAttackDecay, SmoothingPeak, SmoothingPeak);
         s.releaseDbPerSec = std::clamp(releaseDbPerSec, kMinReleaseDbPerSec, kMaxReleaseDbPerSec);
         s.smoothing = std::clamp(smoothing, 0, 100);
         s.rmsMs = std::clamp(rmsMs, 0, kMaxRmsMs);
@@ -223,6 +227,10 @@ struct SpectrumSettings {
     // The bar count follows the view size ("Auto" bars, or Curve mode).
     bool viewSizedBars() const { return barCount == kBarCountAuto || drawMode == DrawModeCurve; }
 
+    // The smoothing of the current draw mode.
+    int activeSmoothingMode() const { return drawMode == DrawModeBars ? barsSmoothingMode : smoothingMode; }
+    void setActiveSmoothingMode(int mode) { (drawMode == DrawModeBars ? barsSmoothingMode : smoothingMode) = mode; }
+
     // Bars on the ISO 1/3-octave bands.
     bool thirdOctaveBars() const { return drawMode == DrawModeBars && barCount == kBarCountThirdOctave; }
 
@@ -249,6 +257,7 @@ void visitFields(SpectrumSettings& s, Visitor&& v) {
     v("stereo_mode", s.stereoMode);
     v("slope_tenths", s.slopeTenths);
     v("smoothing_mode", s.smoothingMode);
+    v("bars_smoothing_mode", s.barsSmoothingMode);
     v("smoothing", s.smoothing);
     v("rms_ms", s.rmsMs);
     v("release_db_s", s.releaseDbPerSec);
@@ -284,6 +293,15 @@ void visitFields(SpectrumSettings& s, Visitor&& v) {
     visitColors(s.dark, "dark.", v);
 }
 
+// After loading saved settings (StateCodec decodeSettings): settings saved
+// before Curve and Bars had their own smoothing keep it for both, so bars
+// look as they did. Empty text is a fresh instance: it keeps the defaults.
+inline void migrateDecoded(std::string_view text, SpectrumSettings& s) {
+    if (!text.empty() && text.find("bars_smoothing_mode=") == std::string_view::npos) {
+        s.barsSmoothingMode = s.smoothingMode;
+    }
+}
+
 // Analyzer settings for these user settings. `viewBarCount` is the count
 // that fits the view, used when viewSizedBars().
 inline SpectrumAnalyzer::Settings analyzerSettings(const SpectrumSettings& settings, int viewBarCount) {
@@ -297,7 +315,7 @@ inline SpectrumAnalyzer::Settings analyzerSettings(const SpectrumSettings& setti
     s.minHz = u.minHz;
     s.maxHz = u.maxHz;
     s.smoothing = u.smoothing;
-    s.smoothingMode = u.smoothingMode;
+    s.smoothingMode = u.activeSmoothingMode();
     s.releaseDbPerSec = static_cast<float>(u.releaseDbPerSec);
     s.rmsMs = u.rmsMs;
     s.side = u.stereoMode == StereoMidSide;
@@ -320,7 +338,7 @@ inline SpectrumAnalyzer::Settings analyzerSettings(const SpectrumSettings& setti
     // Friendly 0-100 / dB-per-second values to rates per 1/60 s frame.
     const double shadowSpeed = u.shadowFallSpeed / 100.0;
     s.shadowFall = static_cast<float>(0.001 + shadowSpeed * 0.0275);
-    if (u.smoothingMode == SmoothingRms && u.rmsMs > 0) {
+    if (u.activeSmoothingMode() == SmoothingRms && u.rmsMs > 0) {
         // An RMS curve falls at most 10*log10(e)/tau dB/s (power decaying with
         // nothing coming in), slow enough that most fixed shadow rates would
         // fall faster and stay hidden under it. Scale the slider to 15-90 % of

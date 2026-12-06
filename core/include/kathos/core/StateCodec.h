@@ -70,11 +70,17 @@ std::string encodeSettings(const S& settings) {
     return w.text();
 }
 
+// Settings types can fix up what older saved text left out by overloading
+// this for their type (found by argument-dependent lookup).
+template <class S>
+void migrateDecoded(std::string_view, S&) {}
+
 // Fields missing from `text` keep their value in `settings`.
 template <class S>
 void decodeSettings(std::string_view text, S& settings) {
     const StateReader r(text);
     visitFields(settings, r);
+    migrateDecoded(text, settings);
 }
 
 } // namespace kathos
