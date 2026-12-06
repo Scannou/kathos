@@ -9,8 +9,9 @@
 
 #include "FactoryPresets.h"
 
-// The spectrogram over the spectrum (bars), the scope over the meter on the
-// right; Monokai colours on black.
+// The spectrogram over the analyzer's 48 LED bars (Peak smoothing, short
+// afterglow), the vectorscope over the meter on the right; Monokai colours
+// on black.
 const char* const kSuitePresetHorizontal = R"kathos(
 editor_width=1602
 editor_height=872
@@ -33,32 +34,40 @@ spectrum.fft_size=4096
 spectrum.window=0
 spectrum.min_hz=20
 spectrum.max_hz=20000
-spectrum.freq_scale=0
+spectrum.freq_scale=2
 spectrum.stereo_mode=0
-spectrum.slope_tenths=10
+spectrum.slope_tenths=15
 spectrum.smoothing_mode=1
+spectrum.bars_smoothing_mode=2
 spectrum.smoothing=82
 spectrum.rms_ms=255
+spectrum.release_db_s=20
 spectrum.shadow_fill=1
 spectrum.shadow_fall_speed=76
 spectrum.peak_hold=1
-spectrum.peak_fall_db_s=12
+spectrum.peak_fall_db_s=24
 spectrum.peak_hold_ms=1080
+spectrum.peak_hold_forever=0
 spectrum.draw_mode=0
 spectrum.curve_style=3
 spectrum.curve_octave_fraction=24
 spectrum.color_bar_brightness=80
-spectrum.bar_count=64
-spectrum.bar_style=1
-spectrum.gap_percent=6
+spectrum.bar_count=48
+spectrum.bar_style=0
+spectrum.gap_percent=10
 spectrum.orientation=0
-spectrum.top_db=-8
+spectrum.top_db=-6
 spectrum.auto_gain=0
+spectrum.show_auto_tag=1
 spectrum.range_db=60
 spectrum.show_db_guides=1
 spectrum.show_freq_axis=1
 spectrum.show_legend=1
-spectrum.grid_opacity=32
+spectrum.text_size=11
+spectrum.led_segments=1
+spectrum.led_glow_ms=250
+spectrum.show_db_unit=0
+spectrum.grid_opacity=3
 spectrum.appearance=0
 spectrum.theme=0
 spectrum.light.bar=4283341318
@@ -85,7 +94,8 @@ scope.low_hz=160
 scope.high_hz=2000
 scope.show_grid=1
 scope.show_labels=1
-scope.grid_opacity=26
+scope.text_size=12
+scope.grid_opacity=76
 scope.appearance=0
 scope.theme=0
 scope.light.trace=4283341318
@@ -109,12 +119,15 @@ spectrogram.min_hz=20
 spectrogram.max_hz=20000
 spectrogram.top_db=0
 spectrogram.auto_gain=0
-spectrogram.range_db=60
-spectrogram.slope_tenths=0
+spectrogram.show_auto_tag=1
+spectrogram.range_db=54
+spectrogram.slope_tenths=10
 spectrogram.scroll_speed=120
 spectrogram.orientation=1
 spectrogram.reverse_scroll=0
 spectrogram.show_freq_axis=1
+spectrogram.freq_labels_inside=0
+spectrogram.show_db_unit=1
 spectrogram.show_legend=1
 spectrogram.grid_opacity=15
 spectrogram.freq_font_size=11
@@ -149,6 +162,7 @@ meter.peak_hold_ms=1500
 meter.peak_hold_forever=0
 meter.warn_db=-6
 meter.over_db=0
+meter.over_samples=1
 meter.target_lufs=-14
 meter.face=0
 meter.needle_layout=0
