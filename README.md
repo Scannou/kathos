@@ -21,8 +21,9 @@ Kathos is free. If it is useful to you, you can
 
 ## Kathos Suite
 
-The spectrogram over the analyzer's LED bars, the vectorscope over the meter;
-the two plots on the left end at the same x:
+Horizontal (Monokai) preset, which a new suite starts with: the spectrogram
+over the analyzer's LED bars, the vectorscope over the meter; the two plots
+on the left end at the same x:
 
 ![Kathos Suite: the spectrogram over the analyzer's LED bars, the vectorscope over the meter](assets/screenshots/kathos-suite.png)
 
@@ -75,7 +76,8 @@ Or with analog VU meters:
 - Log, compact-bass log or linear frequency axis; adjustable slope (1 dB/oct
   by default), range (50 to 120 dB) and smoothing: RMS average, attack /
   decay, or peak (rises at once, falls at a set rate in dB/s, like a hardware
-  analyzer; the Hardware RTA preset sets it all up)
+  analyzer; the Hardware RTA preset sets it all up). Curve and bars each keep
+  their own smoothing: RMS and peak to begin with
 - Auto gain: the top of the display follows the loudest level in 5 dB steps,
   so quiet material fills it too, and stays put through beats and quiet bars.
   Levels stay exact: the dB scale moves with it, and a small AUTO tag (which
