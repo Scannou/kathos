@@ -21,13 +21,14 @@ Kathos is free. If it is useful to you, you can
 
 ## Kathos Suite
 
-Horizontal (Monokai) preset, the spectrum as bars under the spectrogram:
+The spectrogram over the analyzer's LED bars, the vectorscope over the meter;
+the two plots on the left end at the same x:
 
-![Kathos Suite, Horizontal (Monokai) preset: the spectrogram over spectrum bars, the scope over the meter](assets/screenshots/kathos-suite.png)
+![Kathos Suite: the spectrogram over the analyzer's LED bars, the vectorscope over the meter](assets/screenshots/kathos-suite.png)
 
-Vertical (P3 amber) preset, the spectrum as a curve beside the spectrogram:
+Vertical (P3 amber) preset, the analyzer as a curve beside the spectrogram:
 
-![Kathos Suite, Vertical (P3 amber) preset: the spectrogram and the spectrum side by side, both vertical](assets/screenshots/kathos-suite-vertical.png)
+![Kathos Suite, Vertical (P3 amber) preset: the spectrogram and the analyzer side by side, both vertical](assets/screenshots/kathos-suite-vertical.png)
 
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
@@ -58,7 +59,9 @@ Or with analog VU meters:
 
 ## Kathos Analyzer
 
-![Kathos Analyzer, hovering at 143 Hz](assets/screenshots/kathos-spectrum.png)
+![Kathos Analyzer, curve with the hover readout at 162 Hz](assets/screenshots/kathos-analyzer.png)
+
+![Kathos Analyzer, 1/3-octave LED bars with afterglow and held peaks](assets/screenshots/kathos-analyzer-rta.png)
 
 - Live curve and peak hold, or bars; color bars that brighten where the
   spectrum is loud
@@ -128,6 +131,26 @@ Or with analog VU meters:
 - Click the bars or readouts to reset the peaks, the loudness bars or figures
   to start a new loudness measurement; both are in the right-click menu too,
   with the switch between Digital and Analog VU
+
+## Settings
+
+Every setting with a short explanation under it, in cards by topic. In Kathos
+Suite one window has a tab per shown panel; here the Analyzer's:
+
+![Kathos Suite settings, Analyzer tab](assets/screenshots/kathos-settings-analyzer.png)
+
+<details>
+<summary>The other tabs: General, Vectorscope, Spectrogram, Meter</summary>
+
+![Kathos Suite settings, General tab](assets/screenshots/kathos-settings-general.png)
+
+![Kathos Suite settings, Vectorscope tab](assets/screenshots/kathos-settings-vectorscope.png)
+
+![Kathos Suite settings, Spectrogram tab](assets/screenshots/kathos-settings-spectrogram.png)
+
+![Kathos Suite settings, Meter tab](assets/screenshots/kathos-settings-meter.png)
+
+</details>
 
 ## Using the plugins
 
