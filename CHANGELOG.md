@@ -7,6 +7,16 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- Kathos Analyzer: Curve and Bars each keep their own smoothing mode, RMS
+  average for the curve and Peak for bars to begin with; switching Draw mode
+  brings back that mode's choice. Projects and presets saved before keep the
+  smoothing they had.
+- Kathos Suite: the Horizontal (Monokai) factory preset, which a new suite
+  starts with, now shows the analyzer as 48 LED bars with Peak smoothing and
+  a short afterglow.
+
 ## [0.2.3] - 2026-12-06
 
 ### Changed
