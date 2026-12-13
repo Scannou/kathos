@@ -74,7 +74,9 @@ Or with analog VU meters:
   1/3-octave bands (20, 25, 31.5 ... 16k, 20k); optional LED segments whose
   unlit part glows briefly after the level falls
 - Peaks held for a set time, or until you click the plot
-- Hover readout: frequency, nearest note with cents, and level
+- Hover readout: frequency, nearest note with cents, and level. The box
+  sits by the mouse and its level holds for half a second, then glides down,
+  so it can be read while the music moves; the dot stays on the curve
 - Overlapping windowed FFT (1024 to 32768 points, Hann or Blackman-Harris),
   vDSP with a pffft fallback
 - Log, compact-bass log or linear frequency axis; adjustable slope (1 dB/oct

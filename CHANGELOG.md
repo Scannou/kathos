@@ -33,6 +33,11 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ### Changed
 
+- Kathos Analyzer: the hover readout's box holds still. It sits by the
+  mouse instead of following the curve, its level holds for half a second
+  and then glides down at 12 dB/s (it starts again when you move to another
+  frequency), and it no longer changes width with the digits. The dot and
+  crosshair stay on the live curve.
 - Kathos Analyzer: Curve and Bars each keep their own smoothing mode, RMS
   average for the curve and Peak for bars to begin with; switching Draw mode
   brings back that mode's choice. Projects and presets saved before keep the

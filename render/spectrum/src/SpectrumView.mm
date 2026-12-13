@@ -90,6 +90,15 @@ using namespace kathos::spectrum;
     // Readout under the mouse while it is over the plot.
     BOOL     _hovering;
     NSPoint  _hoverPoint;
+    // Its level holds still: it rises at once, stays, then glides down
+    // (kReadoutHoldSeconds, kReadoutFallDbPerSec), so it can be read while
+    // the music moves. Starts again when the mouse goes to another frequency.
+    BOOL     _readoutHeld;      // _readoutLevel is valid
+    CGFloat  _readoutT;         // frequency fraction it holds for
+    CGFloat  _readoutLevel;     // 0..1
+    double   _readoutPeakTime;  // when it last rose (CACurrentMediaTime)
+    double   _readoutDrawn;     // the last frame it was drawn
+    CGFloat  _readoutWidth;     // the box only grows while hovering, so it does not twitch
     NSTrackingArea *_tracking;
 }
 
@@ -1236,8 +1245,42 @@ static NSString *noteName(double f) {
     return std::clamp<CGFloat>(v, 0.0, 1.0);
 }
 
+// The readout's level hold: how long a level stays, and how fast it then falls.
+static constexpr double kReadoutHoldSeconds = 0.5;
+static constexpr double kReadoutFallDbPerSec = 12.0;
+
+// The level the readout shows for live level `live` at fraction `t`: held,
+// then falling, and taken afresh when the mouse moves to another frequency.
+- (CGFloat)heldReadoutLevel:(CGFloat)live at:(CGFloat)t {
+    const double now = CACurrentMediaTime();
+    const CGFloat pixel = 1.0 / std::max<CGFloat>(_pFreq, 1.0);
+    if (!_readoutHeld || std::fabs(t - _readoutT) > pixel * 0.5) {
+        _readoutHeld = YES;
+        _readoutT = t;
+        _readoutLevel = live;
+        _readoutPeakTime = now;
+    } else if (live >= _readoutLevel) {
+        _readoutLevel = live;
+        _readoutPeakTime = now;
+    } else if (now - _readoutPeakTime > kReadoutHoldSeconds) {
+        const double dt = std::clamp(now - _readoutDrawn, 0.0, 0.1);
+        const CGFloat fall = static_cast<CGFloat>(kReadoutFallDbPerSec * dt / std::max<double>(_rangeDb, 1.0));
+        _readoutLevel = std::max(live, _readoutLevel - fall);
+    }
+    _readoutDrawn = now;
+    return _readoutLevel;
+}
+
+// Forget the held level and the box width (the mouse came or went).
+- (void)resetReadout {
+    _readoutHeld = NO;
+    _readoutWidth = 0;
+}
+
 // Under the mouse: dashed crosshair through the live curve, a dot on it, a
-// box with frequency, note and level, and the frequency on the axis.
+// box with frequency, note and level, and the frequency on the axis. The
+// crosshair and the dot follow the curve; the box sits by the mouse and its
+// level is held (heldReadoutLevel), so it can be read while the music moves.
 - (void)drawReadoutInContext:(CGContextRef)ctx {
     if (_pFreq <= 1.0 || _pMag <= 1.0) return;
     const CGFloat along = _vertical ? _hoverPoint.y - _pOy : _hoverPoint.x - _pOx;
@@ -1254,8 +1297,9 @@ static NSString *noteName(double f) {
     } else {
         m = [self levelAtFraction:t];
     }
+    const CGFloat held = [self heldReadoutLevel:m at:t];
     const double hz = [self hzForFraction:t];
-    const double db = (_topDb - _rangeDb) + m * _rangeDb;
+    const double db = (_topDb - _rangeDb) + held * _rangeDb;
 
     NSColor *base = [self barColor];
     NSColor *ink = [self inkColor];
@@ -1296,17 +1340,20 @@ static NSString *noteName(double f) {
         initWithString:[readoutHz(hz) stringByAppendingString:@"   "] attributes:inkAttrs];
     [text appendAttributedString:[[NSAttributedString alloc]
         initWithString:[noteName(hz) stringByAppendingString:@"   "] attributes:noteAttrs]];
-    NSString *level = m <= 0.0 ? [NSString stringWithFormat:@"< %.0f dB", _topDb - _rangeDb]
+    NSString *level = held <= 0.0 ? [NSString stringWithFormat:@"< %.0f dB", _topDb - _rangeDb]
                                : [NSString stringWithFormat:@"%.1f dB", db];
     [text appendAttributedString:[[NSAttributedString alloc] initWithString:level attributes:inkAttrs]];
 
     const NSSize sz = text.size;
-    const CGFloat padX = 10.0, padY = 6.0, off = 12.0;
-    const CGFloat bw = std::ceil(sz.width) + 2 * padX, bh = std::ceil(sz.height) + 2 * padY;
+    const CGFloat padX = 10.0, padY = 6.0, off = 14.0;
+    _readoutWidth = std::max(_readoutWidth, std::ceil(sz.width) + 2 * padX);
+    const CGFloat bw = _readoutWidth, bh = std::ceil(sz.height) + 2 * padY;
     const CGRect plot = _vertical ? CGRectMake(_pOx, _pOy, _pMag, _pFreq) : CGRectMake(_pOx, _pOy, _pFreq, _pMag);
-    CGFloat x = p.x + off, y = p.y + off;
-    if (x + bw > CGRectGetMaxX(plot)) x = p.x - off - bw;
-    if (y + bh > CGRectGetMaxY(plot)) y = p.y - off - bh;
+    // By the mouse, not by the curve: it stays where you look.
+    const NSPoint mouse = _hoverPoint;
+    CGFloat x = mouse.x + off, y = mouse.y + off;
+    if (x + bw > CGRectGetMaxX(plot)) x = mouse.x - off - bw;
+    if (y + bh > CGRectGetMaxY(plot)) y = mouse.y - off - bh;
     x = std::clamp<CGFloat>(x, CGRectGetMinX(plot), std::max(CGRectGetMinX(plot), CGRectGetMaxX(plot) - bw));
     y = std::clamp<CGFloat>(y, CGRectGetMinY(plot), std::max(CGRectGetMinY(plot), CGRectGetMaxY(plot) - bh));
     NSBezierPath *box = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x, y, bw, bh) xRadius:6 yRadius:6];
@@ -1352,11 +1399,13 @@ static NSString *noteName(double f) {
 - (void)viewDidMoveToWindow {
     [super viewDidMoveToWindow];
     _hovering = NO;   // no mouseExited: when the view changes windows
+    [self resetReadout];
 }
 
 - (void)viewDidHide {
     [super viewDidHide];
     _hovering = NO;   // nor when it is hidden
+    [self resetReadout];
 }
 
 #pragma mark - Appearance changes
@@ -1401,6 +1450,7 @@ static NSString *noteName(double f) {
 
 - (void)mouseEntered:(NSEvent *)event {
     _hovering = YES;
+    [self resetReadout];
     _hoverPoint = [self convertPoint:event.locationInWindow fromView:nil];
     [self setNeedsDisplay:YES];
     [super mouseEntered:event];
@@ -1415,6 +1465,7 @@ static NSString *noteName(double f) {
 
 - (void)mouseExited:(NSEvent *)event {
     _hovering = NO;
+    [self resetReadout];
     [self setNeedsDisplay:YES];
     [super mouseExited:event];
 }
