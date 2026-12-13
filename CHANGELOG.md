@@ -7,6 +7,8 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-13
+
 ### Added
 
 - Kathos Suite: a Vertical, All Panels (P3 amber) factory preset, every
@@ -422,7 +424,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/Scannou/kathos/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/Scannou/kathos/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/Scannou/kathos/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/Scannou/kathos/compare/v0.2.1...v0.2.2
