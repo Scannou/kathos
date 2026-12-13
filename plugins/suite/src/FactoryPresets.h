@@ -12,3 +12,5 @@ extern const char* const kSuitePresetHorizontal;
 extern const char* const kSuitePresetVertical;
 extern const char* const kSuitePresetThin;
 extern const char* const kSuitePresetThinVu;
+extern const char* const kSuitePresetVerticalAll;
+extern const char* const kSuitePresetClassic;

@@ -53,8 +53,6 @@ namespace {
     constexpr uint32_t kDefaultWidth = 1400;
     constexpr uint32_t kDefaultHeight = 700;
 
-    // Index of P31 green in the panels' theme lists.
-    constexpr int kThemeP31Green = 11;
 
     // `text` without the arrangement: the panels' settings only.
     std::string panelSettings(std::string_view text) {
@@ -88,25 +86,6 @@ namespace {
         return t;
     }
 
-    // A suite preset: an arrangement, every panel at its factory settings and
-    // one theme for all of them, the meter without its correlation bar.
-    std::string themedSetup(const kathos::suite::Layout& layout, int theme) {
-        kathos::spectrum::SpectrumSettings spectrum;
-        kathos::scope::ScopeSettings scope;
-        kathos::spectrogram::SpectrogramSettings spectrogram;
-        kathos::meter::MeterSettings meter;
-        kathos::tuner::TunerSettings tuner;
-        kathos::compass::CompassSettings compass;
-        kathos::suite::applyTheme(theme, spectrum, scope, spectrogram, meter, tuner, compass);
-        // The scope shows the correlation already.
-        meter.showCorrelation = false;
-        return layout.encode() + kathos::withKeyPrefix(kathos::encodeSettings(spectrum), kSpectrumKeys) +
-               kathos::withKeyPrefix(kathos::encodeSettings(scope), kScopeKeys) +
-               kathos::withKeyPrefix(kathos::encodeSettings(spectrogram), kSpectrogramKeys) +
-               kathos::withKeyPrefix(kathos::encodeSettings(meter), kMeterKeys) +
-               kathos::withKeyPrefix(kathos::encodeSettings(tuner), kTunerKeys) +
-               kathos::withKeyPrefix(kathos::encodeSettings(compass), kCompassKeys);
-    }
 }
 
 const clap_plugin_descriptor SuitePlugin::descriptor{
@@ -163,11 +142,11 @@ std::vector<std::pair<std::string, std::string>> SuitePlugin::factoryPresets() {
     return {
         {"Horizontal (Monokai)", kSuitePresetHorizontal},
         {"Vertical (P3 amber)", kSuitePresetVertical},
-        // The arrangement a suite had before presets, in P31 green: the
-        // scope on the left, the spectrum over the spectrogram, the meter on
-        // the right.
-        {"Classic (P31 green)", kathos::PluginBase::editorSizeText(kDefaultWidth, kDefaultHeight) +
-                                    themedSetup(kathos::suite::Layout(), kThemeP31Green)},
+        // Every panel, the tuner and the compass included.
+        {"Vertical, All Panels (P3 amber)", kSuitePresetVerticalAll},
+        // The vectorscope over the tuner, the analyzer over the spectrogram,
+        // the meter on the right.
+        {"Classic (P31 green)", kSuitePresetClassic},
         // Thin enough to sit along the top of the screen, above the DAW.
         {"Thin Strip (Solarized)", kSuitePresetThin},
         {"Thin Strip, Analog VU (Solarized)", kSuitePresetThinVu},

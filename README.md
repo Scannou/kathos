@@ -29,9 +29,11 @@ on the left end at the same x:
 
 ![Kathos Suite: the spectrogram over the analyzer's LED bars, the vectorscope over the meter](assets/screenshots/kathos-suite.png)
 
-Vertical (P3 amber) preset, the analyzer as a curve beside the spectrogram:
+Vertical, All Panels (P3 amber) preset: the spectrogram beside the analyzer
+as a curve, the vectorscope over the meter, and under them the tuner (its
+history left of the needle) and the compass with its chord shape:
 
-![Kathos Suite, Vertical (P3 amber) preset: the spectrogram and the analyzer side by side, both vertical](assets/screenshots/kathos-suite-vertical.png)
+![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below](assets/screenshots/kathos-suite-vertical-full.png)
 
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
@@ -58,8 +60,8 @@ Or with analog VU meters:
 - An Analyzer and a Spectrogram stacked in one column end their plots at the
   same x, whatever labels each shows
 - Freeze, Gain and the standalone app's Source are shared by all panels
-- Suite presets keep a whole setup, window size included: five factory ones
-  (above, plus Classic) and your own. Suite Theme puts every panel on one
+- Suite presets keep a whole setup, window size included: six factory ones
+  (above, plus Vertical and Classic) and your own. Suite Theme puts every panel on one
   theme
 
 ## Kathos Analyzer
@@ -246,9 +248,10 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   setups (the arrangement and every panel's settings), say one for the studio
   and one for playing live, and has "Use Current Settings for New Instances".
   Factory presets: Horizontal (Monokai), which a new suite starts with,
-  Vertical (P3 amber), Classic (P31 green), and two thin strips (Solarized,
-  with an LED or an analog VU meter) to put along the top of the screen above
-  the DAW.
+  Vertical (P3 amber), Vertical, All Panels (P3 amber) with the tuner and the
+  compass, Classic (P31 green) with the tuner, and two thin strips
+  (Solarized, with an LED or an analog VU meter) to put along the top of the
+  screen above the DAW.
   Right-click → Suite Theme puts every panel on one theme. Right-click →
   Panels has "Reset Layout". A panel's own presets (right-click → Analyzer
   Presets and so on) are those of its plugin: a preset saved in Kathos Analyzer

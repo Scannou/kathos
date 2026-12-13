@@ -7,8 +7,16 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Suite: a Vertical, All Panels (P3 amber) factory preset, every
+  panel at once, the tuner and the compass included.
+
 ### Changed
 
+- Kathos Suite: the Classic (P31 green) factory preset is a new layout: the
+  vectorscope over the tuner on the left, the analyzer over the spectrogram
+  in the middle, the meter on the right.
 - Kathos Tuner: a cleaner pitch history. The line breaks where the pitch
   jumps or leaves its note's window, glides and attacks are drawn faint,
   unclear readings and stray blips (a hi-hat ringing) are left out, every
