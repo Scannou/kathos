@@ -47,8 +47,10 @@ struct Reading {
     float cents = 0.0f;    // from `note`
     int note = 0;          // MIDI number of the note it counts towards
     uint32_t segment = 0;  // the note segment it belongs to; 0 = none
+    float clarity = 0.0f;  // the detector's confidence, 0 .. 1
 
     bool voiced() const { return hz > 0.0f; }
+    bool confident() const;   // voiced, and clear enough to show (kConfidentClarity)
 };
 
 // One note from its start until it stops or another takes over.
@@ -59,6 +61,12 @@ struct Segment {
     double end = 0.0;          // last voiced reading so far
     bool hasSettled = false;   // enough of the note after its attack
     float settledCents = 0.0f;
+    int confident = 0;         // readings clear enough to show
+    float meanCents = 0.0f;    // their average
+
+    // Enough clear readings to count as a note in the history (a hi-hat
+    // or an attack makes a stray one or two).
+    bool shown() const;
 };
 
 struct Snapshot {
@@ -71,11 +79,24 @@ struct Snapshot {
     double settledCents = 0.0;
     double levelDb = -120.0;   // the latest window, dBFS
     double time = 0.0;
+    bool steady = false;       // the pitch has held still (TunerEngine::kSteadySeconds)
 };
 
 class TunerEngine {
 public:
     static constexpr double kHopSeconds = 0.01;
+    // Readings less clear than this (the detector's clarity, 0 .. 1) count
+    // as no pitch: the needle and the note hold the last clear reading
+    // rather than jump to a doubtful one (a hi-hat ringing, an attack).
+    // The history labels notes with at least kConfidentReadings of them
+    // (80 ms).
+    static constexpr float kConfidentClarity = 0.9f;
+    static constexpr int kConfidentReadings = 8;
+    // The pitch is steady when the note's clear readings over this long all
+    // lie within kSteadySpreadCents: only then is a decimal shown (on a low
+    // note a tenth of a cent while it moves is false precision).
+    static constexpr double kSteadySeconds = 0.15;
+    static constexpr double kSteadySpreadCents = 2.0;
     // A note's first stretch, left out of its settled value.
     static constexpr double kAttackSeconds = 0.15;
     // The settled value is the median of this much of the note's latest
@@ -120,13 +141,17 @@ public:
     const std::deque<Reading>& history() const { return _history; }
     const std::deque<Segment>& segments() const { return _segments; }
 
+    // One analysis's estimate at `time` (process() calls it every hop;
+    // public for tests).
+    void take(const pitch::PitchEstimate& estimate, double time);
+
 private:
     void analyse();
-    void take(const pitch::PitchEstimate& estimate, double time);
-    void accept(double hz, double note, double time);
+    void accept(const pitch::PitchEstimate& estimate, double note, double time);
     void startSegment(int note, double time);
     void endSegment();
     void releaseIfQuiet();
+    bool steady() const;
     void settle(Segment& segment);
     void trim();
 
@@ -171,5 +196,8 @@ private:
     double _levelDb = -120.0;
     std::vector<float> _scratch;   // settled-value median
 };
+
+inline bool Reading::confident() const { return voiced() && clarity >= TunerEngine::kConfidentClarity; }
+inline bool Segment::shown() const { return confident >= TunerEngine::kConfidentReadings; }
 
 } // namespace kathos::tuner

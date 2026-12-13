@@ -126,7 +126,8 @@ void TunerEngine::analyse() {
 
 void TunerEngine::take(const pitch::PitchEstimate& estimate, double time) {
     _levelDb = estimate.rms > 1e-6 ? 20.0 * std::log10(estimate.rms) : -120.0;
-    const bool voiced = estimate.voiced() && _levelDb >= _settings.gateDb;
+    // A doubtful reading is no pitch: what is shown stays as it was.
+    const bool voiced = estimate.voiced() && estimate.clarity >= kConfidentClarity && _levelDb >= _settings.gateDb;
 
     Reading r;
     r.time = time;
@@ -137,7 +138,7 @@ void TunerEngine::take(const pitch::PitchEstimate& estimate, double time) {
         const double note = pitch::noteFromHz(estimate.hz, _settings.referenceHz);
         if (_tracking && std::fabs(note - _note) <= 0.5 + kHysteresis) {
             _pendingCount = 0;
-            accept(estimate.hz, note, time);
+            accept(estimate, note, time);
             return;
         }
         // Another note, or the first after silence: it has to hold.
@@ -152,7 +153,7 @@ void TunerEngine::take(const pitch::PitchEstimate& estimate, double time) {
             _pendingCount = 0;
             if (_tracking) endSegment();
             startSegment(candidate, time);
-            accept(estimate.hz, note, time);
+            accept(estimate, note, time);
             return;
         }
     } else {
@@ -165,7 +166,8 @@ void TunerEngine::take(const pitch::PitchEstimate& estimate, double time) {
     trim();
 }
 
-void TunerEngine::accept(double hz, double note, double time) {
+void TunerEngine::accept(const pitch::PitchEstimate& estimate, double note, double time) {
+    const double hz = estimate.hz;
     const double cents = (note - _note) * 100.0;
     const bool first = _segments.back().end <= _segments.back().start;
     if (first) {
@@ -183,10 +185,15 @@ void TunerEngine::accept(double hz, double note, double time) {
     r.cents = static_cast<float>(cents);
     r.note = _note;
     r.segment = _segments.back().id;
+    r.clarity = static_cast<float>(estimate.clarity);
     _history.push_back(r);
 
     Segment& s = _segments.back();
     s.end = time;
+    if (r.confident()) {
+        ++s.confident;
+        s.meanCents += (r.cents - s.meanCents) / static_cast<float>(s.confident);
+    }
     settle(s);
     trim();
 }
@@ -250,7 +257,23 @@ Snapshot TunerEngine::snapshot() const {
     s.cents = _smoothed;
     s.hasSettled = last.hasSettled;
     s.settledCents = last.settledCents;
+    s.steady = steady();
     return s;
+}
+
+bool TunerEngine::steady() const {
+    if (!_tracking || _segments.empty()) return false;
+    const uint32_t id = _segments.back().id;
+    float lo = 1e9f, hi = -1e9f;
+    int count = 0;
+    for (auto it = _history.rbegin(); it != _history.rend() && it->time >= _time - kSteadySeconds; ++it) {
+        if (it->segment != id || !it->confident()) return false;
+        lo = std::min(lo, it->cents);
+        hi = std::max(hi, it->cents);
+        ++count;
+    }
+    // Nearly every hop in the span, all close together.
+    return count >= static_cast<int>(kSteadySeconds / kHopSeconds * 0.8) && hi - lo <= kSteadySpreadCents;
 }
 
 } // namespace kathos::tuner

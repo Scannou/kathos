@@ -9,6 +9,21 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ### Changed
 
+- Kathos Tuner: a cleaner pitch history. The line breaks where the pitch
+  jumps or leaves its note's window, glides and attacks are drawn faint,
+  unclear readings and stray blips (a hi-hat ringing) are left out, every
+  label reads "NOTE ±N¢" with a tick where the note starts, and the most
+  recent note is the one highlighted. The settled lines are easier to see,
+  and the "10 s" and "+50" labels no longer overlap.
+- Kathos Tuner: the needle covers the outer half of the arc, with the note
+  below it. In tune, the needle, the note and the 0 zone light up, with a
+  little hysteresis against flicker; in P3 amber and Sunset, whose in-tune
+  colour was hard to tell from off pitch, in tune is now the theme's cool
+  accent (saved projects follow). The cents are captioned "live" or
+  "settled", Main number picks which is large, live shows a decimal only
+  while the pitch holds still, and A4 sits under the frequency. A doubtful
+  reading (a hi-hat ringing, an attack) no longer moves the needle: it holds
+  the last clear note.
 - Kathos Analyzer: the hover readout shows the true level. The slope tilts
   the drawing around 1 kHz as a viewing aid; the readout used to include it,
   so at the default 1 dB/oct it read 3.3 dB low at 100 Hz and 3.3 dB high at

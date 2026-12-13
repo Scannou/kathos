@@ -147,8 +147,9 @@ Or with analog VU meters:
 |---|---|
 | ![Kathos Tuner: E4 on the needle, six plucked strings in the history, each labelled with where it settled](assets/screenshots/kathos-tuner.png) | ![Kathos Tuner, history alone: the note strip on top, six strings over 20 seconds](assets/screenshots/kathos-tuner-history.png) |
 
-- A needle on a ±50 cent arc with the note inside it, its cents and its
-  frequency; the needle and the note turn the in-tune colour within a
+- A needle on a ±50 cent arc with the note under it, its cents ("live", or
+  "settled" as the main number if you prefer) and its frequency; the
+  needle, the note and the 0 zone turn the in-tune colour within a
   tolerance you set (±3 cents to begin with)
 - Settled pitch: a plucked string starts sharp and falls back, so the tuner
   leaves out each note's first 150 ms and shows the median of the half second
@@ -174,7 +175,7 @@ Or with analog VU meters:
 | ![Kathos Compass: a C major chord over an E bass, named C/E in the middle, the spokes for C, E and G long](assets/screenshots/kathos-compass.png) | ![Kathos Compass in circle-of-fifths order with the chord shape: G7, its four notes side by side](assets/screenshots/kathos-compass-fifths.png) |
 
 - The twelve notes round a wheel, whatever their octave, each a spoke as
-  long as the note is loud (within a range of 20 to 60 dB of the loudest).
+  long as the note is loud (within a range of 18 to 60 dB of the loudest).
   Shows the notes of a chord, a riff or a whole mix at a glance
 - Each spoke leans inside its slot by how far its note is off the tempered
   pitch, clockwise when sharp: a magnified scale (20 cents tilt half a slot)

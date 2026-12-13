@@ -343,6 +343,17 @@ Form TunerEditor::buildForm() {
         r.visible = [p] { return p->view == static_cast<int>(View::NeedleAndHistory); };
         f.push_back(r);
     }
+    {
+        Row r = popup("Main number",
+                      {{"Live: where the pitch is now", static_cast<int>(MainReadout::Live)},
+                       {"Settled: where the note ends up", static_cast<int>(MainReadout::Settled)}},
+                      [p] { return p->mainReadout; }, [p](int v) { p->mainReadout = v; },
+                      "Which value the needle view shows large; the other is under it. Live follows the pitch "
+                      "(a decimal only while it holds still); settled is the note after its attack, the value "
+                      "to tune to.");
+        r.visible = [p] { return p->view != static_cast<int>(View::History); };
+        f.push_back(r);
+    }
     f.push_back(popup("Needle response",
                       {{"Fast", static_cast<int>(Response::Fast)},
                        {"Normal", static_cast<int>(Response::Normal)},

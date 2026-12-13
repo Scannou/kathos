@@ -36,6 +36,12 @@ enum class HistorySide : int {
     Right = 3,
 };
 
+// Which value the needle view shows large.
+enum class MainReadout : int {
+    Live = 0,      // where the pitch is now; settled under it
+    Settled = 1,   // where the note settles; live under it
+};
+
 enum class Response : int {
     Fast = 0,
     Normal = 1,
@@ -70,8 +76,41 @@ constexpr const char* kColorNames[kColorCount] = {"Background", "Text", "In tune
 // --- Themes ---
 //
 // The same names and order as the other plugins' themes (Kathos Suite puts
-// every panel on one): Kathos Meter's background and text, its level colour
-// for in tune and its warning colour for off pitch.
+// every panel on one): Kathos Meter's background and text, its warning
+// colour for off pitch, and for in tune its level colour, unless that is
+// too close in hue to the warning colour to tell apart at a glance (P3
+// amber: deep amber against pale amber); then its cool accent (the
+// loudness colour, the Vectorscope's high band).
+
+// Hues closer than this (degrees) do not tell in tune from off pitch.
+constexpr double kMinInTuneHueGap = 30.0;
+
+// Hue of an ARGB colour in degrees, or -1 for a grey (no hue to compare).
+inline double hueOf(uint32_t argb) {
+    const double r = ((argb >> 16) & 0xFF) / 255.0, g = ((argb >> 8) & 0xFF) / 255.0, b = (argb & 0xFF) / 255.0;
+    const double mx = std::max({r, g, b}), mn = std::min({r, g, b}), d = mx - mn;
+    if (d < 0.15) return -1.0;
+    double h = mx == r ? std::fmod((g - b) / d, 6.0) : mx == g ? (b - r) / d + 2.0 : (r - g) / d + 4.0;
+    h *= 60.0;
+    return h < 0.0 ? h + 360.0 : h;
+}
+
+// Whether two colours differ in hue enough to tell apart (a grey always does).
+inline bool distinctHues(uint32_t a, uint32_t b) {
+    const double ha = hueOf(a), hb = hueOf(b);
+    if (ha < 0.0 || hb < 0.0) return true;
+    const double gap = std::fabs(ha - hb);
+    return std::min(gap, 360.0 - gap) >= kMinInTuneHueGap;
+}
+
+// A tuner's four colours from a meter's six (background, text, level,
+// warning, over, loudness).
+inline void tunerColoursFromMeter(const uint32_t meter[6], uint32_t out[4]) {
+    out[0] = meter[0];
+    out[1] = meter[1];
+    out[2] = distinctHues(meter[2], meter[3]) ? meter[2] : meter[5];
+    out[3] = meter[3];
+}
 
 struct TunerTheme {
     const char* name;
@@ -86,8 +125,9 @@ inline const std::array<TunerTheme, kThemeCount>& tunerThemes() {
         std::array<TunerTheme, kThemeCount> t{};
         for (int i = 0; i < kThemeCount; ++i) {
             const meter::MeterTheme& m = meter::kMeterThemes[i];
-            // Meter order: background, text, level, warning, over, loudness.
-            t[i] = {m.name, {m.light[0], m.light[1], m.light[2], m.light[3]}, {m.dark[0], m.dark[1], m.dark[2], m.dark[3]}};
+            t[i].name = m.name;
+            tunerColoursFromMeter(m.light, t[i].light);
+            tunerColoursFromMeter(m.dark, t[i].dark);
         }
         return t;
     }();
@@ -108,6 +148,7 @@ struct TunerSettings {
     int historySide = static_cast<int>(HistorySide::Below);
     bool showSettled = true;                        // settled pitch readout and labels
     bool showHz = true;                             // the frequency under the note
+    int mainReadout = static_cast<int>(MainReadout::Live);
 
     // Appearance
     int appearance = AppearanceAuto;
@@ -132,6 +173,7 @@ struct TunerSettings {
         s.gateDb = std::clamp(gateDb, kMinGateDb, kMaxGateDb);
         s.historySeconds = oneOf(historySeconds, kHistoryChoices, 10);
         s.historySide = pick(historySide, 0, static_cast<int>(HistorySide::Right), 0);
+        s.mainReadout = pick(mainReadout, 0, static_cast<int>(MainReadout::Settled), 0);
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, kThemeCount - 1, 0);
         return s;
@@ -154,6 +196,7 @@ void visitFields(TunerSettings& s, Visitor&& v) {
     v("show_settled", s.showSettled);
     v("show_hz", s.showHz);
     v("history_side", s.historySide);
+    v("main_readout", s.mainReadout);
     v("appearance", s.appearance);
     v("theme", s.theme);
     static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "in_tune", "off"};
@@ -185,6 +228,22 @@ inline int themeMatching(const TunerSettings& s) {
         if (matches(i)) return i;
     }
     return 0;
+}
+
+// Colours saved before 0.2.5, when in tune was always the level colour: a
+// theme they match exactly is stamped anew (P3 amber's and Sunset's in tune
+// changed). Anything else, custom colours included, stays.
+inline void migrateThemeColours(TunerSettings& s) {
+    for (int i = 1; i < kThemeCount; ++i) {
+        const meter::MeterTheme& m = meter::kMeterThemes[i];
+        const uint32_t oldLight[kColorCount] = {m.light[0], m.light[1], m.light[2], m.light[3]};
+        const uint32_t oldDark[kColorCount] = {m.dark[0], m.dark[1], m.dark[2], m.dark[3]};
+        if (std::equal(std::begin(s.light), std::end(s.light), oldLight) &&
+            std::equal(std::begin(s.dark), std::end(s.dark), oldDark)) {
+            applyTheme(s, i);
+            return;
+        }
+    }
 }
 
 // The engine's settings. The history keeps the longest span the view offers,

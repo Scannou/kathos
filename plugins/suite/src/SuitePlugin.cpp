@@ -13,6 +13,7 @@
 #include <kathos/suite/SuiteTheme.h>
 
 #include <algorithm>
+#include <type_traits>
 
 namespace {
     const char* const kFeatures[] = {
@@ -71,10 +72,16 @@ namespace {
         using namespace kathos::meter;
         static_assert(std::size(Settings{}.light) == 4);
         Settings t;
-        const int from[4] = {ColorBackground, ColorText, ColorLevel, ColorWarning};
-        for (int i = 0; i < 4; ++i) {
-            t.light[i] = meter.light[from[i]];
-            t.dark[i] = meter.dark[from[i]];
+        if constexpr (std::is_same_v<Settings, kathos::tuner::TunerSettings>) {
+            // In tune from the level or the cool accent, as the tuner's themes.
+            kathos::tuner::tunerColoursFromMeter(meter.light, t.light);
+            kathos::tuner::tunerColoursFromMeter(meter.dark, t.dark);
+        } else {
+            const int from[4] = {ColorBackground, ColorText, ColorLevel, ColorWarning};
+            for (int i = 0; i < 4; ++i) {
+                t.light[i] = meter.light[from[i]];
+                t.dark[i] = meter.dark[from[i]];
+            }
         }
         t.theme = themeMatching(t);   // found by ADL in the settings' namespace
         t.appearance = meter.appearance;

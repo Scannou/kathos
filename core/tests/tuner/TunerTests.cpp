@@ -242,7 +242,12 @@ TEST_CASE("Tuner settings: themes follow the other plugins' list") {
     CHECK(themeMatching(s) == kDefaultTheme);
     for (int i = 0; i < kThemeCount; ++i) {
         CHECK(std::string(tunerThemes()[i].name) == meter::kMeterThemes[i].name);
-        CHECK(tunerThemes()[i].dark[ColorInTune] == meter::kMeterThemes[i].dark[2]);
+        // In tune: the level colour, or the cool accent where the level is
+        // too close in hue to the warning colour.
+        const uint32_t inTune = tunerThemes()[i].dark[ColorInTune];
+        CHECK((inTune == meter::kMeterThemes[i].dark[2] || inTune == meter::kMeterThemes[i].dark[5]));
+        CHECK(distinctHues(inTune, tunerThemes()[i].dark[ColorOff]));
+        CHECK(distinctHues(tunerThemes()[i].light[ColorInTune], tunerThemes()[i].light[ColorOff]));
     }
     const EngineSettings e = engineSettings(s);
     CHECK(e.referenceHz == doctest::Approx(440.0));
@@ -280,4 +285,104 @@ TEST_CASE("Tuner engine: a bass under a mix reads its own pitch") {
         const double cents = 1200.0 * std::log2(s.hz / pitch::hzFromNote(30));
         CHECK(std::fabs(cents - expected) < 7.0);
     }
+}
+
+TEST_CASE("Tuner engine: clear notes are shown, a stray blip is not") {
+    TunerEngine e = makeEngine();
+    Feeder f{e};
+    f.play(57, 0.6, [](double) { return 4.0; });
+    f.silence(0.4);
+    // 40 ms of a high note, as a hi-hat's ring might give.
+    f.play(80, 0.04, [](double) { return 0.0; });
+    f.silence(0.4);
+    const auto& segs = e.segments();
+    REQUIRE_FALSE(segs.empty());
+    CHECK(segs.front().note == 57);
+    CHECK(segs.front().shown());
+    CHECK(segs.front().meanCents == doctest::Approx(4.0).epsilon(0.25));
+    for (const Segment& s : segs) {
+        if (s.note == 80) CHECK_FALSE(s.shown());
+    }
+    // Every reading of the steady note is clear.
+    int clear = 0, voiced = 0;
+    for (const Reading& r : e.history()) {
+        if (r.segment != segs.front().id || !r.voiced()) continue;
+        ++voiced;
+        if (r.confident()) ++clear;
+    }
+    CHECK(clear >= voiced * 9 / 10);
+}
+
+TEST_CASE("Tuner settings: in tune stands apart from off pitch, saved colours carry over") {
+    // P3 amber: deep amber against pale amber, so in tune takes the cool accent.
+    CHECK(tunerThemes()[12].dark[ColorInTune] == meter::kMeterThemes[12].dark[5]);
+    // Classic (Green) keeps green.
+    CHECK(tunerThemes()[2].dark[ColorInTune] == meter::kMeterThemes[2].dark[2]);
+
+    // Colours saved before: P3 amber with in tune amber.
+    TunerSettings old;
+    const meter::MeterTheme& m = meter::kMeterThemes[12];
+    for (int i = 0; i < kColorCount; ++i) {
+        old.light[i] = m.light[i];
+        old.dark[i] = m.dark[i];
+    }
+    old.theme = 12;
+    REQUIRE(themeMatching(old) == 0);
+    migrateThemeColours(old);
+    CHECK(themeMatching(old) == 12);
+    CHECK(old.dark[ColorInTune] == m.dark[5]);
+
+    // Custom colours are left alone.
+    TunerSettings custom;
+    custom.dark[ColorInTune] = 0xFF123456;
+    const TunerSettings before = custom;
+    migrateThemeColours(custom);
+    CHECK(custom.dark[ColorInTune] == before.dark[ColorInTune]);
+}
+
+TEST_CASE("Tuner engine: steady only while the pitch holds still") {
+    TunerEngine e = makeEngine();
+    Feeder f{e};
+    f.play(57, 0.6, [](double) { return 3.0; });
+    CHECK(e.snapshot().steady);
+    // A slow slide: 40 cents a second.
+    f.play(57, 0.3, [](double t) { return 3.0 + 40.0 * t; });
+    CHECK_FALSE(e.snapshot().steady);
+    f.play(57, 0.4, [](double) { return 15.0; });
+    CHECK(e.snapshot().steady);
+    f.silence(0.3);
+    CHECK_FALSE(e.snapshot().steady);
+}
+
+TEST_CASE("Tuner engine: an unclear reading leaves the needle where it was") {
+    TunerEngine e = makeEngine();
+    const auto reading = [](double hz, double clarity) {
+        pitch::PitchEstimate p;
+        p.hz = hz;
+        p.clarity = clarity;
+        p.rms = 0.1;
+        return p;
+    };
+    double t = 0.0;
+    // A4, 6 cents sharp, clear.
+    for (int i = 0; i < 30; ++i) e.take(reading(pitch::hzFromNote(69.06), 0.97), t += 0.01);
+    Snapshot s = e.snapshot();
+    REQUIRE(s.note == 69);
+    const double cents = s.cents;
+
+    // C5, but doubtful (0.85): nothing moves, at once, however many there are.
+    e.take(reading(pitch::hzFromNote(72.0), 0.85), t += 0.01);
+    s = e.snapshot();
+    CHECK(s.note == 69);
+    CHECK(s.cents == doctest::Approx(cents));
+    for (int i = 0; i < 10; ++i) e.take(reading(pitch::hzFromNote(72.0), 0.85), t += 0.01);
+    CHECK(e.snapshot().note == 69);
+    CHECK(e.snapshot().hz == doctest::Approx(pitch::hzFromNote(69.06)));
+    // Not even a doubtful A4 30 cents flat moves the cents.
+    e.take(reading(pitch::hzFromNote(68.7), 0.8), t += 0.01);
+    CHECK(e.snapshot().cents == doctest::Approx(cents));
+
+    // C5, clear: it takes over as before.
+    for (int i = 0; i < TunerEngine::kConfirmReadings + 1; ++i) e.take(reading(pitch::hzFromNote(72.0), 0.95), t += 0.01);
+    CHECK(e.snapshot().note == 72);
 }

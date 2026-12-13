@@ -20,6 +20,7 @@ inline constexpr size_t kTunerRingFrames = 65536;
 inline TunerModule makeTunerModule(kathos::PluginBase& plugin, const kathos::AudioRing& ring) {
     return TunerModule(plugin, ring, "Kathos Tuner", [](const kathos::tuner::TunerSettings& settings) {
         kathos::tuner::TunerSettings s = settings.sanitized();
+        kathos::tuner::migrateThemeColours(s);
         // The colors decide which theme is shown, not the stored index.
         s.theme = kathos::tuner::themeMatching(s);
         return s;
