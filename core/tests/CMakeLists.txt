@@ -12,6 +12,7 @@ add_executable(kathos-core-tests
     meter/MeterScaleTests.cpp
     meter/MeterSettingsTests.cpp
     meter/TruePeakTests.cpp
+    pitch/PitchTests.cpp
     scope/PhosphorBufferTests.cpp
     scope/ScopeLayoutTests.cpp
     scope/ScopeSettingsTests.cpp
@@ -26,6 +27,7 @@ add_executable(kathos-core-tests
     spectrum/StftTests.cpp
     suite/SuiteLayoutTests.cpp
     suite/SuiteThemeTests.cpp
+    tuner/TunerTests.cpp
 )
 target_link_libraries(kathos-core-tests PRIVATE kathos-core doctest::doctest kathos-warnings)
 kathos_cxx20(kathos-core-tests)

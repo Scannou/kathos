@@ -11,6 +11,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include <kathos/core/AutoTop.h>
+#include <kathos/pitch/Notes.h>
 #include <kathos/spectrum/BandMap.h>
 
 #include <algorithm>
@@ -1218,14 +1219,9 @@ static NSString *readoutHz(double f) {
 // Nearest equal-tempered note (A4 = 440 Hz) and the offset from it in cents.
 static NSString *noteName(double f) {
     if (f <= 0) return @"";
-    static NSString *const names[] = {@"C", @"C#", @"D", @"D#", @"E", @"F",
-                                      @"F#", @"G", @"G#", @"A", @"A#", @"B"};
-    const double midi = 69.0 + 12.0 * std::log2(f / 440.0);
-    const long nearest = std::lround(midi);
-    const long cents = std::lround((midi - static_cast<double>(nearest)) * 100.0);
-    const long octave = nearest / 12 - 1;
-    const long index = ((nearest % 12) + 12) % 12;
-    return [NSString stringWithFormat:@"%@%ld %+ld\u00A2", names[index], octave, cents];
+    const kathos::pitch::NearestNote n = kathos::pitch::nearestNote(f);
+    return [NSString stringWithFormat:@"%s %+ld\u00A2", kathos::pitch::noteNameText(n.note).c_str(),
+                                      std::lround(n.cents)];
 }
 
 // The live level (0..1) at frequency fraction t, between the curve's knots.

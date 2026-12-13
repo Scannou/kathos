@@ -11,6 +11,7 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include <kathos/core/AutoTop.h>
+#include <kathos/pitch/Notes.h>
 
 #include <algorithm>
 #include <cmath>
@@ -815,10 +816,9 @@ static NSString *probeHz(double f) {
 
 // Nearest equal-tempered note (A4 = 440 Hz), e.g. "C#3".
 static NSString *noteName(double f) {
-    static const char *const kNames[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    const long note = std::lround(69.0 + 12.0 * std::log2(f / 440.0));
+    const int note = kathos::pitch::nearestNote(f).note;
     if (note < 0) return @"";
-    return [NSString stringWithFormat:@"%s%ld", kNames[note % 12], note / 12 - 1];
+    return @(kathos::pitch::noteNameText(note).c_str());
 }
 
 // Marker line across the plot at the cursor's frequency, plus a label box

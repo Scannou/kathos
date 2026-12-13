@@ -23,6 +23,7 @@ add_library(kathos-core STATIC
     src/meter/MeterLayout.cpp
     src/meter/MeterScale.cpp
     src/meter/TruePeak.cpp
+    src/pitch/PitchDetector.cpp
     src/scope/PhosphorBuffer.cpp
     src/scope/StereoAnalysis.cpp
     src/spectrogram/SpectrogramEngine.cpp
@@ -31,6 +32,7 @@ add_library(kathos-core STATIC
     src/spectrum/SpectrumAnalyzer.cpp
     src/spectrum/Stft.cpp
     src/suite/SuiteLayout.cpp
+    src/tuner/TunerEngine.cpp
 )
 target_include_directories(kathos-core PUBLIC include)
 target_link_libraries(kathos-core PRIVATE kathos-pffft kathos-warnings)
