@@ -56,7 +56,12 @@ constexpr double kResolutionSeconds[] = {0.12, 0.25, 0.5};
 constexpr int kMinReferenceTenths = 4000;
 constexpr int kMaxReferenceTenths = 4800;
 constexpr int kDefaultReferenceTenths = 4400;
-constexpr int kRangeChoices[] = {20, 30, 40, 60};   // dB from the loudest note to the centre
+// dB from the loudest note (the rim) to the hub's edge. A spoke's length is
+// its level within this range, so a wider range draws quieter notes longer
+// (a note 20 dB down: 17 % of the way at 24, 44 % at 36, 67 % at 60) and
+// shows more faint ones; a tighter one keeps only the strongest.
+constexpr int kRangeChoices[] = {18, 24, 36, 60};
+constexpr int kDefaultRangeDb = 36;
 constexpr int kMinReleaseMs = 50;
 constexpr int kMaxReleaseMs = 3000;
 constexpr int kMinGateDb = -90;
@@ -107,7 +112,7 @@ struct CompassSettings {
     int referenceTenths = kDefaultReferenceTenths;   // A4, tenths of a Hz
     int resolution = static_cast<int>(Resolution::Fine);
     bool foldHarmonics = true;
-    int rangeDb = 30;          // one of kRangeChoices
+    int rangeDb = kDefaultRangeDb;   // one of kRangeChoices
     int releaseMs = 300;
     int gateDb = -70;
     int leanCents = 20;        // one of kLeanChoices
@@ -131,7 +136,12 @@ struct CompassSettings {
         s.accidentals = pick(accidentals, 0, static_cast<int>(pitch::Accidentals::Flats), 0);
         s.referenceTenths = std::clamp(referenceTenths, kMinReferenceTenths, kMaxReferenceTenths);
         s.resolution = pick(resolution, 0, static_cast<int>(Resolution::Finest), static_cast<int>(Resolution::Fine));
-        s.rangeDb = oneOf(rangeDb, kRangeChoices, 30);
+        // The nearest choice (ranges saved before 0.2.5 were 20, 30, 40 or 60),
+        // the higher on a tie, so the old default 30 becomes the new default.
+        s.rangeDb = kRangeChoices[0];
+        for (int c : kRangeChoices) {
+            if (std::abs(c - rangeDb) <= std::abs(s.rangeDb - rangeDb)) s.rangeDb = c;
+        }
         s.releaseMs = std::clamp(releaseMs, kMinReleaseMs, kMaxReleaseMs);
         s.gateDb = std::clamp(gateDb, kMinGateDb, kMaxGateDb);
         s.leanCents = oneOf(leanCents, kLeanChoices, 20);

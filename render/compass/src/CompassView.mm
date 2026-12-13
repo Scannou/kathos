@@ -43,6 +43,11 @@ NSString *centsText(double cents) {
     return [NSString stringWithFormat:@"%@%ld¢", c > 0 ? @"+" : @"−", std::labs(c)];
 }
 
+// The middle's loudest note and its cents ("avg"), as shares of the inner
+// ring's radius: smaller than a chord name, and muted.
+constexpr CGFloat kCentreNoteSize = 0.5;
+constexpr CGFloat kCentreCentsSize = 0.22;
+
 struct Wheel {
     CGPoint centre = CGPointZero;
     CGFloat radius = 0;   // the outer ring
@@ -278,16 +283,20 @@ void strokeCircle(CGContextRef ctx, CGPoint c, CGFloat r) {
         drawCentred(name, w.centre, big, color(_colors[ColorLoudest]));
         return;
     }
-    // The loudest note and its cents; dimmer when it stands in for a chord.
+    // The loudest note and its cents, small and muted: the cents are the
+    // loudness-weighted average of every peak with that name in every
+    // octave, not one note's tuning (Kathos Tuner measures that), so they
+    // are labelled "avg" and kept quiet. Quieter still when standing in for
+    // a chord.
     if (loudest >= 0) {
-        NSFont *big = [NSFont systemFontOfSize:std::round(w.inner * 0.62) weight:NSFontWeightSemibold];
-        NSFont *small = [NSFont monospacedDigitSystemFontOfSize:std::max<CGFloat>(8, std::round(w.inner * 0.28))
+        NSFont *big = [NSFont systemFontOfSize:std::round(w.inner * kCentreNoteSize) weight:NSFontWeightMedium];
+        NSFont *small = [NSFont monospacedDigitSystemFontOfSize:std::max<CGFloat>(7, std::round(w.inner * kCentreCentsSize))
                                                           weight:NSFontWeightRegular];
-        const CGFloat a = centre == Centre::Chord ? 0.6 : 1.0;
-        drawCentred(pitchClassName(loudest, accidentals), CGPointMake(w.centre.x, w.centre.y - w.inner * 0.16), big,
+        const CGFloat a = centre == Centre::Chord ? 0.5 : 0.75;
+        drawCentred(pitchClassName(loudest, accidentals), CGPointMake(w.centre.x, w.centre.y - w.inner * 0.14), big,
                     color(_colors[ColorLoudest], a));
-        drawCentred(centsText(c.cents[loudest]), CGPointMake(w.centre.x, w.centre.y + w.inner * 0.5), small,
-                    color(text, 0.7 * a));
+        drawCentred([centsText(c.cents[loudest]) stringByAppendingString:@" avg"],
+                    CGPointMake(w.centre.x, w.centre.y + w.inner * 0.42), small, color(text, 0.5 * a));
     }
 }
 

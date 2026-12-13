@@ -69,7 +69,7 @@ std::vector<std::pair<std::string, CompassSettings>> factoryPresets() {
 
     CompassSettings tuning;
     tuning.leanCents = 50;
-    tuning.rangeDb = 20;
+    tuning.rangeDb = 18;
     out.emplace_back("True-scale lean (50 cents a half slot)", tuning);
     return out;
 }

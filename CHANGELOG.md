@@ -24,6 +24,10 @@ page on GitHub carries its section from here plus the list of its commits.
   while the pitch holds still, and A4 sits under the frequency. A doubtful
   reading (a hi-hat ringing, an attack) no longer moves the needle: it holds
   the last clear note.
+- Kathos Compass: the middle's loudest note and its cents are smaller,
+  muted and labelled "avg" (an average over every octave, not one note's
+  tuning). Range offers 18, 24, 36 or 60 dB, 36 by default (was 30; saved
+  ranges move to the nearest, 30 to 36).
 - Kathos Analyzer: the hover readout shows the true level. The slope tilts
   the drawing around 1 kHz as a viewing aid; the readout used to include it,
   so at the default 1 dB/oct it read 3.3 dB low at 100 Hz and 3.3 dB high at

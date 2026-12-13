@@ -272,7 +272,13 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     CHECK(s.order == 0);
     CHECK(s.referenceTenths == kMaxReferenceTenths);
     CHECK(s.resolution == static_cast<int>(Resolution::Fine));
-    CHECK(s.rangeDb == 30);
+    CHECK(s.rangeDb == 24);   // 25: the nearest choice
+    CHECK(CompassSettings{}.rangeDb == 36);
+    CompassSettings old;
+    old.rangeDb = 30;   // the default before 0.2.5
+    CHECK(old.sanitized().rangeDb == kDefaultRangeDb);
+    old.rangeDb = 40;
+    CHECK(old.sanitized().rangeDb == 36);
     CHECK(s.releaseMs == kMinReleaseMs);
     CHECK(s.gateDb == kMaxGateDb);
     CHECK(s.leanCents == 20);
@@ -448,19 +454,8 @@ TEST_CASE("Compass: Focus keeps a busy mix to its notes") {
         busyMix(e, 3.0);
         return std::pair<int, Chord>(litNotes(e.chroma()), e.chord());
     };
-    for (Focus f : {Focus::Off, Focus::Normal, Focus::Strong}) {
-        CompassSettings s;
-        s.focus = static_cast<int>(f);
-        CompassEngine e;
-        e.configure(engineSettings(s), kRate);
-        busyMix(e, 3.0);
-        std::string row;
-        for (int n = 0; n < kNotes; ++n) row += std::to_string(static_cast<int>(db(e.chroma().power[n], e.chroma().top))) + " ";
-        MESSAGE("focus " << static_cast<int>(f) << ": " << row << " chord " << nameOf(e.chord()) << " bass " << e.bass());
-    }
     const auto [off, offChord] = run(Focus::Off);
     const auto [normal, normalChord] = run(Focus::Normal);
-    MESSAGE("notes within 20 dB: Focus off " << off << ", normal " << normal);
     CHECK(normal < off);
     CHECK(normal <= 3);   // C, E, G
     CHECK(nameOf(normalChord) == "C");
