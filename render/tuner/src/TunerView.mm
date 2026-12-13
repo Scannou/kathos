@@ -22,8 +22,14 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kArcAngle = 50.0 * kPi / 180.0;
 constexpr double kRange = 50.0;   // cents either side
 
-// Below this height the combined view shows the needle alone.
+// Below this height (history above or below) or width (history beside it)
+// the combined view shows the needle alone.
 constexpr CGFloat kMinCombinedHeight = 220.0;
+constexpr CGFloat kMinCombinedWidth = 380.0;
+// The needle's share of the combined view, stacked and side by side.
+constexpr CGFloat kNeedleShareStacked = 0.56;
+constexpr CGFloat kNeedleShareBeside = 0.46;
+constexpr CGFloat kCombinedGap = 6.0;
 // History-only view: the current note's strip along the top.
 constexpr CGFloat kHeaderHeight = 30.0;
 // History: room for the cents labels on the left, note labels on top.
@@ -117,18 +123,37 @@ struct Layout {
     CGFloat radius = 0;
 };
 
-Layout layoutFor(CGRect bounds, View view) {
+Layout layoutFor(CGRect bounds, View view, HistorySide side) {
     Layout L;
     const CGRect b = CGRectInset(bounds, 8, 6);
     if (b.size.width < 40 || b.size.height < 40) return L;
     L.needle = view != View::History;
     L.history = view != View::Needle;
-    if (view == View::NeedleAndHistory && bounds.size.height < kMinCombinedHeight) L.history = false;
+    const bool beside = side == HistorySide::Left || side == HistorySide::Right;
+    if (view == View::NeedleAndHistory) {
+        if (beside ? bounds.size.width < kMinCombinedWidth : bounds.size.height < kMinCombinedHeight) {
+            L.history = false;
+        }
+    }
 
     if (L.needle && L.history) {
-        const CGFloat needleH = std::round(b.size.height * 0.56);
-        L.needleRect = CGRectMake(b.origin.x, b.origin.y, b.size.width, needleH);
-        L.historyRect = CGRectMake(b.origin.x, b.origin.y + needleH + 6, b.size.width, b.size.height - needleH - 6);
+        if (beside) {
+            const CGFloat needleW = std::round(b.size.width * kNeedleShareBeside);
+            const CGFloat historyW = b.size.width - needleW - kCombinedGap;
+            const bool historyFirst = side == HistorySide::Left;
+            const CGFloat needleX = historyFirst ? b.origin.x + historyW + kCombinedGap : b.origin.x;
+            const CGFloat historyX = historyFirst ? b.origin.x : b.origin.x + needleW + kCombinedGap;
+            L.needleRect = CGRectMake(needleX, b.origin.y, needleW, b.size.height);
+            L.historyRect = CGRectMake(historyX, b.origin.y, historyW, b.size.height);
+        } else {
+            const CGFloat needleH = std::round(b.size.height * kNeedleShareStacked);
+            const CGFloat historyH = b.size.height - needleH - kCombinedGap;
+            const bool historyFirst = side == HistorySide::Above;
+            const CGFloat needleY = historyFirst ? b.origin.y + historyH + kCombinedGap : b.origin.y;
+            const CGFloat historyY = historyFirst ? b.origin.y : b.origin.y + needleH + kCombinedGap;
+            L.needleRect = CGRectMake(b.origin.x, needleY, b.size.width, needleH);
+            L.historyRect = CGRectMake(b.origin.x, historyY, b.size.width, historyH);
+        }
     } else if (L.needle) {
         L.needleRect = b;
     } else {
@@ -252,7 +277,7 @@ CGFloat historyY(const Layout &L, double cents) {
 }
 
 - (Layout)currentLayout {
-    return layoutFor(self.bounds, static_cast<View>(_settings.view));
+    return layoutFor(self.bounds, static_cast<View>(_settings.view), static_cast<HistorySide>(_settings.historySide));
 }
 
 #pragma mark - Still parts

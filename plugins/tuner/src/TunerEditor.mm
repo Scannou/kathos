@@ -328,7 +328,20 @@ Form TunerEditor::buildForm() {
                        {"History", static_cast<int>(View::History)}},
                       [p] { return p->view; }, [p](int v) { p->view = v; },
                       "The history plots the pitch against time, cents from the nearest note, with each note's name "
-                      "above it. Below 220 points of height the needle shows alone."));
+                      "above it. When the editor is too small for both (under 220 points tall with the history above "
+                      "or below, under 380 wide with it beside), the needle shows alone."));
+    {
+        Row r = popup("History position",
+                      {{"Below the needle", static_cast<int>(HistorySide::Below)},
+                       {"Above the needle", static_cast<int>(HistorySide::Above)},
+                       {"Left of the needle", static_cast<int>(HistorySide::Left)},
+                       {"Right of the needle", static_cast<int>(HistorySide::Right)}},
+                      [p] { return p->historySide; }, [p](int v) { p->historySide = v; },
+                      "Where the history sits in Needle and history view. Beside the needle suits a wide, short "
+                      "editor, such as a strip above the DAW.");
+        r.visible = [p] { return p->view == static_cast<int>(View::NeedleAndHistory); };
+        f.push_back(r);
+    }
     f.push_back(popup("Needle response",
                       {{"Fast", static_cast<int>(Response::Fast)},
                        {"Normal", static_cast<int>(Response::Normal)},

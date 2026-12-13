@@ -153,7 +153,8 @@ Or with analog VU meters:
 - History: cents from the nearest note against time (5 to 30 s), coloured in
   tune or off, each note named where it starts. Shows vibrato, drift and how
   a note settles
-- Needle and history together, or either alone (right-click to switch)
+- Needle and history together, the history below, above, left or right of
+  the needle; or either alone (right-click to switch)
 - Reference A4 from 400 to 480 Hz (442 for orchestras, 415 for baroque),
   sharps or flats, lowest note from A0 to C3 (a higher one answers faster),
   threshold, needle response

@@ -28,6 +28,14 @@ enum class View : int {
     History = 2,
 };
 
+// Where the history sits beside the needle (View::NeedleAndHistory).
+enum class HistorySide : int {
+    Below = 0,
+    Above = 1,
+    Left = 2,
+    Right = 3,
+};
+
 enum class Response : int {
     Fast = 0,
     Normal = 1,
@@ -97,6 +105,7 @@ struct TunerSettings {
     int response = static_cast<int>(Response::Normal);
     int gateDb = -55;                               // quieter input is ignored
     int historySeconds = 10;                        // one of kHistoryChoices
+    int historySide = static_cast<int>(HistorySide::Below);
     bool showSettled = true;                        // settled pitch readout and labels
     bool showHz = true;                             // the frequency under the note
 
@@ -122,6 +131,7 @@ struct TunerSettings {
         s.response = pick(response, 0, static_cast<int>(Response::Smooth), static_cast<int>(Response::Normal));
         s.gateDb = std::clamp(gateDb, kMinGateDb, kMaxGateDb);
         s.historySeconds = oneOf(historySeconds, kHistoryChoices, 10);
+        s.historySide = pick(historySide, 0, static_cast<int>(HistorySide::Right), 0);
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, kThemeCount - 1, 0);
         return s;
@@ -143,6 +153,7 @@ void visitFields(TunerSettings& s, Visitor&& v) {
     v("history_seconds", s.historySeconds);
     v("show_settled", s.showSettled);
     v("show_hz", s.showHz);
+    v("history_side", s.historySide);
     v("appearance", s.appearance);
     v("theme", s.theme);
     static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "in_tune", "off"};
