@@ -75,6 +75,13 @@ struct Peak {
     int root = -1;         // the peak it is a harmonic of, which gets `folded`; itself if none
     double folded = 0.0;   // power given to the root; the rest is this peak's own note
     int age = 1;           // frames in a row a peak has been at this frequency
+    // The note it counts as (MIDI), kNoNote until assigned. A held peak
+    // keeps its note until it is well past the half-way point to the next
+    // (Tuner's rule), so a note tuned near a quarter-tone does not flicker
+    // between two names.
+    static constexpr int kNoNote = -1000;
+    int note = kNoNote;
+    int previousNote = kNoNote;   // the note of the same peak last frame
 
     double own() const { return power - folded; }
 };
@@ -83,7 +90,7 @@ struct Peak {
 // the note's peaks (and, folded, their harmonics).
 struct Chroma {
     std::array<float, kNotes> power{};
-    std::array<float, kNotes> cents{};   // -50 .. +50
+    std::array<float, kNotes> cents{};   // about -50 .. +50; up to +-70 for a held note past the half-way point
     float top = 0.0f;                    // the loudest note's power
 };
 
@@ -134,8 +141,15 @@ public:
     static void findPeaks(const float* power, size_t bins, double binHz, const EngineSettings& settings,
                           std::vector<Peak>& out);
     // Ages: each peak that has one in `previous` at the same pitch (within
-    // 40 cents, 0.3 to 1.5 bins) takes its age plus one.
+    // 40 cents, 0.3 to 1.5 bins) takes its age plus one, and its note as
+    // previousNote.
     static void trackPeaks(std::vector<Peak>& peaks, const std::vector<Peak>& previous, double binHz);
+    // How far past the half-way point a held peak may go before it counts as
+    // the next note (semitones), as in Kathos Tuner.
+    static constexpr double kNoteHysteresis = 0.2;
+    // Each peak's note: its previous one while within the hysteresis, else
+    // the nearest.
+    static void assignNotes(std::vector<Peak>& peaks, double referenceHz);
     // Fold harmonics into their fundamentals (when asked): sets root and
     // folded.
     static void assignRoots(std::vector<Peak>& peaks, bool foldHarmonics);

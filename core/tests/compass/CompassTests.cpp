@@ -501,3 +501,43 @@ TEST_CASE("Compass: Focus still sees a quiet line alone") {
     play(e, note(57, 8, 0.01), 1.0);
     CHECK(loudest(e.chroma()) == 9);
 }
+
+TEST_CASE("Compass: a note near a quarter-tone keeps one name") {
+    // F#1 +48 cents (47.5 Hz), wavering +-6 cents: across the half-way point
+    // to G every few frames.
+    CompassEngine e = engine();
+    constexpr size_t kBlock = 480;
+    std::vector<float> lr(kBlock * 2);
+    double phase = 0.0;
+    for (size_t frame = 0; frame < static_cast<size_t>(1.5 * kRate);) {
+        for (size_t i = 0; i < kBlock; ++i, ++frame) {
+            const double t = frame / kRate;
+            phase += 2 * kPi * 47.5 * std::exp2(0.06 * std::sin(2 * kPi * 1.3 * t) / 12.0) / kRate;
+            lr[2 * i] = lr[2 * i + 1] = static_cast<float>(0.3 * std::sin(phase));
+        }
+        e.process(lr.data(), kBlock);
+    }
+    const Chroma& c = e.chroma();
+    const int named = loudest(c);
+    CHECK((named == 6 || named == 7));   // F# or G, whichever it started as
+    CHECK(db(c.power[named == 6 ? 7 : 6], c.top) < -30.0);
+    // Its cents go past 50 rather than switching names.
+    CHECK(std::fabs(c.cents[named]) > 40.0);
+}
+
+TEST_CASE("Compass: assigned notes follow a peak, and let go past the hysteresis") {
+    std::vector<Peak> peaks = {{pitch::hzFromNote(30.45), 1.0}};
+    CompassEngine::assignNotes(peaks, 440.0);
+    CHECK(peaks[0].note == 30);
+    // The same peak a little higher, past the half-way point: still 30.
+    peaks[0].previousNote = 30;
+    peaks[0].hz = pitch::hzFromNote(30.62);
+    CompassEngine::assignNotes(peaks, 440.0);
+    CHECK(peaks[0].note == 30);
+    // Past the hysteresis: the next note.
+    peaks[0].hz = pitch::hzFromNote(30.75);
+    CompassEngine::assignNotes(peaks, 440.0);
+    CHECK(peaks[0].note == 31);
+    const Chroma c = CompassEngine::notesOf(peaks, 440.0);
+    CHECK(c.cents[7] == doctest::Approx(-25.0).epsilon(0.01));
+}

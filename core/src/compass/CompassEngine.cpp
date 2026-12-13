@@ -99,6 +99,7 @@ void CompassEngine::frame(const float* power) {
     const double binHz = _sampleRate / static_cast<double>(_stft.config().fftSize);
     findPeaks(power, bins, binHz, _settings, _peaks);
     trackPeaks(_peaks, _previous, binHz);
+    assignNotes(_peaks, _settings.referenceHz);
     _previous = _peaks;
     if (_settings.stableFrames > 1) {
         const int need = _settings.stableFrames;
@@ -144,7 +145,10 @@ int CompassEngine::bassOf(const std::vector<Peak>& peaks) const {
     if (!(loudest > 0.0)) return -1;
     const double floor = loudest * dbToPower(-kBassRangeDb);
     for (const Peak& p : peaks) {   // lowest first
-        if (p.own() >= floor) return pitch::pitchClass(pitch::nearestNote(p.hz, _settings.referenceHz).note);
+        if (p.own() >= floor) {
+            return pitch::pitchClass(p.note != Peak::kNoNote ? p.note
+                                                             : pitch::nearestNote(p.hz, _settings.referenceHz).note);
+        }
     }
     return -1;
 }
@@ -215,14 +219,24 @@ void CompassEngine::trackPeaks(std::vector<Peak>& peaks, const std::vector<Peak>
     size_t i = 0;
     for (Peak& p : peaks) {
         p.age = 1;
+        p.previousNote = Peak::kNoNote;
         const double reach = std::clamp(p.hz * cents, kTrackMinBins * binHz, kTrackMaxBins * binHz);
         while (i < previous.size() && previous[i].hz < p.hz - kTrackMaxBins * binHz) ++i;
         for (size_t j = i; j < previous.size() && previous[j].hz <= p.hz + reach; ++j) {
             if (std::fabs(previous[j].hz - p.hz) <= reach) {
                 p.age = previous[j].age + 1;
+                p.previousNote = previous[j].note;
                 break;
             }
         }
+    }
+}
+
+void CompassEngine::assignNotes(std::vector<Peak>& peaks, double referenceHz) {
+    for (Peak& p : peaks) {
+        const double n = pitch::noteFromHz(p.hz, referenceHz);
+        const bool keep = p.previousNote != Peak::kNoNote && std::fabs(n - p.previousNote) <= 0.5 + kNoteHysteresis;
+        p.note = keep ? p.previousNote : static_cast<int>(std::lround(n));
     }
 }
 
@@ -253,22 +267,27 @@ void CompassEngine::assignRoots(std::vector<Peak>& peaks, bool foldHarmonics) {
 }
 
 Chroma CompassEngine::notesOf(const std::vector<Peak>& peaks, double referenceHz) {
+    // A peak's note and cents from it: its assigned note when it has one.
+    const auto noteOf = [referenceHz](const Peak& p) {
+        const double n = pitch::noteFromHz(p.hz, referenceHz);
+        const int note = p.note != Peak::kNoNote ? p.note : static_cast<int>(std::lround(n));
+        return std::pair<int, double>(note, (n - note) * 100.0);
+    };
     Chroma c;
     std::array<double, kNotes> power{}, centsSum{}, weight{};
     for (const Peak& p : peaks) {
         // What it keeps: its own note.
         const double own = p.root >= 0 ? p.own() : p.power;
         if (own > 0.0) {
-            const pitch::NearestNote n = pitch::nearestNote(p.hz, referenceHz);
-            const int pc = pitch::pitchClass(n.note);
+            const auto [note, cents] = noteOf(p);
+            const int pc = pitch::pitchClass(note);
             power[pc] += own;
-            centsSum[pc] += n.cents * own;
+            centsSum[pc] += cents * own;
             weight[pc] += own;
         }
         // What it gives its fundamental.
         if (p.folded > 0.0 && p.root >= 0 && static_cast<size_t>(p.root) < peaks.size()) {
-            const Peak& root = peaks[static_cast<size_t>(p.root)];
-            power[pitch::pitchClass(pitch::nearestNote(root.hz, referenceHz).note)] += p.folded;
+            power[pitch::pitchClass(noteOf(peaks[static_cast<size_t>(p.root)]).first)] += p.folded;
         }
     }
     for (int n = 0; n < kNotes; ++n) {

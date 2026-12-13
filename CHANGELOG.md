@@ -22,7 +22,9 @@ page on GitHub carries its section from here plus the list of its commits.
   circle-of-fifths order; an optional chord shape; the chord's name in the
   middle (fifteen kinds, with the bass for inversions: C/E); Focus, which
   keeps whole tracks readable by counting only peaks that look like held
-  notes (drums, noise and 808 sweeps light none). As CLAP, VST3, Audio Unit and a standalone app.
+  notes (drums, noise and 808 sweeps light none); a note tuned near a
+  quarter-tone keeps one name instead of flickering between two. As CLAP,
+  VST3, Audio Unit and a standalone app.
 - Kathos Suite: the tuner and the compass as panels, hidden to begin with
   (right-click → Panels → Tuner or Compass). They share one reference (A4),
   so they cannot read the same note differently. Suite Theme and suite
