@@ -495,7 +495,8 @@ Form SpectrumEditor::buildForm() {
     f.push_back(slider("Slope", 0, kMaxSlopeTenths, [p] { return p->slopeTenths; },
                        [p](double v) { p->slopeTenths = static_cast<int>(v); },
                        [](double v) { return fmt("%.1f dB/oct", v / 10.0); },
-                       "Tilts the spectrum around 1 kHz so high frequencies read higher"));
+                       "Tilts the drawing around 1 kHz so high frequencies sit higher, as music's spectrum falls "
+                       "with frequency. A viewing aid: the hover readout shows the true level, without it."));
 
     f.push_back(section("Motion"));
     f.push_back(popup("Smoothing mode",

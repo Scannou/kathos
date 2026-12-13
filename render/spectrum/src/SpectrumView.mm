@@ -31,6 +31,7 @@ using namespace kathos::spectrum;
     std::vector<float> _side;   // side channel in Mid + side mode, else empty
 
     // Cached settings (refreshed via applySettings:)
+    double   _slopeDbPerOct;  // the display's tilt around 1 kHz; the readout takes it out
     int      _barStyle;
     int      _drawMode;
     int      _curveStyle;  // kathos::spectrum::CurveStyle
@@ -141,6 +142,7 @@ using namespace kathos::spectrum;
     _showDbGuides  = s.showDbGuides;
     _topDb         = s.topDb;
     _rangeDb       = s.rangeDb;
+    _slopeDbPerOct = s.slopeTenths / 10.0;
     _autoTop       = s.autoGain;
     _showAutoTag   = s.showAutoTag;
     _showFreqAxis  = s.showFreqAxis;
@@ -1299,7 +1301,11 @@ static constexpr double kReadoutFallDbPerSec = 12.0;
     }
     const CGFloat held = [self heldReadoutLevel:m at:t];
     const double hz = [self hzForFraction:t];
-    const double db = (_topDb - _rangeDb) + held * _rangeDb;
+    // The true level: the drawing is tilted by the slope around 1 kHz (a
+    // viewing aid), the number is not. Bars were tilted at their centre
+    // frequency, which is `hz` for a bar.
+    const double tilt = hz > 0.0 ? _slopeDbPerOct * std::log2(hz / 1000.0) : 0.0;
+    const double db = (_topDb - _rangeDb) + held * _rangeDb - tilt;
 
     NSColor *base = [self barColor];
     NSColor *ink = [self inkColor];
@@ -1340,7 +1346,7 @@ static constexpr double kReadoutFallDbPerSec = 12.0;
         initWithString:[readoutHz(hz) stringByAppendingString:@"   "] attributes:inkAttrs];
     [text appendAttributedString:[[NSAttributedString alloc]
         initWithString:[noteName(hz) stringByAppendingString:@"   "] attributes:noteAttrs]];
-    NSString *level = held <= 0.0 ? [NSString stringWithFormat:@"< %.0f dB", _topDb - _rangeDb]
+    NSString *level = held <= 0.0 ? [NSString stringWithFormat:@"< %.0f dB", _topDb - _rangeDb - tilt]
                                : [NSString stringWithFormat:@"%.1f dB", db];
     [text appendAttributedString:[[NSAttributedString alloc] initWithString:level attributes:inkAttrs]];
 

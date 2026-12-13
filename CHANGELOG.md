@@ -7,6 +7,13 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- Kathos Analyzer: the hover readout shows the true level. The slope tilts
+  the drawing around 1 kHz as a viewing aid; the readout used to include it,
+  so at the default 1 dB/oct it read 3.3 dB low at 100 Hz and 3.3 dB high at
+  10 kHz (15 dB at 4.5 dB/oct).
+
 ## [0.2.4] - 2026-12-13
 
 ### Added

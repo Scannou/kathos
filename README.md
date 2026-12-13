@@ -76,7 +76,8 @@ Or with analog VU meters:
 - Peaks held for a set time, or until you click the plot
 - Hover readout: frequency, nearest note with cents, and level. The box
   sits by the mouse and its level holds for half a second, then glides down,
-  so it can be read while the music moves; the dot stays on the curve
+  so it can be read while the music moves; the dot stays on the curve. The
+  level is the true one: the slope tilts the drawing only
 - Overlapping windowed FFT (1024 to 32768 points, Hann or Blackman-Harris),
   vDSP with a pffft fallback
 - Log, compact-bass log or linear frequency axis; adjustable slope (1 dB/oct
