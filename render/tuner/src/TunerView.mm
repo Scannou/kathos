@@ -17,6 +17,10 @@ namespace {
 using namespace kathos::tuner;
 
 constexpr double kPi = 3.14159265358979323846;
+// Room above the arc for its labels.
+constexpr CGFloat kArcLabelRoom = 22.0;
+// The needle runs from this share of the radius out to the arc.
+constexpr CGFloat kNeedleInner = 0.62;
 // The arc runs from -50 cents at -kArcAngle to +50 at +kArcAngle (radians
 // from straight up).
 constexpr double kArcAngle = 50.0 * kPi / 180.0;
@@ -123,7 +127,27 @@ struct Layout {
     CGFloat radius = 0;
 };
 
-Layout layoutFor(CGRect bounds, View view, HistorySide side) {
+// The note and its readouts inside the arc: sizes, and where the block
+// starts and ends, measured up from the pivot.
+struct NeedleText {
+    CGFloat noteSize = 0, smallSize = 0, lineH = 0;
+    CGFloat top = 0;      // pivot.y minus this is the block's top
+    CGFloat bottom = 0;   // and its bottom
+};
+
+NeedleText needleText(CGFloat r, int lines) {
+    NeedleText t;
+    t.noteSize = std::clamp<CGFloat>(r * 0.34, 12, 96);
+    t.smallSize = std::clamp<CGFloat>(r * 0.075, 9, 15);
+    t.lineH = t.smallSize * 1.45;
+    const CGFloat blockH = t.noteSize * 1.2 + lines * t.lineH;
+    t.top = std::min(r * 0.56 + blockH / 2 - t.noteSize * 0.1, r - 18);
+    t.bottom = t.top - blockH;
+    return t;
+}
+
+// `textLines`: the readouts under the note (cents, frequency, settled).
+Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines) {
     Layout L;
     const CGRect b = CGRectInset(bounds, 8, 6);
     if (b.size.width < 40 || b.size.height < 40) return L;
@@ -165,11 +189,32 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side) {
 
     if (L.needle) {
         const CGRect r = L.needleRect;
-        // Room above the arc for its labels, beside it for theirs.
-        const CGFloat byHeight = r.size.height - 22;
+        // What the gauge draws: from the labels above the arc down to the
+        // lowest of the arc's ends, the needle's inner end and the last
+        // readout. The pivot itself draws nothing, so the room under the
+        // text is not kept: in a short area the arc grows into it, and the
+        // pivot may lie below the area's edge.
+        const auto below = [textLines](CGFloat rad) {
+            return std::min({rad * std::cos(kArcAngle), rad * kNeedleInner * std::cos(kArcAngle),
+                             needleText(rad, textLines).bottom});
+        };
+        const auto drawnHeight = [&below](CGFloat rad) { return rad + kArcLabelRoom - below(rad); };
+        // As large as the width allows (room beside the arc for its labels),
+        // then as large as fits the height.
         const CGFloat byWidth = (r.size.width / 2 - 24) / std::sin(kArcAngle);
-        L.radius = std::max<CGFloat>(10, std::min(byHeight, byWidth));
-        L.pivot = CGPointMake(CGRectGetMidX(r), CGRectGetMaxY(r));
+        CGFloat lo = 10, hi = std::max<CGFloat>(10, byWidth);
+        if (drawnHeight(hi) > r.size.height) {
+            for (int i = 0; i < 24; ++i) {
+                const CGFloat mid = (lo + hi) / 2;
+                (drawnHeight(mid) <= r.size.height ? lo : hi) = mid;
+            }
+            hi = lo;
+        }
+        L.radius = std::floor(hi);
+        // Centred in its area.
+        const CGFloat above = L.radius + kArcLabelRoom;
+        const CGFloat pivotY = std::round(CGRectGetMidY(r) + (above + below(L.radius)) / 2);
+        L.pivot = CGPointMake(CGRectGetMidX(r), std::max(pivotY, CGRectGetMinY(r) + above));
     }
     if (L.history) {
         const CGRect h = L.historyRect;
@@ -277,7 +322,9 @@ CGFloat historyY(const Layout &L, double cents) {
 }
 
 - (Layout)currentLayout {
-    return layoutFor(self.bounds, static_cast<View>(_settings.view), static_cast<HistorySide>(_settings.historySide));
+    const int lines = 1 + (_settings.showHz ? 1 : 0) + (_settings.showSettled ? 1 : 0);
+    return layoutFor(self.bounds, static_cast<View>(_settings.view), static_cast<HistorySide>(_settings.historySide),
+                     lines);
 }
 
 #pragma mark - Still parts
@@ -406,7 +453,7 @@ CGFloat historyY(const Layout &L, double cents) {
     }
 
     if (alpha > 0) {
-        const CGPoint a = arcPoint(L, snap.cents, r * 0.62);
+        const CGPoint a = arcPoint(L, snap.cents, r * kNeedleInner);
         const CGPoint b = arcPoint(L, snap.cents, r + 3);
         CGContextSetStrokeColorWithColor(ctx, color(needleColor, alpha).CGColor);
         CGContextSetLineWidth(ctx, std::max<CGFloat>(2.0, r / 60));
@@ -418,13 +465,12 @@ CGFloat historyY(const Layout &L, double cents) {
 
     // The note inside the arc, the readouts under it.
     const CGFloat innerW = r * 1.1;
-    const CGFloat noteSize = std::clamp<CGFloat>(r * 0.34, 12, 96);
-    const CGFloat smallSize = std::clamp<CGFloat>(r * 0.075, 9, 15);
-    const CGFloat lineH = smallSize * 1.45;
     const int lines = 1 + (_settings.showHz ? 1 : 0) + (_settings.showSettled ? 1 : 0);
-    const CGFloat blockH = noteSize * 1.2 + lines * lineH;
-    CGFloat y = L.pivot.y - r * 0.56 - blockH / 2 + noteSize * 0.1;
-    y = std::max<CGFloat>(y, L.pivot.y - r + 18);
+    const NeedleText t = needleText(r, lines);
+    const CGFloat noteSize = t.noteSize;
+    const CGFloat smallSize = t.smallSize;
+    const CGFloat lineH = t.lineH;
+    CGFloat y = L.pivot.y - t.top;
 
     NSColor *noteColor = !snap.hasNote ? color(text, 0.25)
                                        : color(tuned ? _colors[ColorInTune] : text, snap.active ? 1.0 : 0.45);
