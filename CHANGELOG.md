@@ -7,6 +7,8 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-13
+
 ### Added
 
 - Kathos Tuner, a chromatic tuner: a needle on a ±50 cent arc, a pitch
@@ -45,6 +47,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Suite: the Horizontal (Monokai) factory preset, which a new suite
   starts with, now shows the analyzer as 48 LED bars with Peak smoothing and
   a short afterglow.
+- The About dialog of every plugin and app says when it was built: "Version
+  0.2.4, built 2026-12-13 18:49".
 
 ## [0.2.3] - 2026-12-06
 
@@ -384,7 +388,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/Scannou/kathos/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/Scannou/kathos/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/Scannou/kathos/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Scannou/kathos/compare/v0.2.0...v0.2.1
