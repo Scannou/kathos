@@ -289,8 +289,9 @@ Form TunerEditor::buildForm() {
                        [p] { return p->referenceTenths / 10.0; },
                        [p](double v) { p->referenceTenths = static_cast<int>(std::lround(v * 10.0)); },
                        [](double v) { return fmt("%.1f Hz", v); },
-                       "The frequency of A4; every other note follows from it. 440 Hz is the standard; orchestras "
-                       "often tune to 442 or 443 Hz, baroque ensembles to 415 Hz.");
+                       std::string("The frequency of A4; every other note follows from it. 440 Hz is the standard; "
+                                   "orchestras often tune to 442 or 443 Hz, baroque ensembles to 415 Hz.") +
+                           (_plugin.hasPanels() ? " In Kathos Suite the Tuner and the Compass share one reference: changing it here changes both." : ""));
         r.step = 0.1;
         f.push_back(r);
     }

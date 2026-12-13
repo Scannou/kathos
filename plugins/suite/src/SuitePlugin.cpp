@@ -238,6 +238,17 @@ void SuitePlugin::decodeSettings(std::string_view text) {
     if (compass.empty()) {
         _compass.decode(kathos::encodeSettings(likeMeter<kathos::compass::CompassSettings>(_meter.settings())));
     }
+    // One reference for both: the tuner's, unless only the compass was saved.
+    // State from before they shared it may hold two.
+    if (!tuner.empty() || compass.empty()) {
+        auto c = _compass.settings();
+        c.referenceTenths = _tuner.settings().referenceTenths;
+        _compass.decode(kathos::encodeSettings(c));
+    } else {
+        auto t = _tuner.settings();
+        t.referenceTenths = _compass.settings().referenceTenths;
+        _tuner.decode(kathos::encodeSettings(t));
+    }
     _meterMeasurement.settingsChanged();
     layoutChanged();
 }

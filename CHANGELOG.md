@@ -19,9 +19,10 @@ page on GitHub carries its section from here plus the list of its commits.
   the note that made them; down to A0, so sub basses count; chromatic or
   circle-of-fifths order; an optional chord shape. As CLAP, VST3, Audio Unit and a standalone app.
 - Kathos Suite: the tuner and the compass as panels, hidden to begin with
-  (right-click → Panels → Tuner or Compass). Suite Theme and suite presets
-  include them; in projects and presets saved before, they take the meter's
-  colours.
+  (right-click → Panels → Tuner or Compass). They share one reference (A4),
+  so they cannot read the same note differently. Suite Theme and suite
+  presets include them; in projects and presets saved before, they take the
+  meter's colours.
 
 ### Changed
 

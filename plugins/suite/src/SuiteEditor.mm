@@ -73,6 +73,9 @@ public:
         _view.requestResize = ^BOOL(NSSize size) {
             return editor->_plugin.requestEditorResize(points(size.width), points(size.height));
         };
+        // The tuner and the compass share one reference (A4).
+        _plugin.tuner().onEdited = [editor] { editor->shareReference(PanelTuner); };
+        _plugin.compass().onEdited = [editor] { editor->shareReference(PanelCompass); };
 
         showLayout();
     }
@@ -80,6 +83,8 @@ public:
     ~SuiteEditor() override {
         // An edit still waiting for its turn finds nobody.
         _view.onLayoutEdit = nil;
+        _plugin.tuner().onEdited = nullptr;
+        _plugin.compass().onEdited = nullptr;
         for (auto& panel : _panels) panel.reset();
         [_settings close];
         _settings = nil;
@@ -130,6 +135,23 @@ public:
     }
 
 private:
+    // A panel's reference changed: the other panel takes it, and its open
+    // editor shows it. Its own edit comes back here and finds them equal.
+    void shareReference(int from) {
+        auto tuner = _plugin.tuner().settings();
+        auto compass = _plugin.compass().settings();
+        if (tuner.referenceTenths == compass.referenceTenths) return;
+        if (from == PanelTuner) {
+            compass.referenceTenths = tuner.referenceTenths;
+            _plugin.compass().setSettings(compass);
+            if (_panels[PanelCompass]) _panels[PanelCompass]->settingsChanged();
+        } else {
+            tuner.referenceTenths = compass.referenceTenths;
+            _plugin.tuner().setSettings(tuner);
+            if (_panels[PanelTuner]) _panels[PanelTuner]->settingsChanged();
+        }
+    }
+
     std::unique_ptr<kathos::Editor> makePanel(int panel, uint32_t width, uint32_t height) {
         switch (panel) {
             case PanelSpectrum: return makeSpectrumEditor(_plugin.spectrum(), width, height);

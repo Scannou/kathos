@@ -16,6 +16,7 @@
 #include <kathos/core/PresetStore.h>
 #include <kathos/core/StateCodec.h>
 
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -45,7 +46,12 @@ public:
     void setSettings(const Settings& settings) {
         _settings = _normalize(settings);
         _plugin.settingsEdited();
+        if (onEdited) onEdited();
     }
+
+    // Main thread. Called after every setSettings (not after decode): Kathos
+    // Suite keeps settings that panels share in step with it.
+    std::function<void()> onEdited;
 
     // Main thread. Settings to and from text (StateCodec); decode starts
     // from the defaults.
