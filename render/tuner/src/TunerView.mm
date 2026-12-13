@@ -162,6 +162,12 @@ struct Layout {
     CGRect headerRect = CGRectZero;
     CGPoint pivot = CGPointZero;
     CGFloat radius = 0;
+    // Text size (TunerSettings::textSize) relative to the default, and the
+    // room the history's labels take with it.
+    CGFloat scale = 1;
+    CGFloat historyLeft = kHistoryLeft;
+    CGFloat historyTop = kHistoryTop;
+    CGFloat headerHeight = kHeaderHeight;
 };
 
 // The note and its readouts inside the arc: sizes, and where the block
@@ -172,10 +178,10 @@ struct NeedleText {
     CGFloat bottom = 0;   // and its bottom
 };
 
-NeedleText needleText(CGFloat r, int lines) {
+NeedleText needleText(CGFloat r, int lines, CGFloat scale) {
     NeedleText t;
     t.noteSize = std::clamp<CGFloat>(r * 0.32, 12, 96);
-    t.smallSize = std::clamp<CGFloat>(r * 0.075, 9, 15);
+    t.smallSize = std::clamp<CGFloat>(r * 0.075, 9, 15) * scale;
     t.lineH = t.smallSize * 1.45;
     t.top = r * kNoteTop;
     t.bottom = t.top - (t.noteSize * 1.2 + lines * t.lineH);
@@ -183,8 +189,12 @@ NeedleText needleText(CGFloat r, int lines) {
 }
 
 // `textLines`: the readouts under the note (cents, frequency, settled).
-Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines) {
+Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFloat scale) {
     Layout L;
+    L.scale = scale;
+    L.historyLeft = std::round(kHistoryLeft * scale);
+    L.historyTop = std::round(kHistoryTop * scale);
+    L.headerHeight = std::round(kHeaderHeight * scale);
     const CGRect b = CGRectInset(bounds, 8, 6);
     if (b.size.width < 40 || b.size.height < 40) return L;
     L.needle = view != View::History;
@@ -218,9 +228,9 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines) {
         L.needleRect = b;
     } else {
         L.header = true;
-        L.headerRect = CGRectMake(b.origin.x, b.origin.y, b.size.width, kHeaderHeight);
-        L.historyRect = CGRectMake(b.origin.x, b.origin.y + kHeaderHeight + 4, b.size.width,
-                                   b.size.height - kHeaderHeight - 4);
+        L.headerRect = CGRectMake(b.origin.x, b.origin.y, b.size.width, L.headerHeight);
+        L.historyRect = CGRectMake(b.origin.x, b.origin.y + L.headerHeight + 4, b.size.width,
+                                   b.size.height - L.headerHeight - 4);
     }
 
     if (L.needle) {
@@ -230,13 +240,14 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines) {
         // readout. The pivot itself draws nothing, so the room under the
         // text is not kept: in a short area the arc grows into it, and the
         // pivot may lie below the area's edge.
-        const auto below = [textLines](CGFloat rad) {
-            return std::min(rad * std::cos(kArcAngle), needleText(rad, textLines).bottom);
+        const auto below = [textLines, scale](CGFloat rad) {
+            return std::min(rad * std::cos(kArcAngle), needleText(rad, textLines, scale).bottom);
         };
-        const auto drawnHeight = [&below](CGFloat rad) { return rad + kArcLabelRoom - below(rad); };
+        const CGFloat labelRoom = kArcLabelRoom * scale;
+        const auto drawnHeight = [&below, labelRoom](CGFloat rad) { return rad + labelRoom - below(rad); };
         // As large as the width allows (room beside the arc for its labels),
         // then as large as fits the height.
-        const CGFloat byWidth = (r.size.width / 2 - 24) / std::sin(kArcAngle);
+        const CGFloat byWidth = (r.size.width / 2 - 24 * scale) / std::sin(kArcAngle);
         CGFloat lo = 10, hi = std::max<CGFloat>(10, byWidth);
         if (drawnHeight(hi) > r.size.height) {
             for (int i = 0; i < 24; ++i) {
@@ -247,14 +258,14 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines) {
         }
         L.radius = std::floor(hi);
         // Centred in its area.
-        const CGFloat above = L.radius + kArcLabelRoom;
+        const CGFloat above = L.radius + labelRoom;
         const CGFloat pivotY = std::round(CGRectGetMidY(r) + (above + below(L.radius)) / 2);
         L.pivot = CGPointMake(CGRectGetMidX(r), std::max(pivotY, CGRectGetMinY(r) + above));
     }
     if (L.history) {
         const CGRect h = L.historyRect;
-        L.plot = CGRectMake(h.origin.x + kHistoryLeft, h.origin.y + kHistoryTop, h.size.width - kHistoryLeft - 4,
-                            h.size.height - kHistoryTop - 2);
+        L.plot = CGRectMake(h.origin.x + L.historyLeft, h.origin.y + L.historyTop, h.size.width - L.historyLeft - 4,
+                            h.size.height - L.historyTop - 2);
         if (L.plot.size.width < 20 || L.plot.size.height < 20) L.history = false;
     }
     return L;
@@ -359,7 +370,7 @@ CGFloat historyY(const Layout &L, double cents) {
 
 - (Layout)currentLayout {
     return layoutFor(self.bounds, static_cast<View>(_settings.view), static_cast<HistorySide>(_settings.historySide),
-                     [self needleLines]);
+                     [self needleLines], _settings.textSize / 10.0);
 }
 
 // Readout lines under the note: the main value, the other one (live or
@@ -412,12 +423,12 @@ CGFloat historyY(const Layout &L, double cents) {
     CGContextStrokePath(ctx);
 
     // Labels outside the settled mark (which sits just outside the arc).
-    NSFont *font = monoFont(9);
+    NSFont *font = monoFont(9 * L.scale);
     NSColor *labelColor = color(text, 0.6);
     for (int c : {-50, -25, 0, 25, 50}) {
-        const CGPoint p = arcPoint(L, c, r + 15);
+        const CGPoint p = arcPoint(L, c, r + 8 + 7 * L.scale);
         NSString *label = c == 0 ? @"0" : [NSString stringWithFormat:@"%@%d", c > 0 ? @"+" : @"−", std::abs(c)];
-        drawText(label, CGRectMake(p.x - 16, p.y - 7, 32, 14), font, labelColor);
+        drawText(label, CGRectMake(p.x - 16 * L.scale, p.y - 7 * L.scale, 32 * L.scale, 14 * L.scale), font, labelColor);
     }
 
 }
@@ -446,13 +457,14 @@ CGFloat historyY(const Layout &L, double cents) {
         NSString *label = c == 0 ? @"0" : [NSString stringWithFormat:@"%@%d", c > 0 ? @"+" : @"−", std::abs(c)];
         // The edge labels sit inside the plot (below +50, above -50), clear
         // of the time span in the corner above.
-        const CGFloat labelY = c == 50 ? y : c == -50 ? y - 14 : y - 7;
-        drawText(label, CGRectMake(L.historyRect.origin.x, labelY, kHistoryLeft - 5, 14), monoFont(8.5),
+        const CGFloat lh = 14 * L.scale;
+        const CGFloat labelY = c == 50 ? y : c == -50 ? y - lh : y - lh / 2;
+        drawText(label, CGRectMake(L.historyRect.origin.x, labelY, L.historyLeft - 5, lh), monoFont(8.5 * L.scale),
                  color(text, 0.5), Align::Right);
     }
     NSString *span = [NSString stringWithFormat:@"%d s", _settings.historySeconds];
-    drawText(span, CGRectMake(L.historyRect.origin.x, L.historyRect.origin.y, kHistoryLeft - 5, kHistoryTop - 2),
-             monoFont(8.5), color(text, 0.4), Align::Right);
+    drawText(span, CGRectMake(L.historyRect.origin.x, L.historyRect.origin.y, L.historyLeft - 5, L.historyTop - 2),
+             monoFont(8.5 * L.scale), color(text, 0.4), Align::Right);
 }
 
 #pragma mark - Live parts
@@ -507,7 +519,7 @@ CGFloat historyY(const Layout &L, double cents) {
         CGContextFillPath(ctx);
     }
 
-    const NeedleText t = needleText(r, [self needleLines]);
+    const NeedleText t = needleText(r, [self needleLines], L.scale);
     if (alpha > 0) {
         const CGPoint a = arcPoint(L, snap.cents, r * kNeedleInner);
         const CGPoint b = arcPoint(L, snap.cents, r + 3);
@@ -595,27 +607,28 @@ CGFloat historyY(const Layout &L, double cents) {
     const CGRect h = L.headerRect;
     if (!snap.hasNote) {
         drawText(@"–", CGRectMake(h.origin.x, h.origin.y, 40, h.size.height),
-                 [NSFont systemFontOfSize:20 weight:NSFontWeightSemibold], color(text, 0.25), Align::Left);
+                 [NSFont systemFontOfSize:20 * L.scale weight:NSFontWeightSemibold], color(text, 0.25), Align::Left);
         return;
     }
     const bool tuned = [self inTune:snap.cents];
     const CGFloat a = snap.active ? 1.0 : 0.45;
-    NSAttributedString *name = noteText(snap.note, static_cast<kathos::pitch::Accidentals>(_settings.accidentals), 22,
+    const CGFloat k = L.scale;
+    NSAttributedString *name = noteText(snap.note, static_cast<kathos::pitch::Accidentals>(_settings.accidentals), 22 * k,
                                         color(tuned ? _colors[ColorInTune] : text, a));
     const NSSize sz = name.size;
     [name drawAtPoint:NSMakePoint(h.origin.x + 2, h.origin.y + (h.size.height - sz.height) / 2)];
-    CGFloat x = h.origin.x + sz.width + 14;
-    drawText(centsText(snap.cents, snap.steady), CGRectMake(x, h.origin.y, 70, h.size.height), monoFont(13, NSFontWeightSemibold),
-             color(tuned ? _colors[ColorInTune] : text, a), Align::Left);
-    x += 74;
+    CGFloat x = h.origin.x + sz.width + 14 * k;
+    drawText(centsText(snap.cents, snap.steady), CGRectMake(x, h.origin.y, 70 * k, h.size.height),
+             monoFont(13 * k, NSFontWeightSemibold), color(tuned ? _colors[ColorInTune] : text, a), Align::Left);
+    x += 74 * k;
     if (_settings.showHz) {
-        drawText(hzText(snap.hz), CGRectMake(x, h.origin.y, 84, h.size.height), monoFont(11), color(text, 0.6 * a),
-                 Align::Left);
-        x += 88;
+        drawText(hzText(snap.hz), CGRectMake(x, h.origin.y, 84 * k, h.size.height), monoFont(11 * k),
+                 color(text, 0.6 * a), Align::Left);
+        x += 88 * k;
     }
     if (_settings.showSettled && snap.hasSettled) {
         drawText([@"settled " stringByAppendingString:centsText(snap.settledCents, false)],
-                 CGRectMake(x, h.origin.y, 100, h.size.height), monoFont(11), color(text, 0.8 * a), Align::Left);
+                 CGRectMake(x, h.origin.y, 100 * k, h.size.height), monoFont(11 * k), color(text, 0.8 * a), Align::Left);
     }
 }
 
@@ -783,7 +796,7 @@ CGFloat historyY(const Layout &L, double cents) {
     // Note labels, "E2 -3¢", above where each shown note starts, with a tick
     // down to the plot. The most recent note is highlighted; a label that
     // would run into the next one is left out (its tick stays).
-    NSFont *font = monoFont(9, NSFontWeightSemibold);
+    NSFont *font = monoFont(9 * L.scale, NSFontWeightSemibold);
     NSDictionary *attrs = @{NSFontAttributeName: font};
     const auto accidentals = static_cast<kathos::pitch::Accidentals>(_settings.accidentals);
     const Segment *latest = nullptr;
@@ -810,8 +823,18 @@ CGFloat historyY(const Layout &L, double cents) {
         NSString *label = [NSString stringWithFormat:@"%@ %@", plainNoteName(s.note, accidentals), centsText(cents, false)];
         const CGFloat w = [label sizeWithAttributes:attrs].width;
         if (x + w > CGRectGetMaxX(p) || x + w > limit + 2) continue;
+        // The tick, where the note starts (when that is on screen), under
+        // its label only.
+        if (startX >= p.origin.x) {
+            CGContextSetStrokeColorWithColor(ctx, color(text, current ? 0.55 : 0.25).CGColor);
+            CGContextSetLineWidth(ctx, 1.0);
+            const CGFloat tx = std::round(startX) + 0.5;
+            CGContextMoveToPoint(ctx, tx, L.historyRect.origin.y + L.historyTop - 3);
+            CGContextAddLineToPoint(ctx, tx, p.origin.y + kLabelTickLength);
+            CGContextStrokePath(ctx);
+        }
         const uint32_t col = current && [self inTune:cents] ? _colors[ColorInTune] : text;
-        drawText(label, CGRectMake(x + (startX >= p.origin.x ? 3 : 0), L.historyRect.origin.y, w + 1, kHistoryTop - 2),
+        drawText(label, CGRectMake(x + (startX >= p.origin.x ? 3 : 0), L.historyRect.origin.y, w + 1, L.historyTop - 2),
                  font, color(col, current ? 1.0 : 0.55), Align::Left);
         lastRight = x + w;
     }

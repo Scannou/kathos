@@ -382,6 +382,15 @@ Form TunerEditor::buildForm() {
     f.push_back(section("Appearance"));
     f.back().lastColumn = true;
     f.push_back(kathos::editor::appearanceRow(s.appearance));
+    {
+        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
+        std::vector<std::pair<std::string, int>> sizes;
+        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
+            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
+        }
+        f.push_back(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
+                          "The readouts under the note, the arc's scale, and the history's labels and scale. The note itself grows with the editor."));
+    }
     f.push_back(popup("Theme", kathos::editor::themeChoices(tunerThemes(), kathos::meter::kMeterThemeMenuOrder),
                       [p] { return p->theme; },
                       [p](int v) {

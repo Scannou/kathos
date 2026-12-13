@@ -44,22 +44,30 @@ NSString *centsText(double cents) {
 }
 
 // The middle's loudest note and its cents ("avg"), as shares of the inner
-// ring's radius: smaller than a chord name, and muted.
-constexpr CGFloat kCentreNoteSize = 0.5;
-constexpr CGFloat kCentreCentsSize = 0.22;
+// ring's radius: smaller than a chord name, both in the muted text colour,
+// so the note does not read as a second tuner beside Kathos Tuner's.
+constexpr CGFloat kCentreNoteSize = 0.36;
+constexpr CGFloat kCentreCentsSize = 0.3;
+// Never smaller than this (points), and this bright (share of the text
+// colour), so the cents stay readable in a small panel.
+constexpr CGFloat kCentreCentsMinSize = 10.0;
+constexpr CGFloat kCentreMutedAlpha = 0.65;
 
 struct Wheel {
     CGPoint centre = CGPointZero;
     CGFloat radius = 0;   // the outer ring
     CGFloat inner = 0;    // where the spokes start
     CGFloat labelSize = 10;
+    CGFloat textScale = 1;   // CompassSettings::textSize / 10
     bool valid() const { return radius > 20; }
 };
 
 // `roomy`: a larger middle, for chord names.
-Wheel wheelFor(CGRect bounds, bool roomy) {
+// `scale`: text size (CompassSettings::textSize) relative to the default.
+Wheel wheelFor(CGRect bounds, bool roomy, CGFloat scale) {
     Wheel w;
-    w.labelSize = std::clamp<CGFloat>(std::min(bounds.size.width, bounds.size.height) * 0.04, 9, 18);
+    w.labelSize = std::clamp<CGFloat>(std::min(bounds.size.width, bounds.size.height) * 0.04, 9, 18) * scale;
+    w.textScale = scale;
     const CGFloat margin = w.labelSize * 1.9 + 6;
     w.centre = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds));
     w.radius = std::floor(std::min(bounds.size.width, bounds.size.height) / 2 - margin);
@@ -152,7 +160,7 @@ void strokeCircle(CGContextRef ctx, CGPoint c, CGFloat r) {
     CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
     [color(_colors[ColorBackground]) setFill];
     NSRectFill(self.bounds);
-    const Wheel w = wheelFor(self.bounds, _settings.centre == static_cast<int>(Centre::Chord));
+    const Wheel w = wheelFor(self.bounds, _settings.centre == static_cast<int>(Centre::Chord), _settings.textSize / 10.0);
     if (!w.valid()) return;
     const uint32_t text = _colors[ColorText];
 
@@ -190,7 +198,7 @@ void strokeCircle(CGContextRef ctx, CGPoint c, CGFloat r) {
 
 - (void)drawLive {
     if (!_engine) return;
-    const Wheel w = wheelFor(self.bounds, _settings.centre == static_cast<int>(Centre::Chord));
+    const Wheel w = wheelFor(self.bounds, _settings.centre == static_cast<int>(Centre::Chord), _settings.textSize / 10.0);
     if (!w.valid()) return;
     CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
     const Chroma &c = _engine->chroma();
@@ -283,20 +291,27 @@ void strokeCircle(CGContextRef ctx, CGPoint c, CGFloat r) {
         drawCentred(name, w.centre, big, color(_colors[ColorLoudest]));
         return;
     }
-    // The loudest note and its cents, small and muted: the cents are the
-    // loudness-weighted average of every peak with that name in every
+    // The loudest note and its cents, small and muted alike: the cents are
+    // the loudness-weighted average of every peak with that name in every
     // octave, not one note's tuning (Kathos Tuner measures that), so they
     // are labelled "avg" and kept quiet. Quieter still when standing in for
     // a chord.
     if (loudest >= 0) {
-        NSFont *big = [NSFont systemFontOfSize:std::round(w.inner * kCentreNoteSize) weight:NSFontWeightMedium];
-        NSFont *small = [NSFont monospacedDigitSystemFontOfSize:std::max<CGFloat>(7, std::round(w.inner * kCentreCentsSize))
+        NSFont *big = [NSFont systemFontOfSize:std::round(w.inner * kCentreNoteSize * w.textScale) weight:NSFontWeightRegular];
+        NSFont *small = [NSFont monospacedDigitSystemFontOfSize:std::max(kCentreCentsMinSize * w.textScale, std::round(w.inner * kCentreCentsSize * w.textScale))
                                                           weight:NSFontWeightRegular];
+        // Within the hub: a large text size in a small wheel shrinks to fit.
+        NSString *cents = [centsText(c.cents[loudest]) stringByAppendingString:@" avg"];
+        const CGFloat room = w.inner * 1.7;
+        const CGFloat width = [cents sizeWithAttributes:@{NSFontAttributeName: small}].width;
+        if (width > room) {
+            small = [NSFont monospacedDigitSystemFontOfSize:std::max<CGFloat>(6, std::floor(small.pointSize * room / width))
+                                                      weight:NSFontWeightRegular];
+        }
         const CGFloat a = centre == Centre::Chord ? 0.5 : 0.75;
         drawCentred(pitchClassName(loudest, accidentals), CGPointMake(w.centre.x, w.centre.y - w.inner * 0.14), big,
-                    color(_colors[ColorLoudest], a));
-        drawCentred([centsText(c.cents[loudest]) stringByAppendingString:@" avg"],
-                    CGPointMake(w.centre.x, w.centre.y + w.inner * 0.42), small, color(text, 0.5 * a));
+                    color(text, kCentreMutedAlpha * a));
+        drawCentred(cents, CGPointMake(w.centre.x, w.centre.y + w.inner * 0.38), small, color(text, kCentreMutedAlpha * a));
     }
 }
 

@@ -203,6 +203,7 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     bad.gateDb = 10;
     bad.historySeconds = 7;
     bad.historySide = 4;
+    bad.textSize = 11;
     bad.theme = 99;
     const TunerSettings s = bad.sanitized();
     CHECK(s.view == 0);
@@ -213,6 +214,7 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     CHECK(s.gateDb == kMaxGateDb);
     CHECK(s.historySeconds == 10);
     CHECK(s.historySide == static_cast<int>(HistorySide::Below));
+    CHECK(s.textSize == 10);
     CHECK(s.theme == 0);
 
     TunerSettings custom;
@@ -221,6 +223,7 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     custom.accidentals = static_cast<int>(pitch::Accidentals::Flats);
     custom.showSettled = false;
     custom.historySide = static_cast<int>(HistorySide::Left);
+    custom.textSize = 14;
     applyTheme(custom, 9);
     const std::string text = encodeSettings(custom);
     TunerSettings back;
@@ -230,6 +233,7 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     CHECK(back.accidentals == custom.accidentals);
     CHECK_FALSE(back.showSettled);
     CHECK(back.historySide == static_cast<int>(HistorySide::Left));
+    CHECK(back.textSize == 14);
     CHECK(themeMatching(back) == 9);
 
     std::set<std::string> keys;

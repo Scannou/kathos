@@ -62,6 +62,7 @@ constexpr int kMaxToleranceCents = 10;
 constexpr int kMinGateDb = -80;
 constexpr int kMaxGateDb = -20;
 constexpr int kHistoryChoices[] = {5, 10, 20, 30};    // seconds shown
+constexpr int kTextSizes[] = {9, 10, 12, 14};   // readouts and labels, pt at Medium (10); as Kathos Vectorscope
 
 // The four colours of one appearance.
 enum ColorIndex {
@@ -149,6 +150,7 @@ struct TunerSettings {
     bool showSettled = true;                        // settled pitch readout and labels
     bool showHz = true;                             // the frequency under the note
     int mainReadout = static_cast<int>(MainReadout::Live);
+    int textSize = 10;                              // one of kTextSizes
 
     // Appearance
     int appearance = AppearanceAuto;
@@ -174,6 +176,7 @@ struct TunerSettings {
         s.historySeconds = oneOf(historySeconds, kHistoryChoices, 10);
         s.historySide = pick(historySide, 0, static_cast<int>(HistorySide::Right), 0);
         s.mainReadout = pick(mainReadout, 0, static_cast<int>(MainReadout::Settled), 0);
+        s.textSize = oneOf(textSize, kTextSizes, 10);
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, kThemeCount - 1, 0);
         return s;
@@ -197,6 +200,7 @@ void visitFields(TunerSettings& s, Visitor&& v) {
     v("show_hz", s.showHz);
     v("history_side", s.historySide);
     v("main_readout", s.mainReadout);
+    v("text_size", s.textSize);
     v("appearance", s.appearance);
     v("theme", s.theme);
     static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "in_tune", "off"};

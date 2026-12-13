@@ -268,6 +268,7 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     bad.leanCents = 33;
     bad.theme = -2;
     bad.centre = 3;
+    bad.textSize = 13;
     const CompassSettings s = bad.sanitized();
     CHECK(s.order == 0);
     CHECK(s.referenceTenths == kMaxReferenceTenths);
@@ -284,12 +285,14 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     CHECK(s.leanCents == 20);
     CHECK(s.theme == 0);
     CHECK(s.centre == static_cast<int>(Centre::Chord));
+    CHECK(s.textSize == 10);
 
     CompassSettings custom;
     custom.order = static_cast<int>(Order::CircleOfFifths);
     custom.foldHarmonics = false;
     custom.outline = true;
     custom.centre = static_cast<int>(Centre::LoudestNote);
+    custom.textSize = 12;
     applyTheme(custom, 3);
     CompassSettings back;
     decodeSettings(encodeSettings(custom), back);
@@ -297,6 +300,7 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     CHECK_FALSE(back.foldHarmonics);
     CHECK(back.outline);
     CHECK(back.centre == static_cast<int>(Centre::LoudestNote));
+    CHECK(back.textSize == 12);
     CHECK(themeMatching(back) == 3);
 
     CHECK(themeMatching(CompassSettings{}) == kDefaultTheme);

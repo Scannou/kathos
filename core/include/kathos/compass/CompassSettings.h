@@ -62,6 +62,7 @@ constexpr int kDefaultReferenceTenths = 4400;
 // shows more faint ones; a tighter one keeps only the strongest.
 constexpr int kRangeChoices[] = {18, 24, 36, 60};
 constexpr int kDefaultRangeDb = 36;
+constexpr int kTextSizes[] = {9, 10, 12, 14};   // note names and the middle's text, pt at Medium (10); as Kathos Vectorscope
 constexpr int kMinReleaseMs = 50;
 constexpr int kMaxReleaseMs = 3000;
 constexpr int kMinGateDb = -90;
@@ -119,6 +120,7 @@ struct CompassSettings {
     bool outline = false;      // a shape through the spoke tips
     int centre = static_cast<int>(Centre::Chord);
     int focus = static_cast<int>(Focus::Normal);
+    int textSize = 10;   // one of kTextSizes
 
     // Appearance
     int appearance = AppearanceAuto;
@@ -147,6 +149,7 @@ struct CompassSettings {
         s.leanCents = oneOf(leanCents, kLeanChoices, 20);
         s.centre = pick(centre, 0, static_cast<int>(Centre::Nothing), 0);
         s.focus = pick(focus, 0, static_cast<int>(Focus::Strong), static_cast<int>(Focus::Normal));
+        s.textSize = std::find(std::begin(kTextSizes), std::end(kTextSizes), textSize) != std::end(kTextSizes) ? textSize : 10;
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, kThemeCount - 1, 0);
         return s;
@@ -169,6 +172,7 @@ void visitFields(CompassSettings& s, Visitor&& v) {
     v("outline", s.outline);
     v("centre", s.centre);
     v("focus", s.focus);
+    v("text_size", s.textSize);
     v("appearance", s.appearance);
     v("theme", s.theme);
     static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "notes", "loudest"};

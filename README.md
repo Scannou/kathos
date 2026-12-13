@@ -168,7 +168,7 @@ Or with analog VU meters:
   the needle; or either alone (right-click to switch)
 - Reference A4 from 400 to 480 Hz (442 for orchestras, 415 for baroque),
   sharps or flats, lowest note from A0 to C3 (a higher one answers faster),
-  threshold, needle response
+  threshold, needle response, text size
 - McLeod's pitch method: within a cent from A0 to C7, and a strong
   second or third harmonic does not make it read an octave or a fifth off.
   A bass note is measured again without what sounds above it, so it reads
@@ -199,7 +199,7 @@ Or with analog VU meters:
   drum hits, noise and an 808's pitch sweep light no notes, while quiet
   passages still show
 - Down to A0 (27.5 Hz), so an 808 or a sub bass counts; resolution for bass
-  notes or for speed, release, reference A4, sharps or flats
+  notes or for speed, release, reference A4, sharps or flats, text size
 
 ## Settings
 

@@ -7,6 +7,12 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Tuner and Kathos Compass: Text size (Small, Medium, Large, Extra
+  large), as in Kathos Vectorscope: the Tuner's readouts, scale and history
+  labels; the Compass's note names and the text in its middle.
+
 ### Changed
 
 - Kathos Tuner: a quieter history on dense material. A stretch of pitch
@@ -15,6 +21,8 @@ page on GitHub carries its section from here plus the list of its commits.
   note gets its label, tick and settled line only when its pitch is drawn
   (on a busy mix the history may stay nearly empty: there is no steady pitch
   to follow).
+- Kathos Compass: the hub's note is smaller and in the same muted colour as
+  its "avg" cents, so it does not read as a second tuner.
 
 ### Fixed
 
