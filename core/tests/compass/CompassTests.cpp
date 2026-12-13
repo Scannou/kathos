@@ -6,6 +6,7 @@
 //  fundamental, chords, the release, the wheel's geometry and the settings.
 //
 
+#include <kathos/compass/Chords.h>
 #include <kathos/compass/CompassEngine.h>
 #include <kathos/compass/CompassSettings.h>
 #include <kathos/core/StateCodec.h>
@@ -13,7 +14,9 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cmath>
+#include <initializer_list>
 #include <set>
 #include <string>
 #include <vector>
@@ -263,6 +266,7 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     bad.gateDb = 0;
     bad.leanCents = 33;
     bad.theme = -2;
+    bad.centre = 3;
     const CompassSettings s = bad.sanitized();
     CHECK(s.order == 0);
     CHECK(s.referenceTenths == kMaxReferenceTenths);
@@ -272,17 +276,20 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     CHECK(s.gateDb == kMaxGateDb);
     CHECK(s.leanCents == 20);
     CHECK(s.theme == 0);
+    CHECK(s.centre == static_cast<int>(Centre::Chord));
 
     CompassSettings custom;
     custom.order = static_cast<int>(Order::CircleOfFifths);
     custom.foldHarmonics = false;
     custom.outline = true;
+    custom.centre = static_cast<int>(Centre::LoudestNote);
     applyTheme(custom, 3);
     CompassSettings back;
     decodeSettings(encodeSettings(custom), back);
     CHECK(back.order == custom.order);
     CHECK_FALSE(back.foldHarmonics);
     CHECK(back.outline);
+    CHECK(back.centre == static_cast<int>(Centre::LoudestNote));
     CHECK(themeMatching(back) == 3);
 
     CHECK(themeMatching(CompassSettings{}) == kDefaultTheme);
@@ -291,4 +298,98 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     CHECK(e.windowSeconds == doctest::Approx(0.25));
     CHECK(e.releaseSeconds == doctest::Approx(0.3));
     CHECK(e.foldHarmonics);
+}
+
+namespace {
+
+// Levels with these notes at full weight and `faint` ones at 0.3.
+std::array<double, 12> levels(std::initializer_list<int> notes, std::initializer_list<int> faint = {}) {
+    std::array<double, 12> l{};
+    for (int n : notes) l[static_cast<size_t>(n)] = 1.0;
+    for (int n : faint) l[static_cast<size_t>(n)] = 0.3;
+    return l;
+}
+
+std::string nameOf(const Chord& c) {
+    static const char* const kNames[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    return chordName(c, [](int pc) { return kNames[pc]; });
+}
+
+} // namespace
+
+TEST_CASE("Chords: triads, sevenths and the rest") {
+    CHECK(nameOf(recogniseChord(levels({0, 4, 7}), -1)) == "C");
+    CHECK(nameOf(recogniseChord(levels({9, 0, 4}), -1)) == "Am");
+    CHECK(nameOf(recogniseChord(levels({7, 11, 2, 5}), -1)) == "G7");
+    CHECK(nameOf(recogniseChord(levels({0, 4, 7, 11}), -1)) == "Cmaj7");
+    CHECK(nameOf(recogniseChord(levels({2, 5, 9, 0}), 2)) == "Dm7");
+    CHECK(nameOf(recogniseChord(levels({11, 2, 5}), -1)) == "Bdim");
+    CHECK(nameOf(recogniseChord(levels({0, 5, 7}), -1)) == "Csus4");
+    CHECK(nameOf(recogniseChord(levels({4, 11}), -1)) == "E5");
+    // B, D, F, A spell both: the bass decides, the simpler without one.
+    CHECK(nameOf(recogniseChord(levels({11, 2, 5, 9}), 11)) == "Bm7\u266D5");
+    CHECK(nameOf(recogniseChord(levels({11, 2, 5, 9}), -1)) == "Dm6");
+    // A faint seventh leaves the triad; a strong one makes the seventh chord.
+    CHECK(nameOf(recogniseChord(levels({0, 4, 7}, {11}), -1)) == "C");
+    CHECK(nameOf(recogniseChord(levels({0, 4, 7, 10}), -1)) == "C7");
+}
+
+TEST_CASE("Chords: the bass settles ties and names inversions") {
+    // A, C, E, G: Am7 over A, C6 over C.
+    CHECK(nameOf(recogniseChord(levels({9, 0, 4, 7}), 9)) == "Am7");
+    CHECK(nameOf(recogniseChord(levels({9, 0, 4, 7}), 0)) == "C6");
+    CHECK(nameOf(recogniseChord(levels({0, 4, 7}), 4)) == "C/E");
+    CHECK(nameOf(recogniseChord(levels({0, 4, 7}), 7)) == "C/G");
+    // A bass outside the chord names no inversion.
+    CHECK(nameOf(recogniseChord(levels({0, 4, 7}), 2)) == "C");
+}
+
+TEST_CASE("Chords: single notes, clusters and silence are no chord") {
+    CHECK_FALSE(recogniseChord(levels({4}), -1).valid());
+    CHECK_FALSE(recogniseChord(levels({0, 1, 2, 3, 4, 5}), -1).valid());
+    CHECK_FALSE(recogniseChord(levels({}), -1).valid());
+    std::array<double, 12> all;
+    all.fill(1.0);
+    CHECK_FALSE(recogniseChord(all, -1).valid());
+}
+
+TEST_CASE("Chords: the tracker holds a chord until another wins in a row") {
+    ChordTracker t;
+    const Chord c = recogniseChord(levels({0, 4, 7}), -1);
+    const Chord am = recogniseChord(levels({9, 0, 4}), -1);
+    for (int i = 0; i < ChordTracker::kConfirmFrames - 1; ++i) CHECK_FALSE(t.update(c));
+    CHECK(t.update(c));
+    CHECK(t.shown() == c);
+    // One stray frame changes nothing.
+    t.update(am);
+    t.update(c);
+    CHECK(t.shown() == c);
+    for (int i = 0; i < ChordTracker::kConfirmFrames; ++i) t.update(am);
+    CHECK(t.shown() == am);
+    // A gap clears it, after longer.
+    for (int i = 0; i < ChordTracker::kConfirmFrames; ++i) t.update(Chord{});
+    CHECK(t.shown().valid());
+    for (int i = 0; i < ChordTracker::kClearFrames; ++i) t.update(Chord{});
+    CHECK_FALSE(t.shown().valid());
+}
+
+TEST_CASE("Compass: chords from audio, with the bass") {
+    CompassEngine e = engine();
+    // C major over E2: C/E.
+    play(e, note(40, 6, 0.1) + note(60, 6, 0.12) + note(64, 6, 0.1) + note(67, 6, 0.1), 0.8);
+    CHECK(e.bass() == 4);
+    CHECK(nameOf(e.chord()) == "C/E");
+
+    CompassEngine m = engine();
+    // A minor seventh over A2.
+    play(m, note(45, 6, 0.12) + note(57, 6, 0.1) + note(60, 6, 0.1) + note(64, 6, 0.1) + note(67, 6, 0.09), 0.8);
+    CHECK(nameOf(m.chord()) == "Am7");
+
+    // The chord stays while the wheel shows the notes (levels are relative
+    // to the loudest), and clears once they fall below the gate.
+    m.idle(1.0);
+    CHECK(nameOf(m.chord()) == "Am7");
+    m.idle(10.0);
+    for (int i = 0; i < ChordTracker::kClearFrames; ++i) m.idle(0.02);
+    CHECK_FALSE(m.chord().valid());
 }

@@ -17,6 +17,7 @@ add_library(kathos-core STATIC
     src/AutoTop.cpp
     src/PresetStore.cpp
     src/StateCodec.cpp
+    src/compass/Chords.cpp
     src/compass/CompassEngine.cpp
     src/meter/Detectors.cpp
     src/meter/Loudness.cpp

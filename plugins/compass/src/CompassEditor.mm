@@ -280,6 +280,14 @@ Form CompassEditor::buildForm() {
                       [p] { return p->order; }, [p](int v) { p->order = v; },
                       "Chromatic puts neighbouring semitones side by side. The circle of fifths puts notes a fifth "
                       "apart side by side, so a chord or a key makes one compact shape."));
+    f.push_back(popup("Centre",
+                      {{"Chord name", static_cast<int>(Centre::Chord)},
+                       {"Loudest note", static_cast<int>(Centre::LoudestNote)},
+                       {"Nothing", static_cast<int>(Centre::Nothing)}},
+                      [p] { return p->centre; }, [p](int v) { p->centre = v; },
+                      "Chord name: the chord the notes spell (Am7, C/E when E is in the bass), its notes' names lit "
+                      "round the rim; without a clear chord, the loudest note, dimmed. Loudest note: that note and "
+                      "its cents."));
     f.push_back(checkbox("Chord shape", [p] { return p->outline; }, [p](bool v) { p->outline = v; },
                          "A shape through the tips of the spokes."));
     f.push_back(popup("Lean",

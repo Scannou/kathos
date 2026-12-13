@@ -166,7 +166,7 @@ Or with analog VU meters:
 
 | Chromatic | Circle of fifths, chord shape |
 |---|---|
-| ![Kathos Compass: a C major chord over a C bass, the spokes for C, E and G long, E leaning sharp](assets/screenshots/kathos-compass.png) | ![Kathos Compass in circle-of-fifths order with the chord shape: C, G and E side by side](assets/screenshots/kathos-compass-fifths.png) |
+| ![Kathos Compass: a C major chord over an E bass, named C/E in the middle, the spokes for C, E and G long](assets/screenshots/kathos-compass.png) | ![Kathos Compass in circle-of-fifths order with the chord shape: G7, its four notes side by side](assets/screenshots/kathos-compass-fifths.png) |
 
 - The twelve notes round a wheel, whatever their octave, each a spoke as
   long as the note is loud (within a range of 20 to 60 dB of the loudest).
@@ -177,9 +177,11 @@ Or with analog VU meters:
 - Harmonics folded into their note: a C's overtones sound G and E, and
   folded they count towards the C, while a G played over a C bass keeps its
   level. Or every partial where it is heard
+- The chord in the middle: Am7, Cmaj7, Bm7♭5 and so on, with the bass for
+  inversions (C/E), its notes' names lit round the rim. Without a clear
+  chord, the loudest note and its cents
 - Chromatic or circle-of-fifths order (a chord or a key makes one compact
-  shape), an optional chord shape through the spoke tips, the loudest note
-  and its cents in the middle
+  shape), an optional chord shape through the spoke tips
 - Down to A0 (27.5 Hz), so an 808 or a sub bass counts; resolution for bass
   notes or for speed, release, reference A4, sharps or flats
 

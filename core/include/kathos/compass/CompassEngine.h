@@ -21,12 +21,16 @@
 //  (strings' upper partials run sharp).
 //
 //  Levels rise at once and fall with the release time, as a meter does.
+//  The chord is recognised from the levels as the wheel shows them (within
+//  kChordRangeDb of the loudest), with the bass being the lowest peak that
+//  keeps some power as a fundamental.
 //
 //  Pure C++; one thread at a time. configure() allocates.
 //
 
 #pragma once
 
+#include "kathos/compass/Chords.h"
 #include "kathos/spectrum/Stft.h"
 
 #include <array>
@@ -81,6 +85,10 @@ public:
     static constexpr double kHarmonicMargin = 2.0;
     static constexpr double kHopSeconds = 0.02;
     static constexpr size_t kMaxPeaks = 96;
+    // Notes this far below the loudest are left out of the chord.
+    static constexpr double kChordRangeDb = 30.0;
+    // The bass: the lowest fundamental within this of the loudest one.
+    static constexpr double kBassRangeDb = 15.0;
 
     // Allocates; forgets everything. Unconfigured (or sampleRate 0) nothing
     // is measured.
@@ -99,6 +107,10 @@ public:
     void idle(double seconds);
 
     const Chroma& chroma() const { return _chroma; }
+    // The chord shown: held until another wins a few frames in a row.
+    const Chord& chord() const { return _chords.shown(); }
+    // Pitch class of the bass in the last frame, -1 if none.
+    int bass() const { return _bass; }
     // Every note has fallen below the gate.
     bool settled() const;
 
@@ -117,12 +129,19 @@ public:
 private:
     void frame(const float* power);
     void fall(double seconds);
+    void recognise();
+    // The levels as the chord sees them, 0 .. 1.
+    std::array<double, kNotes> chordLevels() const;
+    // The pitch class of the lowest strong fundamental among `peaks`.
+    int bassOf(const std::vector<Peak>& peaks) const;
 
     EngineSettings _settings;
     double _sampleRate = 0.0;
     spectrum::Stft _stft;
     std::vector<Peak> _peaks;
     Chroma _chroma;
+    ChordTracker _chords;
+    int _bass = -1;
 };
 
 } // namespace kathos::compass

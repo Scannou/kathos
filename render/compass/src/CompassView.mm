@@ -51,13 +51,14 @@ struct Wheel {
     bool valid() const { return radius > 20; }
 };
 
-Wheel wheelFor(CGRect bounds) {
+// `roomy`: a larger middle, for chord names.
+Wheel wheelFor(CGRect bounds, bool roomy) {
     Wheel w;
     w.labelSize = std::clamp<CGFloat>(std::min(bounds.size.width, bounds.size.height) * 0.04, 9, 18);
     const CGFloat margin = w.labelSize * 1.9 + 6;
     w.centre = CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds));
     w.radius = std::floor(std::min(bounds.size.width, bounds.size.height) / 2 - margin);
-    w.inner = std::round(w.radius * 0.2);
+    w.inner = std::round(w.radius * (roomy ? 0.26 : 0.2));
     return w;
 }
 
@@ -146,7 +147,7 @@ void strokeCircle(CGContextRef ctx, CGPoint c, CGFloat r) {
     CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
     [color(_colors[ColorBackground]) setFill];
     NSRectFill(self.bounds);
-    const Wheel w = wheelFor(self.bounds);
+    const Wheel w = wheelFor(self.bounds, _settings.centre == static_cast<int>(Centre::Chord));
     if (!w.valid()) return;
     const uint32_t text = _colors[ColorText];
 
@@ -184,7 +185,7 @@ void strokeCircle(CGContextRef ctx, CGPoint c, CGFloat r) {
 
 - (void)drawLive {
     if (!_engine) return;
-    const Wheel w = wheelFor(self.bounds);
+    const Wheel w = wheelFor(self.bounds, _settings.centre == static_cast<int>(Centre::Chord));
     if (!w.valid()) return;
     CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
     const Chroma &c = _engine->chroma();
@@ -240,24 +241,53 @@ void strokeCircle(CGContextRef ctx, CGPoint c, CGFloat r) {
         CGContextStrokePath(ctx);
     }
 
-    // The names round the outside, brighter as their note is louder.
+    // The chord, when the middle shows it and there is one.
+    const auto centre = static_cast<Centre>(_settings.centre);
+    const Chord chord = centre == Centre::Chord ? _engine->chord() : Chord{};
+    bool inChord[kNotes] = {};
+    {
+        int notes[5];
+        const int n = chordNotes(chord, notes);
+        for (int i = 0; i < n; ++i) inChord[notes[i]] = true;
+    }
+
+    // The names round the outside, brighter as their note is louder; a
+    // chord's notes in full.
     NSFont *font = [NSFont systemFontOfSize:w.labelSize weight:NSFontWeightSemibold];
     for (int pc = 0; pc < kNotes; ++pc) {
         const CGPoint at = polar(w, slotOf(pc, order) * 30.0, w.radius + 6 + w.labelSize * 0.9);
-        const uint32_t col = pc == loudest ? _colors[ColorLoudest] : text;
-        drawCentred(pitchClassName(pc, accidentals), at, font,
-                    color(col, 0.35 + 0.65 * static_cast<CGFloat>(length[pc])));
+        const uint32_t col = pc == loudest ? _colors[ColorLoudest] : inChord[pc] ? _colors[ColorNotes] : text;
+        const CGFloat alpha = inChord[pc] ? 1.0 : 0.35 + 0.65 * static_cast<CGFloat>(length[pc]);
+        drawCentred(pitchClassName(pc, accidentals), at, font, color(col, alpha));
     }
 
-    // The loudest note and its cents in the middle.
-    if (loudest >= 0 && w.inner >= 22) {
+    if (centre == Centre::Nothing || w.inner < 22) return;
+    if (chord.valid()) {
+        // The name, as large as fits across the middle.
+        NSString *name = @(chordName(chord, [&](int pc) {
+                               return std::string(pitchClassName(pc, accidentals).UTF8String);
+                           }).c_str());
+        const CGFloat room = w.inner * 1.7;
+        CGFloat size = std::round(w.inner * 0.55);
+        NSFont *big = [NSFont systemFontOfSize:size weight:NSFontWeightSemibold];
+        const CGFloat width = [name sizeWithAttributes:@{NSFontAttributeName: big}].width;
+        if (width > room) {
+            size = std::max<CGFloat>(7, std::floor(size * room / width));
+            big = [NSFont systemFontOfSize:size weight:NSFontWeightSemibold];
+        }
+        drawCentred(name, w.centre, big, color(_colors[ColorLoudest]));
+        return;
+    }
+    // The loudest note and its cents; dimmer when it stands in for a chord.
+    if (loudest >= 0) {
         NSFont *big = [NSFont systemFontOfSize:std::round(w.inner * 0.62) weight:NSFontWeightSemibold];
         NSFont *small = [NSFont monospacedDigitSystemFontOfSize:std::max<CGFloat>(8, std::round(w.inner * 0.28))
                                                           weight:NSFontWeightRegular];
+        const CGFloat a = centre == Centre::Chord ? 0.6 : 1.0;
         drawCentred(pitchClassName(loudest, accidentals), CGPointMake(w.centre.x, w.centre.y - w.inner * 0.16), big,
-                    color(_colors[ColorLoudest]));
+                    color(_colors[ColorLoudest], a));
         drawCentred(centsText(c.cents[loudest]), CGPointMake(w.centre.x, w.centre.y + w.inner * 0.5), small,
-                    color(text, 0.7));
+                    color(text, 0.7 * a));
     }
 }
 

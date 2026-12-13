@@ -17,7 +17,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Compass: the twelve notes on a wheel, each a spoke as long as the
   note is loud and leaning by how many cents it is off. Harmonics fold into
   the note that made them; down to A0, so sub basses count; chromatic or
-  circle-of-fifths order; an optional chord shape. As CLAP, VST3, Audio Unit and a standalone app.
+  circle-of-fifths order; an optional chord shape; the chord's name in the
+  middle (fifteen kinds, with the bass for inversions: C/E). As CLAP, VST3, Audio Unit and a standalone app.
 - Kathos Suite: the tuner and the compass as panels, hidden to begin with
   (right-click → Panels → Tuner or Compass). They share one reference (A4),
   so they cannot read the same note differently. Suite Theme and suite

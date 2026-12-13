@@ -28,6 +28,13 @@ enum class Order : int {
     CircleOfFifths = 1,  // C, G, D ... a fifth per step: chords and keys make compact shapes
 };
 
+// What the middle of the wheel shows.
+enum class Centre : int {
+    Chord = 0,         // the chord's name; the loudest note when there is none
+    LoudestNote = 1,   // the loudest note and its cents
+    Nothing = 2,
+};
+
 enum class Resolution : int {
     Fast = 0,     // ~0.12 s of audio: quick, but low notes a semitone apart blur
     Fine = 1,
@@ -95,6 +102,7 @@ struct CompassSettings {
     int gateDb = -70;
     int leanCents = 20;        // one of kLeanChoices
     bool outline = false;      // a shape through the spoke tips
+    int centre = static_cast<int>(Centre::Chord);
 
     // Appearance
     int appearance = AppearanceAuto;
@@ -116,6 +124,7 @@ struct CompassSettings {
         s.releaseMs = std::clamp(releaseMs, kMinReleaseMs, kMaxReleaseMs);
         s.gateDb = std::clamp(gateDb, kMinGateDb, kMaxGateDb);
         s.leanCents = oneOf(leanCents, kLeanChoices, 20);
+        s.centre = pick(centre, 0, static_cast<int>(Centre::Nothing), 0);
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, kThemeCount - 1, 0);
         return s;
@@ -136,6 +145,7 @@ void visitFields(CompassSettings& s, Visitor&& v) {
     v("gate_db", s.gateDb);
     v("lean_cents", s.leanCents);
     v("outline", s.outline);
+    v("centre", s.centre);
     v("appearance", s.appearance);
     v("theme", s.theme);
     static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "notes", "loudest"};

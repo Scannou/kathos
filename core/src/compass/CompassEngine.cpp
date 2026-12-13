@@ -55,6 +55,8 @@ void CompassEngine::update(const EngineSettings& settings) {
 void CompassEngine::reset() {
     _stft.reset();
     _chroma = Chroma{};
+    _chords.reset();
+    _bass = -1;
 }
 
 void CompassEngine::process(const float* lr, size_t frames) {
@@ -63,7 +65,9 @@ void CompassEngine::process(const float* lr, size_t frames) {
 }
 
 void CompassEngine::idle(double seconds) {
-    if (seconds > 0.0) fall(seconds);
+    if (!(seconds > 0.0)) return;
+    fall(seconds);
+    recognise();
 }
 
 bool CompassEngine::settled() const {
@@ -85,6 +89,7 @@ void CompassEngine::frame(const float* power) {
     findPeaks(power, bins, binHz, _settings, _peaks);
     assignRoots(_peaks, _settings.foldHarmonics);
     const Chroma now = notesOf(_peaks, _settings.referenceHz);
+    _bass = bassOf(_peaks);
 
     fall(kHopSeconds);
     _chroma.top = 0.0f;
@@ -99,6 +104,36 @@ void CompassEngine::frame(const float* power) {
         _chroma.power[n] = std::max(was, now.power[n]);
         _chroma.top = std::max(_chroma.top, _chroma.power[n]);
     }
+    recognise();
+}
+
+std::array<double, kNotes> CompassEngine::chordLevels() const {
+    std::array<double, kNotes> levels{};
+    if (settled()) return levels;
+    const double topDb = 10.0 * std::log10(_chroma.top);
+    const double floor = std::max(topDb - kChordRangeDb, _settings.gateDb);
+    if (!(topDb > floor)) return levels;
+    for (int n = 0; n < kNotes; ++n) {
+        if (!(_chroma.power[n] > 0.0f)) continue;
+        const double db = 10.0 * std::log10(_chroma.power[n]);
+        levels[n] = std::clamp((db - floor) / (topDb - floor), 0.0, 1.0);
+    }
+    return levels;
+}
+
+int CompassEngine::bassOf(const std::vector<Peak>& peaks) const {
+    double loudest = 0.0;
+    for (const Peak& p : peaks) loudest = std::max(loudest, p.own());
+    if (!(loudest > 0.0)) return -1;
+    const double floor = loudest * dbToPower(-kBassRangeDb);
+    for (const Peak& p : peaks) {   // lowest first
+        if (p.own() >= floor) return pitch::pitchClass(pitch::nearestNote(p.hz, _settings.referenceHz).note);
+    }
+    return -1;
+}
+
+void CompassEngine::recognise() {
+    _chords.update(recogniseChord(chordLevels(), _bass));
 }
 
 void CompassEngine::findPeaks(const float* power, size_t bins, double binHz, const EngineSettings& settings,
