@@ -1,0 +1,123 @@
+//
+//  CompassEngine.h
+//  kathos-core
+//
+//  Kathos Compass's analysis: how loud each of the twelve notes is,
+//  whatever its octave, and how far from the tempered note it sits. Every
+//  20 ms a long windowed FFT (Stft) is searched for peaks; each peak's
+//  frequency is refined between bins and counted towards its note (its
+//  pitch class).
+//
+//  With harmonics folded, a peak at a whole multiple k (2 to 8) of a lower
+//  one counts towards that lower one's note: a C's third harmonic is a G,
+//  and without this every C would light up G as well (and its fifth
+//  harmonic E). Only as much folds as a harmonic would have, the
+//  fundamental's power over k squared with 3 dB to spare; the rest stays a
+//  note of its own. So a single note's overtones vanish into it, while a G
+//  played over a C bass, landing on the bass's third harmonic, keeps nearly
+//  all of its level (and can take its own harmonics). The cents of a note
+//  are the power-weighted mean of what its peaks keep as fundamentals
+//  (strings' upper partials run sharp).
+//
+//  Levels rise at once and fall with the release time, as a meter does.
+//
+//  Pure C++; one thread at a time. configure() allocates.
+//
+
+#pragma once
+
+#include "kathos/spectrum/Stft.h"
+
+#include <array>
+#include <cstddef>
+#include <vector>
+
+namespace kathos::compass {
+
+constexpr int kNotes = 12;   // pitch classes, 0 = C
+
+struct EngineSettings {
+    double referenceHz = 440.0;      // A4
+    double windowSeconds = 0.25;     // FFT length: the next power of two above this much audio
+    double minHz = 50.0;             // peaks looked for
+    double maxHz = 5000.0;
+    double gateDb = -70.0;           // quieter peaks are ignored (dBFS, sine peak)
+    double floorDb = -50.0;          // and peaks this far below the frame's loudest
+    bool foldHarmonics = true;
+    double releaseSeconds = 0.3;     // time constant of the fall
+};
+
+// One spectral peak and the note it counts towards.
+struct Peak {
+    double hz = 0.0;
+    double power = 0.0;    // amplitude squared
+    int root = -1;         // the peak it is a harmonic of, which gets `folded`; itself if none
+    double folded = 0.0;   // power given to the root; the rest is this peak's own note
+
+    double own() const { return power - folded; }
+};
+
+// The twelve notes as measured. Power is amplitude squared, summed over
+// the note's peaks (and, folded, their harmonics).
+struct Chroma {
+    std::array<float, kNotes> power{};
+    std::array<float, kNotes> cents{};   // -50 .. +50
+    float top = 0.0f;                    // the loudest note's power
+};
+
+class CompassEngine {
+public:
+    // Harmonics 2 .. kMaxHarmonic of a fundamental are folded into it.
+    static constexpr int kMaxHarmonic = 8;
+    // How far a partial may be from a whole multiple, cents.
+    static constexpr double kHarmonicTolerance = 30.0;
+    // A k-th harmonic is expected at the fundamental's power over k^2 times
+    // this (3 dB): up to that much of a partial folds.
+    static constexpr double kHarmonicMargin = 2.0;
+    static constexpr double kHopSeconds = 0.02;
+    static constexpr size_t kMaxPeaks = 96;
+
+    // Allocates; forgets everything. Unconfigured (or sampleRate 0) nothing
+    // is measured.
+    void configure(const EngineSettings& settings, double sampleRate);
+    // Settings that keep the FFT are applied without forgetting anything.
+    void update(const EngineSettings& settings);
+    const EngineSettings& settings() const { return _settings; }
+    double sampleRate() const { return _sampleRate; }
+    size_t fftSize() const { return _stft.config().fftSize; }
+
+    void reset();
+
+    // Interleaved stereo frames; the analysis is of (L+R)/2.
+    void process(const float* lr, size_t frames);
+    // Time passes without audio: the levels fall.
+    void idle(double seconds);
+
+    const Chroma& chroma() const { return _chroma; }
+    // Every note has fallen below the gate.
+    bool settled() const;
+
+    // --- The steps, exposed for tests ---
+
+    // Peaks of a power spectrum (`bins` values, bin k at k * binHz), lowest
+    // first, frequencies refined between bins.
+    static void findPeaks(const float* power, size_t bins, double binHz, const EngineSettings& settings,
+                          std::vector<Peak>& out);
+    // Fold harmonics into their fundamentals (when asked): sets root and
+    // folded.
+    static void assignRoots(std::vector<Peak>& peaks, bool foldHarmonics);
+    // The notes of one frame's peaks.
+    static Chroma notesOf(const std::vector<Peak>& peaks, double referenceHz);
+
+private:
+    void frame(const float* power);
+    void fall(double seconds);
+
+    EngineSettings _settings;
+    double _sampleRate = 0.0;
+    spectrum::Stft _stft;
+    std::vector<Peak> _peaks;
+    Chroma _chroma;
+};
+
+} // namespace kathos::compass
