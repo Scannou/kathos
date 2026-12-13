@@ -13,7 +13,7 @@ Also Kathos Tuner, a chromatic tuner with a pitch history, and Kathos Compass,
 the twelve notes on a wheel: on their own or as panels of the suite.
 Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
 
-Status: the latest release is 0.2.4; `main` is working toward 0.2.5. macOS 12+
+Status: the latest release is 0.2.5; `main` is working toward 0.2.6. macOS 12+
 (Apple silicon and Intel). Installers are on the
 [Releases](https://github.com/Scannou/kathos/releases) page; they are not
 signed yet, and each release's notes explain how to open one.
@@ -418,7 +418,7 @@ publishes a GitHub release. Before tagging, rename `## [Unreleased]` in
 refuses a tag without that section. Then:
 
 ```sh
-git tag v0.2.5 && git push origin v0.2.5
+git tag v0.2.6 && git push origin v0.2.6
 ```
 
 The release notes are that section, the install notes and every commit since
