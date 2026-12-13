@@ -12,8 +12,10 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Tuner, a chromatic tuner: a needle on a ±50 cent arc, a pitch
   history below, above or beside it (or either alone), and where each note
   settles once its attack is over, the value to tune to. Reference A4 from
-  400 to 480 Hz, sharps or flats, lowest note from A0 to C3. As CLAP, VST3,
-  Audio Unit and a standalone app.
+  400 to 480 Hz, sharps or flats, lowest note from A0 to C3. Reads a bass
+  right inside a whole mix too: notes below 100 Hz are measured again
+  without what sounds above them. As CLAP, VST3, Audio Unit and a standalone
+  app.
 - Kathos Compass: the twelve notes on a wheel, each a spoke as long as the
   note is loud and leaning by how many cents it is off. Harmonics fold into
   the note that made them; down to A0, so sub basses count; chromatic or

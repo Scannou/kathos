@@ -25,6 +25,22 @@ void TunerEngine::configure(const EngineSettings& settings, double sampleRate) {
     _hop = sampleRate > 0.0 ? std::max<size_t>(1, static_cast<size_t>(std::lround(sampleRate * kHopSeconds))) : 0;
     _ring.assign(window, 0.0f);
     _window.assign(window, 0.0f);
+    _lowRing.assign(window, 0.0f);
+    _lowWindow.assign(window, 0.0f);
+    // Butterworth: two sections with these Qs.
+    const double qs[2] = {0.5411961, 1.3065630};
+    for (int i = 0; i < 2 && sampleRate > 0.0; ++i) {
+        const double w = 2.0 * 3.14159265358979323846 * kLowPassHz / sampleRate;
+        const double alpha = std::sin(w) / (2.0 * qs[i]);
+        const double c = std::cos(w);
+        const double a0 = 1.0 + alpha;
+        Biquad& b = _lowPass[i];
+        b.b0 = (1.0 - c) / 2.0 / a0;
+        b.b1 = (1.0 - c) / a0;
+        b.b2 = b.b0;
+        b.a1 = -2.0 * c / a0;
+        b.a2 = (1.0 - alpha) / a0;
+    }
     reset();
 }
 
@@ -40,6 +56,8 @@ void TunerEngine::update(const EngineSettings& settings) {
 
 void TunerEngine::reset() {
     std::fill(_ring.begin(), _ring.end(), 0.0f);
+    std::fill(_lowRing.begin(), _lowRing.end(), 0.0f);
+    for (Biquad& b : _lowPass) b.s1 = b.s2 = 0.0;
     _ringPos = 0;
     _filled = 0;
     _sinceHop = 0;
@@ -61,6 +79,7 @@ void TunerEngine::process(const float* frames, size_t count, int channels) {
     for (size_t i = 0; i < count; ++i) {
         const float v = stereo ? 0.5f * (frames[2 * i] + frames[2 * i + 1]) : frames[i];
         _ring[_ringPos] = v;
+        _lowRing[_ringPos] = _lowPass[1].run(_lowPass[0].run(v));
         _ringPos = _ringPos + 1 == size ? 0 : _ringPos + 1;
         if (_filled < size) ++_filled;
         _time += 1.0 / _sampleRate;
@@ -84,7 +103,25 @@ void TunerEngine::analyse() {
     std::copy(_ring.begin() + static_cast<std::ptrdiff_t>(_ringPos), _ring.end(), _window.begin());
     std::copy(_ring.begin(), _ring.begin() + static_cast<std::ptrdiff_t>(_ringPos),
               _window.begin() + static_cast<std::ptrdiff_t>(size - _ringPos));
-    take(_detector.analyze(_window.data()), _time);
+    pitch::PitchEstimate estimate = _detector.analyze(_window.data());
+
+    // A low note (or none): measure again without what lies above the bass.
+    if (!estimate.voiced() || estimate.hz < kRefineBelowHz) {
+        std::copy(_lowRing.begin() + static_cast<std::ptrdiff_t>(_ringPos), _lowRing.end(), _lowWindow.begin());
+        std::copy(_lowRing.begin(), _lowRing.begin() + static_cast<std::ptrdiff_t>(_ringPos),
+                  _lowWindow.begin() + static_cast<std::ptrdiff_t>(size - _ringPos));
+        const pitch::PitchEstimate low = _detector.analyze(_lowWindow.data());
+        if (low.voiced() && low.hz < kRefineBelowHz) {
+            const bool near = estimate.voiced() && std::fabs(1200.0 * std::log2(low.hz / estimate.hz)) <= kRefineCents;
+            const bool found = !estimate.voiced() && low.clarity >= kRefineClarity;
+            if (near || found) {
+                // The level stays the whole input's: the gate is about it.
+                estimate.hz = low.hz;
+                estimate.clarity = low.clarity;
+            }
+        }
+    }
+    take(estimate, _time);
 }
 
 void TunerEngine::take(const pitch::PitchEstimate& estimate, double time) {

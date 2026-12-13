@@ -11,6 +11,12 @@
 //  Note changes need a few readings in a row, so one stray estimate (an
 //  octave jump in an attack) does not flip the note.
 //
+//  A bass note (below 100 Hz) is measured again on the input low-passed at
+//  150 Hz. The detector is made for one instrument; in a whole mix the
+//  notes above pull its reading of the bass (a partial whose period nearly
+//  divides the bass's shifts the peak it picks), by up to a semitone. A
+//  solo instrument reads the same either way.
+//
 //  Pure C++; one thread at a time. configure() allocates.
 //
 
@@ -83,6 +89,13 @@ public:
     // Readings in a row a new note needs, during a note and from silence.
     static constexpr int kConfirmReadings = 3;
     static constexpr int kConfirmFromSilence = 2;
+    // Notes below this are measured again on the low-passed input ...
+    static constexpr double kRefineBelowHz = 100.0;
+    static constexpr double kLowPassHz = 150.0;
+    // ... and that reading kept when within this of the first (cents), or,
+    // when the whole input gave none, when it is this clear.
+    static constexpr double kRefineCents = 150.0;
+    static constexpr double kRefineClarity = 0.9;
 
     // Allocates; forgets everything. Unconfigured (or `sampleRate` 0) it
     // only lets time pass.
@@ -127,6 +140,20 @@ private:
     size_t _filled = 0;
     size_t _sinceHop = 0;
     std::vector<float> _window;
+    // The input low-passed (4th-order Butterworth, two biquads), kept in a
+    // ring like the input.
+    struct Biquad {
+        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, s1 = 0, s2 = 0;
+        float run(float x) {
+            const double y = b0 * x + s1;
+            s1 = b1 * x - a1 * y + s2;
+            s2 = b2 * x - a2 * y;
+            return static_cast<float>(y);
+        }
+    };
+    Biquad _lowPass[2];
+    std::vector<float> _lowRing;
+    std::vector<float> _lowWindow;
 
     double _time = 0.0;
     std::deque<Reading> _history;

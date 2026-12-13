@@ -160,7 +160,9 @@ Or with analog VU meters:
   sharps or flats, lowest note from A0 to C3 (a higher one answers faster),
   threshold, needle response
 - McLeod's pitch method: within a cent from A0 to C7, and a strong
-  second or third harmonic does not make it read an octave or a fifth off
+  second or third harmonic does not make it read an octave or a fifth off.
+  A bass note is measured again without what sounds above it, so it reads
+  right inside a whole mix too
 
 ## Kathos Compass
 

@@ -249,3 +249,35 @@ TEST_CASE("Tuner settings: themes follow the other plugins' list") {
     CHECK(e.minHz == doctest::Approx(40.0));
     CHECK(e.historySeconds == doctest::Approx(30.0));
 }
+
+TEST_CASE("Tuner engine: a bass under a mix reads its own pitch") {
+    // A bass at 47.5 Hz (F#1 +47 cents, sustained), with a louder partial at
+    // 829 Hz whose period nearly divides the bass's, and a few mid notes.
+    const auto run = [](bool mids) {
+        TunerEngine e = makeEngine();
+        constexpr size_t kBlock = 480;
+        std::vector<float> lr(kBlock * 2);
+        for (size_t frame = 0; frame < static_cast<size_t>(1.5 * kRate);) {
+            for (size_t i = 0; i < kBlock; ++i, ++frame) {
+                const double t = frame / kRate;
+                double v = 0.3 * std::sin(2 * kPi * 47.5 * t) + 0.04 * std::sin(2 * kPi * 95.0 * t);
+                if (mids) {
+                    v += 0.25 * std::sin(2 * kPi * 829.3 * t) + 0.08 * std::sin(2 * kPi * 262.5 * t) +
+                         0.07 * std::sin(2 * kPi * 371.4 * t) + 0.1 * std::sin(2 * kPi * 546.1 * t);
+                }
+                lr[2 * i] = lr[2 * i + 1] = static_cast<float>(v);
+            }
+            e.process(lr.data(), kBlock, 2);
+        }
+        return e.snapshot();
+    };
+    const double expected = 1200.0 * std::log2(47.5 / pitch::hzFromNote(30)) - 100.0 * 0;   // from F#1
+    for (bool mids : {false, true}) {
+        CAPTURE(mids);
+        const Snapshot s = run(mids);
+        REQUIRE(s.hasNote);
+        CHECK(s.hz == doctest::Approx(47.5).epsilon(0.004));   // within ~7 cents
+        const double cents = 1200.0 * std::log2(s.hz / pitch::hzFromNote(30));
+        CHECK(std::fabs(cents - expected) < 7.0);
+    }
+}
