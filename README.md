@@ -152,14 +152,18 @@ Or with analog VU meters:
 - A needle on a ±50 cent arc with the note under it, its cents ("live", or
   "settled" as the main number if you prefer) and its frequency; the
   needle, the note and the 0 zone turn the in-tune colour within a
-  tolerance you set (±3 cents to begin with)
+  tolerance you set (±3 cents to begin with). Live cents show a decimal
+  only while the pitch holds still, and a doubtful reading (a hi-hat
+  ringing, an attack) leaves the needle on the last clear note
 - Settled pitch: a plucked string starts sharp and falls back, so the tuner
   leaves out each note's first 150 ms and shows the median of the half second
   after it, the value to tune to. A mark on the arc, a readout under the
   note, and in the history a dashed line with the note's label
 - History: cents from the nearest note against time (5 to 30 s), coloured in
-  tune or off, each note named where it starts. Shows vibrato, drift and how
-  a note settles
+  tune or off, each note labelled "E2 −3¢" where it starts, the latest
+  highlighted. Shows vibrato, drift and how a note settles; glides and
+  attacks are drawn faint, and unclear readings and stray blips are left
+  out
 - Needle and history together, the history below, above, left or right of
   the needle; or either alone (right-click to switch)
 - Reference A4 from 400 to 480 Hz (442 for orchestras, 415 for baroque),
@@ -187,7 +191,8 @@ Or with analog VU meters:
   level. Or every partial where it is heard
 - The chord in the middle: Am7, Cmaj7, Bm7♭5 and so on, with the bass for
   inversions (C/E), its notes' names lit round the rim. Without a clear
-  chord, the loudest note and its cents
+  chord, the loudest note, small and muted, with its cents marked "avg"
+  (an average over every octave; Kathos Tuner measures one note's tuning)
 - Chromatic or circle-of-fifths order (a chord or a key makes one compact
   shape), an optional chord shape through the spoke tips
 - Focus for whole tracks: only peaks that look like held notes count, so
