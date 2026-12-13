@@ -9,6 +9,7 @@ A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
 all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
 Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
+Also Kathos Tuner, a chromatic tuner with a pitch history, on its own.
 Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
 
 Status: the latest release is 0.2.3; `main` is working toward 0.2.4. macOS 12+
@@ -134,6 +135,29 @@ Or with analog VU meters:
   to start a new loudness measurement; both are in the right-click menu too,
   with the switch between Digital and Analog VU
 
+## Kathos Tuner
+
+| Needle and history | History alone, 20 s, flats |
+|---|---|
+| ![Kathos Tuner: E4 on the needle, six plucked strings in the history, each labelled with where it settled](assets/screenshots/kathos-tuner.png) | ![Kathos Tuner, history alone: the note strip on top, six strings over 20 seconds](assets/screenshots/kathos-tuner-history.png) |
+
+- A needle on a ±50 cent arc with the note inside it, its cents and its
+  frequency; the needle and the note turn the in-tune colour within a
+  tolerance you set (±3 cents to begin with)
+- Settled pitch: a plucked string starts sharp and falls back, so the tuner
+  leaves out each note's first 150 ms and shows the median of the half second
+  after it, the value to tune to. A mark on the arc, a readout under the
+  note, and in the history a dashed line with the note's label
+- History: cents from the nearest note against time (5 to 30 s), coloured in
+  tune or off, each note named where it starts. Shows vibrato, drift and how
+  a note settles
+- Needle and history together, or either alone (right-click to switch)
+- Reference A4 from 400 to 480 Hz (442 for orchestras, 415 for baroque),
+  sharps or flats, lowest note from A0 to C3 (a higher one answers faster),
+  threshold, needle response
+- McLeod's pitch method: within a cent from A0 to C7, and a strong
+  second or third harmonic does not make it read an octave or a fifth off
+
 ## Settings
 
 Every setting with a short explanation under it, in cards by topic. In Kathos
@@ -236,7 +260,7 @@ Unit:
 | Standalone apps | `/Applications` |
 
 To uninstall, delete `Kathos Analyzer.*`, `Kathos Vectorscope.*`, `Kathos Spectrogram.*`,
-`Kathos Meter.*` and `Kathos Suite.*` from those folders, then
+`Kathos Meter.*`, `Kathos Suite.*` and `Kathos Tuner.*` from those folders, then
 `pkgutil --pkgs | grep com.scannou.kathos | xargs -n1 sudo pkgutil --forget`.
 
 ## Feedback
@@ -386,6 +410,7 @@ plugins/spectrum/  Kathos Analyzer
 plugins/scope/     Kathos Vectorscope
 plugins/spectrogram/
 plugins/meter/
+plugins/tuner/
 plugins/suite/   the other plugins' editors as panels of one window
 dev/             developer tools (kathos-snapshot)
 cmake/ scripts/  build helpers; bootstrap, validate, package, notices, icons

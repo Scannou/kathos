@@ -7,6 +7,14 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Tuner, a chromatic tuner: a needle on a ±50 cent arc, a pitch
+  history below it (or either alone), and where each note settles once its
+  attack is over, the value to tune to. Reference A4 from 400 to 480 Hz,
+  sharps or flats, lowest note from A0 to C3. As CLAP, VST3, Audio Unit and
+  a standalone app.
+
 ### Changed
 
 - Kathos Analyzer: Curve and Bars each keep their own smoothing mode, RMS
