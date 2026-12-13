@@ -25,7 +25,8 @@ namespace {
 
     // One history for every panel: as long as the longest any of them needs.
     constexpr size_t kRingFrames =
-        std::max({kSpectrumRingFrames, kScopeRingFrames, kSpectrogramRingFrames, kMeterRingFrames, kTunerRingFrames});
+        std::max({kSpectrumRingFrames, kScopeRingFrames, kSpectrogramRingFrames, kMeterRingFrames, kTunerRingFrames,
+                    kCompassRingFrames});
 
     // The panels' settings share the state, each under its own key prefix.
     // The arrangement's keys ("layout.*") have none.
@@ -34,7 +35,9 @@ namespace {
     constexpr const char* kSpectrogramKeys = "spectrogram.";
     constexpr const char* kMeterKeys = "meter.";
     constexpr const char* kTunerKeys = "tuner.";
-    constexpr const char* kPanelKeys[] = {kSpectrumKeys, kScopeKeys, kSpectrogramKeys, kMeterKeys, kTunerKeys};
+    constexpr const char* kCompassKeys = "compass.";
+    constexpr const char* kPanelKeys[] = {kSpectrumKeys, kScopeKeys, kSpectrogramKeys,
+                                          kMeterKeys,    kTunerKeys, kCompassKeys};
 
     // Whether `text` holds settings of any panel, not only an arrangement.
     // Defaults saved before suite presets existed hold the arrangement only.
@@ -61,16 +64,19 @@ namespace {
         return out;
     }
 
-    // Tuner settings in the meter's colours and appearance.
-    kathos::tuner::TunerSettings tunerLike(const kathos::meter::MeterSettings& meter) {
+    // Tuner or compass settings in the meter's colours and appearance: both
+    // have four, the meter's background, text, level and warning.
+    template <class Settings>
+    Settings likeMeter(const kathos::meter::MeterSettings& meter) {
         using namespace kathos::meter;
-        kathos::tuner::TunerSettings t;
-        const int from[kathos::tuner::kColorCount] = {ColorBackground, ColorText, ColorLevel, ColorWarning};
-        for (int i = 0; i < kathos::tuner::kColorCount; ++i) {
+        static_assert(std::size(Settings{}.light) == 4);
+        Settings t;
+        const int from[4] = {ColorBackground, ColorText, ColorLevel, ColorWarning};
+        for (int i = 0; i < 4; ++i) {
             t.light[i] = meter.light[from[i]];
             t.dark[i] = meter.dark[from[i]];
         }
-        t.theme = kathos::tuner::themeMatching(t);
+        t.theme = themeMatching(t);   // found by ADL in the settings' namespace
         t.appearance = meter.appearance;
         return t;
     }
@@ -83,14 +89,16 @@ namespace {
         kathos::spectrogram::SpectrogramSettings spectrogram;
         kathos::meter::MeterSettings meter;
         kathos::tuner::TunerSettings tuner;
-        kathos::suite::applyTheme(theme, spectrum, scope, spectrogram, meter, tuner);
+        kathos::compass::CompassSettings compass;
+        kathos::suite::applyTheme(theme, spectrum, scope, spectrogram, meter, tuner, compass);
         // The scope shows the correlation already.
         meter.showCorrelation = false;
         return layout.encode() + kathos::withKeyPrefix(kathos::encodeSettings(spectrum), kSpectrumKeys) +
                kathos::withKeyPrefix(kathos::encodeSettings(scope), kScopeKeys) +
                kathos::withKeyPrefix(kathos::encodeSettings(spectrogram), kSpectrogramKeys) +
                kathos::withKeyPrefix(kathos::encodeSettings(meter), kMeterKeys) +
-               kathos::withKeyPrefix(kathos::encodeSettings(tuner), kTunerKeys);
+               kathos::withKeyPrefix(kathos::encodeSettings(tuner), kTunerKeys) +
+               kathos::withKeyPrefix(kathos::encodeSettings(compass), kCompassKeys);
     }
 }
 
@@ -103,7 +111,7 @@ const clap_plugin_descriptor SuitePlugin::descriptor{
     .manual_url = "",
     .support_url = KATHOS_PROJECT_URL "/issues",
     .version = KATHOS_VERSION,
-    .description = "Spectrum analyzer, vectorscope, spectrogram, level meter and tuner in one window",
+    .description = "Spectrum analyzer, vectorscope, spectrogram, level meter, tuner and note wheel in one window",
     .features = kFeatures,
 };
 
@@ -115,7 +123,8 @@ SuitePlugin::SuitePlugin(const clap_host* host)
       _spectrogram(makeSpectrogramModule(*this, _ring)),
       _meter(makeMeterModule(*this, _ring)),
       _meterMeasurement(_meter),
-      _tuner(makeTunerModule(*this, _ring)) {}
+      _tuner(makeTunerModule(*this, _ring)),
+      _compass(makeCompassModule(*this, _ring)) {}
 
 void SuitePlugin::analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) {
     _ring.write(channels, channelCount, frames);
@@ -161,7 +170,7 @@ std::vector<std::pair<std::string, std::string>> SuitePlugin::factoryPresets() {
 void SuitePlugin::applySetup(std::string_view text, uint32_t maxWidth, uint32_t maxHeight) {
     const int appearance[] = {_spectrum.settings().appearance, _scope.settings().appearance,
                               _spectrogram.settings().appearance, _meter.settings().appearance,
-                              _tuner.settings().appearance};
+                              _tuner.settings().appearance, _compass.settings().appearance};
     decodeSettings(text);
     const auto keep = [](auto& module, int value) {
         auto s = module.settings();
@@ -173,6 +182,7 @@ void SuitePlugin::applySetup(std::string_view text, uint32_t maxWidth, uint32_t 
     keep(_spectrogram, appearance[2]);
     keep(_meter, appearance[3]);
     keep(_tuner, appearance[4]);
+    keep(_compass, appearance[5]);
     _meterMeasurement.settingsChanged();
     applyEditorSize(text, maxWidth, maxHeight);
     settingsEdited();
@@ -180,7 +190,7 @@ void SuitePlugin::applySetup(std::string_view text, uint32_t maxWidth, uint32_t 
 
 int SuitePlugin::theme() const {
     return kathos::suite::sharedTheme(_spectrum.settings(), _scope.settings(), _spectrogram.settings(),
-                                   _meter.settings(), _tuner.settings());
+                                   _meter.settings(), _tuner.settings(), _compass.settings());
 }
 
 void SuitePlugin::applyTheme(int index) {
@@ -189,12 +199,14 @@ void SuitePlugin::applyTheme(int index) {
     auto spectrogram = _spectrogram.settings();
     auto meter = _meter.settings();
     auto tuner = _tuner.settings();
-    kathos::suite::applyTheme(index, spectrum, scope, spectrogram, meter, tuner);
+    auto compass = _compass.settings();
+    kathos::suite::applyTheme(index, spectrum, scope, spectrogram, meter, tuner, compass);
     _spectrum.setSettings(spectrum);
     _scope.setSettings(scope);
     _spectrogram.setSettings(spectrogram);
     _meter.setSettings(meter);
     _tuner.setSettings(tuner);
+    _compass.setSettings(compass);
     _meterMeasurement.settingsChanged();
 }
 
@@ -202,7 +214,8 @@ std::string SuitePlugin::encodeSettings() const {
     return _layout.encode() + kathos::withKeyPrefix(_spectrum.encode(), kSpectrumKeys) +
            kathos::withKeyPrefix(_scope.encode(), kScopeKeys) +
            kathos::withKeyPrefix(_spectrogram.encode(), kSpectrogramKeys) +
-           kathos::withKeyPrefix(_meter.encode(), kMeterKeys) + kathos::withKeyPrefix(_tuner.encode(), kTunerKeys);
+           kathos::withKeyPrefix(_meter.encode(), kMeterKeys) + kathos::withKeyPrefix(_tuner.encode(), kTunerKeys) +
+           kathos::withKeyPrefix(_compass.encode(), kCompassKeys);
 }
 
 void SuitePlugin::decodeSettings(std::string_view text) {
@@ -214,10 +227,17 @@ void SuitePlugin::decodeSettings(std::string_view text) {
     _meter.decode(kathos::withoutKeyPrefix(text, kMeterKeys));
     const std::string tuner = kathos::withoutKeyPrefix(text, kTunerKeys);
     _tuner.decode(tuner);
-    // Saved before the suite had a tuner (projects, presets, the factory
-    // ones): it takes the meter's colours (its own four are the meter's
-    // background, text, level and warning) and appearance.
-    if (tuner.empty()) _tuner.decode(kathos::encodeSettings(tunerLike(_meter.settings())));
+    const std::string compass = kathos::withoutKeyPrefix(text, kCompassKeys);
+    _compass.decode(compass);
+    // Saved before the suite had a tuner or a compass (projects, presets,
+    // the factory ones): they take the meter's colours and appearance.
+    // Through decode: a load, not an edit, so the host is not told.
+    if (tuner.empty()) {
+        _tuner.decode(kathos::encodeSettings(likeMeter<kathos::tuner::TunerSettings>(_meter.settings())));
+    }
+    if (compass.empty()) {
+        _compass.decode(kathos::encodeSettings(likeMeter<kathos::compass::CompassSettings>(_meter.settings())));
+    }
     _meterMeasurement.settingsChanged();
     layoutChanged();
 }

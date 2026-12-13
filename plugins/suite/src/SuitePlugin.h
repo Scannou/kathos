@@ -2,8 +2,8 @@
 //  SuitePlugin.h
 //  kathos-suite
 //
-//  Kathos Suite: the spectrum, the scope, the spectrogram, the meter and the
-//  tuner in one window. The audio thread copies every block into one ring buffer; each
+//  Kathos Suite: the spectrum, the scope, the spectrogram, the meter, the
+//  tuner and the compass in one window. The audio thread copies every block into one ring buffer; each
 //  panel's editor reads it on the display refresh, as in the plugins of
 //  their own (the meter's measurement on a timer too, while its panel is
 //  shown). The state holds every panel's settings, shown or not, and how the
@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "CompassModule.h"
 #include "MeterMeasurement.h"
 #include "MeterModule.h"
 #include "ScopeModule.h"
@@ -41,6 +42,7 @@ public:
     MeterModule& meter() { return _meter; }
     MeterMeasurement& meterMeasurement() { return _meterMeasurement; }
     TunerModule& tuner() { return _tuner; }
+    CompassModule& compass() { return _compass; }
 
     // Main thread. Which panels show, and where.
     const kathos::suite::Layout& layout() const { return _layout; }
@@ -88,6 +90,7 @@ private:
     MeterModule _meter;
     MeterMeasurement _meterMeasurement;
     TunerModule _tuner;
+    CompassModule _compass;
     kathos::suite::Layout _layout;
 };
 

@@ -14,6 +14,7 @@
 
 #include "SuiteEditor.h"
 
+#include "CompassEditor.h"
 #include "MeterEditor.h"
 #include "ScopeEditor.h"
 #include "SpectrogramEditor.h"
@@ -43,6 +44,7 @@ constexpr std::array<std::pair<int, const char*>, kPanelCount> kPanelNames{{
     {PanelSpectrogram, "Spectrogram"},
     {PanelMeter, "Meter"},
     {PanelTuner, "Tuner"},
+    {PanelCompass, "Compass"},
 }};
 
 const char* panelName(int panel) {
@@ -134,6 +136,7 @@ private:
             case PanelScope: return makeScopeEditor(_plugin.scope(), width, height);
             case PanelSpectrogram: return makeSpectrogramEditor(_plugin.spectrogram(), width, height);
             case PanelTuner: return makeTunerEditor(_plugin.tuner(), width, height);
+            case PanelCompass: return makeCompassEditor(_plugin.compass(), width, height);
             default: return makeMeterEditor(_plugin.meter(), _plugin.meterMeasurement(), width, height);
         }
     }

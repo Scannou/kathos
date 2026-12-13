@@ -23,7 +23,8 @@
 //  KATHOS_CLICK=x,y clicks the editor at that fraction of its width and height
 //  (0,0 is top left) just before the capture, after KATHOS_HOLD's stop: on Kathos
 //  Meter's bars or figures it resets them.
-//  For Kathos Suite, where a panel is named Spectrum, Scope, Spectrogram, Meter or Tuner:
+//  For Kathos Suite, where a panel is named Spectrum, Scope, Spectrogram, Meter, Tuner or
+//  Compass:
 //  KATHOS_TOOLBAR=1 shows every panel's toolbar, as with the mouse over it.
 //  KATHOS_DIVIDER=n,dx,dy drags the n-th divider by that many points.
 //  KATHOS_MOVE=panel,x,y drags the panel by its handle to that fraction of the

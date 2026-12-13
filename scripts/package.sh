@@ -52,7 +52,7 @@ PLUGIN_ROWS=(
     "vectorscope|Kathos Vectorscope|Vectorscope with tri-band phase correlation|scope|P31 Scope"
     "spectrogram|Kathos Spectrogram|Scrolling spectrogram|spectrogram|P31 Spectrogram"
     "meter|Kathos Meter|Peak, RMS and loudness meter with an analog VU look|meter|P31 Meter"
-    "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram, level meter and tuner in one window|suite|P31 Suite"
+    "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram, level meter, tuner and note wheel in one window|suite|P31 Suite"
     "tuner|Kathos Tuner|Chromatic tuner with a pitch history and settled-pitch readout||"
     "compass|Kathos Compass|The twelve notes on a wheel: how loud each is and how far off pitch||"
 )

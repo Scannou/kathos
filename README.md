@@ -9,8 +9,8 @@ A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
 all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
 Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
-Also Kathos Tuner, a chromatic tuner with a pitch history, on its own or as a
-fifth panel of the suite, and Kathos Compass, the twelve notes on a wheel.
+Also Kathos Tuner, a chromatic tuner with a pitch history, and Kathos Compass,
+the twelve notes on a wheel: on their own or as panels of the suite.
 Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
 
 Status: the latest release is 0.2.3; `main` is working toward 0.2.4. macOS 12+
@@ -44,8 +44,8 @@ Or with analog VU meters:
 
 - The analyzer, the vectorscope, the spectrogram and the meter as panels of
   one window, on the same audio; each panel is the plugin of that name, with
-  its own settings and presets. The tuner is a fifth panel, hidden to begin
-  with: right-click → Panels → Tuner
+  its own settings and presets. The tuner and the compass are panels too,
+  hidden to begin with: right-click → Panels → Tuner or Compass
 - Drag the line between two panels to resize them
 - Hover over a panel and drag its move handle (the arrows, top right) to put
   the panel somewhere else: on a side of another panel, in the middle of one
@@ -350,7 +350,7 @@ window and saves that instead of the editor.
 | `KATHOS_CLICK=x,y` | click the editor at that fraction (0,0 is top left) just before the capture: resets Kathos Meter's bars or figures |
 | `KATHOS_DUMP_STATE=1` | print the saved state at the end |
 
-For Kathos Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram`, `Meter` or `Tuner`:
+For Kathos Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram`, `Meter`, `Tuner` or `Compass`:
 
 | Variable | Effect |
 |---|---|

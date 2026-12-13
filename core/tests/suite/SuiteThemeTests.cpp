@@ -22,17 +22,20 @@ TEST_CASE("every theme applies to every panel and reads back") {
         spectrogram::SpectrogramSettings sg;
         meter::MeterSettings me;
         tuner::TunerSettings tu;
-        suite::applyTheme(theme, sp, sc, sg, me, tu);
+        compass::CompassSettings co;
+        suite::applyTheme(theme, sp, sc, sg, me, tu, co);
         CHECK(sp.theme == theme);
         CHECK(scope::themeMatching(sc) == theme);
         CHECK(meter::themeMatching(me) == theme);
         CHECK(tuner::themeMatching(tu) == theme);
+        CHECK(compass::themeMatching(co) == theme);
         CHECK(sg.colormap == suite::spectrogramMap(theme));
-        CHECK(suite::sharedTheme(sp, sc, sg, me, tu) == theme);
+        CHECK(suite::sharedTheme(sp, sc, sg, me, tu, co) == theme);
         // The panels name it alike.
         CHECK(std::string(scope::kThemes[theme].name) == suite::themeName(theme));
         CHECK(std::string(meter::kMeterThemes[theme].name) == suite::themeName(theme));
         CHECK(std::string(tuner::tunerThemes()[theme].name) == suite::themeName(theme));
+        CHECK(std::string(compass::compassThemes()[theme].name) == suite::themeName(theme));
     }
 }
 
@@ -42,18 +45,19 @@ TEST_CASE("panels on different themes share none") {
     spectrogram::SpectrogramSettings sg;
     meter::MeterSettings me;
     tuner::TunerSettings tu;
+    compass::CompassSettings co;
     // The single plugins' defaults: P7 blue, Classic (Green), Inferno, Classic (Green).
-    CHECK(suite::sharedTheme(sp, sc, sg, me, tu) == 0);
+    CHECK(suite::sharedTheme(sp, sc, sg, me, tu, co) == 0);
 
-    suite::applyTheme(12, sp, sc, sg, me, tu);   // P3 amber
-    REQUIRE(suite::sharedTheme(sp, sc, sg, me, tu) == 12);
+    suite::applyTheme(12, sp, sc, sg, me, tu, co);   // P3 amber
+    REQUIRE(suite::sharedTheme(sp, sc, sg, me, tu, co) == 12);
     scope::applyTheme(sc, 14);
-    CHECK(suite::sharedTheme(sp, sc, sg, me, tu) == 0);
+    CHECK(suite::sharedTheme(sp, sc, sg, me, tu, co) == 0);
 
     // The tuner on another theme: the four analyzers still share theirs.
-    suite::applyTheme(12, sp, sc, sg, me, tu);
+    suite::applyTheme(12, sp, sc, sg, me, tu, co);
     tuner::applyTheme(tu, 9);
-    CHECK(suite::sharedTheme(sp, sc, sg, me, tu) == 0);
+    CHECK(suite::sharedTheme(sp, sc, sg, me, tu, co) == 0);
     CHECK(suite::sharedTheme(sp, sc, sg, me) == 12);
 }
 
@@ -63,8 +67,9 @@ TEST_CASE("Custom and out-of-range themes change nothing") {
     spectrogram::SpectrogramSettings sg;
     meter::MeterSettings me;
     tuner::TunerSettings tu;
-    suite::applyTheme(0, sp, sc, sg, me, tu);
-    suite::applyTheme(suite::kThemeCount, sp, sc, sg, me, tu);
+    compass::CompassSettings co;
+    suite::applyTheme(0, sp, sc, sg, me, tu, co);
+    suite::applyTheme(suite::kThemeCount, sp, sc, sg, me, tu, co);
     CHECK(sp.theme == spectrum::SpectrumSettings().theme);
     CHECK(sg.colormap == spectrogram::SpectrogramSettings().colormap);
     CHECK(std::string(suite::themeName(12)) == "P3 amber");

@@ -4,14 +4,15 @@
 //
 //  One theme for every panel of Kathos Suite. The panels list the same
 //  themes under the same indices (1 to kThemeCount - 1; 0 is Custom):
-//  Kathos Analyzer, Kathos Vectorscope, Kathos Meter and Kathos Tuner stamp
-//  their colours, Kathos Spectrogram switches to the theme's colour ramp and
+//  Kathos Analyzer, Kathos Vectorscope, Kathos Meter, Kathos Tuner and Kathos
+//  Compass stamp their colours, Kathos Spectrogram switches to the theme's colour ramp and
 //  panel colours.
 //  Pure C++, no SDK.
 //
 
 #pragma once
 
+#include "kathos/compass/CompassSettings.h"
 #include "kathos/meter/MeterSettings.h"
 #include "kathos/meter/MeterThemes.h"
 #include "kathos/scope/ScopeSettings.h"
@@ -26,6 +27,7 @@ inline constexpr int kThemeCount = spectrum::kThemeCount;
 static_assert(scope::kThemeCount == kThemeCount);
 static_assert(meter::kMeterThemeCount == kThemeCount);
 static_assert(tuner::kThemeCount == kThemeCount);
+static_assert(compass::kThemeCount == kThemeCount);
 static_assert(spectrogram::kMapCount - spectrogram::kFirstThemeMap == kThemeCount - 1);
 
 // Menu order and names, as the panels list them.
@@ -40,13 +42,14 @@ inline int spectrogramMap(int theme) { return spectrogram::kFirstThemeMap + them
 // an invalid index.
 inline void applyTheme(int index, spectrum::SpectrumSettings& spectrum, scope::ScopeSettings& scope,
                        spectrogram::SpectrogramSettings& spectrogram, meter::MeterSettings& meter,
-                       tuner::TunerSettings& tuner) {
+                       tuner::TunerSettings& tuner, compass::CompassSettings& compass) {
     if (index <= 0 || index >= kThemeCount) return;
     spectrum::applyTheme(spectrum, index);
     scope::applyTheme(scope, index);
     spectrogram::applyColormap(spectrogram, spectrogramMap(index));
     meter::applyTheme(meter, index);
     tuner::applyTheme(tuner, index);
+    compass::applyTheme(compass, index);
 }
 
 // The theme the analyzers' four panels show, or 0 when they differ or one
@@ -61,12 +64,13 @@ inline int sharedTheme(const spectrum::SpectrumSettings& spectrum, const scope::
     return theme;
 }
 
-// The theme every panel shows, the tuner too, or 0.
+// The theme every panel shows, the tuner and the compass too, or 0.
 inline int sharedTheme(const spectrum::SpectrumSettings& spectrum, const scope::ScopeSettings& scope,
                        const spectrogram::SpectrogramSettings& spectrogram, const meter::MeterSettings& meter,
-                       const tuner::TunerSettings& tuner) {
+                       const tuner::TunerSettings& tuner, const compass::CompassSettings& compass) {
     const int theme = sharedTheme(spectrum, scope, spectrogram, meter);
-    return theme != 0 && tuner::themeMatching(tuner) == theme ? theme : 0;
+    if (theme == 0 || tuner::themeMatching(tuner) != theme) return 0;
+    return compass::themeMatching(compass) == theme ? theme : 0;
 }
 
 } // namespace kathos::suite
