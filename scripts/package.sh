@@ -54,6 +54,7 @@ PLUGIN_ROWS=(
     "meter|Kathos Meter|Peak, RMS and loudness meter with an analog VU look|meter|P31 Meter"
     "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram, level meter and tuner in one window|suite|P31 Suite"
     "tuner|Kathos Tuner|Chromatic tuner with a pitch history and settled-pitch readout||"
+    "compass|Kathos Compass|The twelve notes on a wheel: how loud each is and how far off pitch||"
 )
 #   format: id | box title | bundle extension | install location | what for
 FORMAT_ROWS=(
@@ -168,6 +169,7 @@ step "Installer"
     echo "Kathos Spectrogram: scrolling spectrogram."
     echo "Kathos Meter: peak, RMS and loudness meter with an analog VU look."
     echo "Kathos Tuner: chromatic tuner with a pitch history and settled-pitch readout."
+    echo "Kathos Compass: the twelve notes on a wheel, how loud each is and how far off pitch."
     echo "Kathos Suite: all of them in one window, arranged as you like."
     echo
     echo "All pass audio through untouched."

@@ -14,6 +14,7 @@ body:
         - Kathos Spectrogram
         - Kathos Meter
         - Kathos Tuner
+        - Kathos Compass
     validations:
       required: true
   - type: dropdown

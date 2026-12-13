@@ -14,6 +14,10 @@ page on GitHub carries its section from here plus the list of its commits.
   attack is over, the value to tune to. Reference A4 from 400 to 480 Hz,
   sharps or flats, lowest note from A0 to C3. As CLAP, VST3, Audio Unit and
   a standalone app.
+- Kathos Compass: the twelve notes on a wheel, each a spoke as long as the
+  note is loud and leaning by how many cents it is off. Harmonics fold into
+  the note that made them; chromatic or circle-of-fifths order; an optional
+  chord shape. As CLAP, VST3, Audio Unit and a standalone app.
 - Kathos Suite: the tuner as a fifth panel, hidden to begin with
   (right-click → Panels → Tuner). Suite Theme and suite presets include it;
   in projects and presets saved before, it takes the meter's colours.

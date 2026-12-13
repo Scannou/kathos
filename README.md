@@ -10,7 +10,7 @@ all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
 Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
 Also Kathos Tuner, a chromatic tuner with a pitch history, on its own or as a
-fifth panel of the suite.
+fifth panel of the suite, and Kathos Compass, the twelve notes on a wheel.
 Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
 
 Status: the latest release is 0.2.3; `main` is working toward 0.2.4. macOS 12+
@@ -160,6 +160,27 @@ Or with analog VU meters:
 - McLeod's pitch method: within a cent from A0 to C7, and a strong
   second or third harmonic does not make it read an octave or a fifth off
 
+## Kathos Compass
+
+| Chromatic | Circle of fifths, chord shape |
+|---|---|
+| ![Kathos Compass: a C major chord over a C bass, the spokes for C, E and G long, E leaning sharp](assets/screenshots/kathos-compass.png) | ![Kathos Compass in circle-of-fifths order with the chord shape: C, G and E side by side](assets/screenshots/kathos-compass-fifths.png) |
+
+- The twelve notes round a wheel, whatever their octave, each a spoke as
+  long as the note is loud (within a range of 20 to 60 dB of the loudest).
+  Shows the notes of a chord, a riff or a whole mix at a glance
+- Each spoke leans inside its slot by how far its note is off the tempered
+  pitch, clockwise when sharp: a magnified scale (20 cents tilt half a slot)
+  or the true one (50)
+- Harmonics folded into their note: a C's overtones sound G and E, and
+  folded they count towards the C, while a G played over a C bass keeps its
+  level. Or every partial where it is heard
+- Chromatic or circle-of-fifths order (a chord or a key makes one compact
+  shape), an optional chord shape through the spoke tips, the loudest note
+  and its cents in the middle
+- Resolution for bass notes or for speed, release, reference A4, sharps or
+  flats
+
 ## Settings
 
 Every setting with a short explanation under it, in cards by topic. In Kathos
@@ -262,7 +283,7 @@ Unit:
 | Standalone apps | `/Applications` |
 
 To uninstall, delete `Kathos Analyzer.*`, `Kathos Vectorscope.*`, `Kathos Spectrogram.*`,
-`Kathos Meter.*`, `Kathos Suite.*` and `Kathos Tuner.*` from those folders, then
+`Kathos Meter.*`, `Kathos Suite.*`, `Kathos Tuner.*` and `Kathos Compass.*` from those folders, then
 `pkgutil --pkgs | grep com.scannou.kathos | xargs -n1 sudo pkgutil --forget`.
 
 ## Feedback
@@ -413,6 +434,7 @@ plugins/scope/     Kathos Vectorscope
 plugins/spectrogram/
 plugins/meter/
 plugins/tuner/
+plugins/compass/
 plugins/suite/   the other plugins' editors as panels of one window
 dev/             developer tools (kathos-snapshot)
 cmake/ scripts/  build helpers; bootstrap, validate, package, notices, icons

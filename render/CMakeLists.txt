@@ -66,3 +66,10 @@ target_sources(kathos-render-tuner INTERFACE
 )
 target_include_directories(kathos-render-tuner INTERFACE tuner/include)
 target_link_libraries(kathos-render-tuner INTERFACE kathos-render-common kathos-core)
+
+add_library(kathos-render-compass INTERFACE)
+target_sources(kathos-render-compass INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/compass/src/CompassView.mm
+)
+target_include_directories(kathos-render-compass INTERFACE compass/include)
+target_link_libraries(kathos-render-compass INTERFACE kathos-render-common kathos-core)
