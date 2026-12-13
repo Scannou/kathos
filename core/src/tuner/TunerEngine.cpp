@@ -177,7 +177,6 @@ void TunerEngine::accept(const pitch::PitchEstimate& estimate, double note, doub
         _smoothed += (cents - _smoothed) * a;
     }
     _lastVoiced = time;
-    _lastHz = hz;
 
     Reading r;
     r.time = time;
@@ -253,10 +252,14 @@ Snapshot TunerEngine::snapshot() const {
     const Segment& last = _segments.back();
     s.active = _tracking;
     s.note = last.note;
-    s.hz = _lastHz;
+    // Frequencies from the values shown as cents, so a readout's Hz and
+    // cents never disagree (the latest raw estimate moves ahead of the
+    // smoothed cents while the pitch moves).
+    s.hz = pitch::hzFromNote(last.note + _smoothed / 100.0, _settings.referenceHz);
     s.cents = _smoothed;
     s.hasSettled = last.hasSettled;
     s.settledCents = last.settledCents;
+    s.settledHz = pitch::hzFromNote(last.note + last.settledCents / 100.0, _settings.referenceHz);
     s.steady = steady();
     return s;
 }

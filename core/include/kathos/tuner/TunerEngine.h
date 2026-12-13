@@ -73,10 +73,11 @@ struct Snapshot {
     bool hasNote = false;   // a note was found since the last reset
     bool active = false;    // and it is still sounding
     int note = 0;
-    double hz = 0.0;        // latest voiced estimate
+    double hz = 0.0;        // the frequency of `cents`: the two always agree
     double cents = 0.0;     // smoothed, from `note`
     bool hasSettled = false;
     double settledCents = 0.0;
+    double settledHz = 0.0;  // the frequency of settledCents
     double levelDb = -120.0;   // the latest window, dBFS
     double time = 0.0;
     bool steady = false;       // the pitch has held still (TunerEngine::kSteadySeconds)
@@ -188,7 +189,6 @@ private:
     bool _tracking = false;
     int _note = 0;
     double _lastVoiced = 0.0;
-    double _lastHz = 0.0;
     double _smoothed = 0.0;
     int _pendingNote = 0;
     int _pendingCount = 0;

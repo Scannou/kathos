@@ -569,7 +569,11 @@ CGFloat historyY(const Layout &L, double cents) {
         line = CGRectOffset(line, 0, lineH);
     }
     if (_settings.showHz) {
-        if (snap.hasNote) drawText(hzText(snap.hz), line, monoFont(smallSize), color(text, snap.active ? 0.6 : 0.3));
+        // The frequency of the main number.
+        if (snap.hasNote) {
+            drawText(hzText(settledFirst ? snap.settledHz : snap.hz), line, monoFont(smallSize),
+                     color(text, snap.active ? 0.6 : 0.3));
+        }
         line = CGRectOffset(line, 0, lineH);
     }
     NSString *ref = [NSString stringWithFormat:@"A4 = %g Hz", _settings.referenceHz()];

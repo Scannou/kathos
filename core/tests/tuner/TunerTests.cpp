@@ -386,3 +386,24 @@ TEST_CASE("Tuner engine: an unclear reading leaves the needle where it was") {
     for (int i = 0; i < TunerEngine::kConfirmReadings + 1; ++i) e.take(reading(pitch::hzFromNote(72.0), 0.95), t += 0.01);
     CHECK(e.snapshot().note == 72);
 }
+
+TEST_CASE("Tuner engine: the frequency always matches the cents shown") {
+    TunerEngine e = makeEngine();
+    Feeder f{e};
+    const auto agree = [&] {
+        const Snapshot s = e.snapshot();
+        REQUIRE(s.hasNote);
+        CHECK(1200.0 * std::log2(s.hz / pitch::hzFromNote(s.note)) == doctest::Approx(s.cents).epsilon(1e-6));
+        if (s.hasSettled) {
+            CHECK(1200.0 * std::log2(s.settledHz / pitch::hzFromNote(s.note)) ==
+                  doctest::Approx(s.settledCents).epsilon(1e-6));
+        }
+    };
+    f.play(43, 0.5, [](double) { return 4.0; });
+    agree();
+    // Mid-slide: the smoothed cents lag the latest reading; Hz follows them.
+    f.play(43, 0.12, [](double t) { return 4.0 + 200.0 * (t - 0.5); });
+    agree();
+    f.play(43, 0.5, [](double) { return 28.0; });
+    agree();
+}

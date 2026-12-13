@@ -7,6 +7,13 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Fixed
+
+- Kathos Tuner: the frequency under the cents now matches them. It showed
+  the latest raw reading while the cents are smoothed, so the two disagreed
+  while the pitch moved (+11 cents beside the frequency of +1); with
+  Settled as the main number it shows the settled frequency.
+
 ## [0.2.5] - 2026-12-13
 
 ### Added
