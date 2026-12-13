@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
+#include <vector>
 
 namespace {
 
@@ -63,11 +65,19 @@ constexpr CGFloat kSettledLineAlpha = 0.8;
 // vertical line that says nothing. Vibrato of +-40 cents moves at most
 // 14 cents a reading.
 constexpr double kMaxStepCents = 20.0;
-// Steeper than this (cents a reading) the line is a glide or an attack: drawn
-// faint and thin, so held pitch stands out. Vibrato stays mostly solid.
+// Steeper than this (cents a reading, averaged over kSteepReadings so a
+// glide whose steps wobble stays one glide) the line is a glide or an
+// attack: drawn faint and thin, so held pitch stands out. Vibrato stays
+// mostly solid.
 constexpr double kSteepStepCents = 6.0;
+constexpr int kSteepReadings = 3;
 constexpr CGFloat kSteepAlpha = 0.3;
 constexpr CGFloat kSteepWidth = 1.0;
+// A stretch of pitch shorter than this many readings (10 ms each) is not
+// drawn; steep parts are drawn only in a stretch holding a note this long.
+constexpr int kMinRunReadings = 5;
+// A glide spanning more than this many cents is left out of the history.
+constexpr double kMaxGlideCents = 60.0;
 // How far a note label's tick reaches into the plot.
 constexpr CGFloat kLabelTickLength = 4.0;
 
@@ -620,7 +630,134 @@ CGFloat historyY(const Layout &L, double cents) {
     CGContextSaveGState(ctx);
     CGContextClipToRect(ctx, CGRectInset(p, -1, -3));
 
-    // Each shown note's settled value, dashed, from the end of its attack on:
+    // The pitch, a stretch at a time. A stretch is the readings of one note
+    // in a row: it ends at a gap, at a note change, at a reading too unclear
+    // to trust (TunerEngine::kConfidentClarity), where the pitch leaves its
+    // note's window (more than 50 cents off plus the hysteresis that keeps a
+    // held note's name; between 50 and that the line is drawn at the edge)
+    // and at a jump (kMaxStepCents). Then, on dense material:
+    // - a stretch shorter than kMinRunReadings, or of a note too short to
+    //   label (Segment::shown), is not drawn;
+    // - steep parts (glides, attacks) are drawn faint, and only in a stretch
+    //   that also holds the note steady for kMinRunReadings, so a glide
+    //   leading into or out of a note shows, a free-floating one does not;
+    // - a glide spanning more than kMaxGlideCents is left out.
+    // Only notes with a line drawn get their label, tick and settled line:
+    // on a dense mix a note can pass the gate with readings that jump about
+    // and hold no pitch, and a label without a line promises what is not
+    // there.
+    const double window = kRange + TunerEngine::kHysteresis * 100.0;
+    struct Point {
+        CGPoint at;
+        double cents;
+        bool tuned;
+        bool steep;   // the step from the previous point is steep
+    };
+    std::vector<Point> stretch;
+    const auto shownSegment = [&segments](uint32_t id) {
+        for (const Segment &s : segments) {
+            if (s.id == id) return s.shown();
+        }
+        return false;
+    };
+    uint32_t stretchSegment = 0;
+    std::set<uint32_t> drawn;              // notes with a line
+    std::vector<std::vector<Point>> kept;  // the stretches to draw
+    const auto flush = [&] {
+        if (stretch.size() >= static_cast<size_t>(kMinRunReadings) && shownSegment(stretchSegment)) {
+            int held = 0;
+            for (const Point &pt : stretch) held += pt.steep ? 0 : 1;
+            if (held >= kMinRunReadings) drawn.insert(stretchSegment);
+            kept.push_back(stretch);
+        }
+        stretch.clear();
+    };
+    const auto drawStretch = [&](const std::vector<Point> &stretch) {
+        {
+            int held = 0;
+            for (const Point &pt : stretch) held += pt.steep ? 0 : 1;
+            const bool glides = held >= kMinRunReadings;
+            // Each glide's whole span, whatever colours it crosses: the
+            // steep points in a row, with the point it starts from.
+            std::vector<double> glideSpan(stretch.size(), 0.0);
+            for (size_t g = 0; g < stretch.size();) {
+                if (!stretch[g].steep) {
+                    ++g;
+                    continue;
+                }
+                size_t e = g;
+                double lo = g > 0 ? stretch[g - 1].cents : stretch[g].cents, hi = lo;
+                while (e < stretch.size() && stretch[e].steep) {
+                    lo = std::min(lo, stretch[e].cents);
+                    hi = std::max(hi, stretch[e].cents);
+                    ++e;
+                }
+                for (size_t k = g; k < e; ++k) glideSpan[k] = hi - lo;
+                g = e;
+            }
+            // Runs of one kind (colour, steepness), each joined to the
+            // previous point; a glide's span is checked before it is drawn.
+            size_t a = 0;
+            bool previousDrawn = false;   // join to the run before only when it was drawn
+            while (a < stretch.size()) {
+                size_t b = a + 1;
+                while (b < stretch.size() && stretch[b].tuned == stretch[a].tuned &&
+                       stretch[b].steep == stretch[a].steep) {
+                    ++b;
+                }
+                const bool steep = stretch[a].steep;
+                const bool draw = !steep || (glides && glideSpan[a] <= kMaxGlideCents);
+                if (draw) {
+                    CGContextBeginPath(ctx);
+                    const CGPoint start = a > 0 && previousDrawn ? stretch[a - 1].at : stretch[a].at;
+                    CGContextMoveToPoint(ctx, start.x, start.y);
+                    CGPoint last = start;
+                    for (size_t k = a; k < b; ++k) {
+                        const CGPoint q = stretch[k].at;
+                        // Thin out points closer than half a pixel.
+                        if (k + 1 == b || std::fabs(q.x - last.x) >= 0.5 || std::fabs(q.y - last.y) >= 1.0) {
+                            CGContextAddLineToPoint(ctx, q.x, q.y);
+                            last = q;
+                        }
+                    }
+                    const uint32_t col = stretch[a].tuned ? _colors[ColorInTune] : _colors[ColorOff];
+                    CGContextSetStrokeColorWithColor(ctx, color(col, steep ? kSteepAlpha : 1.0).CGColor);
+                    CGContextSetLineWidth(ctx, steep ? kSteepWidth : 1.6);
+                    CGContextStrokePath(ctx);
+                }
+                previousDrawn = draw;
+                a = b;
+            }
+        }
+    };
+    CGContextSetLineJoin(ctx, kCGLineJoinRound);
+    CGContextSetLineCap(ctx, kCGLineCapRound);
+    double lastTime = 0;
+    double lastCents = 0;
+    for (const Reading &r : _engine->history()) {
+        if (r.time < oldest) continue;
+        if (!r.confident() || std::fabs(r.cents) > window) {
+            flush();
+            continue;
+        }
+        const bool joined = !stretch.empty() && r.segment == stretchSegment && r.time - lastTime <= kMaxGapSeconds &&
+                            std::fabs(r.cents - lastCents) <= kMaxStepCents;
+        if (!joined) flush();
+        stretchSegment = r.segment;
+        // Steep: the average step over the last kSteepReadings (fewer at a
+        // stretch's start).
+        bool steep = false;
+        if (joined) {
+            const size_t back = std::min<size_t>(kSteepReadings, stretch.size());
+            const double from = stretch[stretch.size() - back].cents;
+            steep = std::fabs(r.cents - from) / static_cast<double>(back) > kSteepStepCents;
+        }
+        stretch.push_back({CGPointMake(xAt(r.time), historyY(L, r.cents)), r.cents, [self inTune:r.cents], steep});
+        lastTime = r.time;
+        lastCents = r.cents;
+    }
+    flush();
+    // Each drawn note's settled value, dashed, from the end of its attack on:
     // secondary to the trace, but easy to find.
     if (_settings.showSettled) {
         const CGFloat dash[] = {3, 3};
@@ -628,7 +765,7 @@ CGFloat historyY(const Layout &L, double cents) {
         CGContextSetLineWidth(ctx, kSettledLineWidth);
         CGContextSetStrokeColorWithColor(ctx, color(text, kSettledLineAlpha).CGColor);
         for (const Segment &s : segments) {
-            if (!s.shown() || !s.hasSettled || s.end < oldest) continue;
+            if (!drawn.count(s.id) || !s.hasSettled || s.end < oldest) continue;
             const CGFloat x0 = xAt(std::max(oldest, s.start + TunerEngine::kAttackSeconds));
             const CGFloat x1 = xAt(s.end);
             if (x1 - x0 < 2) continue;
@@ -640,65 +777,7 @@ CGFloat historyY(const Layout &L, double cents) {
         CGContextSetLineDash(ctx, 0, nullptr, 0);
     }
 
-    // The pitch: runs of one colour. A run breaks at a gap, at a note change,
-    // at a reading too unclear to trust (TunerEngine::kConfidentClarity),
-    // where the pitch leaves its note's window (more than 50 cents off plus
-    // the hysteresis that keeps a held note's name; between 50 and that the
-    // line is drawn at the edge) and at a jump (kMaxStepCents): joining
-    // those would draw tall spikes that say nothing.
-    const double window = kRange + TunerEngine::kHysteresis * 100.0;
-    double lastCents = 0;
-    CGContextSetLineWidth(ctx, 1.6);
-    CGContextSetLineJoin(ctx, kCGLineJoinRound);
-    CGContextSetLineCap(ctx, kCGLineCapRound);
-    bool open = false;   // a path is being built
-    bool runTuned = false;
-    bool runSteep = false;
-    CGPoint last = CGPointZero;
-    double lastTime = 0;
-    uint32_t lastSegment = 0;
-    const auto stroke = [&] {
-        if (!open) return;
-        CGContextSetStrokeColorWithColor(
-            ctx, color(runTuned ? _colors[ColorInTune] : _colors[ColorOff], runSteep ? kSteepAlpha : 1.0).CGColor);
-        CGContextSetLineWidth(ctx, runSteep ? kSteepWidth : 1.6);
-        CGContextStrokePath(ctx);
-        open = false;
-    };
-    for (const Reading &r : _engine->history()) {
-        if (r.time < oldest) continue;
-        if (!r.confident() || std::fabs(r.cents) > window) {
-            stroke();
-            lastSegment = 0;
-            continue;
-        }
-        const CGPoint pt = CGPointMake(xAt(r.time), historyY(L, r.cents));
-        const bool tuned = [self inTune:r.cents];
-        const bool joined = lastSegment == r.segment && r.time - lastTime <= kMaxGapSeconds &&
-                            std::fabs(r.cents - lastCents) <= kMaxStepCents;
-        const bool steep = joined && std::fabs(r.cents - lastCents) > kSteepStepCents;
-        if (joined && open && tuned == runTuned && steep == runSteep) {
-            // Thin out points closer than half a pixel.
-            if (std::fabs(pt.x - last.x) >= 0.5 || std::fabs(pt.y - last.y) >= 1.0) {
-                CGContextAddLineToPoint(ctx, pt.x, pt.y);
-                last = pt;
-            }
-        } else {
-            stroke();
-            CGContextBeginPath(ctx);
-            // A colour change within a run carries on from the last point.
-            CGContextMoveToPoint(ctx, joined ? last.x : pt.x, joined ? last.y : pt.y);
-            CGContextAddLineToPoint(ctx, pt.x, pt.y);
-            open = true;
-            runTuned = tuned;
-            runSteep = steep;
-            last = pt;
-        }
-        lastTime = r.time;
-        lastSegment = r.segment;
-        lastCents = r.cents;
-    }
-    stroke();
+    for (const auto &st : kept) drawStretch(st);
     CGContextRestoreGState(ctx);
 
     // Note labels, "E2 -3¢", above where each shown note starts, with a tick
@@ -709,29 +788,20 @@ CGFloat historyY(const Layout &L, double cents) {
     const auto accidentals = static_cast<kathos::pitch::Accidentals>(_settings.accidentals);
     const Segment *latest = nullptr;
     for (const Segment &s : segments) {
-        if (s.shown() && s.end >= oldest) latest = &s;
+        if (drawn.count(s.id) && s.end >= oldest) latest = &s;
     }
     CGFloat lastRight = -CGFLOAT_MAX;
     for (size_t i = 0; i < segments.size(); ++i) {
         const Segment &s = segments[i];
-        if (!s.shown() || s.end < oldest) continue;
+        if (!drawn.count(s.id) || s.end < oldest) continue;
         const CGFloat startX = xAt(s.start);
         const CGFloat x = std::max(startX, p.origin.x);
         const bool current = &s == latest;
-        // The tick, where the note starts (when that is on screen).
-        if (startX >= p.origin.x) {
-            CGContextSetStrokeColorWithColor(ctx, color(text, current ? 0.55 : 0.25).CGColor);
-            CGContextSetLineWidth(ctx, 1.0);
-            const CGFloat tx = std::round(startX) + 0.5;
-            CGContextMoveToPoint(ctx, tx, L.historyRect.origin.y + kHistoryTop - 3);
-            CGContextAddLineToPoint(ctx, tx, p.origin.y + kLabelTickLength);
-            CGContextStrokePath(ctx);
-        }
         if (x < lastRight + 6) continue;
         // Room up to where the next shown note starts.
         CGFloat limit = CGRectGetMaxX(p);
         for (size_t j = i + 1; j < segments.size(); ++j) {
-            if (segments[j].shown()) {
+            if (drawn.count(segments[j].id)) {
                 limit = std::min(limit, xAt(segments[j].start) - 6);
                 break;
             }

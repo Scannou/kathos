@@ -7,6 +7,15 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- Kathos Tuner: a quieter history on dense material. A stretch of pitch
+  shorter than 5 readings is not drawn, a glide is drawn only where it leads
+  into or out of a held note and never across more than 60 cents, and a
+  note gets its label, tick and settled line only when its pitch is drawn
+  (on a busy mix the history may stay nearly empty: there is no steady pitch
+  to follow).
+
 ### Fixed
 
 - Kathos Tuner: the frequency under the cents now matches them. It showed
