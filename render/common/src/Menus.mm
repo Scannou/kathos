@@ -112,6 +112,26 @@ NSMenuItem* header(NSString* title) {
     return item;
 }
 
+// When this build was made: the time the bundle's executable was written
+// (linked, or signed after), as ISO 8601 date and local time to the minute
+// ("2026-12-13 18:47"). nil when it cannot be read. Read at run time rather
+// than compiled in: a compiled-in time only changes when its own file is
+// recompiled.
+NSString* buildTime() {
+    NSBundle* bundle = [NSBundle bundleForClass:[KathosMenuItem class]];
+    NSURL* executable = bundle.executableURL;
+    NSDate* date = nil;
+    if (!executable || ![executable getResourceValue:&date forKey:NSURLContentModificationDateKey error:nil] || !date) {
+        return nil;
+    }
+    NSDateFormatter* f = [[NSDateFormatter alloc] init];
+    // A fixed locale: the user's calendar or 12-hour setting must not change
+    // the format.
+    f.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+    f.dateFormat = @"yyyy-MM-dd HH:mm";
+    return [f stringFromDate:date];
+}
+
 } // namespace
 
 void showAbout(const AboutInfo& info, NSView* anchor) {
@@ -124,8 +144,11 @@ void showAbout(const AboutInfo& info, NSView* anchor) {
     NSAlert* alert = [[NSAlert alloc] init];
     alert.icon = logoImage(LogoKind::Mark, 64.0, color);
     alert.messageText = str(info.name);
-    alert.informativeText = [NSString stringWithFormat:@"Version %@\n%@\n\nCopyright \u00A9 2026 Scannou. MIT License.",
-                                                       str(info.version), str(info.description)];
+    NSString* built = buildTime();
+    NSString* version = built ? [NSString stringWithFormat:@"Version %@, built %@", str(info.version), built]
+                              : [NSString stringWithFormat:@"Version %@", str(info.version)];
+    alert.informativeText = [NSString stringWithFormat:@"%@\n%@\n\nCopyright \u00A9 2026 Scannou. MIT License.",
+                                                       version, str(info.description)];
     if (!info.url.empty()) {
         // Shown without the scheme; clicking opens the page.
         NSString* url = str(info.url);

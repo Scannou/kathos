@@ -46,9 +46,9 @@ struct AboutInfo {
     uint32_t lightColor = 0xFF1B8A3A, darkColor = 0xFF4CFF7C;   // the mark, ARGB
 };
 
-// The About dialog: the Kathos mark, name, version, description, license and a
-// link to the project page, with a button for the third-party notices when
-// the bundle carries them.
+// The About dialog: the Kathos mark, name, version and when it was built,
+// description, license and a link to the project page, with a button for
+// the third-party notices when the bundle carries them.
 void showAbout(const AboutInfo& info, NSView* anchor);
 
 // The third-party notices file, formatted for reading, as a sheet on
