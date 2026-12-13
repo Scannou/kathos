@@ -52,6 +52,18 @@ struct EngineSettings {
     double maxHz = 5000.0;
     double gateDb = -70.0;           // quieter peaks are ignored (dBFS, sine peak)
     double floorDb = -50.0;          // and peaks this far below the frame's loudest
+    // Focus, for busy mixes. A peak counts only when it stands this far
+    // above the spectrum round it (noise and drum hits make low, ragged
+    // peaks) ...
+    double prominenceDb = 0.0;
+    // ... and has held its frequency this many frames in a row (a kick's or
+    // an 808's pitch sweep, or a slide, crosses notes without settling on
+    // any). 1: every peak counts.
+    int stableFrames = 1;
+    // ... and is as sharp as a held tone makes it: its top bin this many dB
+    // above the average of its neighbours (a steady sine: 6 to 7; a sweep
+    // smeared over several bins: much less). 0: any shape.
+    double sharpnessDb = 0.0;
     bool foldHarmonics = true;
     double releaseSeconds = 0.3;     // time constant of the fall
 };
@@ -62,6 +74,7 @@ struct Peak {
     double power = 0.0;    // amplitude squared
     int root = -1;         // the peak it is a harmonic of, which gets `folded`; itself if none
     double folded = 0.0;   // power given to the root; the rest is this peak's own note
+    int age = 1;           // frames in a row a peak has been at this frequency
 
     double own() const { return power - folded; }
 };
@@ -120,6 +133,9 @@ public:
     // first, frequencies refined between bins.
     static void findPeaks(const float* power, size_t bins, double binHz, const EngineSettings& settings,
                           std::vector<Peak>& out);
+    // Ages: each peak that has one in `previous` at the same pitch (within
+    // 40 cents, 0.3 to 1.5 bins) takes its age plus one.
+    static void trackPeaks(std::vector<Peak>& peaks, const std::vector<Peak>& previous, double binHz);
     // Fold harmonics into their fundamentals (when asked): sets root and
     // folded.
     static void assignRoots(std::vector<Peak>& peaks, bool foldHarmonics);
@@ -139,6 +155,7 @@ private:
     double _sampleRate = 0.0;
     spectrum::Stft _stft;
     std::vector<Peak> _peaks;
+    std::vector<Peak> _previous;   // the last frame's peaks, all of them, for their ages
     Chroma _chroma;
     ChordTracker _chords;
     int _bass = -1;

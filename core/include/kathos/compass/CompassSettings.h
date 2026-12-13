@@ -28,6 +28,16 @@ enum class Order : int {
     CircleOfFifths = 1,  // C, G, D ... a fifth per step: chords and keys make compact shapes
 };
 
+// How strictly peaks must look like held notes, for busy mixes.
+enum class Focus : int {
+    Off = 0,      // every peak counts
+    Normal = 1,   // 8 dB above the spectrum round it, held 60 ms, sharp as a tone (4 dB)
+    Strong = 2,   // 14 dB, held 100 ms, sharper (5 dB)
+};
+constexpr double kFocusProminenceDb[] = {0.0, 8.0, 14.0};
+constexpr int kFocusStableFrames[] = {1, 3, 5};
+constexpr double kFocusSharpnessDb[] = {0.0, 4.0, 5.0};
+
 // What the middle of the wheel shows.
 enum class Centre : int {
     Chord = 0,         // the chord's name; the loudest note when there is none
@@ -103,6 +113,7 @@ struct CompassSettings {
     int leanCents = 20;        // one of kLeanChoices
     bool outline = false;      // a shape through the spoke tips
     int centre = static_cast<int>(Centre::Chord);
+    int focus = static_cast<int>(Focus::Normal);
 
     // Appearance
     int appearance = AppearanceAuto;
@@ -125,6 +136,7 @@ struct CompassSettings {
         s.gateDb = std::clamp(gateDb, kMinGateDb, kMaxGateDb);
         s.leanCents = oneOf(leanCents, kLeanChoices, 20);
         s.centre = pick(centre, 0, static_cast<int>(Centre::Nothing), 0);
+        s.focus = pick(focus, 0, static_cast<int>(Focus::Strong), static_cast<int>(Focus::Normal));
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, kThemeCount - 1, 0);
         return s;
@@ -146,6 +158,7 @@ void visitFields(CompassSettings& s, Visitor&& v) {
     v("lean_cents", s.leanCents);
     v("outline", s.outline);
     v("centre", s.centre);
+    v("focus", s.focus);
     v("appearance", s.appearance);
     v("theme", s.theme);
     static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "notes", "loudest"};
@@ -183,6 +196,9 @@ inline EngineSettings engineSettings(const CompassSettings& settings) {
     e.windowSeconds = kResolutionSeconds[c.resolution];
     e.gateDb = c.gateDb;
     e.foldHarmonics = c.foldHarmonics;
+    e.prominenceDb = kFocusProminenceDb[c.focus];
+    e.stableFrames = kFocusStableFrames[c.focus];
+    e.sharpnessDb = kFocusSharpnessDb[c.focus];
     e.releaseSeconds = c.releaseMs / 1000.0;
     return e;
 }

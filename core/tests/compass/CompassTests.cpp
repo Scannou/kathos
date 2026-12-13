@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <initializer_list>
+#include <random>
 #include <set>
 #include <string>
 #include <vector>
@@ -392,4 +393,111 @@ TEST_CASE("Compass: chords from audio, with the bass") {
     m.idle(10.0);
     for (int i = 0; i < ChordTracker::kClearFrames; ++i) m.idle(0.02);
     CHECK_FALSE(m.chord().valid());
+}
+
+namespace {
+
+// A C major chord, an 808 that sweeps from 150 Hz down to C1 every half
+// second, and hi-hat-like noise bursts between the kicks.
+double kGlide = 0.015;   // the pitch envelope's time constant
+
+void busyMix(CompassEngine& e, double seconds) {
+    constexpr size_t kBlock = 480;
+    std::vector<float> lr(kBlock * 2);
+    std::mt19937 rng(3);
+    std::normal_distribution<double> noise(0.0, 1.0);
+    double kickPhase = 0.0;
+    size_t frame = 0;
+    const size_t total = static_cast<size_t>(seconds * kRate);
+    while (frame < total) {
+        for (size_t i = 0; i < kBlock; ++i, ++frame) {
+            const double t = frame / kRate;
+            double v = 0.0;
+            for (int m : {60, 64, 67}) {
+                for (int k = 1; k <= 6; ++k) v += 0.08 / k * std::sin(2 * kPi * pitch::hzFromNote(m) * k * t);
+            }
+            const double beat = std::fmod(t, 0.5);
+            const double hz = 32.70 + 117.0 * std::exp(-beat / kGlide);
+            kickPhase += 2 * kPi * hz / kRate;
+            v += 0.5 * std::exp(-beat / 0.35) * std::sin(kickPhase);
+            const double hat = std::fmod(t + 0.25, 0.5);
+            if (hat < 0.03) v += 0.15 * std::exp(-hat / 0.01) * noise(rng);
+            lr[2 * i] = lr[2 * i + 1] = static_cast<float>(v);
+        }
+        e.process(lr.data(), kBlock);
+    }
+}
+
+// Notes within 20 dB of the loudest.
+int litNotes(const Chroma& c) {
+    int n = 0;
+    for (float p : c.power) {
+        if (p > 0.0f && db(p, c.top) > -20.0) ++n;
+    }
+    return n;
+}
+
+} // namespace
+
+TEST_CASE("Compass: Focus keeps a busy mix to its notes") {
+    const auto run = [](Focus focus) {
+        CompassSettings s;
+        s.focus = static_cast<int>(focus);
+        CompassEngine e;
+        e.configure(engineSettings(s), kRate);
+        busyMix(e, 3.0);
+        return std::pair<int, Chord>(litNotes(e.chroma()), e.chord());
+    };
+    for (Focus f : {Focus::Off, Focus::Normal, Focus::Strong}) {
+        CompassSettings s;
+        s.focus = static_cast<int>(f);
+        CompassEngine e;
+        e.configure(engineSettings(s), kRate);
+        busyMix(e, 3.0);
+        std::string row;
+        for (int n = 0; n < kNotes; ++n) row += std::to_string(static_cast<int>(db(e.chroma().power[n], e.chroma().top))) + " ";
+        MESSAGE("focus " << static_cast<int>(f) << ": " << row << " chord " << nameOf(e.chord()) << " bass " << e.bass());
+    }
+    const auto [off, offChord] = run(Focus::Off);
+    const auto [normal, normalChord] = run(Focus::Normal);
+    MESSAGE("notes within 20 dB: Focus off " << off << ", normal " << normal);
+    CHECK(normal < off);
+    CHECK(normal <= 3);   // C, E, G
+    CHECK(nameOf(normalChord) == "C");
+    (void)offChord;
+}
+
+TEST_CASE("Compass: Focus keeps a sung note with vibrato") {
+    for (Focus f : {Focus::Normal, Focus::Strong}) {
+        CAPTURE(static_cast<int>(f));
+        CompassSettings s;
+        s.focus = static_cast<int>(f);
+        CompassEngine e;
+        e.configure(engineSettings(s), kRate);
+        // A4 with +-40 cents of vibrato at 5.5 Hz, and a few harmonics.
+        constexpr size_t kBlock = 480;
+        std::vector<float> lr(kBlock * 2);
+        double phase = 0.0;
+        for (size_t frame = 0; frame < static_cast<size_t>(1.5 * kRate);) {
+            for (size_t i = 0; i < kBlock; ++i, ++frame) {
+                const double t = frame / kRate;
+                phase += 2 * kPi * 440.0 * std::exp2(0.4 * std::sin(2 * kPi * 5.5 * t) / 12.0) / kRate;
+                const double v = 0.1 * (std::sin(phase) + 0.5 * std::sin(2 * phase) + 0.3 * std::sin(3 * phase));
+                lr[2 * i] = lr[2 * i + 1] = static_cast<float>(v);
+            }
+            e.process(lr.data(), kBlock);
+        }
+        CHECK(loudest(e.chroma()) == 9);
+        CHECK(litNotes(e.chroma()) <= 2);
+    }
+}
+
+TEST_CASE("Compass: Focus still sees a quiet line alone") {
+    CompassSettings s;
+    s.focus = static_cast<int>(Focus::Strong);
+    CompassEngine e;
+    e.configure(engineSettings(s), kRate);
+    // A saw-like synth line at about -40 dBFS on A3.
+    play(e, note(57, 8, 0.01), 1.0);
+    CHECK(loudest(e.chroma()) == 9);
 }

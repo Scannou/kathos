@@ -16,6 +16,16 @@ namespace {
     // A peak must be the highest bin this far either side: Hann's first
     // sidelobes, 2.5 bins out at -31 dB, are not peaks of their own.
     constexpr size_t kPeakReach = 3;
+    // The spectrum round a peak, for its prominence: the median of the bins
+    // this many either side, leaving out its own main lobe.
+    constexpr size_t kFloorNear = 4;
+    constexpr size_t kFloorFar = 24;
+    // A peak in the next frame this close is the same one: within 40 cents
+    // (vibrato moves less than that in a frame; an 808's glide more), but
+    // never closer than the bins can tell nor farther than 1.5 bins.
+    constexpr double kTrackCents = 40.0;
+    constexpr double kTrackMinBins = 0.3;
+    constexpr double kTrackMaxBins = 1.5;
     // Cents move towards each frame's value by this share (levels have the
     // release instead).
     constexpr float kCentsFollow = 0.35f;
@@ -54,6 +64,7 @@ void CompassEngine::update(const EngineSettings& settings) {
 
 void CompassEngine::reset() {
     _stft.reset();
+    _previous.clear();
     _chroma = Chroma{};
     _chords.reset();
     _bass = -1;
@@ -87,6 +98,12 @@ void CompassEngine::frame(const float* power) {
     const size_t bins = _stft.binCount();
     const double binHz = _sampleRate / static_cast<double>(_stft.config().fftSize);
     findPeaks(power, bins, binHz, _settings, _peaks);
+    trackPeaks(_peaks, _previous, binHz);
+    _previous = _peaks;
+    if (_settings.stableFrames > 1) {
+        const int need = _settings.stableFrames;
+        std::erase_if(_peaks, [need](const Peak& p) { return p.age < need; });
+    }
     assignRoots(_peaks, _settings.foldHarmonics);
     const Chroma now = notesOf(_peaks, _settings.referenceHz);
     _bass = bassOf(_peaks);
@@ -158,6 +175,16 @@ void CompassEngine::findPeaks(const float* power, size_t bins, double binHz, con
             if (power[k - d] >= p || power[k + d] > p) top = false;
         }
         if (!top) continue;
+        if (settings.prominenceDb > 0.0) {
+            float around[2 * (kFloorFar - kFloorNear + 1)];
+            size_t n = 0;
+            for (size_t d = kFloorNear; d <= kFloorFar; ++d) {
+                if (k >= d) around[n++] = power[k - d];
+                if (k + d < bins) around[n++] = power[k + d];
+            }
+            std::nth_element(around, around + n / 2, around + n);
+            if (p < around[n / 2] * dbToPower(settings.prominenceDb)) continue;
+        }
         // Between bins: the top of the parabola through the peak and its
         // neighbours in dB, which for a Hann window lands within a few
         // hundredths of a bin.
@@ -165,6 +192,7 @@ void CompassEngine::findPeaks(const float* power, size_t bins, double binHz, con
         const double b = 10.0 * std::log10(std::max(p, 1e-30f));
         const double c = 10.0 * std::log10(std::max(power[k + 1], 1e-30f));
         const double denom = a - 2.0 * b + c;
+        if (settings.sharpnessDb > 0.0 && -0.5 * denom < settings.sharpnessDb) continue;
         const double shift = denom < 0.0 ? std::clamp(0.5 * (a - c) / denom, -0.5, 0.5) : 0.0;
         Peak peak;
         peak.hz = (static_cast<double>(k) + shift) * binHz;
@@ -178,6 +206,23 @@ void CompassEngine::findPeaks(const float* power, size_t bins, double binHz, con
                          [](const Peak& x, const Peak& y) { return x.power > y.power; });
         out.resize(kMaxPeaks);
         std::sort(out.begin(), out.end(), [](const Peak& x, const Peak& y) { return x.hz < y.hz; });
+    }
+}
+
+void CompassEngine::trackPeaks(std::vector<Peak>& peaks, const std::vector<Peak>& previous, double binHz) {
+    // Both lowest first: one pass.
+    const double cents = std::exp2(kTrackCents / 1200.0) - 1.0;
+    size_t i = 0;
+    for (Peak& p : peaks) {
+        p.age = 1;
+        const double reach = std::clamp(p.hz * cents, kTrackMinBins * binHz, kTrackMaxBins * binHz);
+        while (i < previous.size() && previous[i].hz < p.hz - kTrackMaxBins * binHz) ++i;
+        for (size_t j = i; j < previous.size() && previous[j].hz <= p.hz + reach; ++j) {
+            if (std::fabs(previous[j].hz - p.hz) <= reach) {
+                p.age = previous[j].age + 1;
+                break;
+            }
+        }
     }
 }
 

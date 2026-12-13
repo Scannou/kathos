@@ -182,6 +182,9 @@ Or with analog VU meters:
   chord, the loudest note and its cents
 - Chromatic or circle-of-fifths order (a chord or a key makes one compact
   shape), an optional chord shape through the spoke tips
+- Focus for whole tracks: only peaks that look like held notes count, so
+  drum hits, noise and an 808's pitch sweep light no notes, while quiet
+  passages still show
 - Down to A0 (27.5 Hz), so an 808 or a sub bass counts; resolution for bass
   notes or for speed, release, reference A4, sharps or flats
 

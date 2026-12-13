@@ -314,6 +314,16 @@ Form CompassEditor::buildForm() {
                          "A note's overtones sound other notes: a C's third harmonic is a G, its fifth an E. Folded, "
                          "they count towards the note that made them, so the wheel shows the notes played. Off, "
                          "every partial shows where it is heard."));
+    f.push_back(popup("Focus",
+                      {{"Off: every peak", static_cast<int>(Focus::Off)},
+                       {"Normal", static_cast<int>(Focus::Normal)},
+                       {"Strong: busy mixes", static_cast<int>(Focus::Strong)}},
+                      [p] { return p->focus; }, [p](int v) { p->focus = v; },
+                      "Keeps whole tracks readable. A peak counts only when it looks like a held note: as sharp "
+                      "as a steady tone makes it, standing clear of the spectrum round it, at one pitch for a "
+                      "moment (60 ms, Strong 100 ms). Drum hits, noise and the pitch sweep of a kick or an 808 "
+                      "then light no notes, while sung vibrato still counts. Quiet parts still show: this is about "
+                      "what a sound is, not how loud."));
     f.push_back(popup("Resolution",
                       {{"Fast (low notes blur)", static_cast<int>(Resolution::Fast)},
                        {"Fine", static_cast<int>(Resolution::Fine)},
@@ -341,7 +351,8 @@ Form CompassEditor::buildForm() {
     }
     f.push_back(slider("Threshold", kMinGateDb, kMaxGateDb, [p] { return p->gateDb; },
                        [p](double v) { p->gateDb = static_cast<int>(v); }, [](double v) { return fmt("%.0f dBFS", v); },
-                       "Quieter partials are ignored."));
+                       "Quieter partials are ignored: set it just above the noise floor. For a busy wheel use "
+                       "Focus or Range rather than a high threshold, which hides quiet passages too."));
 
     // In Kathos Suite these would be on the General tab, once for every panel.
     if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
