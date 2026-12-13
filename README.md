@@ -179,8 +179,8 @@ Or with analog VU meters:
 - Chromatic or circle-of-fifths order (a chord or a key makes one compact
   shape), an optional chord shape through the spoke tips, the loudest note
   and its cents in the middle
-- Resolution for bass notes or for speed, release, reference A4, sharps or
-  flats
+- Down to A0 (27.5 Hz), so an 808 or a sub bass counts; resolution for bass
+  notes or for speed, release, reference A4, sharps or flats
 
 ## Settings
 

@@ -32,9 +32,11 @@ struct Partial {
 };
 
 // `seconds` of the partials, as stereo, through the engine in host blocks.
+// Every call starts at phase 0, so no test depends on the ones before it
+// (partials a few cents apart beat, and the phase decides how they fold).
 void play(CompassEngine& e, const std::vector<Partial>& partials, double seconds) {
     constexpr size_t kBlock = 512;
-    static double t = 0.0;
+    double t = 0.0;
     std::vector<float> lr(kBlock * 2);
     size_t left = static_cast<size_t>(seconds * kRate);
     while (left > 0) {
@@ -100,6 +102,23 @@ TEST_CASE("Compass: a sine is its note, with its cents") {
     CHECK(c.cents[4] == doctest::Approx(23.0).epsilon(0.15));
 }
 
+TEST_CASE("Compass: a sub bass below 50 Hz is its note") {
+    // An 808 at F1 (43.65 Hz), nearly a pure sine, 5 cents sharp.
+    CompassEngine e = engine();
+    play(e, {{pitch::hzFromNote(29.05), 0.3}, {pitch::hzFromNote(29.05) * 2, 0.02}}, 0.8);
+    const Chroma c = e.chroma();
+    CHECK(loudest(c) == 5);   // F
+    CHECK(std::fabs(c.cents[5] - 5.0) < 6.0);
+    for (int n = 0; n < kNotes; ++n) {
+        if (n != 5) CHECK(db(c.power[n], c.top) < -20.0);
+    }
+
+    // The lowest note looked for: A0.
+    CompassEngine a0 = engine();
+    play(a0, {{27.5, 0.3}}, 1.0);
+    CHECK(loudest(a0.chroma()) == 9);
+}
+
 TEST_CASE("Compass: harmonics fold into their note") {
     // C3 with six harmonics: C C G C E G.
     CompassEngine folded = engine(true);
@@ -133,7 +152,10 @@ TEST_CASE("Compass: a chord over its bass keeps the fifth that sits on the bass'
     CHECK(loudest(c) == 0);
     CHECK(db(c.power[7], c.top) > -8.0);   // G
     CHECK(db(c.power[4], c.top) > -8.0);   // E
-    for (int n : {1, 2, 3, 5, 6, 8, 9, 10, 11}) CHECK(db(c.power[n], c.top) < -20.0);
+    for (int n : {1, 2, 3, 5, 6, 8, 9, 10, 11}) {
+        CAPTURE(n);
+        CHECK(db(c.power[n], c.top) < -20.0);
+    }
 }
 
 TEST_CASE("Compass: a loud fifth over a quiet bass keeps its own note") {

@@ -152,8 +152,10 @@ void CompassEngine::assignRoots(std::vector<Peak>& peaks, bool foldHarmonics) {
         p.root = static_cast<int>(j);
         p.folded = 0.0;
         if (!foldHarmonics) continue;
-        // The lowest fundamental it is a harmonic of: a peak that kept some
-        // power of its own.
+        // Of the lower peaks it is a harmonic of, the one whose harmonic
+        // would be strongest: a stray low peak that could take next to
+        // nothing must not keep the partial from its real fundamental.
+        double best = 0.0;
         for (size_t i = 0; i < j; ++i) {
             const double fundamental = peaks[i].own();
             if (!(fundamental > 0.0)) continue;
@@ -161,9 +163,11 @@ void CompassEngine::assignRoots(std::vector<Peak>& peaks, bool foldHarmonics) {
             const double k = std::round(ratio);
             if (k < 2.0 || k > kMaxHarmonic) continue;
             if (std::fabs(1200.0 * std::log2(ratio / k)) > kHarmonicTolerance) continue;
+            const double expected = fundamental * kHarmonicMargin / (k * k);
+            if (expected <= best) continue;
+            best = expected;
             p.root = static_cast<int>(i);
-            p.folded = std::min(p.power, fundamental * kHarmonicMargin / (k * k));
-            break;
+            p.folded = std::min(p.power, expected);
         }
     }
 }

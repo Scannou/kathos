@@ -9,7 +9,8 @@
 //  pitch class).
 //
 //  With harmonics folded, a peak at a whole multiple k (2 to 8) of a lower
-//  one counts towards that lower one's note: a C's third harmonic is a G,
+//  one counts towards that lower one's note (of several such, the one whose
+//  k-th harmonic would be strongest): a C's third harmonic is a G,
 //  and without this every C would light up G as well (and its fifth
 //  harmonic E). Only as much folds as a harmonic would have, the
 //  fundamental's power over k squared with 3 dB to spare; the rest stays a
@@ -39,7 +40,11 @@ constexpr int kNotes = 12;   // pitch classes, 0 = C
 struct EngineSettings {
     double referenceHz = 440.0;      // A4
     double windowSeconds = 0.25;     // FFT length: the next power of two above this much audio
-    double minHz = 50.0;             // peaks looked for
+    // Peaks looked for. Down to A0, for sub basses: an 808 at F1 (44 Hz) is
+    // nearly a pure sine, so without its fundamental the note is not seen.
+    // Below about 60 Hz semitones are under two bins apart at the default
+    // resolution: a lone bass note reads right, two close ones blur.
+    double minHz = 25.0;
     double maxHz = 5000.0;
     double gateDb = -70.0;           // quieter peaks are ignored (dBFS, sine peak)
     double floorDb = -50.0;          // and peaks this far below the frame's loudest
