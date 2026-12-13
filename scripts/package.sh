@@ -52,7 +52,7 @@ PLUGIN_ROWS=(
     "vectorscope|Kathos Vectorscope|Vectorscope with tri-band phase correlation|scope|P31 Scope"
     "spectrogram|Kathos Spectrogram|Scrolling spectrogram|spectrogram|P31 Spectrogram"
     "meter|Kathos Meter|Peak, RMS and loudness meter with an analog VU look|meter|P31 Meter"
-    "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram and level meter in one window|suite|P31 Suite"
+    "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram, level meter and tuner in one window|suite|P31 Suite"
     "tuner|Kathos Tuner|Chromatic tuner with a pitch history and settled-pitch readout||"
 )
 #   format: id | box title | bundle extension | install location | what for
@@ -167,8 +167,8 @@ step "Installer"
     echo "Kathos Vectorscope: vectorscope with tri-band phase correlation."
     echo "Kathos Spectrogram: scrolling spectrogram."
     echo "Kathos Meter: peak, RMS and loudness meter with an analog VU look."
-    echo "Kathos Suite: all four in one window, arranged as you like."
     echo "Kathos Tuner: chromatic tuner with a pitch history and settled-pitch readout."
+    echo "Kathos Suite: all of them in one window, arranged as you like."
     echo
     echo "All pass audio through untouched."
     echo

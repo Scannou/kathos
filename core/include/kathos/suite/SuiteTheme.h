@@ -2,10 +2,11 @@
 //  SuiteTheme.h
 //  kathos-core
 //
-//  One theme for every panel of Kathos Suite. The four analyzers list the same
+//  One theme for every panel of Kathos Suite. The panels list the same
 //  themes under the same indices (1 to kThemeCount - 1; 0 is Custom):
-//  Kathos Analyzer, Kathos Vectorscope and Kathos Meter stamp their colours, Kathos
-//  Spectrogram switches to the theme's colour ramp and panel colours.
+//  Kathos Analyzer, Kathos Vectorscope, Kathos Meter and Kathos Tuner stamp
+//  their colours, Kathos Spectrogram switches to the theme's colour ramp and
+//  panel colours.
 //  Pure C++, no SDK.
 //
 
@@ -17,12 +18,14 @@
 #include "kathos/spectrogram/SpectrogramColormaps.h"
 #include "kathos/spectrogram/SpectrogramSettings.h"
 #include "kathos/spectrum/SpectrumSettings.h"
+#include "kathos/tuner/TunerSettings.h"
 
 namespace kathos::suite {
 
 inline constexpr int kThemeCount = spectrum::kThemeCount;
 static_assert(scope::kThemeCount == kThemeCount);
 static_assert(meter::kMeterThemeCount == kThemeCount);
+static_assert(tuner::kThemeCount == kThemeCount);
 static_assert(spectrogram::kMapCount - spectrogram::kFirstThemeMap == kThemeCount - 1);
 
 // Menu order and names, as the panels list them.
@@ -36,16 +39,18 @@ inline int spectrogramMap(int theme) { return spectrogram::kFirstThemeMap + them
 // Stamp theme `index` into every panel's settings. No-op for 0 (Custom) or
 // an invalid index.
 inline void applyTheme(int index, spectrum::SpectrumSettings& spectrum, scope::ScopeSettings& scope,
-                       spectrogram::SpectrogramSettings& spectrogram, meter::MeterSettings& meter) {
+                       spectrogram::SpectrogramSettings& spectrogram, meter::MeterSettings& meter,
+                       tuner::TunerSettings& tuner) {
     if (index <= 0 || index >= kThemeCount) return;
     spectrum::applyTheme(spectrum, index);
     scope::applyTheme(scope, index);
     spectrogram::applyColormap(spectrogram, spectrogramMap(index));
     meter::applyTheme(meter, index);
+    tuner::applyTheme(tuner, index);
 }
 
-// The theme all four panels show, or 0 when they differ or one has colours
-// of its own.
+// The theme the analyzers' four panels show, or 0 when they differ or one
+// has colours of its own.
 inline int sharedTheme(const spectrum::SpectrumSettings& spectrum, const scope::ScopeSettings& scope,
                        const spectrogram::SpectrogramSettings& spectrogram, const meter::MeterSettings& meter) {
     const int theme = spectrum.theme;
@@ -54,6 +59,14 @@ inline int sharedTheme(const spectrum::SpectrumSettings& spectrum, const scope::
     if (spectrogram.colormap != spectrogramMap(theme)) return 0;
     if (meter::themeMatching(meter) != theme) return 0;
     return theme;
+}
+
+// The theme every panel shows, the tuner too, or 0.
+inline int sharedTheme(const spectrum::SpectrumSettings& spectrum, const scope::ScopeSettings& scope,
+                       const spectrogram::SpectrogramSettings& spectrogram, const meter::MeterSettings& meter,
+                       const tuner::TunerSettings& tuner) {
+    const int theme = sharedTheme(spectrum, scope, spectrogram, meter);
+    return theme != 0 && tuner::themeMatching(tuner) == theme ? theme : 0;
 }
 
 } // namespace kathos::suite

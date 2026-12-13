@@ -19,6 +19,7 @@
 #include "SpectrogramEditor.h"
 #include "SpectrumEditor.h"
 #include "SuitePlugin.h"
+#include "TunerEditor.h"
 
 #import <kathos/render/EditorRootView.h>
 #import <kathos/render/Menus.h>
@@ -41,6 +42,7 @@ constexpr std::array<std::pair<int, const char*>, kPanelCount> kPanelNames{{
     {PanelScope, "Vectorscope"},
     {PanelSpectrogram, "Spectrogram"},
     {PanelMeter, "Meter"},
+    {PanelTuner, "Tuner"},
 }};
 
 const char* panelName(int panel) {
@@ -131,6 +133,7 @@ private:
             case PanelSpectrum: return makeSpectrumEditor(_plugin.spectrum(), width, height);
             case PanelScope: return makeScopeEditor(_plugin.scope(), width, height);
             case PanelSpectrogram: return makeSpectrogramEditor(_plugin.spectrogram(), width, height);
+            case PanelTuner: return makeTunerEditor(_plugin.tuner(), width, height);
             default: return makeMeterEditor(_plugin.meter(), _plugin.meterMeasurement(), width, height);
         }
     }

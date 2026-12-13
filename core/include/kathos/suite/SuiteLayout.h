@@ -23,7 +23,8 @@ enum Panel {
     PanelScope = 1,
     PanelSpectrogram = 2,
     PanelMeter = 3,
-    kPanelCount = 4,
+    PanelTuner = 4,   // hidden in the default arrangement
+    kPanelCount = 5,
 };
 
 enum class Edge { Left, Right, Top, Bottom };

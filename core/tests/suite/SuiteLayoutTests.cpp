@@ -64,9 +64,10 @@ void checkTiles(const Layout& layout, double w, double h) {
 
 } // namespace
 
-TEST_CASE("SuiteLayout: the default shows every panel") {
+TEST_CASE("SuiteLayout: the default shows every panel but the tuner") {
     const Layout layout;
-    CHECK(layout.count() == kPanelCount);
+    CHECK(layout.count() == kPanelCount - 1);
+    CHECK_FALSE(layout.contains(PanelTuner));
     // The meter in the right 16 %; in the rest the scope in the left 30 %,
     // beside the spectrum over the spectrogram.
     CHECK(same(paneRect(layout, PanelMeter, 1500, 600), 1260, 0, 240, 600));
@@ -228,7 +229,7 @@ TEST_CASE("SuiteLayout: broken text is refused and changes nothing") {
     const Layout before = layout;
     CHECK_FALSE(layout.decode(""));
     CHECK_FALSE(layout.decode("layout.count=0\n"));
-    CHECK_FALSE(layout.decode("layout.count=9\n"));
+    CHECK_FALSE(layout.decode("layout.count=99\n"));
     // A node is missing.
     CHECK_FALSE(layout.decode("layout.count=3\nlayout.0.kind=1\nlayout.0.value=5000\nlayout.1.kind=0\nlayout.1.value=0\n"));
     // A split with one side.
@@ -239,7 +240,7 @@ TEST_CASE("SuiteLayout: broken text is refused and changes nothing") {
     CHECK_FALSE(layout.decode("layout.count=3\nlayout.0.kind=2\nlayout.0.value=5000\nlayout.1.kind=0\nlayout.1.value=1\n"
                               "layout.2.kind=0\nlayout.2.value=1\n"));
     // Unknown panel and kind.
-    CHECK_FALSE(layout.decode("layout.count=1\nlayout.0.kind=0\nlayout.0.value=4\n"));
+    CHECK_FALSE(layout.decode("layout.count=1\nlayout.0.kind=0\nlayout.0.value=5\n"));
     CHECK_FALSE(layout.decode("layout.count=1\nlayout.0.kind=5\nlayout.0.value=0\n"));
     CHECK(layout == before);
 
@@ -247,4 +248,19 @@ TEST_CASE("SuiteLayout: broken text is refused and changes nothing") {
     CHECK(layout.decode("layout.count=3\nlayout.0.kind=1\nlayout.0.value=999999\nlayout.1.kind=0\nlayout.1.value=0\n"
                         "layout.2.kind=0\nlayout.2.value=1\n"));
     CHECK(layout.arrange(1000, 600).panes[1].rect.w == kMinPanelWidth);
+}
+
+TEST_CASE("SuiteLayout: the tuner shows, moves and round trips like the others") {
+    Layout layout;
+    REQUIRE(layout.show(PanelTuner, 1500, 600));
+    CHECK(layout.count() == kPanelCount);
+    checkTiles(layout, 1500, 600);
+    CHECK(layout.move(PanelTuner, PanelMeter, Edge::Top));
+    Layout loaded;
+    REQUIRE(loaded.decode(layout.encode()));
+    CHECK(loaded == layout);
+    CHECK(loaded.contains(PanelTuner));
+    // Every panel shown: the tree is as big as it gets.
+    CHECK(loaded.decode("layout.count=1\nlayout.0.kind=0\nlayout.0.value=4\n"));
+    CHECK(loaded.panels() == std::vector<int>{PanelTuner});
 }
