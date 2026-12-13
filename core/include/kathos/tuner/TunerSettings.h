@@ -1,0 +1,193 @@
+//
+//  TunerSettings.h
+//  kathos-core
+//
+//  Every user setting of Kathos Tuner as one plain value, its ranges, the
+//  colour themes and the mapping to the engine's settings. Nothing here
+//  touches any platform API.
+//
+
+#pragma once
+
+#include "kathos/core/Appearance.h"
+#include "kathos/meter/MeterThemes.h"
+#include "kathos/pitch/Notes.h"
+#include "kathos/tuner/TunerEngine.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <iterator>
+#include <string>
+
+namespace kathos::tuner {
+
+enum class View : int {
+    NeedleAndHistory = 0,   // the needle above, the history below
+    Needle = 1,
+    History = 2,
+};
+
+enum class Response : int {
+    Fast = 0,
+    Normal = 1,
+    Smooth = 2,
+};
+
+// The needle's smoothing time constant per Response, seconds.
+constexpr double kResponseSeconds[] = {0.03, 0.08, 0.2};
+
+// --- Ranges ---
+constexpr int kMinReferenceTenths = 4000;   // A4 = 400.0 Hz
+constexpr int kMaxReferenceTenths = 4800;
+constexpr int kDefaultReferenceTenths = 4400;
+constexpr int kLowestChoices[] = {25, 40, 60, 120};   // Hz: below A0, E1, C2, C3
+constexpr int kHighestHz = 4400;                      // a little above C8
+constexpr int kMinToleranceCents = 1;
+constexpr int kMaxToleranceCents = 10;
+constexpr int kMinGateDb = -80;
+constexpr int kMaxGateDb = -20;
+constexpr int kHistoryChoices[] = {5, 10, 20, 30};    // seconds shown
+
+// The four colours of one appearance.
+enum ColorIndex {
+    ColorBackground = 0,
+    ColorText = 1,     // note names, scale, readouts
+    ColorInTune = 2,   // needle and line within the tolerance
+    ColorOff = 3,      // outside it
+    kColorCount = 4,
+};
+constexpr const char* kColorNames[kColorCount] = {"Background", "Text", "In tune", "Off pitch"};
+
+// --- Themes ---
+//
+// The same names and order as the other plugins' themes (Kathos Suite puts
+// every panel on one): Kathos Meter's background and text, its level colour
+// for in tune and its warning colour for off pitch.
+
+struct TunerTheme {
+    const char* name;
+    uint32_t light[kColorCount];
+    uint32_t dark[kColorCount];
+};
+
+constexpr int kThemeCount = meter::kMeterThemeCount;
+
+inline const std::array<TunerTheme, kThemeCount>& tunerThemes() {
+    static const std::array<TunerTheme, kThemeCount> themes = [] {
+        std::array<TunerTheme, kThemeCount> t{};
+        for (int i = 0; i < kThemeCount; ++i) {
+            const meter::MeterTheme& m = meter::kMeterThemes[i];
+            // Meter order: background, text, level, warning, over, loudness.
+            t[i] = {m.name, {m.light[0], m.light[1], m.light[2], m.light[3]}, {m.dark[0], m.dark[1], m.dark[2], m.dark[3]}};
+        }
+        return t;
+    }();
+    return themes;
+}
+
+constexpr int kDefaultTheme = meter::kDefaultMeterTheme;   // Classic (Green)
+
+struct TunerSettings {
+    int view = static_cast<int>(View::NeedleAndHistory);
+    int referenceTenths = kDefaultReferenceTenths;   // A4, tenths of a Hz
+    int lowestHz = 40;                              // one of kLowestChoices
+    int toleranceCents = 3;                         // in tune within +/- this
+    int accidentals = static_cast<int>(pitch::Accidentals::Sharps);
+    int response = static_cast<int>(Response::Normal);
+    int gateDb = -55;                               // quieter input is ignored
+    int historySeconds = 10;                        // one of kHistoryChoices
+    bool showSettled = true;                        // settled pitch readout and labels
+    bool showHz = true;                             // the frequency under the note
+
+    // Appearance
+    int appearance = AppearanceAuto;
+    int theme = kDefaultTheme;   // index into tunerThemes(); 0 = custom colors
+    uint32_t light[kColorCount] = {0xFFF4F4F4, 0xFF30353B, 0xFF1B8A3A, 0xFFB86A00};
+    uint32_t dark[kColorCount] = {0xFF0A0A0A, 0xFFC9CED4, 0xFF33FF66, 0xFFFFB000};
+
+    // A copy with every value inside the range the controls offer (state
+    // loaded from disk is untrusted).
+    TunerSettings sanitized() const {
+        TunerSettings s = *this;
+        const auto pick = [](int v, int lo, int hi, int fallback) { return v < lo || v > hi ? fallback : v; };
+        const auto oneOf = [](int v, const auto& choices, int fallback) {
+            return std::find(std::begin(choices), std::end(choices), v) != std::end(choices) ? v : fallback;
+        };
+        s.view = pick(view, 0, static_cast<int>(View::History), 0);
+        s.referenceTenths = std::clamp(referenceTenths, kMinReferenceTenths, kMaxReferenceTenths);
+        s.lowestHz = oneOf(lowestHz, kLowestChoices, 40);
+        s.toleranceCents = std::clamp(toleranceCents, kMinToleranceCents, kMaxToleranceCents);
+        s.accidentals = pick(accidentals, 0, static_cast<int>(pitch::Accidentals::Flats), 0);
+        s.response = pick(response, 0, static_cast<int>(Response::Smooth), static_cast<int>(Response::Normal));
+        s.gateDb = std::clamp(gateDb, kMinGateDb, kMaxGateDb);
+        s.historySeconds = oneOf(historySeconds, kHistoryChoices, 10);
+        s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
+        s.theme = pick(theme, 0, kThemeCount - 1, 0);
+        return s;
+    }
+
+    double referenceHz() const { return referenceTenths / 10.0; }
+};
+
+// Every field with its state key, for StateWriter / StateReader.
+template <class Visitor>
+void visitFields(TunerSettings& s, Visitor&& v) {
+    v("view", s.view);
+    v("reference_tenths_hz", s.referenceTenths);
+    v("lowest_hz", s.lowestHz);
+    v("tolerance_cents", s.toleranceCents);
+    v("accidentals", s.accidentals);
+    v("response", s.response);
+    v("gate_db", s.gateDb);
+    v("history_seconds", s.historySeconds);
+    v("show_settled", s.showSettled);
+    v("show_hz", s.showHz);
+    v("appearance", s.appearance);
+    v("theme", s.theme);
+    static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "in_tune", "off"};
+    for (int i = 0; i < kColorCount; ++i) {
+        v(std::string("light.") + kColorKeys[i], s.light[i]);
+        v(std::string("dark.") + kColorKeys[i], s.dark[i]);
+    }
+}
+
+// Stamp a theme's colors into `s`. No-op for 0 (Custom) or an invalid index.
+inline void applyTheme(TunerSettings& s, int index) {
+    if (index <= 0 || index >= kThemeCount) return;
+    const TunerTheme& t = tunerThemes()[index];
+    std::copy(std::begin(t.light), std::end(t.light), s.light);
+    std::copy(std::begin(t.dark), std::end(t.dark), s.dark);
+    s.theme = index;
+}
+
+// The theme whose colors all match `s`, or 0 (Custom) if none does. The
+// stored index wins when it matches: Custom and Classic (Green) share colors.
+inline int themeMatching(const TunerSettings& s) {
+    const auto matches = [&s](int i) {
+        const TunerTheme& t = tunerThemes()[i];
+        return std::equal(std::begin(s.light), std::end(s.light), t.light) &&
+               std::equal(std::begin(s.dark), std::end(s.dark), t.dark);
+    };
+    if (s.theme > 0 && s.theme < kThemeCount && matches(s.theme)) return s.theme;
+    for (int i = 1; i < kThemeCount; ++i) {
+        if (matches(i)) return i;
+    }
+    return 0;
+}
+
+// The engine's settings. The history keeps the longest span the view offers,
+// so a longer choice shows what was already there.
+inline EngineSettings engineSettings(const TunerSettings& settings) {
+    const TunerSettings t = settings.sanitized();
+    EngineSettings e;
+    e.referenceHz = t.referenceHz();
+    e.minHz = t.lowestHz;
+    e.maxHz = kHighestHz;
+    e.gateDb = t.gateDb;
+    e.responseSeconds = kResponseSeconds[t.response];
+    e.historySeconds = *std::max_element(std::begin(kHistoryChoices), std::end(kHistoryChoices));
+    return e;
+}
+
+} // namespace kathos::tuner

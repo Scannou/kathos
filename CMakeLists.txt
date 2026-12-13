@@ -53,6 +53,7 @@ add_subdirectory(plugins/spectrum)
 add_subdirectory(plugins/scope)
 add_subdirectory(plugins/spectrogram)
 add_subdirectory(plugins/meter)
+add_subdirectory(plugins/tuner)
 add_subdirectory(plugins/suite)
 
 if (KATHOS_BUILD_DEV_TOOLS)

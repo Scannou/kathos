@@ -13,6 +13,7 @@ body:
         - Kathos Vectorscope
         - Kathos Spectrogram
         - Kathos Meter
+        - Kathos Tuner
     validations:
       required: true
   - type: dropdown

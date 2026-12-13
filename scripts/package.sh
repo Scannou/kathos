@@ -53,6 +53,7 @@ PLUGIN_ROWS=(
     "spectrogram|Kathos Spectrogram|Scrolling spectrogram|spectrogram|P31 Spectrogram"
     "meter|Kathos Meter|Peak, RMS and loudness meter with an analog VU look|meter|P31 Meter"
     "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram and level meter in one window|suite|P31 Suite"
+    "tuner|Kathos Tuner|Chromatic tuner with a pitch history and settled-pitch readout||"
 )
 #   format: id | box title | bundle extension | install location | what for
 FORMAT_ROWS=(
@@ -102,14 +103,16 @@ done
 step "Component packages"
 # Each component package removes the bundle it replaces from before the
 # rename (0.2.3), "P31 <plugin>.<ext>", and forgets that bundle's receipt, so
-# hosts do not list both. Audio Units also make hosts see the new component.
+# hosts do not list both (plugins added since have nothing to replace). Audio Units also make hosts see the new component.
 scripts_dir() {  # plugin id, format id, bundle extension, install location, P31 id, P31 name
     local dir="$DIST/scripts/$1.$2" old="$4/$6.$3"
     mkdir -p "$dir"
     {
         echo '#!/bin/sh'
-        echo "rm -rf \"$old\""
-        echo "pkgutil --forget com.scannou.p31.$5.$2 >/dev/null 2>&1 || true"
+        if [[ -n "$6" ]]; then
+            echo "rm -rf \"$old\""
+            echo "pkgutil --forget com.scannou.p31.$5.$2 >/dev/null 2>&1 || true"
+        fi
         echo 'exit 0'
     } > "$dir/preinstall"
     chmod +x "$dir/preinstall"
@@ -165,6 +168,7 @@ step "Installer"
     echo "Kathos Spectrogram: scrolling spectrogram."
     echo "Kathos Meter: peak, RMS and loudness meter with an analog VU look."
     echo "Kathos Suite: all four in one window, arranged as you like."
+    echo "Kathos Tuner: chromatic tuner with a pitch history and settled-pitch readout."
     echo
     echo "All pass audio through untouched."
     echo

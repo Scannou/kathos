@@ -30,6 +30,8 @@
 #define KathosMeterView          KATHOS_OBJC_CLASS(KathosMeterView)
 #define KathosMeterLiveView      KATHOS_OBJC_CLASS(KathosMeterLiveView)
 #define KathosSpectrogramView    KATHOS_OBJC_CLASS(KathosSpectrogramView)
+#define KathosTunerView          KATHOS_OBJC_CLASS(KathosTunerView)
+#define KathosTunerLiveView      KATHOS_OBJC_CLASS(KathosTunerLiveView)
 #define KathosSpectrogramPlotView    KATHOS_OBJC_CLASS(KathosSpectrogramPlotView)
 #define KathosSpectrogramOverlayView KATHOS_OBJC_CLASS(KathosSpectrogramOverlayView)
 #define KathosSettingsPanel      KATHOS_OBJC_CLASS(KathosSettingsPanel)

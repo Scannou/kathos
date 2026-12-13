@@ -9,6 +9,7 @@ on a dark tile, showing what the app shows, in one phosphor colour:
 | `kathos-scope` | Kathos Vectorscope | P31 green `#4CFF7C` | the mark's own 3:1 Lissajous figure |
 | `kathos-spectrogram` | Kathos Spectrogram | P3 amber `#FFB000` | three notes, each a fundamental with its harmonics |
 | `kathos-meter` | Kathos Meter | P4 white `#E6EDF2` | the scale of a VU face, heavier above 0 VU, and its needle |
+| `kathos-tuner` | Kathos Tuner | P31 green `#4CFF7C` | a ±50 cent arc with its in-tune zone and the needle at 0, and a pitch history that starts sharp and settles |
 | `kathos-suite` | Kathos Suite | P4 white `#E6EDF2` ring and dividers | the four panels as the app first shows them, each a small figure in its own app's colour (the meter as two level bars) |
 
 The `.svg` is the source (1024 × 1024; the tile is 824 × 824 at 100,100, as
