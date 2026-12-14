@@ -31,9 +31,10 @@ on the left end at the same x:
 
 Vertical, All Panels (P3 amber) preset: the spectrogram beside the analyzer
 as a curve, the vectorscope over the meter, and under them the tuner (its
-history left of the needle) and the compass with its chord shape:
+history left of the needle, lined up with the spectrogram above: the same
+width and speed) and the compass with its chord shape:
 
-![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below](assets/screenshots/kathos-suite-vertical-full.png)
+![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below, the tuner's history under the spectrogram](assets/screenshots/kathos-suite-vertical-full.png)
 
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
@@ -176,13 +177,13 @@ Or with analog VU meters:
   vibrato, drift and how a note settles; glides and attacks are drawn
   faint, and unclear readings and stray blips are left out. While a note
   settles beyond ±50 cents the range widens to ±75, and narrows again 2 s
-  after
+  after; or it stays at ±50 or ±75 (History range)
 - Needle and history together, the history below, above, left or right of
   the needle; or either alone (right-click to switch)
 - Reference A4 from 400 to 480 Hz (442 for orchestras, 415 for baroque),
   sharps or flats, lowest note from A0 (to begin with, for 808s and sub
   bass) up to C3 (a higher one answers faster),
-  threshold, needle response, scale, text size
+  threshold, needle response, scale, history length and range, text size
 - McLeod's pitch method: within a cent from A0 to C7, and a strong
   second or third harmonic does not make it read an octave or a fifth off.
   A bass note is measured again without what sounds above it, so it reads
