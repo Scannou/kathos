@@ -367,7 +367,7 @@ Form TunerEditor::buildForm() {
         Row r = popup("Scale",
                       {{"Fine: room near 0", static_cast<int>(NeedleScale::Fine)}, {"Linear", static_cast<int>(NeedleScale::Linear)}},
                       [p] { return p->needleScale; }, [p](int v) { p->needleScale = v; },
-                      "How cents spread over the arc. Fine stretches the middle: +-10 cents take about 40 % of each "
+                      "How cents spread over the arc. Fine stretches the middle: \u00B110 cents take about 40 % of each "
                       "half, so a few cents flat reads clearly. Also the LINEAR / FINE tag on the needle, which a "
                       "click toggles.");
         r.visible = [p] { return p->view != static_cast<int>(View::History); };
