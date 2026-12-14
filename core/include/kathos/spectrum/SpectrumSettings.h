@@ -386,14 +386,16 @@ inline constexpr SpectrumTheme kThemes[] = {
     {"P3 amber", {0xFFB86A00, 0xFFF7F3EA, 0xFF7D6E55}, {0xFFFFB000, 0xFF130F07, 0xFFE8D4AE}},
     {"P4 white", {0xFF3C434B, 0xFFF4F5F6, 0xFF6E767E}, {0xFFE6EDF2, 0xFF0F1113, 0xFFD5DCE2}},
     {"P7 blue", {0xFF2D6CC0, 0xFFF0F4F9, 0xFF64748A}, {0xFF6FB7FF, 0xFF0A0E15, 0xFFC4D6EC}},
+    // Neutral graphite with Kathos Meter's level green.
+    {"Studio", {0xFF1B9A44, 0xFFF4F5F7, 0xFF9AA0A6}, {0xFF2FD35A, 0xFF121316, 0xFF4A4E56}},
 };
 
 inline constexpr int kThemeCount = static_cast<int>(sizeof(kThemes) / sizeof(kThemes[0]));
 // sanitized() checks the theme index against this count.
-static_assert(kThemeCount == 15);
+static_assert(kThemeCount == 16);
 
 // Theme menu order: Custom, the phosphors, then the rest.
-inline constexpr int kThemeMenuOrder[] = {0, 11, 12, 13, 14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
+inline constexpr int kThemeMenuOrder[] = {0, 11, 12, 13, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
 static_assert(sizeof(kThemeMenuOrder) / sizeof(kThemeMenuOrder[0]) == kThemeCount);
 
 // Stamp a preset's colors into `s`. No-op for 0 (Custom) or an invalid index.

@@ -133,6 +133,10 @@
         case kathos::meter::HitArea::Loudness:
             if (self.onResetLoudness) self.onResetLoudness();
             break;
+        case kathos::meter::HitArea::Reset:
+            if (self.onResetLoudness) self.onResetLoudness();
+            if (self.onResetPeaks) self.onResetPeaks();
+            break;
         default:
             [super mouseDown:event];
             break;

@@ -69,9 +69,10 @@ struct MeterSettings {
     bool showLoudness = true;
     bool showCorrelation = true;
     bool showBalance = true;
+    bool showElapsed = false;      // measurement time beside the integrated loudness
 
     // Levels
-    bool truePeak = false;         // 4x oversampled peaks
+    bool truePeak = true;          // 4x oversampled peaks (BS.1770)
     int  rmsMs = 300;
     bool rmsSinePeak = false;      // +3 dB: a sine's RMS reads its peak (AES17)
     int  peakFallTenths = 118;     // tenths of a dB per second; 20 dB in 1.7 s
@@ -149,6 +150,7 @@ void visitFields(MeterSettings& s, Visitor&& v) {
     v("show_loudness", s.showLoudness);
     v("show_correlation", s.showCorrelation);
     v("show_balance", s.showBalance);
+    v("show_elapsed", s.showElapsed);
     v("true_peak", s.truePeak);
     v("rms_ms", s.rmsMs);
     v("rms_sine_reads_peak", s.rmsSinePeak);
@@ -231,6 +233,7 @@ inline DisplaySettings displaySettings(const MeterSettings& settings, bool dark)
     d.showLoudness = m.showLoudness;
     d.showCorrelation = m.showCorrelation;
     d.showBalance = m.showBalance;
+    d.showElapsed = m.showElapsed;
     d.truePeak = m.truePeak;
     d.loudnessTarget = m.targetLufs;
     d.warnDb = m.warnDb;

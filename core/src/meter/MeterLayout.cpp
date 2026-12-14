@@ -12,21 +12,66 @@ namespace kathos::meter_layout {
 namespace {
 
 const double kGroupGap = 12.0;      // level group to loudness group
-const double kPairGap = 3.0;        // between M and S
+const double kPairGap = 3.0;        // between MOM and ST
 const double kMinBarsLength = 60.0;
+const double kMinFullBars = 120.0;  // vertical: bars keep this much before the large figures shrink
 const double kMinHorizontalBars = 80.0;
-const double kGroupGapH = 12.0;    // horizontal: R bar to M bar (level group to loudness group)
-const double kSideGap = 17.0;      // horizontal: clip lights to the side column
-double statsHeight(const Metrics &m) { return 2 * m.statsRow + 4.0; }
-// Height of `rows` stereo bars (correlation, balance) with their spacing.
-double stereoHeight(const Metrics &m, int rows) { return rows > 0 ? rows * (m.stereoRow + 2.0) : 0.0; }
+const double kSideGap = 17.0;       // horizontal: clip pips to the figures column
+const double kLoudRatio = 0.82;     // horizontal: loudness bar height to level bar height
+const double kHeaderGap = 3.0;      // header to the first row
+const double kPipWidth = 7.0;       // horizontal clip pip
+const double kFigureGap = 10.0;     // between the blocks of the large figures
+const double kStereoGap = 8.0;      // between the stereo rows of the large figures
 
-// Lay out the enabled stereo rows from y down: correlation, then balance.
-void placeStereo(Result &r, bool correlation, bool balance, double x, double y, double w) {
+// Height of the compact figures: two rows of four.
+double compactStatsHeight(const Metrics &m) { return 2 * m.statsRow + 4.0; }
+
+double figuresHeight(const Metrics &m, Figures f, int stereoRows) {
+    switch (f) {
+        case Figures::Full:
+            return m.integratedHeight + kFigureGap + m.gridHeight +
+                   (stereoRows > 0 ? kFigureGap + stereoRows * m.stereoRow + (stereoRows - 1) * kStereoGap : 0.0);
+        case Figures::Compact:
+            return compactStatsHeight(m) + stereoRows * (m.stereoRow + 3.0);
+        default:
+            return stereoRows > 0 ? stereoRows * (m.stereoRow + 3.0) - 3.0 : 0.0;
+    }
+}
+
+// Lay the figures out from (x, y), `w` wide. `h` above their own height is
+// spread between the blocks of the large form.
+void placeFigures(Result &r, Figures f, bool correlation, bool balance, double x, double y, double w, double h) {
     const Metrics &m = r.m;
-    y += 2.0;
-    if (correlation) { r.correlation = { x, y, w, m.stereoRow }; y += m.stereoRow + 2.0; }
-    if (balance) r.balance = { x, y, w, m.stereoRow };
+    const int rows = (int)correlation + (int)balance;
+    const double need = figuresHeight(m, f, rows);
+    r.figures = f;
+    if (f == Figures::Full) {
+        const int gaps = rows > 0 ? 2 : 1;
+        const double extra = std::max(0.0, h - need) / gaps;
+        const double gap = std::min(kFigureGap + extra, kFigureGap * 3.0);
+        const double button = std::round(22.0 * m.text);
+        r.reset = { x + w - button, y + m.integratedHeight - button - 4.0, button, button };
+        const double elapsedW = 40.0 * m.text;
+        r.elapsed = { r.reset.x - 6.0 - elapsedW, r.reset.y, elapsedW, button };
+        r.integrated = { x, y, r.elapsed.x - 4.0 - x, m.integratedHeight };
+        double yy = y + m.integratedHeight + gap;
+        const double cellGap = 10.0;
+        const double cellW = std::floor((w - 2 * cellGap) / 3.0);
+        for (int i = 0; i < 3; ++i) r.grid[i] = { x + i * (cellW + cellGap), yy, cellW, m.gridHeight };
+        r.stats = { x, y, w, yy + m.gridHeight - y };
+        yy += m.gridHeight + gap;
+        if (correlation) { r.correlation = { x, yy, w, m.stereoRow }; yy += m.stereoRow + kStereoGap; }
+        if (balance) r.balance = { x, yy, w, m.stereoRow };
+        return;
+    }
+    double yy = y;
+    if (f == Figures::Compact) {
+        r.stats = { x, yy, w, compactStatsHeight(m) - 2.0 };
+        r.statsTwoColumns = w >= 150.0 * m.text;
+        yy += compactStatsHeight(m);
+    }
+    if (correlation) { r.correlation = { x, yy, w, m.stereoRow }; yy += m.stereoRow + 3.0; }
+    if (balance) r.balance = { x, yy, w, m.stereoRow };
 }
 
 Result vertical(const Input &in) {
@@ -37,20 +82,30 @@ Result vertical(const Input &in) {
     const double W = in.width - 2 * kPad, H = in.height - 2 * kPad;
     if (W <= 0 || H <= 0) return r;
 
-    bool readouts = in.readouts, stats = in.loudness, loudBars = in.loudness;
+    bool readouts = in.readouts, headers = true, loudBars = in.loudness;
     bool correlation = in.correlation, balance = in.balance;
-    const double clipH = kClipSize + 3.0;
-    const double labelH = m.labelSize + 2.0;
+    Figures fig = in.loudness ? (W >= 200.0 * m.text ? Figures::Full : Figures::Compact) : Figures::None;
+    bool names = true;   // last resort: the names under the bars and the pips go
+    auto pipH = [&] { return names ? kPipShort + 4.0 : 0.0; };
+    auto labelH = [&] { return names ? m.labelSize + 3.0 : 0.0; };
+    auto figuresH = [&] {
+        const int rows = (int)correlation + (int)balance;
+        if (fig == Figures::None && rows == 0) return 0.0;
+        return 12.0 + figuresHeight(m, fig, rows);   // divider and its gap
+    };
     auto barsLength = [&] {
-        return H - (readouts ? m.readoutHeight + 2.0 : 0.0) - clipH - labelH -
-               (stats ? statsHeight(m) : 0.0) - stereoHeight(m, (int)correlation + (int)balance);
+        return H - (headers ? m.headerHeight + 4.0 : 0.0) - (readouts ? m.readoutHeight + 2.0 : 0.0) - pipH() -
+               labelH() - figuresH();
     };
     // Short panels give up the extras before the bars get too short.
+    if (fig == Figures::Full && barsLength() < kMinFullBars) fig = Figures::Compact;
+    if (barsLength() < kMinBarsLength) headers = false;
     if (barsLength() < kMinBarsLength) balance = false;
     if (barsLength() < kMinBarsLength) correlation = false;
-    if (barsLength() < kMinBarsLength) stats = false;
+    if (barsLength() < kMinBarsLength) fig = Figures::None;
     if (barsLength() < kMinBarsLength) readouts = false;
-    const double barsH = std::max(0.0, barsLength());
+    if (barsLength() < 4.0) names = false;
+    const double barsH = std::max(1.0, barsLength());
 
     // Bar widths: all four equal, capped so wide panels don't get slabs.
     double barW = 0.0;
@@ -69,47 +124,58 @@ Result vertical(const Input &in) {
     const double contentW = loudBars ? 4 * barW + 2 * m.scaleWidth + kGroupGap + kPairGap
                                      : 2 * barW + m.scaleWidth;
     const double x0 = std::round(kPad + (W - contentW) / 2.0);
-    double y = kPad;
-
-    const double readoutY = y;
-    if (readouts) y += m.readoutHeight + 2.0;
-    const double clipY = y;
-    y += clipH;
-    const double barsY = y;
-    y += barsH;
-    const double labelY = y + 2.0;
-    y += labelH;
-
     double xs[BarCount];
     xs[BarL] = x0;
     xs[BarR] = x0 + barW + m.scaleWidth;
     xs[BarM] = xs[BarR] + barW + kGroupGap;
     xs[BarS] = xs[BarM] + barW + kPairGap;
+
+    double y = kPad;
+    if (headers) {
+        r.header[0] = { xs[BarL] - 4.0, y, xs[BarR] + barW - xs[BarL] + 8.0, m.headerHeight };
+        if (loudBars) r.header[1] = { xs[BarM] - 4.0, y, xs[BarS] + barW + m.scaleWidth - xs[BarM] + 8.0, m.headerHeight };
+        y += m.headerHeight + 4.0;
+    }
+    const double readoutY = y;
+    if (readouts) y += m.readoutHeight + 2.0;
+    const double pipY = y;
+    y += pipH();
+    const double barsY = y;
+    y += barsH;
+    const double labelY = y + 3.0;
+    y += labelH();
+
     const int bars = loudBars ? 4 : 2;
     for (int i = 0; i < bars; ++i) {
         r.bar[i] = { xs[i], barsY, barW, barsH };
-        r.label[i] = { xs[i] - 4, labelY, barW + 8, m.labelSize };
+        if (names) {
+            r.label[i] = { xs[i] - (i >= BarM ? kPairGap / 2.0 : 4.0), labelY,
+                           barW + (i >= BarM ? kPairGap : 8.0), m.labelSize };
+        }
         // Loudness numbers have only the narrow pair gap to spill into.
         if (readouts && (i <= BarR || barW >= 26.0 * m.text)) {
             // Numbers may be wider than a thin bar: let them spill into the gaps.
-            const double spill = i == BarM || i == BarS ? kPairGap / 2.0 + 2.0 : 6.0;
+            // MOM and ST: no spill, so neighbouring numbers shrink rather than touch.
+            const double spill = i == BarM || i == BarS ? 0.0 : 6.0;
             r.readout[i] = { xs[i] - spill, readoutY, barW + 2 * spill, m.readoutHeight };
         }
     }
-    for (int c = 0; c < 2; ++c) {
-        const double cw = std::min(barW, 18.0);
-        r.clip[c] = { xs[c] + (barW - cw) / 2.0, clipY, cw, kClipSize };
+    for (int c = 0; c < 2 && names; ++c) {
+        const double pw = std::min(barW, 22.0);
+        r.clip[c] = { xs[c] + (barW - pw) / 2.0, pipY + 1.0, pw, kPipShort - 1.0 };
     }
     r.scale = { xs[BarL] + barW, barsY, m.scaleWidth, barsH };
-    if (loudBars) r.loudnessScale = { xs[BarS] + barW, barsY, m.scaleWidth, barsH };
-
-    const double fullX = kPad, fullW = W;
-    if (stats) {
-        r.stats = { fullX, y + 2.0, fullW, statsHeight(m) - 2.0 };
-        r.statsTwoColumns = fullW >= 150.0 * m.text;
-        y += statsHeight(m);
+    if (names) r.scaleUnit[0] = { r.scale.x, labelY, r.scale.w, m.labelSize };
+    if (loudBars) {
+        r.loudnessScale = { xs[BarS] + barW, barsY, m.scaleWidth, barsH };
+        if (names) r.scaleUnit[1] = { r.loudnessScale.x, labelY, r.loudnessScale.w, m.labelSize };
     }
-    placeStereo(r, correlation, balance, fullX, y, fullW);
+
+    if (figuresH() > 0) {
+        r.divider = { kPad, std::round(y + 5.0), W, 1.0 };
+        y += 12.0;
+        placeFigures(r, fig, correlation, balance, kPad, y, W, kPad + H - y);
+    }
     return r;
 }
 
@@ -121,82 +187,123 @@ Result horizontal(const Input &in) {
     const double W = in.width - 2 * kPad, H = in.height - 2 * kPad;
     if (W <= 0 || H <= 0) return r;
 
-    bool readouts = in.readouts, side = in.loudness || in.correlation || in.balance, loudBars = in.loudness;
-    const double labelW = m.labelSize;
-    const double clipW = kClipSize + 4.0;
+    bool readouts = in.readouts, loudBars = in.loudness;
+    bool correlation = in.correlation, balance = in.balance;
+    Figures fig = in.loudness ? Figures::Full : Figures::None;
+    double labelW = in.loudness ? m.rowLabelWidth : 14.0 * m.text;
+    const double pipCol = 4.0 + kPipWidth;
+
+    // The figures column on the right.
+    auto sideW = [&] {
+        if (fig == Figures::Full) return m.fullWidth;
+        return fig == Figures::Compact || correlation || balance ? m.statsWidth : 0.0;
+    };
+    auto sideH = [&] { return figuresHeight(m, fig, (int)correlation + (int)balance); };
     auto barsLength = [&] {
-        return W - labelW - (readouts ? m.readoutWidth : 0.0) - clipW - (side ? m.statsWidth + kSideGap : 0.0);
+        const double side = sideW();
+        return W - labelW - (readouts ? m.readoutWidth + 4.0 : 0.0) - pipCol - (side > 0 ? side + kSideGap : 0.0);
     };
-    if (barsLength() < kMinHorizontalBars * 2) side = false;
-    if (barsLength() < kMinHorizontalBars) readouts = false;
-    const double barsW = std::max(0.0, barsLength());
-
-    double barH = 0.0;
-    auto fit = [&] {
-        const int n = loudBars ? 4 : 2;
-        const double fixed = m.scaleHeight + (loudBars ? kGroupGapH + kPairGap : 0.0);
-        barH = std::min(kMaxBarHeight, (H - fixed) / n);
-    };
-    fit();
-    // Short panels: a tighter scale row (ticks may then touch the numbers)
-    // before the bars get thin.
-    if (barH < 10.0) { m.scaleHeight = 12.0 * m.text; fit(); }
-    if (loudBars && barH < 4.0) { loudBars = false; fit(); }
-    barH = std::floor(std::max(barH, 1.0));
-    // A number is taller than a thin bar: M and S keep theirs only when they
-    // clear each other and the R number above.
-    const bool loudReadouts = barH + kPairGap >= m.readoutHeight - 1.0 &&
-                              barH + kGroupGapH >= m.readoutHeight - 1.0;
-    const double barsBlockH = loudBars ? 4 * barH + m.scaleHeight + kGroupGapH + kPairGap
-                                       : 2 * barH + m.scaleHeight;
-
-    // The side column: figures, then whichever stereo rows fit, correlation first.
-    bool stats = side && in.loudness, correlation = side && in.correlation, balance = side && in.balance;
-    auto sideH = [&] {
-        return (stats ? statsHeight(m) : 0.0) + stereoHeight(m, (int)correlation + (int)balance);
-    };
+    if (fig == Figures::Full && (sideH() > H + 0.5 || barsLength() < kMinHorizontalBars * 2.5)) fig = Figures::Compact;
     if (sideH() > H + 0.5) balance = false;
     if (sideH() > H + 0.5) correlation = false;
-    side = stats || correlation || balance;
+    if (sideH() > H + 0.5) fig = Figures::None;
+    if (sideW() > 0 && barsLength() < kMinHorizontalBars * 2) {
+        fig = Figures::None;
+        correlation = balance = false;
+    }
+    if (barsLength() < kMinHorizontalBars) readouts = false;
+    if (barsLength() < 20.0) labelW = 0.0;   // last resort: the names go
+    const double barsW = std::max(1.0, barsLength());
+    const bool side = sideW() > 0;
 
-    // Bars and side column share a top edge; the pair is centred in the panel.
-    const double groupH = std::max(barsBlockH, side ? sideH() : 0.0);
+    // Rows from the top: [header] L, scale, R, gap, [header] MOM, ST, [LUFS scale].
+    bool headers = true, lufsScale = loudBars;
+    auto fixed = [&] {
+        double f = m.scaleHeight + 4.0;
+        if (headers) f += m.headerHeight + kHeaderGap;
+        if (loudBars) {
+            f += kGroupGap + kPairGap;
+            if (headers) f += m.headerHeight + kHeaderGap;
+            if (lufsScale) f += m.scaleHeight + 2.0;
+        }
+        return f;
+    };
+    double hl = 0.0;
+    auto fit = [&] {
+        const double share = loudBars ? 2.0 + 2.0 * kLoudRatio : 2.0;
+        hl = std::min(kMaxBarHeight, (H - fixed()) / share);
+    };
+    fit();
+    // Short panels: drop the headers, then the LUFS scale, then tighten the
+    // level scale (ticks may then touch the numbers) before the bars get thin.
+    if (hl < 12.0 && headers) { headers = false; fit(); }
+    if (hl < 9.0 && lufsScale) { lufsScale = false; fit(); }
+    if (hl < 9.0) { m.scaleHeight = 12.0 * m.text; fit(); }
+    if (loudBars && hl < 4.0) { loudBars = false; lufsScale = false; fit(); }
+    hl = std::floor(std::max(hl, 1.0));
+    const double hm = loudBars ? std::max(1.0, std::floor(hl * kLoudRatio)) : 0.0;
+    const double blockH = fixed() + 2 * hl + 2 * hm;
+
+    // Bars and figures share a top edge; the pair is centred in the panel.
+    const double groupH = std::max(blockH, side ? sideH() : 0.0);
     const double y0 = std::round(kPad + (H - groupH) / 2.0);
     const double barsX = kPad + labelW;
+    const double numX = barsX + barsW + 4.0;
+    const double pipX = barsX + barsW + (readouts ? m.readoutWidth + 4.0 : 0.0) + 4.0;
 
-    double ys[BarCount];
-    ys[BarL] = y0;
-    ys[BarR] = y0 + barH + m.scaleHeight;
-    ys[BarM] = ys[BarR] + barH + kGroupGapH;
-    ys[BarS] = ys[BarM] + barH + kPairGap;
+    double ys[BarCount] = { 0, 0, 0, 0 };
+    const double hs[BarCount] = { hl, hl, hm, hm };
+    double y = y0;
+    if (headers) {
+        r.header[0] = { barsX, y, barsW, m.headerHeight };
+        if (readouts) r.columnHeader[0] = { numX, y, m.readoutWidth, m.headerHeight };
+        y += m.headerHeight + kHeaderGap;
+    }
+    ys[BarL] = y;
+    y += hl + 2.0;
+    r.scale = { barsX, y, barsW, m.scaleHeight };
+    y += m.scaleHeight + 2.0;
+    ys[BarR] = y;
+    y += hl;
+    if (loudBars) {
+        y += kGroupGap;
+        if (headers) {
+            r.header[1] = { barsX, y, barsW, m.headerHeight };
+            if (readouts) r.columnHeader[1] = { numX, y, m.readoutWidth, m.headerHeight };
+            y += m.headerHeight + kHeaderGap;
+        }
+        ys[BarM] = y;
+        y += hm + kPairGap;
+        ys[BarS] = y;
+        y += hm;
+        if (lufsScale) r.loudnessScale = { barsX, y + 2.0, barsW, m.scaleHeight };
+    }
+    // A number is taller than a thin bar: MOM and ST keep theirs only when
+    // they clear each other.
+    const bool loudReadouts = hm + kPairGap >= m.readoutHeight - 2.0;
+
     const int bars = loudBars ? 4 : 2;
     for (int i = 0; i < bars; ++i) {
-        r.bar[i] = { barsX, ys[i], barsW, barH };
+        r.bar[i] = { barsX, ys[i], barsW, hs[i] };
         // Text centred on its bar, but kept inside the panel when the
         // bar is thinner than the text.
-        auto centred = [&](double h) { return std::max(0.0, std::min(in.height - h, ys[i] + barH / 2.0 - h / 2.0)); };
-        r.label[i] = { kPad, centred(m.labelSize), labelW, m.labelSize };
-        if (readouts && (i <= BarR || loudReadouts)) r.readout[i] = { barsX + barsW + 2.0, centred(m.readoutHeight), m.readoutWidth - 2.0, m.readoutHeight };
+        auto centred = [&](double h) { return std::max(0.0, std::min(in.height - h, ys[i] + hs[i] / 2.0 - h / 2.0)); };
+        // MOM and ST sit close: their names shrink with the rows.
+        const double labelH = i >= BarM ? std::min(m.labelSize, hm + kPairGap) : m.labelSize;
+        if (labelW > 0) r.label[i] = { kPad, centred(labelH), labelW - 4.0, labelH };
+        if (readouts && (i <= BarR || loudReadouts)) {
+            r.readout[i] = { numX, centred(m.readoutHeight), m.readoutWidth, m.readoutHeight };
+        }
     }
-    const double clipX = barsX + barsW + (readouts ? m.readoutWidth : 0.0) + 2.0;
     for (int c = 0; c < 2; ++c) {
-        const double ch = std::min(barH, kClipSize + 4.0);
-        r.clip[c] = { clipX, ys[c] + (barH - ch) / 2.0, kClipSize, ch };
+        const double ph = std::min(hl, kPipLong * m.text);
+        r.clip[c] = { pipX, ys[c] + (hl - ph) / 2.0, kPipWidth, ph };
     }
-    r.scale = { barsX, ys[BarL] + barH, barsW, m.scaleHeight };
 
     if (side) {
-        const double sx = kPad + W - m.statsWidth;
+        const double sx = kPad + W - sideW();
         r.divider = { std::round(sx - kSideGap / 2.0), y0, 1.0, groupH };
-        double y = y0;
-        if (stats) {
-            r.stats = { sx, y, m.statsWidth, statsHeight(m) - 2.0 };
-            r.statsTwoColumns = true;
-            y += statsHeight(m);
-        } else {
-            y -= 2.0;   // no figures above: the first stereo row starts at the top
-        }
-        placeStereo(r, correlation, balance, sx, y, m.statsWidth);
+        placeFigures(r, fig, correlation, balance, sx, y0, sideW(), groupH);
     }
     return r;
 }

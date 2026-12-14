@@ -65,6 +65,46 @@ void checkTicks(const BarScale &s, double length, double labelPx, const char *wh
     EXPECT(inRange, "ticks inside the scale");
 }
 
+
+void testHeadroom() {
+    g_context = "dBFS headroom";
+    BarScale s(-60, ScaleSpacing::Extended, 0.0, 3.0);
+    EXPECT_FLOAT_EQ(s.position(3.0), 1.0, "+3 at the top");
+    EXPECT(s.position(0.0) > 0.9 && s.position(0.0) < 0.97, "0 dBFS just below the top");
+    EXPECT(s.position(1.5) > s.position(0.0), "overs rise above 0 dBFS");
+    const auto t = s.ticks(400, 26);
+    EXPECT(!t.empty() && t.front().label == 0, "labels start at 0 dBFS, not +3");
+    EXPECT(std::fabs(t.front().pos - s.position(0.0)) < 1e-9, "0 label sits at 0 dBFS");
+}
+
+void testLoudnessScale() {
+    g_context = "LUFS scale";
+    LoudnessScale s(-14);
+    EXPECT_FLOAT_EQ(s.position(-40), 0.0, "-40 at the bottom");
+    EXPECT_FLOAT_EQ(s.position(0), 1.0, "0 at the top");
+    EXPECT_FLOAT_EQ(s.position(-20), 0.5, "linear");
+    const auto t = s.ticks(400, 20);
+    int targets = 0;
+    bool clear = true, fourLu = true;
+    for (const auto &k : t) {
+        if (k.target) { ++targets; continue; }
+        if (std::fabs(k.lufs + 14) < 1.5) clear = false;
+        if (std::fmod(std::fabs(k.lufs), 4.0) != 0.0) fourLu = false;
+    }
+    EXPECT(targets == 1, "target labelled once");
+    EXPECT(clear, "no label within 1.5 LU of the target");
+    EXPECT(fourLu, "every 4 LU on a long bar");
+    const auto shortT = LoudnessScale(-23).ticks(80, 20);
+    double last = 1e9;
+    bool spaced = true;
+    for (const auto &k : shortT) {
+        const double px = k.pos * 80;
+        if (last - px < 20 - 1e-9) spaced = false;
+        last = px;
+    }
+    EXPECT(spaced, "short bar: labels do not crowd");
+}
+
 void testTicks() {
     checkTicks(BarScale(-60, ScaleSpacing::Extended), 600, 12, "extended tall");
     checkTicks(BarScale(-60, ScaleSpacing::Extended), 120, 12, "extended short");
@@ -110,4 +150,6 @@ void testVuFace() {
 
 TEST_CASE("Meter scale: positions") { testPositions(); }
 TEST_CASE("Meter scale: ticks") { testTicks(); }
+TEST_CASE("Meter scale: dBFS headroom") { testHeadroom(); }
+TEST_CASE("Meter scale: LUFS") { testLoudnessScale(); }
 TEST_CASE("Meter scale: vu face") { testVuFace(); }

@@ -122,7 +122,7 @@ TEST_CASE("Choosing a colormap fills in the colors it brings") {
     CHECK(s.dark.grid == dark.grid);
 
     // A theme ramp also brings its panel colors.
-    const int green = kMapCount - 4;
+    const int green = kMapCount - 5;
     REQUIRE(std::string(kMaps[green].name) == "P31 green");
     applyColormap(s, green);
     CHECK(s.colormap == green);

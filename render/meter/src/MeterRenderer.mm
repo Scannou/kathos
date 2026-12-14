@@ -31,10 +31,6 @@ CGColorRef cg(uint32_t argb, CGFloat alphaScale = 1.0) {
 
 CGRect toCG(const meter_layout::Rect &r) { return CGRectMake(r.x, r.y, r.w, r.h); }
 
-NSFont *monoFont(CGFloat size, NSFontWeight weight = NSFontWeightRegular) {
-    return [NSFont monospacedDigitSystemFontOfSize:size weight:weight];
-}
-
 // Text drawn centred / aligned in a box, shrinking the font to fit its width.
 enum class Align { Left, Centre, Right };
 
@@ -55,12 +51,6 @@ void drawText(NSString *text, CGRect box, NSFont *font, NSColor *fg, Align align
     [text drawAtPoint:NSMakePoint(x, y) withAttributes:attrs];
 }
 
-NSString *formatDb(double db, double floor = -99.0) {
-    if (!std::isfinite(db) || db <= floor) return @"–";
-    if (std::fabs(db) < 0.05) return @"0.0";
-    return [NSString stringWithFormat:@"%.1f", db];
-}
-
 void fillRounded(CGContextRef ctx, CGRect r, CGFloat radius, CGColorRef c) {
     if (r.size.width <= 0 || r.size.height <= 0) return;
     radius = std::min({ radius, r.size.width / 2.0, r.size.height / 2.0 });
@@ -69,6 +59,63 @@ void fillRounded(CGContextRef ctx, CGRect r, CGFloat radius, CGColorRef c) {
     CGContextAddPath(ctx, p);
     CGContextFillPath(ctx);
     CGPathRelease(p);
+}
+
+#pragma mark - Text
+
+// Numbers use the real minus sign (U+2212), as the scales do.
+NSString *withMinus(NSString *s) { return [s stringByReplacingOccurrencesOfString:@"-" withString:@"−"]; }
+
+// One decimal with an explicit sign above zero ("+0.1", "−2.9"); "–" for none.
+NSString *formatSigned(double v, double floor = -99.0) {
+    if (!std::isfinite(v) || v <= floor) return @"–";
+    // Just over 0 dBFS still reads as over.
+    if (std::fabs(v) < 0.05) return v > 0 ? @"+0.0" : @"0.0";
+    return withMinus([NSString stringWithFormat:v > 0 ? @"+%.1f" : @"%.1f", v]);
+}
+
+NSString *formatLufs(double v) {
+    if (!std::isfinite(v) || v <= -99.0) return @"–";
+    if (std::fabs(v) < 0.05) return @"0.0";
+    return withMinus([NSString stringWithFormat:@"%.1f", v]);
+}
+
+NSFont *systemFont(CGFloat size, NSFontWeight weight) {
+    // Tabular figures so numbers do not jitter as they change.
+    return [NSFont monospacedDigitSystemFontOfSize:size weight:weight];
+}
+
+// Small caps-style label: tracked capitals.
+NSDictionary *labelAttrs(CGFloat t, NSColor *fg, NSFontWeight weight = NSFontWeightSemibold, CGFloat tracking = 0.08) {
+    NSFont *f = systemFont(9.0 * t, weight);
+    return @{ NSFontAttributeName: f, NSForegroundColorAttributeName: fg, NSKernAttributeName: @(tracking * f.pointSize) };
+}
+
+// Draw `text` in `box` if it fits its width; returns whether it was drawn.
+bool drawIfFits(NSAttributedString *text, CGRect box, Align align) {
+    const NSSize sz = text.size;
+    if (sz.width > box.size.width + 0.5 || box.size.width <= 0) return false;
+    CGFloat x = box.origin.x;
+    if (align == Align::Centre) x += (box.size.width - sz.width) / 2.0;
+    else if (align == Align::Right) x += box.size.width - sz.width;
+    [text drawAtPoint:NSMakePoint(x, box.origin.y + (box.size.height - sz.height) / 2.0)];
+    return true;
+}
+
+// A group header: the longest of `choices` that fits. Each choice is a
+// main part and an optional lighter detail after it.
+void drawHeader(CGRect box, Align align, const DisplaySettings &s,
+                std::initializer_list<std::pair<NSString *, NSString *>> choices) {
+    const CGFloat t = s.textScale;
+    NSColor *fg = color(s.palette.text, 0.6);
+    for (const auto &c : choices) {
+        NSMutableAttributedString *a = [[NSMutableAttributedString alloc] initWithString:c.first attributes:labelAttrs(t, fg)];
+        if (c.second) {
+            [a appendAttributedString:[[NSAttributedString alloc]
+                initWithString:c.second attributes:labelAttrs(t, fg, NSFontWeightRegular, 0.02)]];
+        }
+        if (drawIfFits(a, box, align)) return;
+    }
 }
 
 #pragma mark - Bars
@@ -92,7 +139,7 @@ CGRect slice(CGRect bar, bool vertical, double a, double b) {
 }
 
 // Fill positions a..b of the bar in zone colours.
-void fillZones(CGContextRef ctx, CGRect bar, bool vertical, double a, double b, const Zones &z, CGFloat alpha) {
+void fillZones(CGContextRef ctx, CGRect bar, bool vertical, double a, double b, const Zones &z) {
     const double edges[4] = { 0.0, z.warnPos, z.overPos, 1.0 };
     const uint32_t colors[3] = { z.safe, z.warn, z.over };
     for (int i = 0; i < 3; ++i) {
@@ -100,13 +147,9 @@ void fillZones(CGContextRef ctx, CGRect bar, bool vertical, double a, double b, 
         if (hi <= lo) continue;
         CGRect r = slice(bar, vertical, lo, hi);
         if (CGRectIsNull(r)) continue;
-        CGContextSetFillColorWithColor(ctx, cg(colors[i], alpha));
+        CGContextSetFillColorWithColor(ctx, cg(colors[i]));
         CGContextFillRect(ctx, r);
     }
-}
-
-uint32_t zoneColor(double pos, const Zones &z) {
-    return pos >= z.overPos ? z.over : (pos >= z.warnPos ? z.warn : z.safe);
 }
 
 // Thin line across the bar at `pos`.
@@ -126,70 +169,75 @@ void drawMarker(CGContextRef ctx, CGRect bar, bool vertical, double pos, CGFloat
     CGContextFillRect(ctx, r);
 }
 
-// LED look: background-coloured gaps across the bar every few points.
-void drawSegmentGaps(CGContextRef ctx, CGRect bar, bool vertical, CGColorRef bg) {
-    const CGFloat period = 4.0, gap = 1.0;
+// LED look: background-coloured gaps across the lit part of the bar
+// (5 on / 2 off along a horizontal bar, 3 / 2 up a vertical one); the empty
+// track stays flat.
+void drawSegmentGaps(CGContextRef ctx, CGRect bar, bool vertical, double upTo, CGColorRef bg) {
+    if (upTo <= 0) return;
+    const CGRect lit = slice(bar, vertical, 0.0, upTo);
+    if (CGRectIsNull(lit)) return;
     CGContextSetFillColorWithColor(ctx, bg);
+    const CGFloat gap = 2.0;
     if (vertical) {
-        for (CGFloat y = CGRectGetMaxY(bar) - period; y > bar.origin.y; y -= period) {
-            CGContextFillRect(ctx, CGRectMake(bar.origin.x, y, bar.size.width, gap));
+        const CGFloat period = 5.0;
+        for (CGFloat y = CGRectGetMaxY(bar) - period; y > lit.origin.y - gap; y -= period) {
+            CGContextFillRect(ctx, CGRectIntersection(lit, CGRectMake(bar.origin.x, y, bar.size.width, gap)));
         }
     } else {
-        for (CGFloat x = bar.origin.x + period; x < CGRectGetMaxX(bar); x += period) {
-            CGContextFillRect(ctx, CGRectMake(x - gap, bar.origin.y, gap, bar.size.height));
+        const CGFloat period = 7.0;
+        for (CGFloat x = bar.origin.x + period - gap; x < CGRectGetMaxX(lit); x += period) {
+            CGContextFillRect(ctx, CGRectIntersection(lit, CGRectMake(x, bar.origin.y, gap, bar.size.height)));
         }
     }
 }
 
-struct BarValues {
-    double solid;      // dB: the main fill
-    double light;      // dB: lighter extension above it (peak over RMS); <= solid for none
-    double hold;       // dB: marker; floor for none
+// Positions (0..1) of what one bar shows.
+struct BarPositions {
+    double solid;      // main fill: RMS, or the loudness
+    double light;      // thin bar behind it: the peak; <= solid for none
+    double hold;       // white marker; 0 for none
+    double headroom;   // tint from here to the end (the overs above 0 dBFS); >= 1 for none
 };
 
-void drawBar(CGContextRef ctx, CGRect bar, bool vertical, const BarScale &scale, const BarValues &v,
-             const Zones &z, const DisplaySettings &s) {
+void drawBar(CGContextRef ctx, CGRect bar, bool vertical, const BarPositions &v, const Zones &z,
+             const DisplaySettings &s) {
     const Palette &p = s.palette;
     CGContextSaveGState(ctx);
-    CGPathRef clip = CGPathCreateWithRoundedRect(bar, 1.5, 1.5, NULL);
+    CGPathRef clip = CGPathCreateWithRoundedRect(bar, 2.0, 2.0, NULL);
     CGContextAddPath(ctx, clip);
     CGContextClip(ctx);
     CGPathRelease(clip);
 
-    CGContextSetFillColorWithColor(ctx, cg(p.text, p.dark ? 0.07 : 0.09));
+    CGContextSetFillColorWithColor(ctx, cg(p.text, p.dark ? 0.05 : 0.08));
     CGContextFillRect(ctx, bar);
-
-    const double solid = scale.position(v.solid);
-    const double light = scale.position(v.light);
-    if (light > solid) {
-        // Peak above the RMS: a faint full-width tint plus a slim column in
-        // full colour down the middle, so both readings stay distinct.
-        const CGRect column = vertical ? CGRectInset(bar, std::floor(bar.size.width * 0.32), 0)
-                                       : CGRectInset(bar, 0, std::floor(bar.size.height * 0.32));
-        fillZones(ctx, bar, vertical, solid, light, z, 0.14);
-        fillZones(ctx, column, vertical, solid, light, z, 1.0);
+    if (v.headroom < 1.0) {
+        CGContextSetFillColorWithColor(ctx, cg(p.over, 0.16));
+        CGContextFillRect(ctx, slice(bar, vertical, v.headroom, 1.0));
     }
-    if (solid > 0) {
-        fillZones(ctx, bar, vertical, 0.0, solid, z, 1.0);
-        // Brighter leading edge so the level reads crisply.
-        drawMarker(ctx, bar, vertical, solid, 1.0, cg(zoneColor(solid, z), 1.0));
+    // Peak: a thin bar (about 36% of the thickness) behind the RMS.
+    const CGRect column = vertical ? CGRectInset(bar, std::floor(bar.size.width * 0.32), 0)
+                                   : CGRectInset(bar, 0, std::floor(bar.size.height * 0.32));
+    if (v.light > v.solid) fillZones(ctx, column, vertical, 0.0, v.light, z);
+    if (v.solid > 0) fillZones(ctx, bar, vertical, 0.0, v.solid, z);
+    if (s.segments) {
+        CGColorRef bg = cg(p.background | 0xFF000000u);
+        drawSegmentGaps(ctx, bar, vertical, v.solid, bg);
+        if (v.light > v.solid) drawSegmentGaps(ctx, column, vertical, v.light, bg);
     }
-    if (s.segments) drawSegmentGaps(ctx, bar, vertical, cg(p.background | 0xFF000000u));
-    const double hold = scale.position(v.hold);
-    if (hold > 0 && hold >= std::max(solid, light) - 1e-6) {
-        drawMarker(ctx, bar, vertical, hold, 2.0, cg(zoneColor(hold, z)));
-    }
+    if (v.hold > 0) drawMarker(ctx, bar, vertical, v.hold, 2.0, cg(p.text));
     CGContextRestoreGState(ctx);
 }
+
+#pragma mark - Scales
 
 void drawScaleTicks(CGContextRef ctx, CGRect area, bool vertical, const BarScale &scale,
                     const DisplaySettings &s, bool bothSides) {
     const CGFloat ts = s.textScale;
-    NSFont *font = monoFont(8.5 * ts);
-    NSColor *fg = color(s.palette.text, 0.62);
+    NSFont *font = systemFont(9.0 * ts, NSFontWeightRegular);
+    NSColor *fg = color(s.palette.text, 0.6);
     const double length = vertical ? area.size.height : area.size.width;
     const double labelPx = (vertical ? 12.0 : 26.0) * ts;
-    CGContextSetFillColorWithColor(ctx, cg(s.palette.text, 0.35));
+    CGContextSetFillColorWithColor(ctx, cg(s.palette.text, 0.3));
     // End labels are pulled inside the scale; skip any that would then
     // overlap the label drawn before them.
     CGRect lastLabel = CGRectNull;
@@ -200,8 +248,8 @@ void drawScaleTicks(CGContextRef ctx, CGRect area, bool vertical, const BarScale
         return true;
     };
     for (const BarScale::Tick &t : scale.ticks(length, labelPx)) {
-        NSString *label = t.label > 0 ? [NSString stringWithFormat:@"+%d", t.label]
-                                      : [NSString stringWithFormat:@"%d", t.label];
+        NSString *label = withMinus(t.label > 0 ? [NSString stringWithFormat:@"+%d", t.label]
+                                                : [NSString stringWithFormat:@"%d", t.label]);
         if (vertical) {
             const CGFloat y = std::round(CGRectGetMaxY(area) - t.pos * length);
             const CGFloat tick = t.major ? 3.0 : 2.0;
@@ -218,7 +266,7 @@ void drawScaleTicks(CGContextRef ctx, CGRect area, bool vertical, const BarScale
             const CGFloat x = std::round(area.origin.x + t.pos * length);
             const CGFloat tick = t.major ? 3.0 : 2.0;
             CGContextFillRect(ctx, CGRectMake(x - 0.5, area.origin.y, 1.0, tick));
-            CGContextFillRect(ctx, CGRectMake(x - 0.5, CGRectGetMaxY(area) - tick, 1.0, tick));
+            if (bothSides) CGContextFillRect(ctx, CGRectMake(x - 0.5, CGRectGetMaxY(area) - tick, 1.0, tick));
             if (t.major) {
                 CGRect box = CGRectMake(x - 14 * ts, area.origin.y, 28 * ts, area.size.height);
                 box.origin.x = std::max(area.origin.x - 4, std::min(CGRectGetMaxX(area) - 24 * ts, box.origin.x));
@@ -228,54 +276,163 @@ void drawScaleTicks(CGContextRef ctx, CGRect area, bool vertical, const BarScale
     }
 }
 
-// Correlation (-1..+1) or balance (L..R) strip.
+// The LUFS scale: ticks on the side facing the bars, the target in bold.
+void drawLoudnessTicks(CGContextRef ctx, CGRect area, bool vertical, const LoudnessScale &scale,
+                       const DisplaySettings &s) {
+    const CGFloat ts = s.textScale;
+    const Palette &p = s.palette;
+    NSFont *font = systemFont(9.0 * ts, NSFontWeightRegular);
+    NSFont *bold = systemFont(9.0 * ts, NSFontWeightBold);
+    const double length = vertical ? area.size.height : area.size.width;
+    const double labelPx = (vertical ? 12.0 : 26.0) * ts;
+    for (const LoudnessScale::Tick &t : scale.ticks(length, labelPx)) {
+        NSString *label = std::fabs(t.lufs) < 0.05 ? @"0" : withMinus([NSString stringWithFormat:@"%g", t.lufs]);
+        NSColor *fg = t.target ? color(p.text) : color(p.text, 0.6);
+        CGContextSetFillColorWithColor(ctx, t.target ? cg(p.text) : cg(p.text, 0.3));
+        if (vertical) {
+            const CGFloat y = std::round(CGRectGetMaxY(area) - t.pos * length);
+            CGContextFillRect(ctx, CGRectMake(area.origin.x, y - 0.5, 3.0, 1.0));
+            const CGFloat boxH = 12.0 * ts;
+            CGRect box = CGRectMake(area.origin.x + 4, y - boxH / 2, area.size.width - 4, boxH);
+            box.origin.y = std::max(area.origin.y - boxH / 2, std::min(CGRectGetMaxY(area) - boxH * 0.67, box.origin.y));
+            drawText(label, box, t.target ? bold : font, fg, Align::Left);
+        } else {
+            const CGFloat x = std::round(area.origin.x + t.pos * length);
+            CGContextFillRect(ctx, CGRectMake(x - 0.5, area.origin.y, 1.0, 3.0));
+            CGRect box = CGRectMake(x - 14 * ts, area.origin.y + 2, 28 * ts, area.size.height - 2);
+            box.origin.x = std::max(area.origin.x - 4, std::min(CGRectGetMaxX(area) - 24 * ts, box.origin.x));
+            drawText(label, box, t.target ? bold : font, fg);
+        }
+    }
+}
+
+#pragma mark - Figures
+
+// Correlation (-1..+1) or balance (L..R) row: name, bar from the centre,
+// value.
 void drawStereoRow(CGContextRef ctx, CGRect row, double value, bool silent, bool balance, const DisplaySettings &s) {
     const Palette &p = s.palette;
     const CGFloat t = s.textScale;
-    NSFont *font = monoFont(8.5 * t);
-    NSColor *dim = color(p.text, 0.62);
-    const CGFloat labelW = 22.0 * t;
-    CGRect left = CGRectMake(row.origin.x, row.origin.y, labelW, row.size.height);
-    CGRect right = CGRectMake(CGRectGetMaxX(row) - labelW, row.origin.y, labelW, row.size.height);
-    drawText(balance ? @"L" : @"-1", left, font, dim);
-    drawText(balance ? @"R" : @"+1", right, font, dim);
-
-    const CGFloat barH = 5.0;
-    CGRect track = CGRectMake(row.origin.x + labelW, std::round(CGRectGetMidY(row) - barH / 2.0),
-                              row.size.width - 2 * labelW, barH);
-    fillRounded(ctx, track, 1.5, cg(p.text, p.dark ? 0.08 : 0.10));
-    const CGFloat mid = std::round(CGRectGetMidX(track));
-    const CGFloat half = track.size.width / 2.0;
-    if (!silent) {
-        // Balance: full deflection at 12 dB difference.
-        const double v = balance ? std::max(-1.0, std::min(1.0, value / 12.0)) : value;
-        const CGFloat x = mid + v * half;
-        uint32_t c;
-        if (balance) c = std::fabs(value) > 3.0 ? p.warn : p.safe;
-        else c = value < 0 ? p.over : (value < 0.3 ? p.warn : p.safe);
-        CGContextSetFillColorWithColor(ctx, cg(c, 0.9));
-        CGContextFillRect(ctx, CGRectMake(std::min(mid, x), track.origin.y, std::fabs(x - mid), barH));
-        CGContextSetFillColorWithColor(ctx, cg(c));
-        CGContextFillRect(ctx, CGRectMake(std::max(track.origin.x, std::min(CGRectGetMaxX(track) - 2, x - 1)),
-                                          track.origin.y - 2, 2, barH + 4));
+    NSColor *dim = color(p.text, 0.6);
+    const CGFloat nameW = 34.0 * t, valueW = 42.0 * t;
+    drawIfFits([[NSAttributedString alloc] initWithString:balance ? @"BAL" : @"CORR" attributes:labelAttrs(t, dim)],
+               CGRectMake(row.origin.x, row.origin.y, nameW, row.size.height), Align::Left);
+    CGFloat x0 = row.origin.x + nameW, x1 = CGRectGetMaxX(row) - valueW - 6.0;
+    // End marks where the row is long enough.
+    if (x1 - x0 > 150.0 * t) {
+        const CGFloat endW = 16.0 * t;
+        NSFont *font = systemFont(9.0 * t, NSFontWeightRegular);
+        drawText(balance ? @"L" : withMinus(@"-1"), CGRectMake(x0, row.origin.y, endW, row.size.height), font, dim, Align::Left);
+        drawText(balance ? @"R" : @"+1", CGRectMake(x1 - endW, row.origin.y, endW, row.size.height), font, dim, Align::Right);
+        x0 += endW + 4.0;
+        x1 -= endW + 4.0;
     }
-    CGContextSetFillColorWithColor(ctx, cg(p.text, 0.5));
-    CGContextFillRect(ctx, CGRectMake(mid - 0.5, track.origin.y - 1, 1, barH + 2));
+
+    uint32_t c = p.safe;
+    double v = 0.0;
+    if (!silent) {
+        if (balance) {
+            v = std::max(-1.0, std::min(1.0, value / 12.0));   // full deflection at 12 dB
+            c = std::fabs(value) > 3.0 ? p.warn : p.safe;
+        } else {
+            v = std::max(-1.0, std::min(1.0, value));
+            // Colour by the number shown, so "0.00" is never red.
+            const double shown = std::round(value * 100.0) / 100.0;
+            c = shown < 0 ? p.over : (shown < 0.2 ? p.warn : p.safe);
+        }
+    }
+    const CGFloat barH = 6.0;
+    const CGRect track = CGRectMake(x0, std::round(CGRectGetMidY(row) - barH / 2.0), std::max(0.0, x1 - x0), barH);
+    fillRounded(ctx, track, 3.0, cg(p.text, p.dark ? 0.07 : 0.10));
+    const CGFloat mid = std::round(CGRectGetMidX(track));
+    if (!silent) {
+        const CGFloat x = mid + v * track.size.width / 2.0;
+        fillRounded(ctx, CGRectMake(std::min(mid, x), track.origin.y, std::max(2.0, std::fabs(x - mid)), barH), 3.0, cg(c));
+    }
+    CGContextSetFillColorWithColor(ctx, cg(p.text, 0.35));
+    CGContextFillRect(ctx, CGRectMake(mid - 0.5, track.origin.y - 3, 1, barH + 6));
+
+    NSString *text;
+    if (silent) {
+        text = @"–";
+    } else if (balance) {
+        text = std::fabs(value) < 0.05 ? @"0.0" : [NSString stringWithFormat:@"%.1f %@", std::fabs(value), value < 0 ? @"L" : @"R"];
+    } else {
+        text = std::fabs(value) < 0.005 ? @"0.00" : withMinus([NSString stringWithFormat:value > 0 ? @"+%.2f" : @"%.2f", value]);
+    }
+    drawText(text, CGRectMake(CGRectGetMaxX(row) - valueW, row.origin.y, valueW, row.size.height),
+             systemFont(12.0 * t, NSFontWeightSemibold), balance || silent ? color(p.text, 0.95) : color(c), Align::Right);
 }
 
+// Compact figures: one name, number and unit in a row.
 void drawStatCell(CGRect cell, NSString *label, NSString *value, NSString *unit, NSColor *valueColor,
                   const DisplaySettings &s) {
     const CGFloat t = s.textScale;
     NSFont *labelFont = [NSFont systemFontOfSize:8.5 * t weight:NSFontWeightSemibold];
-    NSFont *valueFont = monoFont(11.0 * t, NSFontWeightSemibold);
+    NSFont *valueFont = systemFont(11.0 * t, NSFontWeightSemibold);
     NSFont *unitFont = [NSFont systemFontOfSize:8.0 * t];
     const CGFloat labelW = 24.0 * t, unitW = 30.0 * t;
     drawText(label, CGRectMake(cell.origin.x, cell.origin.y, labelW, cell.size.height), labelFont,
-             color(s.palette.text, 0.55), Align::Left);
+             color(s.palette.text, 0.6), Align::Left);
     drawText(value, CGRectMake(cell.origin.x + labelW, cell.origin.y, cell.size.width - labelW - unitW, cell.size.height),
              valueFont, valueColor, Align::Right);
     drawText(unit, CGRectMake(CGRectGetMaxX(cell) - unitW + 3, cell.origin.y, unitW - 3, cell.size.height), unitFont,
-             color(s.palette.text, 0.55), Align::Left);
+             color(s.palette.text, 0.6), Align::Left);
+}
+
+// Large figures: a name above a number with its unit.
+void drawFigure(CGRect cell, NSString *name, NSString *value, NSString *unit, NSColor *valueColor, CGFloat valueSize,
+                const DisplaySettings &s) {
+    const CGFloat t = s.textScale;
+    NSColor *dim = color(s.palette.text, 0.6);
+    const CGFloat nameH = 12.0 * t;
+    drawIfFits([[NSAttributedString alloc] initWithString:name attributes:labelAttrs(t, dim)],
+               CGRectMake(cell.origin.x, cell.origin.y, cell.size.width, nameH), Align::Left);
+    NSFont *valueFont = systemFont(valueSize, NSFontWeightSemibold);
+    NSFont *unitFont = [NSFont systemFontOfSize:std::max(9.0 * t, valueSize * 0.36)];
+    NSMutableAttributedString *a = [[NSMutableAttributedString alloc]
+        initWithString:value attributes:@{ NSFontAttributeName: valueFont, NSForegroundColorAttributeName: valueColor }];
+    [a appendAttributedString:[[NSAttributedString alloc]
+        initWithString:[@" " stringByAppendingString:unit]
+            attributes:@{ NSFontAttributeName: unitFont, NSForegroundColorAttributeName: dim }]];
+    const CGRect box = CGRectMake(cell.origin.x, cell.origin.y + nameH, cell.size.width, cell.size.height - nameH);
+    if (!drawIfFits(a, box, Align::Left)) drawText(value, box, valueFont, valueColor, Align::Left);
+}
+
+// The reset button: a rounded square with a circular arrow.
+void drawResetButton(CGContextRef ctx, CGRect r, const Palette &p) {
+    CGPathRef path = CGPathCreateWithRoundedRect(CGRectInset(r, 0.5, 0.5), 5, 5, NULL);
+    CGContextAddPath(ctx, path);
+    CGContextSetFillColorWithColor(ctx, cg(p.text, p.dark ? 0.05 : 0.06));
+    CGContextFillPath(ctx);
+    CGContextAddPath(ctx, path);
+    CGContextSetStrokeColorWithColor(ctx, cg(p.text, 0.14));
+    CGContextSetLineWidth(ctx, 1.0);
+    CGContextStrokePath(ctx);
+    CGPathRelease(path);
+
+    const CGFloat cx = CGRectGetMidX(r), cy = CGRectGetMidY(r), rad = r.size.width * 0.24;
+    CGContextSetStrokeColorWithColor(ctx, cg(p.text, 0.75));
+    CGContextSetLineWidth(ctx, 1.5);
+    CGContextSetLineCap(ctx, kCGLineCapRound);
+    CGContextSetLineJoin(ctx, kCGLineJoinRound);
+    // Arc from the top-left round to the left (flipped context: y grows down).
+    const CGFloat a0 = -kPi * 0.75, a1 = kPi * 0.95;
+    CGContextAddArc(ctx, cx, cy, rad, a0, a1, 0);
+    CGContextStrokePath(ctx);
+    // Arrow head at the start of the arc, pointing back along it.
+    const CGPoint tip = CGPointMake(cx + rad * std::cos(a0), cy + rad * std::sin(a0));
+    const CGFloat h = rad * 0.7;
+    CGContextMoveToPoint(ctx, tip.x - h, tip.y);
+    CGContextAddLineToPoint(ctx, tip.x, tip.y);
+    CGContextAddLineToPoint(ctx, tip.x, tip.y - h);
+    CGContextStrokePath(ctx);
+}
+
+NSString *formatElapsed(double seconds) {
+    const long s = std::max(0L, (long)seconds);
+    if (s >= 3600) return [NSString stringWithFormat:@"%ld:%02ld:%02ld", s / 3600, (s / 60) % 60, s % 60];
+    return [NSString stringWithFormat:@"%02ld:%02ld", s / 60, s % 60];
 }
 
 } // namespace
@@ -298,10 +455,12 @@ void MeterRenderer::draw(CGContextRef ctx, CGRect bounds, const DisplaySettings 
 HitArea MeterRenderer::hitTest(CGPoint p) const {
     if (_analog) return CGRectContainsPoint(_bounds, p) ? HitArea::Peaks : HitArea::None;
     auto in = [&](const meter_layout::Rect &r) { return !r.empty() && CGRectContainsPoint(CGRectInset(toCG(r), -3, -3), p); };
+    if (in(_layout.reset)) return HitArea::Reset;
+    if (in(_layout.clip[0]) || in(_layout.clip[1])) return HitArea::Peaks;
     if (in(_layout.stats) || in(_layout.bar[BarM]) || in(_layout.bar[BarS]) ||
         in(_layout.readout[BarM]) || in(_layout.readout[BarS])) return HitArea::Loudness;
     if (in(_layout.bar[BarL]) || in(_layout.bar[BarR]) || in(_layout.readout[BarL]) ||
-        in(_layout.readout[BarR]) || in(_layout.clip[0]) || in(_layout.clip[1]) || in(_layout.scale)) return HitArea::Peaks;
+        in(_layout.readout[BarR]) || in(_layout.scale)) return HitArea::Peaks;
     return HitArea::None;
 }
 
@@ -324,126 +483,155 @@ void MeterRenderer::drawDigital(CGContextRef ctx, CGRect bounds, const DisplaySe
     _layout = layout(in);
     const Result &L = _layout;
     const bool vertical = L.vertical;
+    const CGFloat t = s.textScale;
 
     CGContextSaveGState(ctx);
     CGContextTranslateCTM(ctx, bounds.origin.x, bounds.origin.y);
 
-    const BarScale levelScale(s.floorDb, s.spacing, s.kReference());
-    const BarScale loudScale(s.floorDb, s.spacing, 0.0);
+    // dBFS shows overs up to +3; K-system scales already run above their reference.
+    const bool dbfs = s.scale == ScaleType::Dbfs;
+    const BarScale levelScale(s.floorDb, s.spacing, s.kReference(), dbfs ? 3.0 : 0.0);
+    const LoudnessScale loudScale(s.loudnessTarget);
+    const double headroom = dbfs ? levelScale.position(0.0) : 2.0;
     Zones levelZones { levelScale.position(s.warnStart()), levelScale.position(s.overStart()), p.safe, p.warn, p.over };
     // Loudness bars: their own colour up to the target, warning colour above.
     const double targetPos = loudScale.position(s.loudnessTarget);
     Zones loudZones { targetPos, 2.0, p.loudness, p.warn, p.over };
 
-    // Level bars
+    // Level bars: thick RMS, thin peak behind it, white hold marker.
     for (int c = 0; c < 2 && drawLive; ++c) {
         if (L.bar[c].empty()) continue;
         const ChannelReading &r = snap.ch[c];
-        BarValues v;
+        BarPositions v { 0.0, 0.0, levelScale.position(r.holdDb), headroom };
         switch (s.barMode) {
-            case BarMode::Peak: v = { r.peakDb, kFloorDb, r.holdDb }; break;
-            case BarMode::Rms:  v = { r.rmsDb, kFloorDb, kFloorDb }; break;
-            default:            v = { r.rmsDb, r.peakDb, r.holdDb }; break;
+            case BarMode::Peak: v.solid = levelScale.position(r.peakDb); break;
+            case BarMode::Rms:  v.solid = levelScale.position(r.rmsDb); v.hold = 0.0; break;
+            default:            v.solid = levelScale.position(r.rmsDb); v.light = levelScale.position(r.peakDb); break;
         }
-        drawBar(ctx, toCG(L.bar[c]), vertical, levelScale, v, levelZones, s);
+        drawBar(ctx, toCG(L.bar[c]), vertical, v, levelZones, s);
     }
-    // Loudness bars
+    // Loudness bars with the target line.
     for (int i = BarM; i <= BarS && drawLive; ++i) {
         if (L.bar[i].empty()) continue;
-        const double v = i == BarM ? snap.momentary : snap.shortTerm;
-        drawBar(ctx, toCG(L.bar[i]), vertical, loudScale, { std::isfinite(v) ? v : kFloorDb, kFloorDb, kFloorDb },
-                loudZones, s);
-        // Target marker
-        CGRect bar = toCG(L.bar[i]);
-        if (vertical) bar = CGRectInset(bar, -2, 0);
-        else bar = CGRectInset(bar, 0, -2);
-        drawMarker(ctx, bar, vertical, targetPos, 1.0, cg(p.text, 0.8));
+        const double lufs = i == BarM ? snap.momentary : snap.shortTerm;
+        const BarPositions v { std::isfinite(lufs) ? loudScale.position(lufs) : 0.0, 0.0, 0.0, 2.0 };
+        drawBar(ctx, toCG(L.bar[i]), vertical, v, loudZones, s);
+        drawMarker(ctx, toCG(L.bar[i]), vertical, targetPos, 1.0, cg(p.text, 0.7));
     }
 
-    // Scales
-    const CGFloat t = s.textScale;
     if (drawStatic) {
         if (!L.scale.empty()) drawScaleTicks(ctx, toCG(L.scale), vertical, levelScale, s, true);
-        if (!L.loudnessScale.empty()) drawScaleTicks(ctx, toCG(L.loudnessScale), vertical, loudScale, s, false);
+        if (!L.loudnessScale.empty()) drawLoudnessTicks(ctx, toCG(L.loudnessScale), vertical, loudScale, s);
         if (!L.divider.empty()) {
             CGContextSetFillColorWithColor(ctx, cg(p.text, p.dark ? 0.10 : 0.14));
             CGContextFillRect(ctx, toCG(L.divider));
         }
 
-        // Labels under (or beside) the bars, and the scale unit
-        NSFont *labelFont = [NSFont systemFontOfSize:9 * t weight:NSFontWeightSemibold];
-        NSColor *labelColor = color(p.text, 0.6);
-        static NSString *const kNames[BarCount] = { @"L", @"R", @"M", @"S" };
-        for (int i = 0; i < BarCount; ++i) {
-            if (!L.label[i].empty() && !L.bar[i].empty()) drawText(kNames[i], toCG(L.label[i]), labelFont, labelColor);
+        // Group headers
+        NSString *unit = dbfs ? @"dBFS" : [NSString stringWithFormat:@"K−%d", (int)-s.kReference()];
+        NSString *target = withMinus([NSString stringWithFormat:@" — target %d LUFS", (int)s.loudnessTarget]);
+        const Align headerAlign = vertical ? Align::Centre : Align::Left;
+        if (!L.header[0].empty()) {
+            drawHeader(toCG(L.header[0]), headerAlign, s,
+                       { { [@"PEAK · " stringByAppendingString:unit], nil }, { @"PEAK", nil } });
         }
-        if (vertical && !L.scale.empty()) {
-            NSString *unit = s.scale == ScaleType::Dbfs ? @"dB" :
-                             [NSString stringWithFormat:@"K-%d", (int)-s.kReference()];
-            drawText(unit, CGRectMake(L.scale.x, L.label[BarL].y, L.scale.w, L.m.labelSize), monoFont(8 * t), color(p.text, 0.45));
-            if (!L.loudnessScale.empty()) {
-                drawText(@"LUFS", CGRectMake(L.loudnessScale.x, L.label[BarS].y, L.loudnessScale.w, L.m.labelSize),
-                         monoFont(8 * t), color(p.text, 0.45));
+        if (!L.header[1].empty()) {
+            if (vertical) {
+                drawHeader(toCG(L.header[1]), headerAlign, s, { { @"LOUDNESS · LUFS", nil }, { @"LOUDNESS", nil }, { @"LUFS", nil } });
+            } else {
+                drawHeader(toCG(L.header[1]), headerAlign, s,
+                           { { @"LOUDNESS · LUFS", target }, { @"LOUDNESS · LUFS", nil }, { @"LOUDNESS", nil } });
             }
         }
+        if (!L.columnHeader[0].empty()) drawHeader(toCG(L.columnHeader[0]), Align::Right, s, { { @"HOLD", nil } });
+        if (!L.columnHeader[1].empty()) drawHeader(toCG(L.columnHeader[1]), Align::Right, s, { { @"NOW", nil } });
+
+        // Row and column names
+        NSColor *labelColor = color(p.text, 0.78);
+        static NSString *const kNames[BarCount] = { @"L", @"R", @"MOM", @"ST" };
+        for (int i = 0; i < BarCount; ++i) {
+            if (L.label[i].empty() || L.bar[i].empty()) continue;
+            // Names shrink with a short row, and give up below legible.
+            const CGFloat size = std::min(11.0 * t, L.label[i].h * 0.85);
+            if (size < 6.5) continue;
+            drawText(kNames[i], toCG(L.label[i]), [NSFont systemFontOfSize:size weight:NSFontWeightSemibold], labelColor,
+                     vertical ? Align::Centre : Align::Left);
+        }
+        NSFont *unitFont = [NSFont systemFontOfSize:9 * t];
+        if (!L.scaleUnit[0].empty()) {
+            drawText(dbfs ? @"dB" : [NSString stringWithFormat:@"K−%d", (int)-s.kReference()], toCG(L.scaleUnit[0]),
+                     unitFont, color(p.text, 0.6));
+        }
+        if (!L.scaleUnit[1].empty()) drawText(@"LUFS", toCG(L.scaleUnit[1]), unitFont, color(p.text, 0.6));
     }
     if (!drawLive) {
         CGContextRestoreGState(ctx);
         return;
     }
 
-    // Clip lights
+    // Clip pips: latched until clicked.
     for (int c = 0; c < 2; ++c) {
         if (L.clip[c].empty() || L.bar[c].empty()) continue;
-        fillRounded(ctx, toCG(L.clip[c]), 1.5, snap.ch[c].clip ? cg(p.over) : cg(p.text, p.dark ? 0.12 : 0.14));
+        fillRounded(ctx, toCG(L.clip[c]), 2.0, snap.ch[c].clip ? cg(p.over) : cg(p.text, p.dark ? 0.10 : 0.14));
     }
 
-    // Readouts: session peak for L / R, current loudness for M / S
-    NSFont *readoutFont = monoFont(10 * t, NSFontWeightSemibold);
+    // Readouts: the held peak for L / R (as the white marker shows), the
+    // current loudness for MOM / ST.
+    NSFont *readoutFont = systemFont(13 * t, NSFontWeightSemibold);
     for (int i = 0; i < BarCount; ++i) {
         if (L.readout[i].empty() || L.bar[i].empty()) continue;
-        CGRect box = toCG(L.readout[i]);
+        const CGRect box = toCG(L.readout[i]);
+        const Align align = vertical ? Align::Centre : Align::Right;
         if (i <= BarR) {
             const ChannelReading &r = snap.ch[i];
-            if (r.clip) {
-                fillRounded(ctx, CGRectInset(box, 1, 0), 2.5, cg(p.over));
-                drawText(formatDb(r.maxDb), box, readoutFont, [NSColor whiteColor]);
-            } else {
-                drawText(formatDb(r.maxDb), box, readoutFont, color(p.text, 0.92));
-            }
+            const double shown = s.barMode == BarMode::Rms ? r.rmsDb : r.holdDb;
+            drawText(formatSigned(shown, s.floorDb - 0.05), box, readoutFont,
+                     shown > 0.0 ? color(p.over) : color(p.text, 0.95), align);
         } else {
             const double v = i == BarM ? snap.momentary : snap.shortTerm;
             const bool above = std::isfinite(v) && v > s.loudnessTarget;
-            drawText(formatDb(v), box, readoutFont, above ? color(p.warn) : color(p.text, 0.92));
+            drawText(formatLufs(v), box, readoutFont, above ? color(p.warn) : color(p.text, 0.95), align);
         }
     }
 
-    // Loudness figures
-    if (!L.stats.empty()) {
-        CGRect st = toCG(L.stats);
-        NSColor *fg = color(p.text, 0.95);
-        const double plr = std::isfinite(snap.integrated) && snap.truePeakMaxDb > -99 ?
-                           snap.truePeakMaxDb - snap.integrated : NAN;
-        NSString *tpLabel = s.truePeak ? @"TP" : @"PK";
-        NSString *tpUnit = s.truePeak ? @"dBTP" : @"dBFS";
-        NSColor *tpColor = snap.truePeakMaxDb > -1.0 ? color(p.over) : fg;
+    // Figures
+    NSColor *fg = color(p.text, 0.95);
+    const double plr = std::isfinite(snap.integrated) && snap.truePeakMaxDb > -99 ?
+                       snap.truePeakMaxDb - snap.integrated : NAN;
+    NSString *tpUnit = s.truePeak ? @"dBTP" : @"dBFS";
+    NSColor *tpColor = snap.truePeakMaxDb > 0.0 ? color(p.over) : fg;
+    NSString *lra = std::isfinite(snap.integrated) ? [NSString stringWithFormat:@"%.1f", snap.range] : @"–";
+    NSString *plrText = std::isfinite(plr) ? [NSString stringWithFormat:@"%.1f", plr] : @"–";
+    if (L.figures == Figures::Full) {
+        drawFigure(toCG(L.integrated), @"INTEGRATED", formatLufs(snap.integrated), @"LUFS", fg,
+                   std::floor((L.integrated.h - 12.0 * t) * 0.8), s);
+        const CGFloat gridSize = std::floor(15.0 * t);
+        drawFigure(toCG(L.grid[0]), @"LRA", lra, @"LU", fg, gridSize, s);
+        drawFigure(toCG(L.grid[1]), s.truePeak ? @"TP MAX" : @"PK MAX", formatSigned(snap.truePeakMaxDb), tpUnit,
+                   tpColor, gridSize, s);
+        drawFigure(toCG(L.grid[2]), @"PLR", plrText, @"LU", fg, gridSize, s);
+        if (s.showElapsed && !L.elapsed.empty()) {
+            drawText(formatElapsed(snap.measuredSeconds), toCG(L.elapsed), systemFont(12 * t, NSFontWeightRegular),
+                     color(p.text, 0.78), Align::Right);
+        }
+        if (!L.reset.empty()) drawResetButton(ctx, toCG(L.reset), p);
+    } else if (L.figures == Figures::Compact) {
+        const CGRect st = toCG(L.stats);
         const CGFloat rowH = L.m.statsRow;
+        NSString *tpLabel = s.truePeak ? @"TP" : @"PK";
         if (L.statsTwoColumns) {
             const CGFloat colW = std::floor((st.size.width - 8.0) / 2.0);
-            CGRect c00 = CGRectMake(st.origin.x, st.origin.y, colW, rowH);
-            CGRect c01 = CGRectMake(st.origin.x + colW + 8.0, st.origin.y, colW, rowH);
-            CGRect c10 = CGRectOffset(c00, 0, rowH + 1);
-            CGRect c11 = CGRectOffset(c01, 0, rowH + 1);
-            drawStatCell(c00, @"I", formatDb(snap.integrated), @"LUFS", fg, s);
-            drawStatCell(c01, @"LRA", std::isfinite(snap.integrated) ? [NSString stringWithFormat:@"%.1f", snap.range] : @"–",
-                         @"LU", fg, s);
-            drawStatCell(c10, tpLabel, formatDb(snap.truePeakMaxDb), tpUnit, tpColor, s);
-            drawStatCell(c11, @"PLR", std::isfinite(plr) ? [NSString stringWithFormat:@"%.1f", plr] : @"–", @"LU", fg, s);
+            const CGRect c00 = CGRectMake(st.origin.x, st.origin.y, colW, rowH);
+            const CGRect c01 = CGRectMake(st.origin.x + colW + 8.0, st.origin.y, colW, rowH);
+            drawStatCell(c00, @"I", formatLufs(snap.integrated), @"LUFS", fg, s);
+            drawStatCell(c01, @"LRA", lra, @"LU", fg, s);
+            drawStatCell(CGRectOffset(c00, 0, rowH + 1), tpLabel, formatSigned(snap.truePeakMaxDb), tpUnit, tpColor, s);
+            drawStatCell(CGRectOffset(c01, 0, rowH + 1), @"PLR", plrText, @"LU", fg, s);
         } else {
-            drawStatCell(CGRectMake(st.origin.x, st.origin.y, st.size.width, rowH), @"I",
-                         formatDb(snap.integrated), @"LUFS", fg, s);
+            drawStatCell(CGRectMake(st.origin.x, st.origin.y, st.size.width, rowH), @"I", formatLufs(snap.integrated),
+                         @"LUFS", fg, s);
             drawStatCell(CGRectMake(st.origin.x, st.origin.y + rowH + 1, st.size.width, rowH), tpLabel,
-                         formatDb(snap.truePeakMaxDb), tpUnit, tpColor, s);
+                         formatSigned(snap.truePeakMaxDb), tpUnit, tpColor, s);
         }
     }
 

@@ -85,13 +85,19 @@ static const MeterTheme kMeterThemes[] = {
     { "P7 blue",
       { 0xFFF0F4F9, 0xFF2F3D52, 0xFF2D6CC0, 0xFFB86A00, 0xFFD70015, 0xFF1B8A3A },
       { 0xFF0A0E15, 0xFFC4D6EC, 0xFF6FB7FF, 0xFFFFB000, 0xFFFF453A, 0xFF4CFF7C } },
+
+    // One meaning per colour: green level, amber near full scale or over the
+    // loudness target, red only for clipping, blue loudness.
+    { "Studio",
+      { 0xFFF4F5F7, 0xFF1F2125, 0xFF1B9A44, 0xFFB86A00, 0xFFD70015, 0xFF1F6FD6 },
+      { 0xFF121316, 0xFFE6E7EA, 0xFF2FD35A, 0xFFF5A524, 0xFFFF453A, 0xFF3B9CFF } },
 };
 
 static const int kMeterThemeCount = (int)(sizeof(kMeterThemes) / sizeof(kMeterThemes[0]));
-static_assert(sizeof(kMeterThemes) / sizeof(kMeterThemes[0]) == 15, "update kMeterThemeMenuOrder");
+static_assert(sizeof(kMeterThemes) / sizeof(kMeterThemes[0]) == 16, "update kMeterThemeMenuOrder");
 
-// Menu order: Custom, the phosphors, then the rest (as Kathos Analyzer and Kathos Vectorscope).
-static const int kMeterThemeMenuOrder[] = { 0, 11, 12, 13, 14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
+// Menu order: Custom, the phosphors, Studio, then the rest (as Kathos Analyzer and Kathos Vectorscope).
+static const int kMeterThemeMenuOrder[] = { 0, 11, 12, 13, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
 
 constexpr int kDefaultMeterTheme = 2;   // Classic (Green)
 

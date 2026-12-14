@@ -3,9 +3,17 @@
 //  kathos-core (ported from foo_jl_levelmeter_mac)
 //
 //  Places the digital meter's parts in the panel. Top-left origin, points.
-//  Sections drop out in a fixed order when the panel is too small: balance,
-//  correlation, loudness figures, readouts, then the loudness bars, so the
-//  level bars always get the room. Pure C++, no SDK.
+//
+//  Two groups of bars, each with a small header: PEAK (L, dB scale, R) and
+//  LOUDNESS (MOM, ST, LUFS scale), then the figures: integrated loudness,
+//  LRA / TP MAX / PLR, and the correlation and balance rows. Horizontal
+//  panels put the figures in a column on the right, vertical ones below the
+//  bars.
+//
+//  Small panels give parts up in a fixed order so the level bars always get
+//  the room: the large figures shrink to the compact two-row form, then the
+//  headers, the stereo rows (balance first), the figures, the LUFS scale and
+//  the readouts go. Pure C++, no SDK.
 //
 
 #pragma once
@@ -31,53 +39,75 @@ struct Input {
     bool loudness = true;
     bool correlation = true;
     bool balance = true;
-    double text = 1.0;        // text size relative to the default (10 pt readouts)
+    double text = 1.0;        // text size relative to the default (10 pt setting)
 };
 
 // Sizes of the parts that hold text; they grow with the text size.
 struct Metrics {
     double text = 1.0;
-    double readoutHeight = 14.0;
-    double readoutWidth = 40.0;
-    double labelSize = 12.0;
-    double scaleWidth = 26.0;     // vertical scale column
-    double scaleHeight = 16.0;    // horizontal scale row: labels between ticks
-    double statsRow = 14.0;
-    double stereoRow = 13.0;      // one stereo bar plus its labels
-    double statsWidth = 190.0;    // horizontal layout stats column
+    double headerHeight = 12.0;    // group header row
+    double readoutHeight = 16.0;
+    double readoutWidth = 46.0;    // horizontal: the number column
+    double labelSize = 13.0;       // row / column names
+    double rowLabelWidth = 30.0;   // horizontal: "MOM"
+    double scaleWidth = 30.0;      // vertical scale column
+    double scaleHeight = 16.0;     // horizontal scale row: labels between ticks
+    double statsRow = 14.0;        // compact figures row
+    double stereoRow = 14.0;       // one stereo row
+    double statsWidth = 200.0;     // horizontal compact figures column
+    double fullWidth = 250.0;      // horizontal large figures column
+    double integratedHeight = 50.0;   // "INTEGRATED" and its large number
+    double gridHeight = 32.0;      // LRA / TP MAX / PLR: name and number
 
     static Metrics forText(double t) {
         t = t < 0.5 ? 0.5 : (t > 2.0 ? 2.0 : t);
         Metrics m;
         m.text = t;
-        m.readoutHeight *= t; m.readoutWidth *= t; m.labelSize *= t;
-        m.scaleWidth *= t; m.scaleHeight *= t; m.statsRow *= t;
-        m.stereoRow *= t; m.statsWidth *= t;
+        double *all[] = { &m.headerHeight, &m.readoutHeight, &m.readoutWidth, &m.labelSize, &m.rowLabelWidth,
+                          &m.scaleWidth, &m.scaleHeight, &m.statsRow, &m.stereoRow, &m.statsWidth,
+                          &m.fullWidth, &m.integratedHeight, &m.gridHeight };
+        for (double *v : all) *v *= t;
         return m;
     }
 };
 
+enum class Figures {
+    None,
+    Compact,   // two rows: I and LRA, TP and PLR
+    Full,      // large integrated number, LRA / TP MAX / PLR grid
+};
+
 struct Result {
     bool vertical = true;
-    Rect bar[BarCount];       // M and S empty without loudness
+    Rect bar[BarCount];       // MOM and ST empty without loudness
     Rect readout[BarCount];   // number for each bar
-    Rect label[BarCount];     // "L" "R" "M" "S"
-    Rect clip[2];             // clip lights for L and R
+    Rect label[BarCount];     // "L" "R" "MOM" "ST"
+    Rect clip[2];             // clip pips for L and R
     Rect scale;               // level scale (between L and R)
-    Rect loudnessScale;       // vertical only: beside S
-    Rect stats;               // integrated, range, true peak, PLR
-    Rect correlation;
+    Rect loudnessScale;       // LUFS scale: beside ST (vertical), under ST (horizontal)
+    Rect scaleUnit[2];        // vertical: "dB" under the level scale, "LUFS" under the LUFS scale
+    Rect header[2];           // group headers: level, loudness
+    Rect columnHeader[2];     // horizontal: "HOLD", "NOW" over the numbers
+
+    Figures figures = Figures::None;
+    Rect stats;               // the whole figures block (click: reset loudness)
+    bool statsTwoColumns = true;   // compact form
+    Rect integrated;          // full form: "INTEGRATED" and the number
+    Rect elapsed;             // full form: measurement time, beside the reset button
+    Rect reset;               // full form: reset button
+    Rect grid[3];             // full form: LRA, TP MAX, PLR
+    Rect correlation;         // whole row: name, bar, value
     Rect balance;
-    Rect divider;             // horizontal only: hairline before the side column
-    bool statsTwoColumns = true;
+    Rect divider;             // line between the bars and the figures
     Metrics m;                // the text-dependent sizes used
 };
 
 // Fixed sizes (the text-dependent ones are in Metrics).
 constexpr double kPad = 6.0;
-constexpr double kClipSize = 6.0;
-constexpr double kMaxBarWidth = 56.0;
-constexpr double kMaxBarHeight = 18.0;    // horizontal bars
+constexpr double kMaxBarWidth = 40.0;     // vertical bars
+constexpr double kMaxBarHeight = 22.0;    // horizontal level bars
+constexpr double kPipLong = 16.0;         // clip pip: along the readout
+constexpr double kPipShort = 6.0;
 
 Result layout(const Input &in);
 

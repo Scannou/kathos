@@ -26,10 +26,10 @@ double extended(double db) {
 
 } // namespace
 
-BarScale::BarScale(double floorDb, ScaleSpacing spacing, double kReference)
-    : _floor(std::min(floorDb, -6.0)), _spacing(spacing), _kRef(kReference) {
+BarScale::BarScale(double floorDb, ScaleSpacing spacing, double kReference, double topDb)
+    : _floor(std::min(floorDb, -6.0)), _spacing(spacing), _kRef(kReference), _top(std::max(topDb, 0.0)) {
     _rawFloor = raw(_floor);
-    _rawTop = raw(0.0);
+    _rawTop = raw(_top);
 }
 
 double BarScale::raw(double db) const {
@@ -38,8 +38,36 @@ double BarScale::raw(double db) const {
 
 double BarScale::position(double db) const {
     if (!(db > _floor)) return 0.0;
-    if (db >= 0.0) return 1.0;
+    if (db >= _top) return 1.0;
     return (raw(db) - _rawFloor) / (_rawTop - _rawFloor);
+}
+
+double LoudnessScale::position(double lufs) const {
+    if (!(lufs > kBottom)) return 0.0;
+    if (lufs >= kTop) return 1.0;
+    return (lufs - kBottom) / (kTop - kBottom);
+}
+
+std::vector<LoudnessScale::Tick> LoudnessScale::ticks(double lengthPx, double labelPx) const {
+    std::vector<Tick> out;
+    if (lengthPx <= 0) return out;
+    // Every 4 LU, or the first wider step whose labels do not crowd.
+    static const int kSteps[] = { 4, 8, 10, 20, 40 };
+    const double perLu = lengthPx / (kTop - kBottom);
+    int step = 40;
+    for (int s : kSteps) {
+        if (s * perLu >= labelPx) { step = s; break; }
+    }
+    const bool targetShown = _target >= kBottom && _target <= kTop;
+    // Keep labels clear of the target's: within 1.5 LU, or closer than a label.
+    const double clearLu = std::max(1.5, labelPx / perLu);
+    for (int v = (int)kTop; v >= (int)kBottom; v -= step) {
+        if (targetShown && std::fabs(v - _target) < clearLu) continue;
+        out.push_back({ (double)v, position(v), false });
+    }
+    if (targetShown) out.push_back({ _target, position(_target), true });
+    std::sort(out.begin(), out.end(), [](const Tick &a, const Tick &b) { return a.lufs > b.lufs; });
+    return out;
 }
 
 std::vector<BarScale::Tick> BarScale::ticks(double lengthPx, double labelPx) const {

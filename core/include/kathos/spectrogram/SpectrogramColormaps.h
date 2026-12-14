@@ -113,6 +113,9 @@ inline constexpr ColorStop kThemeP4[] = {
 inline constexpr ColorStop kThemeP7[] = {
     {0.00f, 0x0A0E15}, {0.30f, 0x28415B}, {0.65f, 0x5B95D0}, {0.85f, 0x6FB7FF}, {1.00f, 0xDBEDFF}
 };
+inline constexpr ColorStop kThemeStudio[] = {
+    {0.00f, 0x121316}, {0.30f, 0x1A5A30}, {0.65f, 0x27B04B}, {0.85f, 0x2FD35A}, {1.00f, 0xD5F7DF}
+};
 
 #define KATHOS_SPECTROGRAM_MAP(name, stops) { name, stops, static_cast<int>(sizeof(stops) / sizeof(stops[0])) }
 inline constexpr Colormap kMaps[] = {
@@ -141,6 +144,7 @@ inline constexpr Colormap kMaps[] = {
     KATHOS_SPECTROGRAM_MAP("P3 amber", kThemeP3),
     KATHOS_SPECTROGRAM_MAP("P4 white", kThemeP4),
     KATHOS_SPECTROGRAM_MAP("P7 blue", kThemeP7),
+    KATHOS_SPECTROGRAM_MAP("Studio", kThemeStudio),
 };
 #undef KATHOS_SPECTROGRAM_MAP
 constexpr int kMapCount = static_cast<int>(sizeof(kMaps) / sizeof(kMaps[0]));
@@ -166,6 +170,7 @@ inline constexpr ThemePanel kThemePanels[] = {
     {0xFFF7F3EA, 0xFF7D6E55, 0xFF130F07, 0xFFE8D4AE},   // P3 amber
     {0xFFF4F5F6, 0xFF6E767E, 0xFF0F1113, 0xFFD5DCE2},   // P4 white
     {0xFFF0F4F9, 0xFF64748A, 0xFF0A0E15, 0xFFC4D6EC},   // P7 blue
+    {0xFFF4F5F7, 0xFF9AA0A6, 0xFF121316, 0xFF4A4E56},   // Studio
 };
 static_assert(sizeof(kThemePanels) / sizeof(kThemePanels[0]) == kMapCount - kFirstThemeMap,
               "one panel entry per theme ramp");

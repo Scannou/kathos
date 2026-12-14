@@ -22,6 +22,7 @@ enum class HitArea {
     None,
     Peaks,      // readouts, clip lights, level bars: reset maxima
     Loudness,   // loudness bars and figures: reset the measurement
+    Reset,      // reset button: the measurement and the clip lights
 };
 
 // What a draw call covers. Static is what only changes with the settings or

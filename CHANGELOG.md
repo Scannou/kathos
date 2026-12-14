@@ -16,9 +16,28 @@ page on GitHub carries its section from here plus the list of its commits.
   tuner follows one note at a time, so music with several notes at once or
   a fast sequence (11 notes a second) leaves gaps at any level. An
   instrument on its own looks the same at every level.
+- Kathos Meter: a new look. The bars come in two labelled groups, PEAK and
+  LOUDNESS (MOM and ST, no longer M and S, which read as mid and side).
+  Loudness has its own scale from −40 to 0 LUFS with the target in bold,
+  and the level scale runs to +3 dBFS with the overs tinted red. The
+  figures show integrated loudness large, LRA, TP MAX and PLR below it,
+  and numbers beside the correlation and balance bars.
+- Kathos Meter: a clip light per channel that stays lit until clicked, and
+  a reset button that clears the loudness measurement and both clip lights.
+- Kathos Meter: Measurement time, how long the integrated loudness has been
+  measuring (off by default).
+- A Studio theme in every plugin: neutral graphite, green levels, amber
+  near full scale or over the loudness target, red only for clipping.
 
 ### Changed
 
+- Kathos Meter: the number by each level bar is the held peak, where the
+  white marker sits, instead of the highest peak since the last reset; that
+  highest peak is TP MAX in the figures. True peak is on by default.
+- Kathos Meter: correlation turns amber below +0.2 (was +0.3).
+- Kathos Meter, horizontal: the figures line up with the bars, a line
+  separates them, the scale numbers no longer run into the ticks, and the
+  loudness bars sit further from the level bars.
 - Kathos Tuner: the history's settings (position, length, range, detail)
   have a card of their own, hidden in Needle view, and the help texts are
   shorter, so the settings page is about a third less tall.

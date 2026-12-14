@@ -81,7 +81,8 @@ struct DisplaySettings {
     bool showLoudness = true;
     bool showCorrelation = true;
     bool showBalance = true;
-    bool truePeak = false;          // label peaks dBTP rather than dBFS
+    bool showElapsed = false;       // measurement time beside the integrated loudness
+    bool truePeak = true;          // label peaks dBTP rather than dBFS
     double loudnessTarget = -14.0;  // LUFS marker on the loudness bars
     double warnDb = -6.0;           // dBFS where the warning colour starts (dBFS scale)
     double overDb = 0.0;            // dBFS where the over colour starts

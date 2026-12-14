@@ -292,7 +292,7 @@ Form MeterEditor::buildForm() {
 
     f.push_back(onlyIf(section("Show"), digital));
     f.push_back(onlyIf(checkbox("Readouts", [p] { return p->showReadouts; }, [p](bool v) { p->showReadouts = v; },
-                                "Highest peak above each bar (click to reset) and the loudness values."),
+                                "Held peak of each channel and the current loudness values."),
                        digital));
     f.push_back(onlyIf(checkbox("Loudness", [p] { return p->showLoudness; }, [p](bool v) { p->showLoudness = v; },
                                 "Momentary and short-term bars; integrated, range, true peak and PLR."),
@@ -302,6 +302,9 @@ Form MeterEditor::buildForm() {
                        digital));
     f.push_back(onlyIf(checkbox("Balance", [p] { return p->showBalance; }, [p](bool v) { p->showBalance = v; },
                                 "Which channel is louder; full scale at 12 dB."),
+                       digital));
+    f.push_back(onlyIf(checkbox("Measurement time", [p] { return p->showElapsed; }, [p](bool v) { p->showElapsed = v; },
+                                "How long the integrated loudness has been measuring (mm:ss)."),
                        digital));
 
     f.push_back(section("Levels"));

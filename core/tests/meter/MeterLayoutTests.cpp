@@ -41,9 +41,16 @@ void checkSane(const Input &in, const char *what) {
     for (int i = 0; i < BarCount; ++i) parts.push_back(r.bar[i]);
     parts.push_back(r.scale);
     parts.push_back(r.loudnessScale);
-    parts.push_back(r.stats);
+    // In the large form `stats` is the click area around the figures' parts.
+    if (r.figures != Figures::Full) parts.push_back(r.stats);
     parts.push_back(r.correlation);
     parts.push_back(r.balance);
+    for (const Rect &h : r.header) parts.push_back(h);
+    for (const Rect &h : r.columnHeader) parts.push_back(h);
+    for (const Rect &g : r.grid) parts.push_back(g);
+    parts.push_back(r.integrated);
+    parts.push_back(r.reset);
+    for (const Rect &c : r.clip) parts.push_back(c);
     bool allInside = true, noOverlap = true;
     for (size_t i = 0; i < parts.size(); ++i) {
         if (!inside(parts[i], in.width, in.height)) allInside = false;
@@ -76,7 +83,8 @@ void testSizes() {
 
 void testTextSize() {
     g_context = "text size";
-    Input small = input(260, 420), large = input(260, 420);
+    // Wide enough that both sizes keep the large figures.
+    Input small = input(400, 600, meter::Orientation::Vertical), large = input(400, 600, meter::Orientation::Vertical);
     large.text = 1.4;
     const Result a = layout(small), b = layout(large);
     EXPECT(b.m.readoutHeight > a.m.readoutHeight, "readouts grow with the text");
@@ -144,7 +152,8 @@ void testDegrade() {
     g_context = "horizontal side column";
     for (const double h : { 104.0, 140.0, 170.0 }) {
         const Result hz = layout(input(760, h));
-        EXPECT(std::abs(hz.stats.y - hz.bar[BarL].y) < 0.5, "figures start level with the L bar");
+        const double top = hz.header[0].empty() ? hz.bar[BarL].y : hz.header[0].y;
+        EXPECT(std::abs(hz.stats.y - top) < 0.5, "figures start level with the bars' first row");
         EXPECT(!hz.divider.empty() && hz.divider.maxX() <= hz.stats.x && hz.divider.x >= hz.clip[0].maxX(),
                "divider between the clip lights and the figures");
         EXPECT(hz.scale.h >= 16.0, "scale row has room for ticks above and below the numbers");
@@ -158,9 +167,15 @@ void testDegrade() {
     EXPECT(!thin.readout[BarL].empty(), "L and R numbers stay");
 
     g_context = "stereo drop order";
-    // Just tall enough for one stereo row: balance goes first.
-    Result tight = layout(input(260, 60 + 14 + 9 + 16 + 32 + 15 + 12, meter::Orientation::Vertical));
-    EXPECT(!tight.correlation.empty() && tight.balance.empty(), "balance dropped before correlation");
+    // Whatever the height, balance never stays when correlation has gone.
+    bool order = true, someOne = false;
+    for (double h = 100; h <= 700; h += 2) {
+        const Result v = layout(input(260, h, meter::Orientation::Vertical));
+        if (v.correlation.empty() && !v.balance.empty()) order = false;
+        if (!v.correlation.empty() && v.balance.empty()) someOne = true;
+    }
+    EXPECT(order, "balance dropped before correlation");
+    EXPECT(someOne, "some height shows correlation alone");
 
     g_context = "empty panel";
     Result none = layout(input(0, 0));
@@ -169,7 +184,34 @@ void testDegrade() {
 
 } // namespace
 
+void testRedesign() {
+    g_context = "mockup horizontal 1200x220";
+    const Result h = layout(input(1200, 220));
+    EXPECT(!h.vertical, "horizontal");
+    EXPECT(!h.header[0].empty() && !h.header[1].empty(), "both group headers");
+    EXPECT(!h.columnHeader[0].empty() && !h.columnHeader[1].empty(), "HOLD and NOW");
+    EXPECT(h.figures == Figures::Full, "large figures");
+    EXPECT(!h.reset.empty() && !h.loudnessScale.empty(), "reset button and LUFS scale");
+    EXPECT(h.loudnessScale.y > h.bar[BarS].maxY(), "LUFS scale under ST");
+    EXPECT(h.bar[BarM].y - h.bar[BarR].maxY() >= 12.0, "gap between the groups");
+
+    g_context = "mockup vertical 320x600";
+    const Result v = layout(input(320, 600));
+    EXPECT(v.vertical, "vertical");
+    EXPECT(!v.header[0].empty() && !v.header[1].empty(), "both group headers");
+    EXPECT(v.figures == Figures::Full, "large figures");
+    EXPECT(v.clip[0].y > v.readout[BarL].maxY() - 0.5 && v.clip[0].maxY() <= v.bar[BarL].y + 0.5, "pips under the readouts");
+    EXPECT(v.loudnessScale.x >= v.bar[BarS].maxX(), "LUFS scale right of ST");
+    EXPECT(v.divider.y > v.label[BarL].maxY() && v.stats.y > v.divider.y, "figures under a divider");
+
+    g_context = "short horizontal";
+    const Result s = layout(input(365, 85, meter::Orientation::Horizontal));
+    EXPECT(s.header[0].empty(), "headers dropped first");
+    EXPECT(!s.label[BarM].empty() && s.label[BarM].maxY() <= s.label[BarS].y + 0.5, "MOM and ST names do not overlap");
+}
+
 TEST_CASE("Meter layout: sizes") { testSizes(); }
+TEST_CASE("Meter layout: redesign") { testRedesign(); }
 TEST_CASE("Meter layout: text size") { testTextSize(); }
 TEST_CASE("Meter layout: orientation") { testOrientation(); }
 TEST_CASE("Meter layout: degrade") { testDegrade(); }
