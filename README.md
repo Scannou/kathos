@@ -13,7 +13,7 @@ Also Kathos Tuner, a chromatic tuner with a pitch history, and Kathos Compass,
 the twelve notes on a wheel: on their own or as panels of the suite.
 Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
 
-Status: the latest release is 0.2.8; `main` is working toward 0.2.9. macOS 12+
+Status: the latest release is 0.3.0; `main` is working toward 0.3.1. macOS 12+
 (Apple silicon and Intel). Installers are on the
 [Releases](https://github.com/Scannou/kathos/releases) page; they are not
 signed yet, and each release's notes explain how to open one.
@@ -312,14 +312,9 @@ Suite one window has a tab per shown panel; here the Analyzer's:
 
 Download `Kathos-Plugins-<version>.pkg` from the latest
 [release](https://github.com/Scannou/kathos/releases/latest) and run it.
-The installer is not signed yet, so macOS will not open it directly:
-
-- macOS 15 or later: double-click the .pkg, then open System Settings →
-  Privacy & Security and click *Open Anyway*.
-- macOS 12–14: right-click (Control-click) the .pkg and choose *Open*.
-- Or in Terminal: `xattr -d com.apple.quarantine Kathos-Plugins-*.pkg`
-
-The installed plugins then load normally in your DAW.
+The installer is signed with a Developer ID and notarized by Apple, so it
+opens with a double-click. (Releases before 0.3.0 were unsigned; their release
+notes say how to open them.)
 
 The installer's Installation Type step has a box
 per plugin and, below them, a box per format, all ticked to begin with. Untick
@@ -444,7 +439,9 @@ unsigned: fine on this Mac, not for anyone else. For a distributable package:
    KATHOS_NOTARY_PROFILE=kathos-notary scripts/package.sh
    ```
 
-The package is signed, notarized and stapled.
+The package is signed, notarized and stapled. An identity can also be given
+as its certificate's SHA-1 (`security find-identity -v`); use that when the
+name has letters outside ASCII, which `codesign` fails to match.
 
 CI (`.github/workflows/ci.yml`) builds, tests, validates and packages every push
 and pull request; the unsigned package is attached to each run. Pushing a tag
@@ -455,7 +452,7 @@ publishes a GitHub release. Before tagging, rename `## [Unreleased]` in
 refuses a tag without that section. Then:
 
 ```sh
-git tag v0.2.9 && git push origin v0.2.9
+git tag v0.3.1 && git push origin v0.3.1
 ```
 
 The release notes are that section, the install notes and every commit since
@@ -467,8 +464,8 @@ need a paid Apple Developer account) it is signed and notarized instead:
 
 | Kind | Name | Value |
 |---|---|---|
-| Variable | `KATHOS_SIGN_ID` | `Developer ID Application: <Name> (<TEAMID>)` |
-| Variable | `KATHOS_INSTALLER_ID` | `Developer ID Installer: <Name> (<TEAMID>)` |
+| Variable | `KATHOS_SIGN_ID` | `Developer ID Application: <Name> (<TEAMID>)`, or its SHA-1 |
+| Variable | `KATHOS_INSTALLER_ID` | `Developer ID Installer: <Name> (<TEAMID>)`, or its SHA-1 |
 | Secret | `DEVELOPER_ID_APP_P12_BASE64` | `base64 -i app.p12` of the exported certificate + key |
 | Secret | `DEVELOPER_ID_INSTALLER_P12_BASE64` | the same for the installer certificate |
 | Secret | `P12_PASSWORD` | password of both .p12 files |

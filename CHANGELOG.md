@@ -7,6 +7,17 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+The first signed release: Kathos is now signed with a Developer ID and
+notarized by Apple.
+
+### Changed
+
+- The installer is signed with a Developer ID and notarized by Apple, and so
+  are the plugins and apps in it: macOS opens it with a double-click, with no
+  Open Anyway in System Settings.
+
 ## [0.2.8] - 2026-12-14
 
 ### Added
@@ -548,7 +559,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.8...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Scannou/kathos/compare/v0.2.8...v0.3.0
 [0.2.8]: https://github.com/Scannou/kathos/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/Scannou/kathos/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/Scannou/kathos/compare/v0.2.5...v0.2.6
