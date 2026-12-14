@@ -106,6 +106,7 @@ public:
         };
         _root.extendMenu = ^(NSMenu* menu) { editor->addMenuItems(menu); };
         _view.onFrame = ^(double timestamp) { editor->tick(timestamp); };
+        _view.onToggleScale = ^{ editor->toggleScale(); };
 
         apply();
     }
@@ -177,6 +178,14 @@ private:
             kathos::editor::presetSource<TunerSettings>(_module, factoryPresets(),
                                                        [editor](const TunerSettings& s) { editor->applyPreset(s); }),
             _root.dialogAnchor);
+    }
+
+    void toggleScale() {
+        _settings.needleScale = _settings.needleScale == static_cast<int>(NeedleScale::Fine)
+                                    ? static_cast<int>(NeedleScale::Linear)
+                                    : static_cast<int>(NeedleScale::Fine);
+        edited();
+        [_root reloadSettings];
     }
 
     void clearHistory() {
@@ -354,6 +363,16 @@ Form TunerEditor::buildForm() {
         r.visible = [p] { return p->view != static_cast<int>(View::History); };
         f.push_back(r);
     }
+    {
+        Row r = popup("Scale",
+                      {{"Fine: room near 0", static_cast<int>(NeedleScale::Fine)}, {"Linear", static_cast<int>(NeedleScale::Linear)}},
+                      [p] { return p->needleScale; }, [p](int v) { p->needleScale = v; },
+                      "How cents spread over the arc. Fine stretches the middle: +-10 cents take about 40 % of each "
+                      "half, so a few cents flat reads clearly. Also the LINEAR / FINE tag on the needle, which a "
+                      "click toggles.");
+        r.visible = [p] { return p->view != static_cast<int>(View::History); };
+        f.push_back(r);
+    }
     f.push_back(popup("Needle response",
                       {{"Fast", static_cast<int>(Response::Fast)},
                        {"Normal", static_cast<int>(Response::Normal)},
@@ -371,10 +390,10 @@ Form TunerEditor::buildForm() {
     }
     f.push_back(checkbox("Settled pitch", [p] { return p->showSettled; }, [p](bool v) { p->showSettled = v; },
                          "Where each note settles once its attack is over: a plucked string starts sharp and falls "
-                         "back. Shown as a mark on the arc, a readout under the note, and a dashed line with a label "
-                         "in the history. The value to tune to."));
+                         "back. Shown as a mark on the arc, a readout beside the main one, and a dashed line with a "
+                         "label in the history. The value to tune to."));
     f.push_back(checkbox("Frequency", [p] { return p->showHz; }, [p](bool v) { p->showHz = v; },
-                         "The frequency in Hz under the note."));
+                         "The frequency in Hz under the cents, beside A4's."));
 
     // In Kathos Suite these would be on the General tab, once for every panel.
     if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);

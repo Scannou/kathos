@@ -1,0 +1,57 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1400,
+      "h": 440,
+      "title": "Off-scale: 808 at G1 −56¢"
+    },
+    {
+      "file": "InTune.dc.html",
+      "x": 0,
+      "y": 560,
+      "w": 1400,
+      "h": 440,
+      "title": "In tune: G1 +1¢"
+    },
+    {
+      "file": "Scale.dc.html",
+      "x": 0,
+      "y": 1120,
+      "w": 920,
+      "h": 440,
+      "title": "Optional: linear vs fine needle scale"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "n1",
+      "x": 1480,
+      "y": 0,
+      "w": 380,
+      "text": "Off-scale (808 at G1 −56¢)\n\n• Needle: the arc extends dotted to −70 only on the side in use, so the needle never pins silently at −50.\n• The big note stays sticky (G1). The nearer neighbour lights up with its own cents (F♯ +44¢), which settles 'nearest vs sticky' without a setting.\n• Readout cut to two lines: live + settled, then Hz + A4.\n• History auto-extends to ±75 with a darker tint beyond ±50, so the held note isn't drawn on the border. The right-edge marker is 'now' and sits next to the needle.\n• Compass: unchanged apart from the muted hub.",
+      "fill": "orange"
+    },
+    {
+      "id": "n2",
+      "x": 1480,
+      "y": 560,
+      "w": 380,
+      "text": "In tune (±3¢)\n\n• Needle, note, 0 zone, settled marker, history segment and Compass G all switch to the cool accent together.\n• Neighbours dim, and the scale goes back to ±50 everywhere.",
+      "fill": "blue"
+    },
+    {
+      "id": "n3",
+      "x": 1000,
+      "y": 1120,
+      "w": 380,
+      "text": "Optional: fine scale\n\n±10¢ takes ~40% of each half-arc (|c|^0.55), so −6¢ clearly reads as flat instead of hugging 0. The badge toggles LINEAR / FINE, in the same style as AUTO elsewhere in the suite.",
+      "fill": "gray"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

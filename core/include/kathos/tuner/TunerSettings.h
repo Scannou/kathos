@@ -13,6 +13,7 @@
 #include "kathos/meter/MeterThemes.h"
 #include "kathos/pitch/Notes.h"
 #include "kathos/tuner/TunerEngine.h"
+#include "kathos/tuner/TunerScale.h"
 
 #include <algorithm>
 #include <array>
@@ -151,6 +152,7 @@ struct TunerSettings {
     bool showHz = true;                             // the frequency under the note
     int mainReadout = static_cast<int>(MainReadout::Live);
     int textSize = 10;                              // one of kTextSizes
+    int needleScale = static_cast<int>(NeedleScale::Fine);   // a few cents off reads clearly, as the Compass's lean
 
     // Appearance
     int appearance = AppearanceAuto;
@@ -177,6 +179,7 @@ struct TunerSettings {
         s.historySide = pick(historySide, 0, static_cast<int>(HistorySide::Right), 0);
         s.mainReadout = pick(mainReadout, 0, static_cast<int>(MainReadout::Settled), 0);
         s.textSize = oneOf(textSize, kTextSizes, 10);
+        s.needleScale = pick(needleScale, 0, static_cast<int>(NeedleScale::Fine), static_cast<int>(NeedleScale::Fine));
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
         s.theme = pick(theme, 0, kThemeCount - 1, 0);
         return s;
@@ -201,6 +204,7 @@ void visitFields(TunerSettings& s, Visitor&& v) {
     v("history_side", s.historySide);
     v("main_readout", s.mainReadout);
     v("text_size", s.textSize);
+    v("needle_scale", s.needleScale);
     v("appearance", s.appearance);
     v("theme", s.theme);
     static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "in_tune", "off"};

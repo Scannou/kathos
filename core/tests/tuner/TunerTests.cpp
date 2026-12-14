@@ -9,6 +9,7 @@
 #include <kathos/core/StateCodec.h>
 #include <kathos/pitch/Notes.h>
 #include <kathos/tuner/TunerEngine.h>
+#include <kathos/tuner/TunerScale.h>
 #include <kathos/tuner/TunerSettings.h>
 
 #include <doctest/doctest.h>
@@ -224,6 +225,8 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     custom.showSettled = false;
     custom.historySide = static_cast<int>(HistorySide::Left);
     custom.textSize = 14;
+    CHECK(custom.needleScale == static_cast<int>(NeedleScale::Fine));   // the default
+    custom.needleScale = static_cast<int>(NeedleScale::Linear);
     applyTheme(custom, 9);
     const std::string text = encodeSettings(custom);
     TunerSettings back;
@@ -234,6 +237,7 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     CHECK_FALSE(back.showSettled);
     CHECK(back.historySide == static_cast<int>(HistorySide::Left));
     CHECK(back.textSize == 14);
+    CHECK(back.needleScale == static_cast<int>(NeedleScale::Linear));
     CHECK(themeMatching(back) == 9);
 
     std::set<std::string> keys;
@@ -410,4 +414,58 @@ TEST_CASE("Tuner engine: the frequency always matches the cents shown") {
     agree();
     f.play(43, 0.5, [](double) { return 28.0; });
     agree();
+}
+
+TEST_CASE("Tuner scale: the needle's angle, linear and fine, and the sticky zone") {
+    using S = NeedleScale;
+    // Linear: even over +-50 cents, +-55 degrees.
+    CHECK(needleDegrees(0, S::Linear) == doctest::Approx(0.0));
+    CHECK(needleDegrees(25, S::Linear) == doctest::Approx(27.5));
+    CHECK(needleDegrees(-50, S::Linear) == doctest::Approx(-55.0));
+    // Fine: +-10 cents take about 40 % of each half; the ends stay put.
+    CHECK(needleDegrees(10, S::Fine) / kArcDegrees == doctest::Approx(0.4126).epsilon(0.001));
+    CHECK(needleDegrees(-10, S::Fine) == doctest::Approx(-needleDegrees(10, S::Fine)));
+    CHECK(needleDegrees(50, S::Fine) == doctest::Approx(55.0));
+    CHECK(needleDegrees(6, S::Fine) > needleDegrees(6, S::Linear) * 2.0);
+    // The sticky zone: half the main rate in both scales, 55 to 66 degrees.
+    for (S s : {S::Linear, S::Fine}) {
+        CHECK(needleDegrees(60, s) == doctest::Approx(60.5));
+        CHECK(needleDegrees(70, s) == doctest::Approx(66.0));
+        CHECK(needleDegrees(-70, s) == doctest::Approx(-66.0));
+        CHECK(needleDegrees(95, s) == doctest::Approx(66.0));   // clamped
+    }
+    CHECK(maxNeedleDegrees() == doctest::Approx(66.0));
+    // Monotonic everywhere.
+    for (S s : {S::Linear, S::Fine}) {
+        for (double c = -69.5; c < 70; c += 0.5) CHECK(needleDegrees(c, s) > needleDegrees(c - 0.5, s));
+    }
+}
+
+TEST_CASE("Tuner scale: the nearer neighbour lights only past +-50") {
+    const Neighbour below = nearerNeighbour(43, -56.0);   // G1 -56: nearer F#1
+    CHECK(below.lit);
+    CHECK(below.note == 42);
+    CHECK(below.cents == doctest::Approx(44.0));
+    const Neighbour above = nearerNeighbour(43, 55.0);    // nearer G#1
+    CHECK(above.lit);
+    CHECK(above.note == 44);
+    CHECK(above.cents == doctest::Approx(-45.0));
+    CHECK_FALSE(nearerNeighbour(43, -30.0).lit);
+    CHECK_FALSE(nearerNeighbour(43, 50.0).lit);
+}
+
+TEST_CASE("Tuner scale: the history widens to +-75 and holds before it narrows") {
+    HistoryRange r;
+    CHECK(r.cents() == doctest::Approx(50.0));
+    CHECK(r.update(true, 1.0));          // a settled value beyond +-50
+    CHECK(r.extended());
+    CHECK(r.cents() == doctest::Approx(75.0));
+    CHECK_FALSE(r.update(false, 2.0));   // within the hold
+    CHECK(r.extended());
+    CHECK_FALSE(r.update(true, 2.5));    // needed again: the hold restarts
+    CHECK_FALSE(r.update(false, 4.0));
+    CHECK(r.extended());
+    CHECK(r.update(false, 2.5 + kExtensionHoldSeconds + 0.01));
+    CHECK_FALSE(r.extended());
+    CHECK(r.cents() == doctest::Approx(50.0));
 }

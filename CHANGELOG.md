@@ -12,6 +12,17 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Tuner and Kathos Compass: Text size (Small, Medium, Large, Extra
   large), as in Kathos Vectorscope: the Tuner's readouts, scale and history
   labels; the Compass's note names and the text in its middle.
+- Kathos Tuner: Scale, Fine or Linear. Fine, the new default, stretches the
+  middle of the arc, ±10 cents taking about 40 % of each half, ticked every
+  cent, so a few cents off reads clearly. Linear is the even scale from
+  before. The FINE / LINEAR tag on the needle switches it with a click.
+- Kathos Tuner: past ±50 cents, where a held note keeps its name up to ±70,
+  the arc extends there, dotted, on the side in use, and the neighbouring
+  note the pitch is nearer to lights up with its own cents (G1 −56¢ shows
+  F♯ +44¢). Both neighbours sit beside the note, dimmed otherwise.
+- Kathos Tuner: the history widens to ±75 cents while a note settles beyond
+  ±50 (it used to be drawn flat at the edge), and narrows again 2 s after.
+  A marker on its right edge shows the current pitch.
 
 ### Changed
 
@@ -21,6 +32,10 @@ page on GitHub carries its section from here plus the list of its commits.
   note gets its label, tick and settled line only when its pitch is drawn
   (on a busy mix the history may stay nearly empty: there is no steady pitch
   to follow).
+- Kathos Tuner: the readouts take two lines: the main value with the other
+  one beside it ("−56¢ live   settled −56¢"), then the frequency with A4's.
+  The settled mark on the arc is in the off-pitch colour, or the in-tune
+  one when in tune, like the needle.
 - Kathos Compass: the hub's note is smaller and in the same muted colour as
   its "avg" cents, so it does not read as a second tuner.
 

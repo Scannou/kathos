@@ -29,6 +29,9 @@ NS_ASSUME_NONNULL_BEGIN
 // The engine has new readings: redraw them.
 - (void)refresh;
 
+// The LINEAR / FINE tag on the needle was clicked.
+@property (nonatomic, copy, nullable) void (^onToggleScale)(void);
+
 @end
 
 NS_ASSUME_NONNULL_END

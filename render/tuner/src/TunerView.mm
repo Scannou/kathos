@@ -5,9 +5,11 @@
 
 #import "kathos/render/TunerView.h"
 
+#import "kathos/render/AutoTag.h"
 #import "kathos/render/ThemeColor.h"
 
 #include <kathos/pitch/Notes.h>
+#include <kathos/tuner/TunerScale.h>
 
 #include <algorithm>
 #include <cmath>
@@ -36,9 +38,16 @@ constexpr double kInTuneHysteresisCents = 1.0;
 // The 0 zone on the arc, drawn brighter while in tune.
 constexpr CGFloat kZoneAlpha = 0.28;
 constexpr CGFloat kZoneInTuneAlpha = 0.5;
-// The arc runs from -50 cents at -kArcAngle to +50 at +kArcAngle (radians
-// from straight up).
-constexpr double kArcAngle = 50.0 * kPi / 180.0;
+// The arc runs from -50 cents to +50 over +-kArcDegrees (TunerScale.h).
+// The furthest the needle goes (the sticky zone's end): its room beside the
+// arc is kept always, so the arc does not resize when the zone appears.
+const double kMaxAngle = maxNeedleDegrees() * kPi / 180.0;
+// Neighbouring notes beside the big one: their size relative to it, how far
+// out their middles sit (share of the radius: far enough that the needle in
+// the sticky zone passes above them), and the dimmed text level.
+constexpr CGFloat kNeighbourSize = 0.3;
+constexpr CGFloat kNeighbourOffset = 0.68;
+constexpr CGFloat kNeighbourDim = 0.35;
 constexpr double kRange = 50.0;   // cents either side
 
 // Below this height (history above or below) or width (history beside it)
@@ -168,6 +177,8 @@ struct Layout {
     CGFloat historyLeft = kHistoryLeft;
     CGFloat historyTop = kHistoryTop;
     CGFloat headerHeight = kHeaderHeight;
+    NeedleScale needleScale = NeedleScale::Linear;
+    double historyRange = kRange;   // cents either side: +-50, or +-75 while extended
 };
 
 // The note and its readouts inside the arc: sizes, and where the block
@@ -189,9 +200,12 @@ NeedleText needleText(CGFloat r, int lines, CGFloat scale) {
 }
 
 // `textLines`: the readouts under the note (cents, frequency, settled).
-Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFloat scale) {
+Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFloat scale, NeedleScale needleScale,
+                 double historyRange) {
     Layout L;
     L.scale = scale;
+    L.needleScale = needleScale;
+    L.historyRange = historyRange;
     L.historyLeft = std::round(kHistoryLeft * scale);
     L.historyTop = std::round(kHistoryTop * scale);
     L.headerHeight = std::round(kHeaderHeight * scale);
@@ -241,13 +255,13 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFl
         // text is not kept: in a short area the arc grows into it, and the
         // pivot may lie below the area's edge.
         const auto below = [textLines, scale](CGFloat rad) {
-            return std::min(rad * std::cos(kArcAngle), needleText(rad, textLines, scale).bottom);
+            return std::min(rad * std::cos(kMaxAngle), needleText(rad, textLines, scale).bottom);
         };
         const CGFloat labelRoom = kArcLabelRoom * scale;
         const auto drawnHeight = [&below, labelRoom](CGFloat rad) { return rad + labelRoom - below(rad); };
         // As large as the width allows (room beside the arc for its labels),
         // then as large as fits the height.
-        const CGFloat byWidth = (r.size.width / 2 - 24 * scale) / std::sin(kArcAngle);
+        const CGFloat byWidth = (r.size.width / 2 - 24 * scale) / std::sin(kMaxAngle);
         CGFloat lo = 10, hi = std::max<CGFloat>(10, byWidth);
         if (drawnHeight(hi) > r.size.height) {
             for (int i = 0; i < 24; ++i) {
@@ -272,8 +286,9 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFl
 }
 
 // A point on the needle's arc: `cents` along it, `r` from the pivot.
+// Through needleDegrees: the linear or fine scale, and the sticky zone.
 CGPoint arcPoint(const Layout &L, double cents, CGFloat r) {
-    const double a = std::clamp(cents, -kRange, kRange) / kRange * kArcAngle;
+    const double a = needleDegrees(cents, L.needleScale) * kPi / 180.0;
     return CGPointMake(L.pivot.x + r * std::sin(a), L.pivot.y - r * std::cos(a));
 }
 
@@ -293,8 +308,12 @@ void addArcBand(CGContextRef ctx, const Layout &L, double from, double to, CGFlo
 }
 
 CGFloat historyY(const Layout &L, double cents) {
-    const double c = std::clamp(cents, -kRange, kRange);
-    return CGRectGetMidY(L.plot) - static_cast<CGFloat>(c / kRange) * L.plot.size.height / 2;
+    const double c = std::clamp(cents, -L.historyRange, L.historyRange);
+    return CGRectGetMidY(L.plot) - static_cast<CGFloat>(c / L.historyRange) * L.plot.size.height / 2;
+}
+
+NSString *signedCents(int c) {
+    return c == 0 ? @"0" : [NSString stringWithFormat:@"%@%d", c > 0 ? @"+" : @"\u2212", std::abs(c)];
 }
 
 } // namespace
@@ -319,6 +338,8 @@ CGFloat historyY(const Layout &L, double cents) {
     TunerSettings _settings;
     const uint32_t *_colors;   // _settings.light or .dark
     bool _needleTuned;         // in tune, with hysteresis (kInTuneHysteresisCents)
+    HistoryRange _historyRange;
+    NSRect _scaleBadge;        // the LINEAR / FINE tag, for clicks; NSZeroRect when not drawn
     KathosTunerLiveView *_liveView;
 }
 
@@ -354,6 +375,18 @@ CGFloat historyY(const Layout &L, double cents) {
 }
 
 - (void)refresh {
+    // The history's range: wider while a drawn note settles beyond +-50.
+    if (_engine) {
+        const double now = _engine->time();
+        bool needed = false;
+        for (const Segment &s : _engine->segments()) {
+            if (s.shown() && s.hasSettled && s.end >= now - _settings.historySeconds &&
+                std::fabs(s.settledCents) > kScaleCents) {
+                needed = true;
+            }
+        }
+        if (_historyRange.update(needed, now)) [self setNeedsDisplay:YES];
+    }
     [_liveView setNeedsDisplay:YES];
 }
 
@@ -370,13 +403,14 @@ CGFloat historyY(const Layout &L, double cents) {
 
 - (Layout)currentLayout {
     return layoutFor(self.bounds, static_cast<View>(_settings.view), static_cast<HistorySide>(_settings.historySide),
-                     [self needleLines], _settings.textSize / 10.0);
+                     [self needleLines], _settings.textSize / 10.0, static_cast<NeedleScale>(_settings.needleScale),
+                     _historyRange.cents());
 }
 
-// Readout lines under the note: the main value, the other one (live or
-// settled), the frequency, and A4's.
+// Readout lines under the note: the values (main, then the other), then
+// the frequency and A4's.
 - (int)needleLines {
-    return 2 + (_settings.showSettled ? 1 : 0) + (_settings.showHz ? 1 : 0);
+    return 2;
 }
 
 #pragma mark - Still parts
@@ -400,11 +434,15 @@ CGFloat historyY(const Layout &L, double cents) {
     CGContextSetFillColorWithColor(ctx, color(_colors[ColorInTune], kZoneAlpha).CGColor);
     CGContextFillPath(ctx);
 
-    // The arc and its ticks: every 5 cents, longer at 0 and every 25.
+    // The arc and its ticks. Linear: every 5 cents, longer at 0 and every 25.
+    // Fine: every cent within +-10, every 5 beyond, longer at 0, 10 and 25.
+    const bool fine = L.needleScale == NeedleScale::Fine;
+    const auto labelled = [fine](int c) { return c == 0 || std::abs(c) == 25 || std::abs(c) == 50 || (fine && std::abs(c) == 10); };
     CGContextSetLineCap(ctx, kCGLineCapButt);
-    for (int c = -50; c <= 50; c += 5) {
-        const bool major = c % 25 == 0;
-        const CGFloat len = c == 0 ? 16 : major ? 11 : (c % 10 == 0 ? 7 : 4);
+    for (int c = -50; c <= 50; ++c) {
+        if (c % 5 != 0 && !(fine && std::abs(c) <= 10)) continue;
+        const bool major = labelled(c);
+        const CGFloat len = c == 0 ? 16 : major ? 11 : (c % 5 == 0 ? (c % 10 == 0 ? 7 : 5) : 4);
         const CGPoint a = arcPoint(L, c, r);
         const CGPoint b = arcPoint(L, c, r - len);
         CGContextSetStrokeColorWithColor(ctx, color(text, major ? 0.75 : 0.4).CGColor);
@@ -415,8 +453,8 @@ CGFloat historyY(const Layout &L, double cents) {
     }
     CGContextSetStrokeColorWithColor(ctx, color(text, 0.3).CGColor);
     CGContextSetLineWidth(ctx, 1.0);
-    for (int i = 0; i <= 64; ++i) {
-        const CGPoint p = arcPoint(L, -kRange + 2 * kRange * i / 64, r);
+    for (int i = 0; i <= 128; ++i) {
+        const CGPoint p = arcPoint(L, -kRange + 2 * kRange * i / 128, r);
         if (i == 0) CGContextMoveToPoint(ctx, p.x, p.y);
         else CGContextAddLineToPoint(ctx, p.x, p.y);
     }
@@ -425,12 +463,12 @@ CGFloat historyY(const Layout &L, double cents) {
     // Labels outside the settled mark (which sits just outside the arc).
     NSFont *font = monoFont(9 * L.scale);
     NSColor *labelColor = color(text, 0.6);
-    for (int c : {-50, -25, 0, 25, 50}) {
+    for (int c : {-50, -25, -10, 0, 10, 25, 50}) {
+        if (!labelled(c)) continue;
         const CGPoint p = arcPoint(L, c, r + 8 + 7 * L.scale);
-        NSString *label = c == 0 ? @"0" : [NSString stringWithFormat:@"%@%d", c > 0 ? @"+" : @"−", std::abs(c)];
-        drawText(label, CGRectMake(p.x - 16 * L.scale, p.y - 7 * L.scale, 32 * L.scale, 14 * L.scale), font, labelColor);
+        drawText(signedCents(c), CGRectMake(p.x - 16 * L.scale, p.y - 7 * L.scale, 32 * L.scale, 14 * L.scale), font,
+                 labelColor);
     }
-
 }
 
 - (void)drawGrid:(const Layout &)L context:(CGContextRef)ctx {
@@ -442,25 +480,42 @@ CGFloat historyY(const Layout &L, double cents) {
     CGContextFillRect(ctx, CGRectMake(p.origin.x, historyY(L, tol), p.size.width,
                                       historyY(L, -tol) - historyY(L, tol)));
 
+    // Extended (a note settled beyond +-50): +-75, the room past +-50 tinted
+    // and +-50 dotted.
+    const bool extended = L.historyRange > kRange;
+    if (extended) {
+        CGContextSetFillColorWithColor(ctx, color(text, 0.035).CGColor);
+        CGContextFillRect(ctx, CGRectMake(p.origin.x, historyY(L, L.historyRange), p.size.width,
+                                          historyY(L, kRange) - historyY(L, L.historyRange)));
+        CGContextFillRect(ctx, CGRectMake(p.origin.x, historyY(L, -kRange), p.size.width,
+                                          historyY(L, -L.historyRange) - historyY(L, -kRange)));
+    }
+    const int edge = static_cast<int>(std::lround(L.historyRange));
+    std::vector<int> lines = {-50, -25, 0, 25, 50};
+    if (extended) lines = {-edge, -50, -25, 0, 25, 50, edge};
     CGContextSetLineWidth(ctx, 1.0);
-    for (int c : {-50, -25, 0, 25, 50}) {
+    for (int c : lines) {
         const CGFloat y = std::round(historyY(L, c)) + 0.5;
-        CGContextSetStrokeColorWithColor(ctx, color(text, c == 0 ? 0.35 : 0.14).CGColor);
+        CGContextSetStrokeColorWithColor(ctx, color(text, c == 0 ? 0.35 : std::abs(c) == 50 && extended ? 0.3 : 0.14).CGColor);
         if (std::abs(c) == 25) {
             const CGFloat dash[] = {3, 3};
             CGContextSetLineDash(ctx, 0, dash, 2);
+        } else if (std::abs(c) == 50 && extended) {
+            const CGFloat dot[] = {1, 3};
+            CGContextSetLineDash(ctx, 0, dot, 2);
         }
         CGContextMoveToPoint(ctx, p.origin.x, y);
         CGContextAddLineToPoint(ctx, CGRectGetMaxX(p), y);
         CGContextStrokePath(ctx);
         CGContextSetLineDash(ctx, 0, nullptr, 0);
-        NSString *label = c == 0 ? @"0" : [NSString stringWithFormat:@"%@%d", c > 0 ? @"+" : @"−", std::abs(c)];
-        // The edge labels sit inside the plot (below +50, above -50), clear
-        // of the time span in the corner above.
+        // The edge labels sit inside the plot (below the top, above the
+        // bottom), clear of the time span in the corner above.
         const CGFloat lh = 14 * L.scale;
-        const CGFloat labelY = c == 50 ? y : c == -50 ? y - lh : y - lh / 2;
-        drawText(label, CGRectMake(L.historyRect.origin.x, labelY, L.historyLeft - 5, lh), monoFont(8.5 * L.scale),
-                 color(text, 0.5), Align::Right);
+        // In a short plot +-50 would crowd the +-75 labels: left out.
+        if (extended && std::abs(c) == 50 && std::fabs(historyY(L, -L.historyRange) - historyY(L, -kRange)) < lh * 1.4) continue;
+        const CGFloat labelY = c == edge ? y : c == -edge ? y - lh : y - lh / 2;
+        drawText(signedCents(c), CGRectMake(L.historyRect.origin.x, labelY, L.historyLeft - 5, lh),
+                 monoFont(8.5 * L.scale), color(text, 0.5), Align::Right);
     }
     NSString *span = [NSString stringWithFormat:@"%d s", _settings.historySeconds];
     drawText(span, CGRectMake(L.historyRect.origin.x, L.historyRect.origin.y, L.historyLeft - 5, L.historyTop - 2),
@@ -476,7 +531,46 @@ CGFloat historyY(const Layout &L, double cents) {
     const Snapshot snap = _engine->snapshot();
     if (L.needle) [self drawNeedle:L snapshot:snap context:ctx];
     if (L.header) [self drawHeader:L snapshot:snap];
-    if (L.history) [self drawHistory:L now:snap.time context:ctx];
+    if (L.history) {
+        [self drawHistory:L now:snap.time context:ctx];
+        [self drawNow:L snapshot:snap context:ctx];
+    }
+    // The needle's scale, top right of its area; a click toggles it.
+    _scaleBadge = NSZeroRect;
+    if (L.needle) {
+        NSString *mode = L.needleScale == NeedleScale::Fine ? @"FINE" : @"LINEAR";
+        _scaleBadge = kathos::ui::drawCornerTag(mode, L.needleRect, color(_colors[ColorText], 0.8),
+                                                color(_colors[ColorBackground]), self.toolbarRect, true);
+    }
+}
+
+// "Now" on the history's right edge: a small triangle at the current value,
+// in the in-tune colour while in tune, else the text colour.
+- (void)drawNow:(const Layout &)L snapshot:(const Snapshot &)snap context:(CGContextRef)ctx {
+    if (!snap.active) return;
+    const CGFloat y = historyY(L, snap.cents);
+    const CGFloat x = CGRectGetMaxX(L.plot) + 1;
+    const CGFloat h = 4 * L.scale;
+    CGContextMoveToPoint(ctx, x, y);
+    CGContextAddLineToPoint(ctx, x + 1.5 * h, y - h);
+    CGContextAddLineToPoint(ctx, x + 1.5 * h, y + h);
+    CGContextClosePath(ctx);
+    CGContextSetFillColorWithColor(ctx, color(_needleTuned ? _colors[ColorInTune] : _colors[ColorText]).CGColor);
+    CGContextFillPath(ctx);
+}
+
+#pragma mark - Mouse
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+
+- (void)mouseDown:(NSEvent *)event {
+    const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    if (!(event.modifierFlags & NSEventModifierFlagControl) && NSPointInRect(p, NSInsetRect(_scaleBadge, -3, -3)) &&
+        self.onToggleScale) {
+        self.onToggleScale();
+        return;
+    }
+    [super mouseDown:event];
 }
 
 - (bool)inTune:(double)cents {
@@ -515,8 +609,44 @@ CGFloat historyY(const Layout &L, double cents) {
         CGContextAddLineToPoint(ctx, left.x, left.y);
         CGContextAddLineToPoint(ctx, right.x, right.y);
         CGContextClosePath(ctx);
-        CGContextSetFillColorWithColor(ctx, color(text, 0.85 * std::max<CGFloat>(alpha, 0.35)).CGColor);
+        // Off pitch in the off-pitch colour, in tune in the in-tune one.
+        const bool settledTuned = [self inTune:snap.settledCents];
+        CGContextSetFillColorWithColor(
+            ctx, color(settledTuned ? _colors[ColorInTune] : _colors[ColorOff], std::max<CGFloat>(alpha, 0.35)).CGColor);
         CGContextFillPath(ctx);
+    }
+
+    // The sticky zone: past +-50 a held note keeps its name up to +-70; the
+    // arc extends there, dotted, on the side in use only, at half the
+    // scale's angle per cent (TunerScale.h).
+    if (snap.hasNote) {
+        for (int side : {-1, 1}) {
+            const bool live = snap.cents * side > kScaleCents;
+            const bool settled = _settings.showSettled && snap.hasSettled && snap.settledCents * side > kScaleCents;
+            if (!live && !settled) continue;
+            const CGFloat dot[] = {1, 3};
+            CGContextSetLineDash(ctx, 0, dot, 2);
+            CGContextSetStrokeColorWithColor(ctx, color(text, 0.45).CGColor);
+            CGContextSetLineWidth(ctx, 1.0);
+            for (int i = 0; i <= 24; ++i) {
+                const CGPoint q = arcPoint(L, side * (kScaleCents + (kStickyCents - kScaleCents) * i / 24.0), r);
+                if (i == 0) CGContextMoveToPoint(ctx, q.x, q.y);
+                else CGContextAddLineToPoint(ctx, q.x, q.y);
+            }
+            CGContextStrokePath(ctx);
+            CGContextSetLineDash(ctx, 0, nullptr, 0);
+            for (double c : {60.0, kStickyCents}) {
+                const CGPoint a = arcPoint(L, side * c, r);
+                const CGPoint b = arcPoint(L, side * c, r - (c == kStickyCents ? 7 : 4));
+                CGContextMoveToPoint(ctx, a.x, a.y);
+                CGContextAddLineToPoint(ctx, b.x, b.y);
+            }
+            CGContextStrokePath(ctx);
+            const CGPoint lp = arcPoint(L, side * kStickyCents, r + 8 + 7 * L.scale);
+            drawText(signedCents(side * static_cast<int>(kStickyCents)),
+                     CGRectMake(lp.x - 16 * L.scale, lp.y - 7 * L.scale, 32 * L.scale, 14 * L.scale),
+                     monoFont(9 * L.scale), color(text, 0.45));
+        }
     }
 
     const NeedleText t = needleText(r, [self needleLines], L.scale);
@@ -540,66 +670,97 @@ CGFloat historyY(const Layout &L, double cents) {
 
     NSColor *noteColor = !snap.hasNote ? color(text, 0.25)
                                        : color(tuned ? _colors[ColorInTune] : text, snap.active ? 1.0 : 0.45);
+    const auto accidentals = static_cast<kathos::pitch::Accidentals>(_settings.accidentals);
+    const bool settledFirst = _settings.mainReadout == static_cast<int>(MainReadout::Settled) && snap.hasSettled;
+    const double mainCents = settledFirst ? snap.settledCents : snap.cents;
+    // Line 1: the main value bold and captioned, then the other one; live
+    // shows a decimal only while the pitch holds still. Line 2: the main
+    // value's frequency and A4's. Line 1 is made first so the neighbours'
+    // cents can keep clear of it.
+    const CGRect line = CGRectMake(L.pivot.x - r, y + noteSize * 1.2, 2 * r, lineH);
+    NSMutableAttributedString *l1 = nil;
     if (snap.hasNote) {
-        NSAttributedString *name =
-            noteText(snap.note, static_cast<kathos::pitch::Accidentals>(_settings.accidentals), noteSize, noteColor);
+        NSFont *big = monoFont(smallSize * 1.15, NSFontWeightSemibold);
+        NSFont *caption = monoFont(smallSize * 0.8);
+        NSFont *other = monoFont(smallSize);
+        NSColor *muted = color(text, snap.active ? 0.6 : 0.35);
+        l1 = [[NSMutableAttributedString alloc]
+            initWithString:centsText(mainCents, !settledFirst && snap.steady)
+                attributes:@{NSFontAttributeName: big,
+                             NSForegroundColorAttributeName: color(tuned ? _colors[ColorInTune] : text,
+                                                                   snap.active ? 1.0 : 0.45)}];
+        [l1 appendAttributedString:[[NSAttributedString alloc]
+                                       initWithString:settledFirst ? @" settled" : @" live"
+                                           attributes:@{NSFontAttributeName: caption,
+                                                        NSForegroundColorAttributeName: color(text, 0.45)}]];
+        NSString *second = !_settings.showSettled ? nil
+                           : settledFirst ? [@"live " stringByAppendingString:centsText(snap.cents, snap.steady)]
+                           : snap.hasSettled ? [@"settled " stringByAppendingString:centsText(snap.settledCents, false)]
+                                             : nil;
+        if (second) {
+            [l1 appendAttributedString:[[NSAttributedString alloc]
+                                           initWithString:[@"    " stringByAppendingString:second]
+                                               attributes:@{NSFontAttributeName: other, NSForegroundColorAttributeName: muted}]];
+        }
+    }
+    const CGFloat l1Half = l1 ? l1.size.width / 2 + 6 : 0;
+
+    if (snap.hasNote) {
+        NSAttributedString *name = noteText(snap.note, accidentals, noteSize, noteColor);
         NSSize sz = name.size;
         if (sz.width > innerW && sz.width > 0) {
-            name = noteText(snap.note, static_cast<kathos::pitch::Accidentals>(_settings.accidentals),
-                            noteSize * innerW / sz.width, noteColor);
+            name = noteText(snap.note, accidentals, noteSize * innerW / sz.width, noteColor);
             sz = name.size;
         }
         [name drawAtPoint:NSMakePoint(L.pivot.x - sz.width / 2, y)];
+
+        // The neighbouring notes either side, on the big note's baseline:
+        // dimmed, except the one the reading is nearer to while it is past
+        // +-50 under the held name, lit in the off-pitch colour with its own
+        // cents under it.
+        NSFont *bigFont = [NSFont systemFontOfSize:noteSize weight:NSFontWeightSemibold];
+        const CGFloat nSize = std::round(noteSize * kNeighbourSize);
+        const Neighbour near = nearerNeighbour(snap.note, mainCents);
+        for (int side : {-1, 1}) {
+            const bool lit = snap.active && near.lit && near.note == snap.note + side;
+            NSFont *f = [NSFont systemFontOfSize:nSize weight:lit ? NSFontWeightSemibold : NSFontWeightRegular];
+            NSString *label = plainNoteName(snap.note + side, accidentals);
+            // The octave goes: a pitch class beside the note is enough.
+            label = [label substringToIndex:label.length - [NSString stringWithFormat:@"%d", kathos::pitch::octaveOf(snap.note + side)].length];
+            NSColor *c = lit ? color(_colors[ColorOff]) : color(text, kNeighbourDim);
+            NSDictionary *attrs = @{NSFontAttributeName: f, NSForegroundColorAttributeName: c};
+            const NSSize ls = [label sizeWithAttributes:attrs];
+            const CGFloat cx = L.pivot.x + side * std::max(r * kNeighbourOffset, sz.width / 2 + ls.width / 2 + 8);
+            const CGFloat baseline = y + bigFont.ascender;
+            [label drawAtPoint:NSMakePoint(cx - ls.width / 2, baseline - f.ascender) withAttributes:attrs];
+            if (lit) {
+                // Under the name; beside it, outwards, where that would run
+                // into line 1.
+                NSDictionary *ca = @{NSFontAttributeName: monoFont(smallSize * 0.85, NSFontWeightSemibold),
+                                     NSForegroundColorAttributeName: color(_colors[ColorOff])};
+                NSString *cents = centsText(near.cents, false);
+                const NSSize cs = [cents sizeWithAttributes:ca];
+                NSPoint at = NSMakePoint(cx - cs.width / 2, baseline - f.descender + 2);
+                if (std::fabs(cx - L.pivot.x) - cs.width / 2 < l1Half) {
+                    at = NSMakePoint(side < 0 ? cx - ls.width / 2 - 4 - cs.width : cx + ls.width / 2 + 4,
+                                     baseline - f.ascender + (f.ascender - f.descender - cs.height) / 2);
+                }
+                [cents drawAtPoint:at withAttributes:ca];
+            }
+        }
     } else {
         drawText(@"\u2013", CGRectMake(L.pivot.x - innerW / 2, y, innerW, noteSize * 1.2),
                  [NSFont systemFontOfSize:noteSize weight:NSFontWeightSemibold], noteColor);
     }
-    y += noteSize * 1.2;
-
-    // The main value large, labelled; the other under it. Live shows a decimal
-    // only while the pitch holds still.
-    CGRect line = CGRectMake(L.pivot.x - innerW / 2, y, innerW, lineH);
-    const bool settledFirst = _settings.mainReadout == static_cast<int>(MainReadout::Settled) && snap.hasSettled;
-    if (snap.hasNote) {
-        const double mainCents = settledFirst ? snap.settledCents : snap.cents;
-        const bool decimals = !settledFirst && snap.steady;
-        NSString *value = centsText(mainCents, decimals);
-        NSString *caption = settledFirst ? @"  settled" : @"  live";
-        NSFont *big = monoFont(smallSize * 1.15, NSFontWeightSemibold);
-        NSFont *small = monoFont(smallSize * 0.8);
-        NSMutableAttributedString *main = [[NSMutableAttributedString alloc]
-            initWithString:value
-                attributes:@{NSFontAttributeName: big,
-                             NSForegroundColorAttributeName: color(tuned ? _colors[ColorInTune] : text,
-                                                                   snap.active ? 1.0 : 0.45)}];
-        [main appendAttributedString:[[NSAttributedString alloc]
-                                         initWithString:caption
-                                             attributes:@{NSFontAttributeName: small,
-                                                          NSForegroundColorAttributeName: color(text, 0.45)}]];
-        // Centred on the value alone, the caption trailing it.
-        const CGFloat valueW = [value sizeWithAttributes:@{NSFontAttributeName: big}].width;
-        [main drawAtPoint:NSMakePoint(L.pivot.x - valueW / 2, line.origin.y + (lineH - main.size.height) / 2)];
-    }
-    line = CGRectOffset(line, 0, lineH);
-    if (_settings.showSettled) {
-        if (snap.hasNote) {
-            NSString *other = settledFirst ? [@"live " stringByAppendingString:centsText(snap.cents, snap.steady)]
-                              : snap.hasSettled ? [@"settled " stringByAppendingString:centsText(snap.settledCents, false)]
-                                                : @"";
-            drawText(other, line, monoFont(smallSize), color(text, snap.active ? 0.75 : 0.35));
-        }
-        line = CGRectOffset(line, 0, lineH);
-    }
-    if (_settings.showHz) {
-        // The frequency of the main number.
-        if (snap.hasNote) {
-            drawText(hzText(settledFirst ? snap.settledHz : snap.hz), line, monoFont(smallSize),
-                     color(text, snap.active ? 0.6 : 0.3));
-        }
-        line = CGRectOffset(line, 0, lineH);
+    if (l1) {
+        const NSSize ls = l1.size;
+        [l1 drawAtPoint:NSMakePoint(L.pivot.x - ls.width / 2, line.origin.y + (lineH - ls.height) / 2)];
     }
     NSString *ref = [NSString stringWithFormat:@"A4 = %g Hz", _settings.referenceHz()];
-    drawText(ref, line, monoFont(smallSize * 0.8), color(text, 0.4));
+    NSString *l2 = _settings.showHz && snap.hasNote
+                       ? [NSString stringWithFormat:@"%@  \u00B7  %@", hzText(settledFirst ? snap.settledHz : snap.hz), ref]
+                       : ref;
+    drawText(l2, CGRectOffset(line, 0, lineH), monoFont(smallSize * 0.85), color(text, 0.45));
 }
 
 - (void)drawHeader:(const Layout &)L snapshot:(const Snapshot &)snap {
@@ -647,7 +808,8 @@ CGFloat historyY(const Layout &L, double cents) {
     // in a row: it ends at a gap, at a note change, at a reading too unclear
     // to trust (TunerEngine::kConfidentClarity), where the pitch leaves its
     // note's window (more than 50 cents off plus the hysteresis that keeps a
-    // held note's name; between 50 and that the line is drawn at the edge)
+    // held note's name; between 50 and that the line is drawn at the edge,
+    // or in the widened range while a note settles there: HistoryRange)
     // and at a jump (kMaxStepCents). Then, on dense material:
     // - a stretch shorter than kMinRunReadings, or of a note too short to
     //   label (Segment::shown), is not drawn;
@@ -659,7 +821,7 @@ CGFloat historyY(const Layout &L, double cents) {
     // on a dense mix a note can pass the gate with readings that jump about
     // and hold no pitch, and a label without a line promises what is not
     // there.
-    const double window = kRange + TunerEngine::kHysteresis * 100.0;
+    const double window = kStickyCents;
     struct Point {
         CGPoint at;
         double cents;

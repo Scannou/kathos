@@ -149,26 +149,35 @@ Or with analog VU meters:
 |---|---|
 | ![Kathos Tuner: E4 on the needle, six plucked strings in the history, each labelled with where it settled](assets/screenshots/kathos-tuner.png) | ![Kathos Tuner, history alone: the note strip on top, six strings over 20 seconds](assets/screenshots/kathos-tuner-history.png) |
 
-- A needle on a ±50 cent arc with the note under it, its cents ("live", or
-  "settled" as the main number if you prefer) and its frequency; the
-  needle, the note and the 0 zone turn the in-tune colour within a
-  tolerance you set (±3 cents to begin with). Live cents show a decimal
-  only while the pitch holds still, and a doubtful reading (a hi-hat
-  ringing, an attack) leaves the needle on the last clear note
+- A needle on a ±50 cent arc with the note under it, its neighbours either
+  side, its cents ("live", or "settled" as the main number if you prefer)
+  beside the other value, and its frequency with A4's; the needle, the
+  note, the 0 zone, the settled mark and the history turn the in-tune
+  colour within a tolerance you set (±3 cents to begin with). Live cents
+  show a decimal only while the pitch holds still, and a doubtful reading
+  (a hi-hat ringing, an attack) leaves the needle on the last clear note
+- Past ±50 cents a held note keeps its name up to ±70: the arc extends
+  there, dotted, on that side, and the neighbour the pitch is nearer to
+  lights up with its own cents (G1 −56¢ is F♯ +44¢)
+- Scale: Fine, where ±10 cents take about 40 % of each half of the arc so a
+  few cents off reads clearly, or Linear, even over ±50. The FINE / LINEAR
+  tag on the needle switches it
 - Settled pitch: a plucked string starts sharp and falls back, so the tuner
   leaves out each note's first 150 ms and shows the median of the half second
   after it, the value to tune to. A mark on the arc, a readout under the
   note, and in the history a dashed line with the note's label
 - History: cents from the nearest note against time (5 to 30 s), coloured in
   tune or off, each note labelled "E2 −3¢" where it starts, the latest
-  highlighted. Shows vibrato, drift and how a note settles; glides and
-  attacks are drawn faint, and unclear readings and stray blips are left
-  out
+  highlighted, a marker on the right edge at the current pitch. Shows
+  vibrato, drift and how a note settles; glides and attacks are drawn
+  faint, and unclear readings and stray blips are left out. While a note
+  settles beyond ±50 cents the range widens to ±75, and narrows again 2 s
+  after
 - Needle and history together, the history below, above, left or right of
   the needle; or either alone (right-click to switch)
 - Reference A4 from 400 to 480 Hz (442 for orchestras, 415 for baroque),
   sharps or flats, lowest note from A0 to C3 (a higher one answers faster),
-  threshold, needle response, text size
+  threshold, needle response, scale, text size
 - McLeod's pitch method: within a cent from A0 to C7, and a strong
   second or third harmonic does not make it read an octave or a fifth off.
   A bass note is measured again without what sounds above it, so it reads
