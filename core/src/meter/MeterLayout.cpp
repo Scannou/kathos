@@ -22,6 +22,7 @@ const double kHeaderGap = 3.0;      // header to the first row
 const double kPipWidth = 7.0;       // horizontal clip pip
 const double kFigureGap = 10.0;     // between the blocks of the large figures
 const double kStereoGap = 8.0;      // between the stereo rows of the large figures
+const double kCornerRoom = 6.0;     // extra bottom margin: the window's resize grip sits in the corner
 
 // Height of the compact figures: two rows of four.
 double compactStatsHeight(const Metrics &m) { return 2 * m.statsRow + 4.0; }
@@ -79,7 +80,7 @@ Result vertical(const Input &in) {
     r.vertical = true;
     r.m = Metrics::forText(in.text);
     const Metrics &m = r.m;
-    const double W = in.width - 2 * kPad, H = in.height - 2 * kPad;
+    const double W = in.width - 2 * kPad, H = in.height - 2 * kPad - kCornerRoom;
     if (W <= 0 || H <= 0) return r;
 
     bool readouts = in.readouts, headers = true, loudBars = in.loudness;
@@ -184,7 +185,7 @@ Result horizontal(const Input &in) {
     r.vertical = false;
     r.m = Metrics::forText(in.text);
     Metrics &m = r.m;
-    const double W = in.width - 2 * kPad, H = in.height - 2 * kPad;
+    const double W = in.width - 2 * kPad, H = in.height - 2 * kPad - kCornerRoom;
     if (W <= 0 || H <= 0) return r;
 
     bool readouts = in.readouts, loudBars = in.loudness;

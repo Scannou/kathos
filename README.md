@@ -127,26 +127,36 @@ Or with analog VU meters:
 
 ## Kathos Meter
 
-| Digital | Analog VU: Vintage and Dark faces |
+| Digital (Studio theme) | Analog VU: Vintage and Dark faces |
 |---|---|
-| ![Kathos Meter, peak / RMS bars, loudness bars and figures on a test signal](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
+| ![Kathos Meter, vertical: PEAK and LOUDNESS bar groups with their scales, integrated loudness, LRA, TP MAX, PLR, correlation and balance below, on a test signal](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
 
-- L / R bars: RMS as the wide bar, the peak as a slim column above it, a hold
-  line, clip lights that stay lit, the highest peak above each bar. The clip
-  light waits for 3 samples in a row at full scale, the usual test for a
-  real clip, so a mastered track's single full-scale peaks leave it off (1
-  to 10 to choose)
-- Sample peak, or true peak (4x oversampled, as BS.1770 describes); dBFS or
-  K-20 / K-14 / K-12 scales, extended-top or linear spacing, LED segments
-- Loudness after BS.1770 / EBU R128: momentary and short-term bars with a
-  target marker, gated integrated loudness, loudness range, true peak max and
-  PLR. It keeps measuring while the plugin window is closed
-- Phase correlation and balance bars
+![Kathos Meter, horizontal: the PEAK and LOUDNESS bars on the left, the figures in a column on the right](assets/screenshots/kathos-meter-horizontal.png)
+
+- PEAK: L / R bars with RMS as the thick bar, the peak as a thin bar behind
+  it and a white hold line, whose value is the number by each bar. A clip
+  light per channel stays lit until clicked; it waits for 3 samples in a
+  row at full scale, the usual test for a real clip, so a mastered track's
+  single full-scale peaks leave it off (1 to 10 to choose)
+- True peak (4x oversampled, as BS.1770 describes; on by default) or sample
+  peak; dBFS up to +3 with the overs tinted red, or K-20 / K-14 / K-12
+  scales, extended-top or linear spacing, LED segments
+- LOUDNESS after BS.1770 / EBU R128: momentary (MOM) and short-term (ST)
+  bars on their own −40 to 0 LUFS scale, blue up to the target (−14 LUFS by
+  default) and amber above it. Gated integrated loudness, loudness range,
+  the highest true peak (TP MAX) and PLR, and optionally how long it has
+  been measuring. It keeps measuring while the plugin window is closed
+- Phase correlation and balance bars with their values
+- One meaning per colour: green level, amber near full scale or over the
+  loudness target, red only for clipping
+- Vertical or horizontal (or whichever fits the panel); on small panels the
+  headers, the LUFS scale and the large figures give way to the bars
 - Analog VU style: Vintage, Dark or theme-coloured needle faces, VU ballistics
   or DIN / BBC / Nordic style PPM, adjustable reference level, peak LED
-- Click the bars or readouts to reset the peaks, the loudness bars or figures
-  to start a new loudness measurement; both are in the right-click menu too,
-  with the switch between Digital and Analog VU
+- The reset button starts a new loudness measurement and clears the clip
+  lights. Clicking the bars or readouts resets the peaks, the loudness bars or
+  figures the measurement; both are in the right-click menu too, with the
+  switch between Digital and Analog VU
 
 ## Kathos Tuner
 
@@ -264,7 +274,7 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   peaks. In Kathos Spectrogram, click and hold for the frequency and nearest
   note; drag to scrub.
 - **Themes**: P7 blue (Analyzer's default), P31 green, P3 amber and P4 white,
-  named after CRT phosphors, plus more colour presets. Theme and custom
+  named after CRT phosphors, Studio (neutral graphite), plus more colour presets. Theme and custom
   colours are drawn in Display P3, at full saturation on wide-gamut screens.
 - **Appearance**: follow the system, or fixed light or dark per instance.
 - **Size**: drag the grip in the bottom-right corner. The size is saved with
