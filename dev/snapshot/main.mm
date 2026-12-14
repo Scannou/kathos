@@ -13,6 +13,7 @@
 //  state before the editor opens. With "settings", KATHOS_TAB=<title> picks that
 //  tab of the window (Kathos Suite), and KATHOS_SELECT=<item title> picks that item
 //  in the first settings pop-up that has it, as a click would. KATHOS_DUMP_STATE=1 prints the saved state's text at the end.
+//  KATHOS_FRAME=1 saves the settings window with its title bar (no shadow).
 //  KATHOS_DRAG=dx,dy drags the editor's resize grip by that many points (right,
 //  down); the host side resizes the window like a DAW does. KATHOS_ABOUT=1 opens
 //  the About dialog and saves that instead of the editor. KATHOS_HOVER=x,y puts
@@ -590,7 +591,10 @@ int main(int argc, const char* argv[]) {
             }
         } else if (settingsWindow) {
             // Drawn as the window draws it: the controls are not all in layers.
-            NSView* content = settingsWindow.contentView;
+            // KATHOS_FRAME=1: the whole window, title bar included.
+            NSView* content = std::getenv("KATHOS_FRAME") && settingsWindow.contentView.superview
+                                  ? settingsWindow.contentView.superview
+                                  : settingsWindow.contentView;
             NSBitmapImageRep* rep = [content bitmapImageRepForCachingDisplayInRect:content.bounds];
             if (rep) {
                 [content cacheDisplayInRect:content.bounds toBitmapImageRep:rep];
