@@ -165,8 +165,8 @@ Or with analog VU meters:
   tag on the needle switches it
 - Settled pitch: a plucked string starts sharp and falls back, so the tuner
   leaves out each note's first 150 ms and shows the median of the half second
-  after it, the value to tune to. A mark on the arc, a readout under the
-  note, and in the history a dashed line with the note's label
+  after it, the value to tune to. A mark on the arc, a readout beside the
+  main one, and in the history a dashed line with the note's label
 - History: cents from the nearest note against time (5 to 30 s), coloured in
   tune or off, each note labelled "E2 −3¢" where it starts, the latest
   highlighted, a marker on the right edge at the current pitch. Shows
@@ -177,7 +177,8 @@ Or with analog VU meters:
 - Needle and history together, the history below, above, left or right of
   the needle; or either alone (right-click to switch)
 - Reference A4 from 400 to 480 Hz (442 for orchestras, 415 for baroque),
-  sharps or flats, lowest note from A0 to C3 (a higher one answers faster),
+  sharps or flats, lowest note from A0 (to begin with, for 808s and sub
+  bass) up to C3 (a higher one answers faster),
   threshold, needle response, scale, text size
 - McLeod's pitch method: within a cent from A0 to C7, and a strong
   second or third harmonic does not make it read an octave or a fifth off.
@@ -186,9 +187,9 @@ Or with analog VU meters:
 
 ## Kathos Compass
 
-| Chromatic | Circle of fifths, chord shape |
+| Chromatic | Circle of fifths |
 |---|---|
-| ![Kathos Compass: a C major chord over an E bass, named C/E in the middle, the spokes for C, E and G long](assets/screenshots/kathos-compass.png) | ![Kathos Compass in circle-of-fifths order with the chord shape: G7, its four notes side by side](assets/screenshots/kathos-compass-fifths.png) |
+| ![Kathos Compass: a C major chord over an E bass, named C/E in the middle, the spokes for C, E and G long, the chord shape through their tips](assets/screenshots/kathos-compass.png) | ![Kathos Compass in circle-of-fifths order with the chord shape: G7, its four notes side by side](assets/screenshots/kathos-compass-fifths.png) |
 
 - The twelve notes round a wheel, whatever their octave, each a spoke as
   long as the note is loud (within a range of 18 to 60 dB of the loudest).
@@ -344,7 +345,8 @@ Bundles land in `<build>/plugins/`. With `KATHOS_COPY_AFTER_BUILD=ON` (default f
 `dev`) they are also copied to `~/Library/Audio/Plug-Ins/{CLAP,VST3,Components}`.
 
 In CLion: open the folder, enable the `dev` CMake preset, build `kathos-spectrum_all`,
-`kathos-scope_all`, `kathos-spectrogram_all`, `kathos-meter_all` or `kathos-suite_all`.
+`kathos-scope_all`, `kathos-spectrogram_all`, `kathos-meter_all`, `kathos-tuner_all`,
+`kathos-compass_all` or `kathos-suite_all`.
 
 ## Test
 
