@@ -92,4 +92,21 @@ private:
     double _lastNeeded = -1e9;
 };
 
+// The history's range as set: Auto widens and narrows (HistoryRange), the
+// others stay put.
+enum class HistoryScale : int {
+    Auto = 0,
+    Fixed50 = 1,   // +-50: a note settled beyond sits on the edge
+    Fixed75 = 2,   // +-75 always, the room past +-50 tinted
+};
+
+inline double historyRangeCents(HistoryScale scale, const HistoryRange& range) {
+    switch (scale) {
+    case HistoryScale::Fixed50: return kScaleCents;
+    case HistoryScale::Fixed75: return kExtendedRangeCents;
+    case HistoryScale::Auto: break;
+    }
+    return range.cents();
+}
+
 } // namespace kathos::tuner

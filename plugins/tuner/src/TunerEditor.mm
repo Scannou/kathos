@@ -390,6 +390,18 @@ Form TunerEditor::buildForm() {
         r.visible = [p] { return p->view != static_cast<int>(View::Needle); };
         f.push_back(r);
     }
+    {
+        Row r = popup("History range",
+                      {{"Auto: \u00B150, \u00B175 when needed", static_cast<int>(HistoryScale::Auto)},
+                       {"\u00B150 cents", static_cast<int>(HistoryScale::Fixed50)},
+                       {"\u00B175 cents", static_cast<int>(HistoryScale::Fixed75)}},
+                      [p] { return p->historyScale; }, [p](int v) { p->historyScale = v; },
+                      "Auto widens the history to \u00B175 while a note drawn in it settles more than 50 cents "
+                      "off, and narrows it again 2 s after. \u00B150 never moves: such a note sits on the edge. "
+                      "\u00B175 always leaves room for it.");
+        r.visible = [p] { return p->view != static_cast<int>(View::Needle); };
+        f.push_back(r);
+    }
     f.push_back(checkbox("Settled pitch", [p] { return p->showSettled; }, [p](bool v) { p->showSettled = v; },
                          "Where each note settles once its attack is over: a plucked string starts sharp and falls "
                          "back. Shown as a mark on the arc, a readout beside the main one, and a dashed line with a "

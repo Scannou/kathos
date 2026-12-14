@@ -16,9 +16,16 @@ page on GitHub carries its section from here plus the list of its commits.
   Spectrogram's scroll speed, so a note sits under its own trace. The
   History length setting applies again once the panels are apart, or when
   the needle beside it would be narrower than 200 points.
+- Kathos Tuner: History range: Auto (as before), ±50 or ±75 cents. The fixed
+  ones never rescale the history; at ±50 a note settled further off sits on
+  the edge.
 
 ### Fixed
 
+- Kathos Tuner: the history widened to ±75 for notes it did not draw. On
+  dense material the engine labels short notes whose pitch never holds a
+  line; one of them settling past ±50 rescaled the history for nothing
+  visible. Only notes with a drawn line count now.
 - Kathos Tuner: on the Fine scale the settled mark near 0 was drawn as a
   wide wedge: its width was set in cents, which that scale spreads out
   near 0. It is now the same small mark on either scale.

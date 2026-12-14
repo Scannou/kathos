@@ -227,6 +227,8 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     custom.textSize = 14;
     CHECK(custom.needleScale == static_cast<int>(NeedleScale::Fine));   // the default
     custom.needleScale = static_cast<int>(NeedleScale::Linear);
+    CHECK(custom.historyScale == static_cast<int>(HistoryScale::Auto));   // the default
+    custom.historyScale = static_cast<int>(HistoryScale::Fixed50);
     applyTheme(custom, 9);
     const std::string text = encodeSettings(custom);
     TunerSettings back;
@@ -238,6 +240,7 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     CHECK(back.historySide == static_cast<int>(HistorySide::Left));
     CHECK(back.textSize == 14);
     CHECK(back.needleScale == static_cast<int>(NeedleScale::Linear));
+    CHECK(back.historyScale == static_cast<int>(HistoryScale::Fixed50));
     CHECK(themeMatching(back) == 9);
 
     std::set<std::string> keys;
@@ -468,4 +471,17 @@ TEST_CASE("Tuner scale: the history widens to +-75 and holds before it narrows")
     CHECK(r.update(false, 2.5 + kExtensionHoldSeconds + 0.01));
     CHECK_FALSE(r.extended());
     CHECK(r.cents() == doctest::Approx(50.0));
+}
+
+TEST_CASE("Tuner scale: the history's range as set") {
+    HistoryRange r;
+    CHECK(historyRangeCents(HistoryScale::Auto, r) == doctest::Approx(50.0));
+    CHECK(historyRangeCents(HistoryScale::Fixed75, r) == doctest::Approx(75.0));
+    r.update(true, 1.0);   // a drawn note settled beyond +-50
+    CHECK(historyRangeCents(HistoryScale::Auto, r) == doctest::Approx(75.0));
+    CHECK(historyRangeCents(HistoryScale::Fixed50, r) == doctest::Approx(50.0));
+    CHECK(historyRangeCents(HistoryScale::Fixed75, r) == doctest::Approx(75.0));
+    TunerSettings s;
+    s.historyScale = 7;
+    CHECK(s.sanitized().historyScale == static_cast<int>(HistoryScale::Auto));
 }

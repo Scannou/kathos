@@ -400,6 +400,7 @@ NSString *signedCents(int c) {
     const uint32_t *_colors;   // _settings.light or .dark
     bool _needleTuned;         // in tune, with hysteresis (kInTuneHysteresisCents)
     HistoryRange _historyRange;
+    bool _drawnBeyond;         // a note drawn in the history settled beyond +-50 (as last drawn)
     std::optional<TimeAxis> _lastAxis;   // the lined-up Spectrogram's, as last drawn
     NSRect _scaleBadge;        // the LINEAR / FINE tag, for clicks; NSZeroRect when not drawn
     KathosTunerLiveView *_liveView;
@@ -447,18 +448,12 @@ NSString *signedCents(int c) {
         _lastAxis = axis;
         [self setNeedsDisplay:YES];
     }
-    // The history's range: wider while a drawn note settles beyond +-50.
+    // The history's range (Auto): wider while a note drawn in it settles
+    // beyond +-50. Only drawn ones: on dense material a note can be labelled
+    // by the engine yet hold no line, and widening for it shows nothing.
     if (_engine) {
-        const double now = _engine->time();
-        const double shown = [self historySpanSeconds];
-        bool needed = false;
-        for (const Segment &s : _engine->segments()) {
-            if (s.shown() && s.hasSettled && s.end >= now - shown &&
-                std::fabs(s.settledCents) > kScaleCents) {
-                needed = true;
-            }
-        }
-        if (_historyRange.update(needed, now)) [self setNeedsDisplay:YES];
+        const bool changed = _historyRange.update(_drawnBeyond, _engine->time());
+        if (changed && static_cast<HistoryScale>(_settings.historyScale) == HistoryScale::Auto) [self setNeedsDisplay:YES];
     }
     [_liveView setNeedsDisplay:YES];
 }
@@ -477,7 +472,8 @@ NSString *signedCents(int c) {
 - (Layout)currentLayout {
     return layoutFor(self.bounds, static_cast<View>(_settings.view), static_cast<HistorySide>(_settings.historySide),
                      [self needleLines], _settings.textSize / 10.0, static_cast<NeedleScale>(_settings.needleScale),
-                     _historyRange.cents(), _settings.historySeconds, [self timeAxis]);
+                     historyRangeCents(static_cast<HistoryScale>(_settings.historyScale), _historyRange),
+                     _settings.historySeconds, [self timeAxis]);
 }
 
 // The Spectrogram's time axis to line up with, in this view's coordinates.
@@ -1028,6 +1024,12 @@ NSString *signedCents(int c) {
         lastCents = r.cents;
     }
     flush();
+    _drawnBeyond = false;
+    for (const Segment &s : segments) {
+        if (drawn.count(s.id) && s.hasSettled && s.end >= oldest && std::fabs(s.settledCents) > kScaleCents) {
+            _drawnBeyond = true;
+        }
+    }
     // Each drawn note's settled value, dashed, from the end of its attack on:
     // secondary to the trace, but easy to find.
     if (_settings.showSettled) {
