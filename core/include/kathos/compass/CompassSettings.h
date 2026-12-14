@@ -117,7 +117,7 @@ struct CompassSettings {
     int releaseMs = 300;
     int gateDb = -70;
     int leanCents = 20;        // one of kLeanChoices
-    bool outline = false;      // a shape through the spoke tips
+    bool outline = true;       // a shape through the spoke tips
     int centre = static_cast<int>(Centre::Chord);
     int focus = static_cast<int>(Focus::Normal);
     int textSize = 10;   // one of kTextSizes

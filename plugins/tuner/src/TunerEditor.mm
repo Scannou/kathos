@@ -311,7 +311,7 @@ Form TunerEditor::buildForm() {
                        {"C3 (131 Hz): violin, viola, high voices", 120}},
                       [p] { return p->lowestHz; }, [p](int v) { p->lowestHz = v; },
                       "The lowest note looked for. A higher one answers faster: the tuner listens to a little "
-                      "over two periods of it (55 ms for E1, 37 ms for C2)."));
+                      "over two periods of it (about 85 ms for A0 and below, 55 ms for E1, 37 ms for C2)."));
     {
         Row r = slider("In tune within", kMinToleranceCents, kMaxToleranceCents, [p] { return p->toleranceCents; },
                        [p](double v) { p->toleranceCents = static_cast<int>(v); },

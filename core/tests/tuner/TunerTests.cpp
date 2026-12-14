@@ -209,7 +209,7 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     const TunerSettings s = bad.sanitized();
     CHECK(s.view == 0);
     CHECK(s.referenceTenths == kMinReferenceTenths);
-    CHECK(s.lowestHz == 40);
+    CHECK(s.lowestHz == 25);
     CHECK(s.toleranceCents == kMaxToleranceCents);
     CHECK(s.response == static_cast<int>(Response::Normal));
     CHECK(s.gateDb == kMaxGateDb);
@@ -259,7 +259,7 @@ TEST_CASE("Tuner settings: themes follow the other plugins' list") {
     }
     const EngineSettings e = engineSettings(s);
     CHECK(e.referenceHz == doctest::Approx(440.0));
-    CHECK(e.minHz == doctest::Approx(40.0));
+    CHECK(e.minHz == doctest::Approx(25.0));
     CHECK(e.historySeconds == doctest::Approx(30.0));
 }
 

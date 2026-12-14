@@ -49,9 +49,9 @@ std::vector<std::pair<std::string, CompassSettings>> factoryPresets() {
     fifths.outline = true;
     out.emplace_back("Circle of fifths, chord shapes", fifths);
 
-    CompassSettings shapes;
-    shapes.outline = true;
-    out.emplace_back("Chromatic, chord shapes", shapes);
+    CompassSettings spokes;
+    spokes.outline = false;
+    out.emplace_back("Spokes only", spokes);
 
     CompassSettings bass;
     bass.resolution = static_cast<int>(Resolution::Finest);

@@ -141,7 +141,7 @@ constexpr int kDefaultTheme = meter::kDefaultMeterTheme;   // Classic (Green)
 struct TunerSettings {
     int view = static_cast<int>(View::NeedleAndHistory);
     int referenceTenths = kDefaultReferenceTenths;   // A4, tenths of a Hz
-    int lowestHz = 40;                              // one of kLowestChoices
+    int lowestHz = 25;                              // one of kLowestChoices: down to A0, for 808s and sub bass
     int toleranceCents = 3;                         // in tune within +/- this
     int accidentals = static_cast<int>(pitch::Accidentals::Sharps);
     int response = static_cast<int>(Response::Normal);
@@ -170,7 +170,7 @@ struct TunerSettings {
         };
         s.view = pick(view, 0, static_cast<int>(View::History), 0);
         s.referenceTenths = std::clamp(referenceTenths, kMinReferenceTenths, kMaxReferenceTenths);
-        s.lowestHz = oneOf(lowestHz, kLowestChoices, 40);
+        s.lowestHz = oneOf(lowestHz, kLowestChoices, 25);
         s.toleranceCents = std::clamp(toleranceCents, kMinToleranceCents, kMaxToleranceCents);
         s.accidentals = pick(accidentals, 0, static_cast<int>(pitch::Accidentals::Flats), 0);
         s.response = pick(response, 0, static_cast<int>(Response::Smooth), static_cast<int>(Response::Normal));

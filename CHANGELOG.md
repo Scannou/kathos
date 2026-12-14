@@ -36,6 +36,16 @@ page on GitHub carries its section from here plus the list of its commits.
   one beside it ("−56¢ live   settled −56¢"), then the frequency with A4's.
   The settled mark on the arc is in the off-pitch colour, or the in-tune
   one when in tune, like the needle.
+- Kathos Tuner: Lowest note now starts at A0 and below (25 Hz), so an 808
+  or a sub bass under E1 reads. Notes from E1 to A2 take about 30 ms longer
+  to show (90–100 ms instead of 60–70); higher ones are as quick as before.
+  Saved projects keep their setting.
+- Kathos Compass: the chord shape is on to begin with. The preset
+  "Chromatic, chord shapes" is now "Spokes only", without it.
+- Kathos Suite: the Vertical, All Panels (P3 amber) preset's Tuner and
+  Compass use the defaults, apart from the history left of the needle; the
+  Classic (P31 green) preset's Tuner reads down to A0 and its Compass draws
+  the chord shape.
 - Kathos Compass: the hub's note is smaller and in the same muted colour as
   its "avg" cents, so it does not read as a second tuner.
 

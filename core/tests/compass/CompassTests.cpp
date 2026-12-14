@@ -286,11 +286,12 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     CHECK(s.theme == 0);
     CHECK(s.centre == static_cast<int>(Centre::Chord));
     CHECK(s.textSize == 10);
+    CHECK(s.outline);
 
     CompassSettings custom;
     custom.order = static_cast<int>(Order::CircleOfFifths);
     custom.foldHarmonics = false;
-    custom.outline = true;
+    custom.outline = false;
     custom.centre = static_cast<int>(Centre::LoudestNote);
     custom.textSize = 12;
     applyTheme(custom, 3);
@@ -298,7 +299,7 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     decodeSettings(encodeSettings(custom), back);
     CHECK(back.order == custom.order);
     CHECK_FALSE(back.foldHarmonics);
-    CHECK(back.outline);
+    CHECK_FALSE(back.outline);
     CHECK(back.centre == static_cast<int>(Centre::LoudestNote));
     CHECK(back.textSize == 12);
     CHECK(themeMatching(back) == 3);

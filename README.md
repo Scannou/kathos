@@ -203,7 +203,7 @@ Or with analog VU meters:
   chord, the loudest note, small and muted, with its cents marked "avg"
   (an average over every octave; Kathos Tuner measures one note's tuning)
 - Chromatic or circle-of-fifths order (a chord or a key makes one compact
-  shape), an optional chord shape through the spoke tips
+  shape), and a chord shape through the spoke tips (on to begin with)
 - Focus for whole tracks: only peaks that look like held notes count, so
   drum hits, noise and an 808's pitch sweep light no notes, while quiet
   passages still show
