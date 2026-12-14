@@ -7,6 +7,8 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-14
+
 ### Added
 
 - Kathos Suite: a Tuner right above or below a Spectrogram that scrolls
@@ -504,7 +506,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.6...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.7...HEAD
+[0.2.7]: https://github.com/Scannou/kathos/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/Scannou/kathos/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/Scannou/kathos/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/Scannou/kathos/compare/v0.2.3...v0.2.4
