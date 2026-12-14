@@ -177,7 +177,9 @@ Or with analog VU meters:
   vibrato, drift and how a note settles; glides and attacks are drawn
   faint, and unclear readings and stray blips are left out. While a note
   settles beyond ±50 cents the range widens to ±75, and narrows again 2 s
-  after; or it stays at ±50 or ±75 (History range)
+  after; or it stays at ±50 or ±75 (History range). History detail:
+  Clean (held notes), or More and Everything found as a last resort for
+  dense mixes
 - Needle and history together, the history below, above, left or right of
   the needle; or either alone (right-click to switch)
 - Reference A4 from 400 to 480 Hz (442 for orchestras, 415 for baroque),

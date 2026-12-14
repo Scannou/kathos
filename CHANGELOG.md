@@ -7,6 +7,22 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Tuner: History detail, Clean (default, as before), More or
+  Everything. More also draws notes from 40 ms (Clean: 80 ms); Everything
+  draws every clear reading, stray glides included. On a dense mix the
+  looser levels show more of what is found, and more of it is wrong: the
+  tuner follows one note at a time, so music with several notes at once or
+  a fast sequence (11 notes a second) leaves gaps at any level. An
+  instrument on its own looks the same at every level.
+
+### Changed
+
+- Kathos Tuner: the history's settings (position, length, range, detail)
+  have a card of their own, hidden in Needle view, and the help texts are
+  shorter, so the settings page is about a third less tall.
+
 ## [0.2.7] - 2026-12-14
 
 ### Added

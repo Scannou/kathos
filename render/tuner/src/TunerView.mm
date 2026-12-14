@@ -92,11 +92,8 @@ constexpr double kSteepStepCents = 6.0;
 constexpr int kSteepReadings = 3;
 constexpr CGFloat kSteepAlpha = 0.3;
 constexpr CGFloat kSteepWidth = 1.0;
-// A stretch of pitch shorter than this many readings (10 ms each) is not
-// drawn; steep parts are drawn only in a stretch holding a note this long.
-constexpr int kMinRunReadings = 5;
-// A glide spanning more than this many cents is left out of the history.
-constexpr double kMaxGlideCents = 60.0;
+// How short a stretch, how few clear readings a note and how wide a glide
+// the history still draws: HistoryRules, per the History detail setting.
 // How far a note label's tick reaches into the plot.
 constexpr CGFloat kLabelTickLength = 4.0;
 
@@ -903,17 +900,20 @@ NSString *signedCents(int c) {
     // held note's name; between 50 and that the line is drawn at the edge,
     // or in the widened range while a note settles there: HistoryRange)
     // and at a jump (kMaxStepCents). Then, on dense material:
-    // - a stretch shorter than kMinRunReadings, or of a note too short to
-    //   label (Segment::shown), is not drawn;
-    // - steep parts (glides, attacks) are drawn faint, and only in a stretch
-    //   that also holds the note steady for kMinRunReadings, so a glide
-    //   leading into or out of a note shows, a free-floating one does not;
-    // - a glide spanning more than kMaxGlideCents is left out.
+    // - a stretch shorter than rules.minRun, or of a note with fewer than
+    //   rules.minConfident clear readings, is not drawn;
+    // - steep parts (glides, attacks) are drawn faint, and (unless
+    //   rules.freeGlides) only in a stretch that also holds the note steady
+    //   for rules.minRun, so a glide leading into or out of a note shows, a
+    //   free-floating one does not;
+    // - a glide spanning more than rules.maxGlideCents is left out.
+    // The rules loosen with the History detail setting (HistoryRules).
     // Only notes with a line drawn get their label, tick and settled line:
     // on a dense mix a note can pass the gate with readings that jump about
     // and hold no pitch, and a label without a line promises what is not
     // there.
     const double window = kStickyCents;
+    const HistoryRules rules = historyRules(static_cast<HistoryDetail>(_settings.historyDetail));
     struct Point {
         CGPoint at;
         double cents;
@@ -921,9 +921,9 @@ NSString *signedCents(int c) {
         bool steep;   // the step from the previous point is steep
     };
     std::vector<Point> stretch;
-    const auto shownSegment = [&segments](uint32_t id) {
+    const auto shownSegment = [&segments, &rules](uint32_t id) {
         for (const Segment &s : segments) {
-            if (s.id == id) return s.shown();
+            if (s.id == id) return s.confident >= rules.minConfident;
         }
         return false;
     };
@@ -931,10 +931,10 @@ NSString *signedCents(int c) {
     std::set<uint32_t> drawn;              // notes with a line
     std::vector<std::vector<Point>> kept;  // the stretches to draw
     const auto flush = [&] {
-        if (stretch.size() >= static_cast<size_t>(kMinRunReadings) && shownSegment(stretchSegment)) {
+        if (stretch.size() >= static_cast<size_t>(rules.minRun) && shownSegment(stretchSegment)) {
             int held = 0;
             for (const Point &pt : stretch) held += pt.steep ? 0 : 1;
-            if (held >= kMinRunReadings) drawn.insert(stretchSegment);
+            if (held >= rules.minRun || rules.freeGlides) drawn.insert(stretchSegment);
             kept.push_back(stretch);
         }
         stretch.clear();
@@ -943,7 +943,7 @@ NSString *signedCents(int c) {
         {
             int held = 0;
             for (const Point &pt : stretch) held += pt.steep ? 0 : 1;
-            const bool glides = held >= kMinRunReadings;
+            const bool glides = held >= rules.minRun || rules.freeGlides;
             // Each glide's whole span, whatever colours it crosses: the
             // steep points in a row, with the point it starts from.
             std::vector<double> glideSpan(stretch.size(), 0.0);
@@ -973,7 +973,7 @@ NSString *signedCents(int c) {
                     ++b;
                 }
                 const bool steep = stretch[a].steep;
-                const bool draw = !steep || (glides && glideSpan[a] <= kMaxGlideCents);
+                const bool draw = !steep || (glides && glideSpan[a] <= rules.maxGlideCents);
                 if (draw) {
                     CGContextBeginPath(ctx);
                     const CGPoint start = a > 0 && previousDrawn ? stretch[a - 1].at : stretch[a].at;

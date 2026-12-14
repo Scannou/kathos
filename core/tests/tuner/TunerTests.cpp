@@ -229,6 +229,8 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     custom.needleScale = static_cast<int>(NeedleScale::Linear);
     CHECK(custom.historyScale == static_cast<int>(HistoryScale::Auto));   // the default
     custom.historyScale = static_cast<int>(HistoryScale::Fixed50);
+    CHECK(custom.historyDetail == static_cast<int>(HistoryDetail::Clean));   // the default
+    custom.historyDetail = static_cast<int>(HistoryDetail::More);
     applyTheme(custom, 9);
     const std::string text = encodeSettings(custom);
     TunerSettings back;
@@ -241,6 +243,7 @@ TEST_CASE("Tuner settings: sanitizing and the state text") {
     CHECK(back.textSize == 14);
     CHECK(back.needleScale == static_cast<int>(NeedleScale::Linear));
     CHECK(back.historyScale == static_cast<int>(HistoryScale::Fixed50));
+    CHECK(back.historyDetail == static_cast<int>(HistoryDetail::More));
     CHECK(themeMatching(back) == 9);
 
     std::set<std::string> keys;
@@ -484,4 +487,28 @@ TEST_CASE("Tuner scale: the history's range as set") {
     TunerSettings s;
     s.historyScale = 7;
     CHECK(s.sanitized().historyScale == static_cast<int>(HistoryScale::Auto));
+    s.historyDetail = 9;
+    CHECK(s.sanitized().historyDetail == static_cast<int>(HistoryDetail::Clean));
+}
+
+TEST_CASE("Tuner history detail: each level draws at least what the one before does") {
+    const HistoryRules clean = historyRules(HistoryDetail::Clean);
+    // Clean is the history as it always was.
+    CHECK(clean.minRun == 5);
+    CHECK(clean.minConfident == TunerEngine::kConfidentReadings);
+    CHECK_FALSE(clean.freeGlides);
+    CHECK(clean.maxGlideCents == doctest::Approx(60.0));
+    HistoryRules before = clean;
+    for (HistoryDetail d : {HistoryDetail::More, HistoryDetail::Everything}) {
+        const HistoryRules r = historyRules(d);
+        CHECK(r.minRun <= before.minRun);
+        CHECK(r.minConfident <= before.minConfident);
+        CHECK(r.maxGlideCents >= before.maxGlideCents);
+        CHECK((r.freeGlides || !before.freeGlides));
+        before = r;
+    }
+    const HistoryRules all = historyRules(HistoryDetail::Everything);
+    CHECK(all.minRun == 1);
+    CHECK(all.minConfident == 1);
+    CHECK(all.freeGlides);
 }

@@ -109,4 +109,36 @@ inline double historyRangeCents(HistoryScale scale, const HistoryRange& range) {
     return range.cents();
 }
 
+// How much of the pitch the history draws. Clean keeps held notes and the
+// glides into and out of them; the looser levels also show short notes and
+// stray glides, so on a dense mix (several notes at once, fast sequences)
+// more of what is found shows, and more of it is wrong. Readings the engine
+// finds unclear are never drawn (TunerEngine::kConfidentClarity).
+enum class HistoryDetail : int {
+    Clean = 0,
+    More = 1,
+    Everything = 2,
+};
+
+struct HistoryRules {
+    // A stretch of pitch shorter than this many readings (10 ms each) is not
+    // drawn; steep parts (glides, attacks) only in a stretch that holds the
+    // note this long, unless freeGlides.
+    int minRun = 5;
+    // A note gets drawn, and labelled, once it has this many clear readings.
+    int minConfident = TunerEngine::kConfidentReadings;
+    bool freeGlides = false;
+    // A glide spanning more than this many cents is left out.
+    double maxGlideCents = 60.0;
+};
+
+inline HistoryRules historyRules(HistoryDetail detail) {
+    switch (detail) {
+    case HistoryDetail::More: return {3, 4, false, 60.0};
+    case HistoryDetail::Everything: return {1, 1, true, 1e9};
+    case HistoryDetail::Clean: break;
+    }
+    return {};
+}
+
 } // namespace kathos::tuner

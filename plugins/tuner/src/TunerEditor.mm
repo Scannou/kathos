@@ -331,46 +331,35 @@ Form TunerEditor::buildForm() {
         f.push_back(r);
     }
 
+    // Two cards, so the page balances over its columns: the needle (and the
+    // view), and the history (hidden with it).
+    const auto noHistory = [p] { return p->view == static_cast<int>(View::Needle); };
+    const auto noNeedle = [p] { return p->view == static_cast<int>(View::History); };
     f.push_back(section("Display"));
     f.push_back(popup("View",
                       {{"Needle and history", static_cast<int>(View::NeedleAndHistory)},
                        {"Needle", static_cast<int>(View::Needle)},
                        {"History", static_cast<int>(View::History)}},
                       [p] { return p->view; }, [p](int v) { p->view = v; },
-                      "The history plots the pitch against time, cents from the nearest note, with each note's name "
-                      "above it. When the editor is too small for both (under 220 points tall with the history above "
-                      "or below, under 380 wide with it beside), the needle shows alone."));
-    {
-        Row r = popup("History position",
-                      {{"Below the needle", static_cast<int>(HistorySide::Below)},
-                       {"Above the needle", static_cast<int>(HistorySide::Above)},
-                       {"Left of the needle", static_cast<int>(HistorySide::Left)},
-                       {"Right of the needle", static_cast<int>(HistorySide::Right)}},
-                      [p] { return p->historySide; }, [p](int v) { p->historySide = v; },
-                      "Where the history sits in Needle and history view. Beside the needle suits a wide, short "
-                      "editor, such as a strip above the DAW.");
-        r.visible = [p] { return p->view == static_cast<int>(View::NeedleAndHistory); };
-        f.push_back(r);
-    }
+                      "Too small an editor for both (under 220 points tall with the history above or below, "
+                      "under 380 wide with it beside) shows the needle alone."));
     {
         Row r = popup("Main number",
                       {{"Live: where the pitch is now", static_cast<int>(MainReadout::Live)},
                        {"Settled: where the note ends up", static_cast<int>(MainReadout::Settled)}},
                       [p] { return p->mainReadout; }, [p](int v) { p->mainReadout = v; },
-                      "Which value the needle view shows large; the other is under it. Live follows the pitch "
-                      "(a decimal only while it holds still); settled is the note after its attack, the value "
-                      "to tune to.");
-        r.visible = [p] { return p->view != static_cast<int>(View::History); };
+                      "Which value shows large, the other beside it. Settled is the note after its attack: the "
+                      "value to tune to.");
+        r.visible = [noNeedle] { return !noNeedle(); };
         f.push_back(r);
     }
     {
         Row r = popup("Scale",
                       {{"Fine: room near 0", static_cast<int>(NeedleScale::Fine)}, {"Linear", static_cast<int>(NeedleScale::Linear)}},
                       [p] { return p->needleScale; }, [p](int v) { p->needleScale = v; },
-                      "How cents spread over the arc. Fine stretches the middle: \u00B110 cents take about 40 % of each "
-                      "half, so a few cents flat reads clearly. Also the LINEAR / FINE tag on the needle, which a "
-                      "click toggles.");
-        r.visible = [p] { return p->view != static_cast<int>(View::History); };
+                      "Fine stretches the middle of the arc: \u00B110 cents take about 40 % of each half. The "
+                      "FINE / LINEAR tag on the needle toggles it.");
+        r.visible = [noNeedle] { return !noNeedle(); };
         f.push_back(r);
     }
     f.push_back(popup("Needle response",
@@ -378,36 +367,52 @@ Form TunerEditor::buildForm() {
                        {"Normal", static_cast<int>(Response::Normal)},
                        {"Smooth", static_cast<int>(Response::Smooth)}},
                       [p] { return p->response; }, [p](int v) { p->response = v; },
-                      "How quickly the needle and the cents readout follow the pitch. The history always shows "
-                      "every reading."));
+                      "How quickly the needle and the cents follow the pitch."));
+    f.push_back(checkbox("Settled pitch", [p] { return p->showSettled; }, [p](bool v) { p->showSettled = v; },
+                         "Where each note settles once its attack is over (a plucked string starts sharp): a mark "
+                         "on the arc, a readout, and a dashed line in the history."));
+    f.push_back(checkbox("Frequency", [p] { return p->showHz; }, [p](bool v) { p->showHz = v; },
+                         "The frequency in Hz under the cents, beside A4's."));
+
+    const auto inHistory = [&onlyIf = noHistory](Row r) {
+        r.visible = [onlyIf] { return !onlyIf(); };
+        return r;
+    };
+    f.push_back(inHistory(section("History")));
+    {
+        Row r = popup("Position",
+                      {{"Below the needle", static_cast<int>(HistorySide::Below)},
+                       {"Above the needle", static_cast<int>(HistorySide::Above)},
+                       {"Left of the needle", static_cast<int>(HistorySide::Left)},
+                       {"Right of the needle", static_cast<int>(HistorySide::Right)}},
+                      [p] { return p->historySide; }, [p](int v) { p->historySide = v; },
+                      "Beside the needle suits a wide, short editor, such as a strip above the DAW.");
+        r.visible = [p] { return p->view == static_cast<int>(View::NeedleAndHistory); };
+        f.push_back(r);
+    }
     {
         std::vector<std::pair<std::string, int>> spans;
         for (int sec : kHistoryChoices) spans.emplace_back(std::to_string(sec) + " seconds", sec);
-        Row r = popup("History length", spans, [p] { return p->historySeconds; },
-                      [p](int v) { p->historySeconds = v; },
-                      "How much time the history shows across its width. In Kathos Suite, right above or below a "
-                      "Spectrogram scrolling sideways, the history lines up with it instead: the same width and speed.");
-        r.visible = [p] { return p->view != static_cast<int>(View::Needle); };
-        f.push_back(r);
+        f.push_back(inHistory(popup("Length", spans, [p] { return p->historySeconds; },
+                                    [p](int v) { p->historySeconds = v; },
+                                    "In Kathos Suite, right above or below a Spectrogram scrolling sideways, the "
+                                    "history takes its width and speed instead.")));
     }
-    {
-        Row r = popup("History range",
-                      {{"Auto: \u00B150, \u00B175 when needed", static_cast<int>(HistoryScale::Auto)},
-                       {"\u00B150 cents", static_cast<int>(HistoryScale::Fixed50)},
-                       {"\u00B175 cents", static_cast<int>(HistoryScale::Fixed75)}},
-                      [p] { return p->historyScale; }, [p](int v) { p->historyScale = v; },
-                      "Auto widens the history to \u00B175 while a note drawn in it settles more than 50 cents "
-                      "off, and narrows it again 2 s after. \u00B150 never moves: such a note sits on the edge. "
-                      "\u00B175 always leaves room for it.");
-        r.visible = [p] { return p->view != static_cast<int>(View::Needle); };
-        f.push_back(r);
-    }
-    f.push_back(checkbox("Settled pitch", [p] { return p->showSettled; }, [p](bool v) { p->showSettled = v; },
-                         "Where each note settles once its attack is over: a plucked string starts sharp and falls "
-                         "back. Shown as a mark on the arc, a readout beside the main one, and a dashed line with a "
-                         "label in the history. The value to tune to."));
-    f.push_back(checkbox("Frequency", [p] { return p->showHz; }, [p](bool v) { p->showHz = v; },
-                         "The frequency in Hz under the cents, beside A4's."));
+    f.push_back(inHistory(popup("Range",
+                                {{"Auto: \u00B150, \u00B175 when needed", static_cast<int>(HistoryScale::Auto)},
+                                 {"\u00B150 cents", static_cast<int>(HistoryScale::Fixed50)},
+                                 {"\u00B175 cents", static_cast<int>(HistoryScale::Fixed75)}},
+                                [p] { return p->historyScale; }, [p](int v) { p->historyScale = v; },
+                                "Auto widens to \u00B175 while a note settles more than 50 cents off, and narrows "
+                                "again 2 s after.")));
+    f.push_back(inHistory(popup("Detail",
+                                {{"Clean: held notes", static_cast<int>(HistoryDetail::Clean)},
+                                 {"More: short notes too", static_cast<int>(HistoryDetail::More)},
+                                 {"Everything found", static_cast<int>(HistoryDetail::Everything)}},
+                                [p] { return p->historyDetail; }, [p](int v) { p->historyDetail = v; },
+                                "Clean suits nearly everything. More and Everything are a last resort for dense "
+                                "mixes: they show a little more of what is found, and more of it is wrong, as the "
+                                "tuner follows one note at a time.")));
 
     // In Kathos Suite these would be on the General tab, once for every panel.
     if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
