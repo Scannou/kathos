@@ -41,7 +41,7 @@ struct Metrics {
     double readoutWidth = 40.0;
     double labelSize = 12.0;
     double scaleWidth = 26.0;     // vertical scale column
-    double scaleHeight = 12.0;    // horizontal scale row
+    double scaleHeight = 16.0;    // horizontal scale row: labels between ticks
     double statsRow = 14.0;
     double stereoRow = 13.0;      // one stereo bar plus its labels
     double statsWidth = 190.0;    // horizontal layout stats column
@@ -68,6 +68,7 @@ struct Result {
     Rect stats;               // integrated, range, true peak, PLR
     Rect correlation;
     Rect balance;
+    Rect divider;             // horizontal only: hairline before the side column
     bool statsTwoColumns = true;
     Metrics m;                // the text-dependent sizes used
 };

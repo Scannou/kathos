@@ -15,6 +15,8 @@ const double kGroupGap = 12.0;      // level group to loudness group
 const double kPairGap = 3.0;        // between M and S
 const double kMinBarsLength = 60.0;
 const double kMinHorizontalBars = 80.0;
+const double kGroupGapH = 12.0;    // horizontal: R bar to M bar (level group to loudness group)
+const double kSideGap = 17.0;      // horizontal: clip lights to the side column
 double statsHeight(const Metrics &m) { return 2 * m.statsRow + 4.0; }
 // Height of `rows` stereo bars (correlation, balance) with their spacing.
 double stereoHeight(const Metrics &m, int rows) { return rows > 0 ? rows * (m.stereoRow + 2.0) : 0.0; }
@@ -115,7 +117,7 @@ Result horizontal(const Input &in) {
     Result r;
     r.vertical = false;
     r.m = Metrics::forText(in.text);
-    const Metrics &m = r.m;
+    Metrics &m = r.m;
     const double W = in.width - 2 * kPad, H = in.height - 2 * kPad;
     if (W <= 0 || H <= 0) return r;
 
@@ -123,7 +125,7 @@ Result horizontal(const Input &in) {
     const double labelW = m.labelSize;
     const double clipW = kClipSize + 4.0;
     auto barsLength = [&] {
-        return W - labelW - (readouts ? m.readoutWidth : 0.0) - clipW - (side ? m.statsWidth + 10.0 : 0.0);
+        return W - labelW - (readouts ? m.readoutWidth : 0.0) - clipW - (side ? m.statsWidth + kSideGap : 0.0);
     };
     if (barsLength() < kMinHorizontalBars * 2) side = false;
     if (barsLength() < kMinHorizontalBars) readouts = false;
@@ -132,21 +134,40 @@ Result horizontal(const Input &in) {
     double barH = 0.0;
     auto fit = [&] {
         const int n = loudBars ? 4 : 2;
-        const double fixed = m.scaleHeight + (loudBars ? 6.0 + kPairGap : 0.0);
+        const double fixed = m.scaleHeight + (loudBars ? kGroupGapH + kPairGap : 0.0);
         barH = std::min(kMaxBarHeight, (H - fixed) / n);
     };
     fit();
+    // Short panels: a tighter scale row (ticks may then touch the numbers)
+    // before the bars get thin.
+    if (barH < 10.0) { m.scaleHeight = 12.0 * m.text; fit(); }
     if (loudBars && barH < 4.0) { loudBars = false; fit(); }
     barH = std::floor(std::max(barH, 1.0));
+    // A number is taller than a thin bar: M and S keep theirs only when they
+    // clear each other and the R number above.
+    const bool loudReadouts = barH + kPairGap >= m.readoutHeight - 1.0 &&
+                              barH + kGroupGapH >= m.readoutHeight - 1.0;
+    const double barsBlockH = loudBars ? 4 * barH + m.scaleHeight + kGroupGapH + kPairGap
+                                       : 2 * barH + m.scaleHeight;
 
-    const double contentH = loudBars ? 4 * barH + m.scaleHeight + 6.0 + kPairGap : 2 * barH + m.scaleHeight;
-    const double y0 = std::round(kPad + (H - contentH) / 2.0);
+    // The side column: figures, then whichever stereo rows fit, correlation first.
+    bool stats = side && in.loudness, correlation = side && in.correlation, balance = side && in.balance;
+    auto sideH = [&] {
+        return (stats ? statsHeight(m) : 0.0) + stereoHeight(m, (int)correlation + (int)balance);
+    };
+    if (sideH() > H + 0.5) balance = false;
+    if (sideH() > H + 0.5) correlation = false;
+    side = stats || correlation || balance;
+
+    // Bars and side column share a top edge; the pair is centred in the panel.
+    const double groupH = std::max(barsBlockH, side ? sideH() : 0.0);
+    const double y0 = std::round(kPad + (H - groupH) / 2.0);
     const double barsX = kPad + labelW;
 
     double ys[BarCount];
     ys[BarL] = y0;
     ys[BarR] = y0 + barH + m.scaleHeight;
-    ys[BarM] = ys[BarR] + barH + 6.0;
+    ys[BarM] = ys[BarR] + barH + kGroupGapH;
     ys[BarS] = ys[BarM] + barH + kPairGap;
     const int bars = loudBars ? 4 : 2;
     for (int i = 0; i < bars; ++i) {
@@ -155,7 +176,7 @@ Result horizontal(const Input &in) {
         // bar is thinner than the text.
         auto centred = [&](double h) { return std::max(0.0, std::min(in.height - h, ys[i] + barH / 2.0 - h / 2.0)); };
         r.label[i] = { kPad, centred(m.labelSize), labelW, m.labelSize };
-        if (readouts) r.readout[i] = { barsX + barsW + 2.0, centred(m.readoutHeight), m.readoutWidth - 2.0, m.readoutHeight };
+        if (readouts && (i <= BarR || loudReadouts)) r.readout[i] = { barsX + barsW + 2.0, centred(m.readoutHeight), m.readoutWidth - 2.0, m.readoutHeight };
     }
     const double clipX = barsX + barsW + (readouts ? m.readoutWidth : 0.0) + 2.0;
     for (int c = 0; c < 2; ++c) {
@@ -166,17 +187,15 @@ Result horizontal(const Input &in) {
 
     if (side) {
         const double sx = kPad + W - m.statsWidth;
-        double y = kPad;
-        if (in.loudness) {
+        r.divider = { std::round(sx - kSideGap / 2.0), y0, 1.0, groupH };
+        double y = y0;
+        if (stats) {
             r.stats = { sx, y, m.statsWidth, statsHeight(m) - 2.0 };
             r.statsTwoColumns = true;
             y += statsHeight(m);
+        } else {
+            y -= 2.0;   // no figures above: the first stereo row starts at the top
         }
-        // Whichever stereo rows fit under the figures, correlation first.
-        bool correlation = in.correlation, balance = in.balance;
-        const double room = kPad + H + 0.5 - y;
-        if (stereoHeight(m, (int)correlation + (int)balance) > room) balance = false;
-        if (stereoHeight(m, (int)correlation + (int)balance) > room) correlation = false;
         placeStereo(r, correlation, balance, sx, y, m.statsWidth);
     }
     return r;

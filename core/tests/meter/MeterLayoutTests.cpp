@@ -8,6 +8,7 @@
 #include "../TestHarness.h"
 #include <kathos/meter/MeterLayout.h>
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -139,6 +140,22 @@ void testDegrade() {
     Input wideBal = input(760, 104);
     wideBal.correlation = false;
     EXPECT(!layout(wideBal).balance.empty(), "horizontal: balance alone in the side column");
+
+    g_context = "horizontal side column";
+    for (const double h : { 104.0, 140.0, 170.0 }) {
+        const Result hz = layout(input(760, h));
+        EXPECT(std::abs(hz.stats.y - hz.bar[BarL].y) < 0.5, "figures start level with the L bar");
+        EXPECT(!hz.divider.empty() && hz.divider.maxX() <= hz.stats.x && hz.divider.x >= hz.clip[0].maxX(),
+               "divider between the clip lights and the figures");
+        EXPECT(hz.scale.h >= 16.0, "scale row has room for ticks above and below the numbers");
+    }
+    EXPECT(layout(input(300, 104, meter::Orientation::Horizontal)).divider.empty(), "no divider without a side column");
+
+    g_context = "horizontal short";
+    const Result thin = layout(input(600, 60));
+    EXPECT(thin.scale.h < 16.0, "short panel tightens the scale row");
+    EXPECT(thin.readout[BarM].empty() && thin.readout[BarS].empty(), "M and S numbers drop rather than overlap");
+    EXPECT(!thin.readout[BarL].empty(), "L and R numbers stay");
 
     g_context = "stereo drop order";
     // Just tall enough for one stereo row: balance goes first.

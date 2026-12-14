@@ -365,6 +365,10 @@ void MeterRenderer::drawDigital(CGContextRef ctx, CGRect bounds, const DisplaySe
     if (drawStatic) {
         if (!L.scale.empty()) drawScaleTicks(ctx, toCG(L.scale), vertical, levelScale, s, true);
         if (!L.loudnessScale.empty()) drawScaleTicks(ctx, toCG(L.loudnessScale), vertical, loudScale, s, false);
+        if (!L.divider.empty()) {
+            CGContextSetFillColorWithColor(ctx, cg(p.text, p.dark ? 0.10 : 0.14));
+            CGContextFillRect(ctx, toCG(L.divider));
+        }
 
         // Labels under (or beside) the bars, and the scale unit
         NSFont *labelFont = [NSFont systemFontOfSize:9 * t weight:NSFontWeightSemibold];
