@@ -46,6 +46,8 @@ const double kMaxAngle = maxNeedleDegrees() * kPi / 180.0;
 // out their middles sit (share of the radius: far enough that the needle in
 // the sticky zone passes above them), and the dimmed text level.
 constexpr CGFloat kNeighbourSize = 0.3;
+// Half the settled mark's width, degrees (2.2 cents on the linear scale).
+constexpr double kSettledMarkDegrees = 2.2 * kArcDegrees / kScaleCents;
 constexpr CGFloat kNeighbourOffset = 0.68;
 constexpr CGFloat kNeighbourDim = 0.35;
 constexpr double kRange = 50.0;   // cents either side
@@ -287,9 +289,14 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFl
 
 // A point on the needle's arc: `cents` along it, `r` from the pivot.
 // Through needleDegrees: the linear or fine scale, and the sticky zone.
-CGPoint arcPoint(const Layout &L, double cents, CGFloat r) {
-    const double a = needleDegrees(cents, L.needleScale) * kPi / 180.0;
+// A point `degrees` from straight up, `r` from the pivot.
+CGPoint anglePoint(const Layout &L, double degrees, CGFloat r) {
+    const double a = degrees * kPi / 180.0;
     return CGPointMake(L.pivot.x + r * std::sin(a), L.pivot.y - r * std::cos(a));
+}
+
+CGPoint arcPoint(const Layout &L, double cents, CGFloat r) {
+    return anglePoint(L, needleDegrees(cents, L.needleScale), r);
 }
 
 // The band between radii r0 and r1 from `from` to `to` cents.
@@ -602,9 +609,12 @@ NSString *signedCents(int c) {
 
     if (snap.hasNote && _settings.showSettled && snap.hasSettled) {
         // The settled value: a small mark just outside the arc.
-        const CGPoint tip = arcPoint(L, snap.settledCents, r + 1);
-        const CGPoint left = arcPoint(L, snap.settledCents - 2.2, r + 8);
-        const CGPoint right = arcPoint(L, snap.settledCents + 2.2, r + 8);
+        // Its width is an angle, the same on either scale (cents near 0
+        // spread wide on the fine one).
+        const double at = needleDegrees(snap.settledCents, L.needleScale);
+        const CGPoint tip = anglePoint(L, at, r + 1);
+        const CGPoint left = anglePoint(L, at - kSettledMarkDegrees, r + 8);
+        const CGPoint right = anglePoint(L, at + kSettledMarkDegrees, r + 8);
         CGContextMoveToPoint(ctx, tip.x, tip.y);
         CGContextAddLineToPoint(ctx, left.x, left.y);
         CGContextAddLineToPoint(ctx, right.x, right.y);

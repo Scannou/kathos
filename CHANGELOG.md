@@ -7,6 +7,12 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Fixed
+
+- Kathos Tuner: on the Fine scale the settled mark near 0 was drawn as a
+  wide wedge: its width was set in cents, which that scale spreads out
+  near 0. It is now the same small mark on either scale.
+
 ## [0.2.6] - 2026-12-14
 
 ### Added
