@@ -224,7 +224,7 @@ Suite one window has a tab per shown panel; here the Analyzer's:
 ![Kathos Suite settings, Analyzer tab](assets/screenshots/kathos-settings-analyzer.png)
 
 <details>
-<summary>The other tabs: General, Vectorscope, Spectrogram, Meter</summary>
+<summary>The other tabs: General, Vectorscope, Spectrogram, Meter, Tuner, Compass</summary>
 
 ![Kathos Suite settings, General tab](assets/screenshots/kathos-settings-general.png)
 
@@ -233,6 +233,10 @@ Suite one window has a tab per shown panel; here the Analyzer's:
 ![Kathos Suite settings, Spectrogram tab](assets/screenshots/kathos-settings-spectrogram.png)
 
 ![Kathos Suite settings, Meter tab](assets/screenshots/kathos-settings-meter.png)
+
+![Kathos Suite settings, Tuner tab](assets/screenshots/kathos-settings-tuner.png)
+
+![Kathos Suite settings, Compass tab](assets/screenshots/kathos-settings-compass.png)
 
 </details>
 
