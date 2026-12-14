@@ -26,6 +26,12 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ### Changed
 
+- Kathos Meter and Kathos Suite: the clip light waits for 3 samples in a
+  row at full scale, the usual test for a real clip, instead of any single
+  one. Mastered music touches full scale often for a sample at a time (a
+  dense track: about 200 times in 16 s, never 3 in a row), which lit the
+  light on ordinary playback. Every Suite preset uses 3; saved projects
+  keep their setting.
 - Kathos Tuner: a quieter history on dense material. A stretch of pitch
   shorter than 5 readings is not drawn, a glide is drawn only where it leads
   into or out of a held note and never across more than 60 cents, and a

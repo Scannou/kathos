@@ -129,8 +129,9 @@ Or with analog VU meters:
 
 - L / R bars: RMS as the wide bar, the peak as a slim column above it, a hold
   line, clip lights that stay lit, the highest peak above each bar. The clip
-  light can wait for several samples in a row at full scale (3 is the usual
-  test for a real clip)
+  light waits for 3 samples in a row at full scale, the usual test for a
+  real clip, so a mastered track's single full-scale peaks leave it off (1
+  to 10 to choose)
 - Sample peak, or true peak (4x oversampled, as BS.1770 describes); dBFS or
   K-20 / K-14 / K-12 scales, extended-top or linear spacing, LED segments
 - Loudness after BS.1770 / EBU R128: momentary and short-term bars with a

@@ -42,6 +42,8 @@ TEST_CASE("Meter settings: defaults map to the engine's and the renderer's") {
     CHECK(e.truePeak == engineDefaults.truePeak);
     CHECK(e.needle == engineDefaults.needle);
     CHECK(e.referenceDbfs == doctest::Approx(engineDefaults.referenceDbfs));
+    CHECK(s.overSamples == 3);   // a real clip, not a mastered track's single full-scale peaks
+    CHECK(e.overSamples == 3);
 
     const DisplaySettings d = displaySettings(s, true);
     const DisplaySettings displayDefaults;
