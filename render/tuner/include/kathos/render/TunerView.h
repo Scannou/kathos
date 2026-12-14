@@ -29,6 +29,10 @@ NS_ASSUME_NONNULL_BEGIN
 // The engine has new readings: redraw them.
 - (void)refresh;
 
+// Seconds the history shows across its width: the History length setting,
+// or what a Spectrogram it lines up with shows (timeAxisSource).
+- (double)historySpanSeconds;
+
 // The LINEAR / FINE tag on the needle was clicked.
 @property (nonatomic, copy, nullable) void (^onToggleScale)(void);
 

@@ -16,7 +16,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface KathosSpectrogramView : KathosAnimatedView
+// A time-axis source while it scrolls sideways towards the right (vertical
+// orientation, not reversed): a Kathos Tuner history can line up with it.
+@interface KathosSpectrogramView : KathosAnimatedView <KathosTimeAxisSource>
 
 // Apply display settings (colormap, axis, scale, layout). Another frequency
 // mapping or layout clears the picture.

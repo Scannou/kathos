@@ -7,6 +7,16 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Suite: a Tuner right above or below a Spectrogram that scrolls
+  sideways draws its history along the Spectrogram's time axis: the plot
+  takes the Spectrogram plot's left and right edges, the cents labels sit
+  right of it (under the frequency labels), and it moves at the
+  Spectrogram's scroll speed, so a note sits under its own trace. The
+  History length setting applies again once the panels are apart, or when
+  the needle beside it would be narrower than 200 points.
+
 ### Fixed
 
 - Kathos Tuner: on the Fine scale the settled mark near 0 was drawn as a

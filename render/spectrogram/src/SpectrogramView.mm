@@ -146,6 +146,7 @@ namespace {
     // Cached settings (refreshed via applySettings:)
     bool     _horizontal;           // frequency along X, time flows vertically
     bool     _reverse;              // newest column at the left / bottom edge
+    int      _scrollSpeed;          // points per second (SpectrogramSettings::scrollSpeed)
     int      _scale;
     int      _minHz;
     int      _maxHz;
@@ -223,6 +224,7 @@ namespace {
     }
     _horizontal = horizontal;
     _reverse = reverse;
+    _scrollSpeed = s.scrollSpeed;
     _scale = scale;
     _minHz = minHz;
     _maxHz = maxHz;
@@ -405,6 +407,15 @@ namespace {
 - (void)rightEdgeGroupChanged {
     [self layoutPlot];
 }
+
+#pragma mark - KathosTimeAxisSource
+
+- (NSRect)timeAxisPlotInWindow {
+    if (_horizontal || _reverse || !self.window || NSIsEmptyRect(_plotRect)) return NSZeroRect;
+    return [self convertRect:_plotRect toView:nil];
+}
+
+- (double)timeAxisPointsPerSecond { return _scrollSpeed; }
 
 // Plot size along the frequency axis and along the time axis, in points.
 - (CGFloat)frequencyLength { return _horizontal ? _plotRect.size.width : _plotRect.size.height; }

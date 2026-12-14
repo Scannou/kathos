@@ -313,6 +313,34 @@ static KathosAnimatedView *analyzerViewIn(NSView *view) {
         for (KathosAnimatedView *view : views) view.rightEdgeGroup = group;
     }
     _edgeGroups = groups;
+    [self lineUpTimeAxes];
+}
+
+// A Tuner right above or below a Spectrogram, spanning at least its width,
+// draws its history along the Spectrogram's time axis: the same plot left
+// and right edges and the same speed (KathosTimeAxisSource). Whether the
+// two then really line up (the Spectrogram scrolls sideways, the history
+// fits there) the Tuner decides as it lays out.
+- (void)lineUpTimeAxes {
+    using kathos::suite::PanelSpectrogram;
+    using kathos::suite::PanelTuner;
+    std::optional<NSRect> tunerRect, spectrogramRect;
+    for (const Layout::Pane &p : _arrangement.panes) {
+        if (p.panel == PanelTuner) tunerRect = rectOf(p.rect);
+        if (p.panel == PanelSpectrogram) spectrogramRect = rectOf(p.rect);
+    }
+    KathosAnimatedView *tuner = tunerRect ? analyzerViewIn(_panes[@(PanelTuner)]) : nil;
+    if (!tuner) return;
+    KathosAnimatedView *spectrogram = spectrogramRect ? analyzerViewIn(_panes[@(PanelSpectrogram)]) : nil;
+    bool linked = false;
+    if (spectrogram && [spectrogram conformsToProtocol:@protocol(KathosTimeAxisSource)]) {
+        const NSRect t = *tunerRect, s = *spectrogramRect;
+        const CGFloat slack = kathos::suite::kGap + 1.0;
+        const bool touching = std::fabs(NSMinY(t) - NSMaxY(s)) <= slack || std::fabs(NSMinY(s) - NSMaxY(t)) <= slack;
+        const bool within = NSMinX(s) >= NSMinX(t) - 1.0 && NSMaxX(s) <= NSMaxX(t) + 1.0;
+        linked = touching && within;
+    }
+    tuner.timeAxisSource = linked ? (id<KathosTimeAxisSource>)spectrogram : nil;
 }
 
 - (void)edit:(const Layout &)layout {

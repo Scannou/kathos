@@ -97,6 +97,13 @@ namespace {
     [self setNeedsDisplay:YES];
 }
 
+- (void)setTimeAxisSource:(id<KathosTimeAxisSource>)source {
+    if (source == _timeAxisSource) return;
+    _timeAxisSource = source;
+    [self setNeedsDisplay:YES];
+    for (NSView *v in self.subviews) [v setNeedsDisplay:YES];
+}
+
 - (void)setToolbarRect:(NSRect)rect {
     if (NSEqualRects(rect, _toolbarRect)) return;
     _toolbarRect = rect;

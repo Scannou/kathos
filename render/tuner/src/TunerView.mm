@@ -11,6 +11,8 @@
 #include <kathos/pitch/Notes.h>
 #include <kathos/tuner/TunerScale.h>
 
+#include <optional>
+
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -56,6 +58,12 @@ constexpr double kRange = 50.0;   // cents either side
 // the combined view shows the needle alone.
 constexpr CGFloat kMinCombinedHeight = 220.0;
 constexpr CGFloat kMinCombinedWidth = 380.0;
+// Lined up with a Spectrogram's time axis (Kathos Suite): the least the
+// history's plot and the needle beside it may take, else it stays as set.
+constexpr CGFloat kMinLinkedPlotWidth = 80.0;
+constexpr CGFloat kMinLinkedNeedleWidth = 200.0;
+// The most a lined-up history can show: what the engine keeps.
+constexpr double kMaxLinkedSeconds = 30.0;
 // The needle's share of the combined view, stacked and side by side.
 constexpr CGFloat kNeedleShareStacked = 0.56;
 constexpr CGFloat kNeedleShareBeside = 0.46;
@@ -181,6 +189,15 @@ struct Layout {
     CGFloat headerHeight = kHeaderHeight;
     NeedleScale needleScale = NeedleScale::Linear;
     double historyRange = kRange;   // cents either side: +-50, or +-75 while extended
+    double historySeconds = 10;     // across the plot
+    bool linked = false;            // plot and speed follow a Spectrogram's (labels right of the plot)
+};
+
+// A Spectrogram's time axis to line the history up with: the plot's left and
+// right edges in this view's coordinates, and its speed.
+struct TimeAxis {
+    CGFloat left = 0, right = 0;
+    double pointsPerSecond = 0;
 };
 
 // The note and its readouts inside the arc: sizes, and where the block
@@ -203,11 +220,12 @@ NeedleText needleText(CGFloat r, int lines, CGFloat scale) {
 
 // `textLines`: the readouts under the note (cents, frequency, settled).
 Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFloat scale, NeedleScale needleScale,
-                 double historyRange) {
+                 double historyRange, double historySeconds, std::optional<TimeAxis> axis) {
     Layout L;
     L.scale = scale;
     L.needleScale = needleScale;
     L.historyRange = historyRange;
+    L.historySeconds = historySeconds;
     L.historyLeft = std::round(kHistoryLeft * scale);
     L.historyTop = std::round(kHistoryTop * scale);
     L.headerHeight = std::round(kHeaderHeight * scale);
@@ -249,6 +267,40 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFl
                                    b.size.height - L.headerHeight - 4);
     }
 
+    // Lined up with a Spectrogram above or below: the plot takes its edges,
+    // the cents labels go right of it, and beside the needle the needle takes
+    // what is left on its side. Only where that all fits.
+    if (L.history && axis && axis->pointsPerSecond > 0) {
+        const CGFloat labels = L.historyLeft;
+        // The view's own edges, not the inset ones: the Spectrogram's plot
+        // runs right to its panel's edge.
+        const CGFloat x0 = std::max(axis->left, CGRectGetMinX(bounds));
+        const CGFloat x1 = std::min(axis->right, CGRectGetMaxX(bounds) - labels);
+        CGRect history = L.historyRect;
+        CGRect needle = L.needleRect;
+        bool fits = x1 - x0 >= kMinLinkedPlotWidth && std::fabs(x0 - axis->left) < 1 && std::fabs(x1 - axis->right) < 1;
+        if (fits) {
+            history.origin.x = x0;
+            history.size.width = x1 + labels - x0;
+            if (L.needle && beside) {
+                if (side == HistorySide::Left) {
+                    const CGFloat nx = CGRectGetMaxX(history) + kCombinedGap;
+                    needle = CGRectMake(nx, b.origin.y, CGRectGetMaxX(b) - nx, b.size.height);
+                } else {
+                    needle = CGRectMake(b.origin.x, b.origin.y, x0 - kCombinedGap - b.origin.x, b.size.height);
+                }
+                fits = needle.size.width >= kMinLinkedNeedleWidth;
+            }
+        }
+        if (fits) {
+            L.linked = true;
+            L.historyRect = history;
+            L.needleRect = needle;
+            if (L.header) L.headerRect = CGRectMake(history.origin.x, L.headerRect.origin.y, history.size.width, L.headerRect.size.height);
+            L.historySeconds = std::min(kMaxLinkedSeconds, (x1 - x0) / axis->pointsPerSecond);
+        }
+    }
+
     if (L.needle) {
         const CGRect r = L.needleRect;
         // What the gauge draws: from the labels above the arc down to the
@@ -280,8 +332,10 @@ Layout layoutFor(CGRect bounds, View view, HistorySide side, int textLines, CGFl
     }
     if (L.history) {
         const CGRect h = L.historyRect;
-        L.plot = CGRectMake(h.origin.x + L.historyLeft, h.origin.y + L.historyTop, h.size.width - L.historyLeft - 4,
-                            h.size.height - L.historyTop - 2);
+        L.plot = L.linked ? CGRectMake(h.origin.x, h.origin.y + L.historyTop, h.size.width - L.historyLeft,
+                                       h.size.height - L.historyTop - 2)
+                          : CGRectMake(h.origin.x + L.historyLeft, h.origin.y + L.historyTop,
+                                       h.size.width - L.historyLeft - 4, h.size.height - L.historyTop - 2);
         if (L.plot.size.width < 20 || L.plot.size.height < 20) L.history = false;
     }
     return L;
@@ -346,6 +400,7 @@ NSString *signedCents(int c) {
     const uint32_t *_colors;   // _settings.light or .dark
     bool _needleTuned;         // in tune, with hysteresis (kInTuneHysteresisCents)
     HistoryRange _historyRange;
+    std::optional<TimeAxis> _lastAxis;   // the lined-up Spectrogram's, as last drawn
     NSRect _scaleBadge;        // the LINEAR / FINE tag, for clicks; NSZeroRect when not drawn
     KathosTunerLiveView *_liveView;
 }
@@ -382,12 +437,23 @@ NSString *signedCents(int c) {
 }
 
 - (void)refresh {
+    // A Spectrogram lined up with moved, resized or changed speed: the scale
+    // and grid follow.
+    const std::optional<TimeAxis> axis = [self timeAxis];
+    const bool axisChanged = axis.has_value() != _lastAxis.has_value() ||
+                             (axis && (axis->left != _lastAxis->left || axis->right != _lastAxis->right ||
+                                       axis->pointsPerSecond != _lastAxis->pointsPerSecond));
+    if (axisChanged) {
+        _lastAxis = axis;
+        [self setNeedsDisplay:YES];
+    }
     // The history's range: wider while a drawn note settles beyond +-50.
     if (_engine) {
         const double now = _engine->time();
+        const double shown = [self historySpanSeconds];
         bool needed = false;
         for (const Segment &s : _engine->segments()) {
-            if (s.shown() && s.hasSettled && s.end >= now - _settings.historySeconds &&
+            if (s.shown() && s.hasSettled && s.end >= now - shown &&
                 std::fabs(s.settledCents) > kScaleCents) {
                 needed = true;
             }
@@ -411,7 +477,21 @@ NSString *signedCents(int c) {
 - (Layout)currentLayout {
     return layoutFor(self.bounds, static_cast<View>(_settings.view), static_cast<HistorySide>(_settings.historySide),
                      [self needleLines], _settings.textSize / 10.0, static_cast<NeedleScale>(_settings.needleScale),
-                     _historyRange.cents());
+                     _historyRange.cents(), _settings.historySeconds, [self timeAxis]);
+}
+
+// The Spectrogram's time axis to line up with, in this view's coordinates.
+- (std::optional<TimeAxis>)timeAxis {
+    id<KathosTimeAxisSource> source = self.timeAxisSource;
+    if (!source || !self.window) return std::nullopt;
+    const NSRect plot = [source timeAxisPlotInWindow];
+    if (NSIsEmptyRect(plot)) return std::nullopt;
+    const NSRect mine = [self convertRect:plot fromView:nil];
+    return TimeAxis{std::round(NSMinX(mine)), std::round(NSMaxX(mine)), [source timeAxisPointsPerSecond]};
+}
+
+- (double)historySpanSeconds {
+    return [self currentLayout].historySeconds;
 }
 
 // Readout lines under the note: the values (main, then the other), then
@@ -521,12 +601,18 @@ NSString *signedCents(int c) {
         // In a short plot +-50 would crowd the +-75 labels: left out.
         if (extended && std::abs(c) == 50 && std::fabs(historyY(L, -L.historyRange) - historyY(L, -kRange)) < lh * 1.4) continue;
         const CGFloat labelY = c == edge ? y : c == -edge ? y - lh : y - lh / 2;
-        drawText(signedCents(c), CGRectMake(L.historyRect.origin.x, labelY, L.historyLeft - 5, lh),
-                 monoFont(8.5 * L.scale), color(text, 0.5), Align::Right);
+        const CGRect labelRect = L.linked ? CGRectMake(CGRectGetMaxX(p) + 9, labelY, L.historyLeft - 9, lh)
+                                          : CGRectMake(L.historyRect.origin.x, labelY, L.historyLeft - 5, lh);
+        drawText(signedCents(c), labelRect,
+                 monoFont(8.5 * L.scale), color(text, 0.5), L.linked ? Align::Left : Align::Right);
     }
-    NSString *span = [NSString stringWithFormat:@"%d s", _settings.historySeconds];
-    drawText(span, CGRectMake(L.historyRect.origin.x, L.historyRect.origin.y, L.historyLeft - 5, L.historyTop - 2),
-             monoFont(8.5 * L.scale), color(text, 0.4), Align::Right);
+    const double seconds = L.historySeconds;
+    NSString *span = std::fabs(seconds - std::round(seconds)) < 0.05
+                         ? [NSString stringWithFormat:@"%d s", static_cast<int>(std::lround(seconds))]
+                         : [NSString stringWithFormat:@"%.1f s", seconds];
+    const CGRect spanRect = L.linked ? CGRectMake(CGRectGetMaxX(p) + 9, L.historyRect.origin.y, L.historyLeft - 9, L.historyTop - 2)
+                                     : CGRectMake(L.historyRect.origin.x, L.historyRect.origin.y, L.historyLeft - 5, L.historyTop - 2);
+    drawText(span, spanRect, monoFont(8.5 * L.scale), color(text, 0.4), L.linked ? Align::Left : Align::Right);
 }
 
 #pragma mark - Live parts
@@ -805,7 +891,7 @@ NSString *signedCents(int c) {
 
 - (void)drawHistory:(const Layout &)L now:(double)now context:(CGContextRef)ctx {
     const CGRect p = L.plot;
-    const double span = _settings.historySeconds;
+    const double span = L.historySeconds;
     const double oldest = now - span;
     const auto xAt = [&](double t) { return CGRectGetMaxX(p) - static_cast<CGFloat>((now - t) / span) * p.size.width; };
     const uint32_t text = _colors[ColorText];

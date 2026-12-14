@@ -27,6 +27,17 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)removeMember:(NSView *)member;
 @end
 
+// A plot whose time runs sideways at a steady speed, newest at the right
+// (Kathos Spectrogram scrolling sideways), for another panel to line its
+// own time axis up with.
+@protocol KathosTimeAxisSource <NSObject>
+// The plot, in window coordinates; NSZeroRect while time does not run
+// sideways towards the right.
+- (NSRect)timeAxisPlotInWindow;
+// Points the picture moves per second.
+- (double)timeAxisPointsPerSecond;
+@end
+
 @interface KathosAnimatedView : NSView
 
 // Called on the main thread with the frame's timestamp in seconds
@@ -52,6 +63,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (CGFloat)rightInsetForNatural:(CGFloat)natural;
 // The group's room changed: lay out again. Default: redraw.
 - (void)rightEdgeGroupChanged;
+
+// A plot above or below whose time axis this view's own lines up with (set
+// by Kathos Suite); nil on its own.
+@property (nonatomic, weak, nullable) id<KathosTimeAxisSource> timeAxisSource;
 
 @end
 

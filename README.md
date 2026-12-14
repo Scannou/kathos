@@ -59,6 +59,9 @@ Or with analog VU meters:
   it)
 - An Analyzer and a Spectrogram stacked in one column end their plots at the
   same x, whatever labels each shows
+- A Tuner right above or below a Spectrogram lines its history up with it:
+  the same plot edges and the same scroll speed, so a note sits under its
+  own trace
 - Freeze, Gain and the standalone app's Source are shared by all panels
 - Suite presets keep a whole setup, window size included: six factory ones
   (above, plus Vertical and Classic) and your own. Suite Theme puts every panel on one

@@ -263,7 +263,7 @@ private:
         }
 
         // Nothing on screen moves once the last note has scrolled out.
-        const double shown = _settings.view == static_cast<int>(View::Needle) ? 0.0 : _settings.historySeconds;
+        const double shown = _settings.view == static_cast<int>(View::Needle) ? 0.0 : [_view historySpanSeconds];
         const auto& segments = _engine.segments();
         const bool moving = !segments.empty() && segments.back().end >= _engine.time() - shown - 0.5;
         if (!moving && _restShown) return;
@@ -384,7 +384,9 @@ Form TunerEditor::buildForm() {
         std::vector<std::pair<std::string, int>> spans;
         for (int sec : kHistoryChoices) spans.emplace_back(std::to_string(sec) + " seconds", sec);
         Row r = popup("History length", spans, [p] { return p->historySeconds; },
-                      [p](int v) { p->historySeconds = v; }, "How much time the history shows across its width.");
+                      [p](int v) { p->historySeconds = v; },
+                      "How much time the history shows across its width. In Kathos Suite, right above or below a "
+                      "Spectrogram scrolling sideways, the history lines up with it instead: the same width and speed.");
         r.visible = [p] { return p->view != static_cast<int>(View::Needle); };
         f.push_back(r);
     }
