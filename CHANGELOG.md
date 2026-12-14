@@ -7,6 +7,8 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-14
+
 ### Added
 
 - Kathos Tuner: History detail, Clean (default, as before), More or
@@ -41,6 +43,11 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Tuner: the history's settings (position, length, range, detail)
   have a card of their own, hidden in Needle view, and the help texts are
   shorter, so the settings page is about a third less tall.
+
+### Fixed
+
+- Kathos Tuner: the Scale setting's help read "+-10 cents" instead of
+  "±10 cents".
 
 ## [0.2.7] - 2026-12-14
 
@@ -541,7 +548,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.7...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.2.8...HEAD
+[0.2.8]: https://github.com/Scannou/kathos/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/Scannou/kathos/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/Scannou/kathos/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/Scannou/kathos/compare/v0.2.4...v0.2.5
