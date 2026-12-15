@@ -15,8 +15,8 @@ Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
 
 Status: the latest release is 0.3.0; `main` is working toward 0.3.1. macOS 12+
 (Apple silicon and Intel). Installers are on the
-[Releases](https://github.com/Scannou/kathos/releases) page; they are not
-signed yet, and each release's notes explain how to open one.
+[Releases](https://github.com/Scannou/kathos/releases) page; since 0.3.0 the
+installer/apps are signed with a Developer ID and notarized by Apple.
 
 Kathos is free. If it is useful to you, you can
 [support it on Ko-fi](https://ko-fi.com/scannou).
