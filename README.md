@@ -11,12 +11,16 @@ Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
 Also Kathos Tuner, a chromatic tuner with a pitch history, and Kathos Compass,
 the twelve notes on a wheel: on their own or as panels of the suite.
-Audio passes through untouched, with zero latency. Called P31 before 0.2.3.
+Audio passes through untouched, with zero latency. 
+
+Kathos was called P31 Plugins (p31-plugins) before 0.2.3, after P31, 
+the green phosphor of oscilloscope tubes. Another audio plugin project already 
+had that name, so it became Kathos, from the cathode-ray tube itself. 
+The phosphor names live on in the colour themes.
 
 Status: the latest release is 0.3.0; `main` is working toward 0.3.1. macOS 12+
-(Apple silicon and Intel). Installers are on the
-[Releases](https://github.com/Scannou/kathos/releases) page; since 0.3.0 the
-installer/apps are signed with a Developer ID and notarized by Apple.
+(Apple silicon and Intel). 
+Installers are on the [Releases](https://github.com/Scannou/kathos/releases) page.
 
 Kathos is free. If it is useful to you, you can
 [support it on Ko-fi](https://ko-fi.com/scannou).
