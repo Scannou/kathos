@@ -31,12 +31,13 @@ public:
     SystemAudioCapture(const SystemAudioCapture&) = delete;
     SystemAudioCapture& operator=(const SystemAudioCapture&) = delete;
 
-    // Main thread. false when the tap cannot be set up. Follows the default
-    // output device from then on (the stream restarts when it changes).
+    // Main thread. false when the tap cannot be set up. From then on until
+    // stop() the stream follows the default output device, its sample rate and
+    // its channels: it restarts when one changes, and tries again when that
+    // fails (a device may take a moment to come up).
     bool start();
     // Main thread. No sink call is in flight once this returns.
     void stop();
-    bool running() const;
 
 private:
     struct Impl;

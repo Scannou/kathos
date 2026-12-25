@@ -45,8 +45,21 @@ namespace {
         return AudioObjectGetPropertyData(object, &address, 0, nullptr, &size, &value) == noErr && size == sizeof(T);
     }
 
+    // What a change of on the output device restarts the stream: the tap keeps
+    // running at the new rate, but what is known about it is old.
+    constexpr AudioObjectPropertyAddress kOutputDeviceAddresses[] = {
+        {kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain},
+        {kAudioDevicePropertyStreamConfiguration, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain},
+        {kAudioDevicePropertyPreferredChannelsForStereo, kAudioObjectPropertyScopeOutput,
+         kAudioObjectPropertyElementMain},
+    };
+
+    // Seconds until a restart that failed is tried again.
+    constexpr double kRetrySeconds = 1.0;
+
     // The default output device, as the tap needs it.
     struct OutputDevice {
+        AudioObjectID device = kAudioObjectUnknown;
         NSString* uid = nil;
         uint32_t streamChannels = 0;   // channels of its first output stream
         uint32_t left = 0, right = 1;  // its stereo pair in that stream, 0-based
@@ -58,6 +71,7 @@ namespace {
         if (!getProperty(kAudioObjectSystemObject, kAudioHardwarePropertyDefaultOutputDevice, device) ||
             device == kAudioObjectUnknown)
             return out;
+        out.device = device;
         CFStringRef uid = nullptr;
         if (getProperty(device, kAudioDevicePropertyDeviceUID, uid) && uid != nullptr)
             out.uid = (__bridge_transfer NSString*)uid;
@@ -98,8 +112,11 @@ struct SystemAudioCapture::Impl {
     AudioObjectID tap = kAudioObjectUnknown;
     AudioObjectID device = kAudioObjectUnknown;
     AudioDeviceIOProcID ioProc = nullptr;
-    AudioObjectPropertyListenerBlock outputListener = nil;
-    bool running = false;
+    AudioObjectPropertyListenerBlock outputListener = nil;   // the default output is another device
+    AudioObjectID outputDevice = kAudioObjectUnknown;         // the default output when the stream opened
+    AudioObjectPropertyListenerBlock deviceListener = nil;    // on outputDevice: kOutputDeviceAddresses
+    bool wanted = false;    // between start() and stop()
+    bool running = false;   // the stream is open; not while a restart is tried again
     // Set before the IO proc starts.
     double sampleRate = 0.0;
     bool planarTap = false;          // the tap delivers one buffer per channel
@@ -115,14 +132,17 @@ struct SystemAudioCapture::Impl {
     // microseconds: the last value and the largest.
     std::atomic<uint32_t> inputAge{0};
     std::atomic<uint32_t> inputAgeMax{0};
-    // Bumped by every start and stop, so a late report or device-change
-    // notification can tell that its stream is gone.
+    // Bumped whenever the stream opens or closes, so a late report or
+    // device-change notification can tell that its stream is gone.
     uint64_t generation = 0;
     // Outlives this object in blocks already queued on the main queue.
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
 
     bool open();
     void close();
+    bool startStream();
+    void stopStream();
+    void restart(const char* why);
     void deliver(const AudioBufferList* input);
 
     static OSStatus ioCallback(AudioObjectID, const AudioTimeStamp* now, const AudioBufferList* input,
@@ -212,6 +232,7 @@ bool SystemAudioCapture::Impl::open() {
         // its channels down, which on a 14-channel interface playing on 1/2
         // reads 17 dB low (2/14).
         const OutputDevice output = defaultOutputDevice();
+        outputDevice = output.device;
         const bool deviceTap = output.uid != nil && output.streamChannels > 2;
         CATapDescription* description =
             deviceTap ? [[CATapDescription alloc] initExcludingProcesses:@[] andDeviceUID:output.uid withStream:0]
@@ -339,33 +360,28 @@ SystemAudioCapture::~SystemAudioCapture() {
     _impl->alive->store(false);
 }
 
-bool SystemAudioCapture::running() const { return _impl->running; }
-
-bool SystemAudioCapture::start() {
-    Impl* impl = _impl.get();
-    if (impl->running) return true;
-    if (!impl->open()) {
-        impl->close();
+bool SystemAudioCapture::Impl::startStream() {
+    if (!open()) {
+        close();
         return false;
     }
-    impl->running = true;
-    const uint64_t generation = ++impl->generation;
-    const std::shared_ptr<std::atomic<bool>> alive = impl->alive;
+    running = true;
+    const uint64_t started = ++generation;
+    const std::shared_ptr<std::atomic<bool>> stillHere = alive;
+    Impl* impl = this;
 
-    // Another output device has another clock and rate: start over on it.
-    impl->outputListener = ^(UInt32, const AudioObjectPropertyAddress*) {
-        if (!alive->load() || impl->generation != generation || !impl->running) return;
-        os_log(logger(), "the output device changed, restarting");
-        this->stop();
-        this->start();
+    deviceListener = ^(UInt32, const AudioObjectPropertyAddress*) {
+        if (stillHere->load() && impl->generation == started) impl->restart("the output device's format changed");
     };
-    AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &kDefaultOutputAddress, dispatch_get_main_queue(),
-                                        impl->outputListener);
+    for (const AudioObjectPropertyAddress& address : kOutputDeviceAddresses) {
+        if (outputDevice != kAudioObjectUnknown)
+            AudioObjectAddPropertyListenerBlock(outputDevice, &address, dispatch_get_main_queue(), deviceListener);
+    }
 
     for (const int64_t seconds : kReportSeconds) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * static_cast<int64_t>(NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            if (!alive->load() || impl->generation != generation) return;
+            if (!stillHere->load() || impl->generation != started) return;
             os_log(logger(), "%llu frames in the first %lld s, peak %.5f, %u input buffers, input age %.1f ms (max %.1f)",
                    impl->frames.load(), static_cast<long long>(seconds), static_cast<double>(impl->peak.load()),
                    static_cast<unsigned>(impl->inputBuffers.load()), impl->inputAge.load() / 1000.0,
@@ -375,17 +391,64 @@ bool SystemAudioCapture::start() {
     return true;
 }
 
+void SystemAudioCapture::Impl::stopStream() {
+    ++generation;
+    if (deviceListener != nil) {
+        for (const AudioObjectPropertyAddress& address : kOutputDeviceAddresses) {
+            if (outputDevice != kAudioObjectUnknown)
+                AudioObjectRemovePropertyListenerBlock(outputDevice, &address, dispatch_get_main_queue(),
+                                                       deviceListener);
+        }
+        deviceListener = nil;
+    }
+    if (running) close();
+    running = false;
+}
+
+void SystemAudioCapture::Impl::restart(const char* why) {
+    os_log(logger(), "%{public}s, restarting", why);
+    stopStream();
+    if (startStream()) return;
+    // Not given up: nothing else would bring the audio back.
+    const uint64_t failed = generation;
+    const std::shared_ptr<std::atomic<bool>> stillHere = alive;
+    Impl* impl = this;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, static_cast<int64_t>(kRetrySeconds * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (stillHere->load() && impl->wanted && impl->generation == failed) impl->restart("trying again");
+    });
+}
+
+bool SystemAudioCapture::start() {
+    Impl* impl = _impl.get();
+    if (impl->wanted) return true;
+
+    // Before the stream opens, so that no change slips in between.
+    const std::shared_ptr<std::atomic<bool>> alive = impl->alive;
+    impl->outputListener = ^(UInt32, const AudioObjectPropertyAddress*) {
+        if (!alive->load() || !impl->wanted) return;
+        // Opened on this device already.
+        if (impl->running && defaultOutputDevice().device == impl->outputDevice) return;
+        impl->restart("the output device changed");
+    };
+    AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &kDefaultOutputAddress, dispatch_get_main_queue(),
+                                        impl->outputListener);
+    impl->wanted = true;
+    if (impl->startStream()) return true;
+    stop();
+    return false;
+}
+
 void SystemAudioCapture::stop() {
     Impl* impl = _impl.get();
-    if (!impl->running) return;
-    impl->running = false;
-    ++impl->generation;
+    if (!impl->wanted) return;
+    impl->wanted = false;
     if (impl->outputListener != nil) {
         AudioObjectRemovePropertyListenerBlock(kAudioObjectSystemObject, &kDefaultOutputAddress,
                                                dispatch_get_main_queue(), impl->outputListener);
         impl->outputListener = nil;
     }
-    impl->close();
+    impl->stopStream();
 }
 
 } // namespace kathos
