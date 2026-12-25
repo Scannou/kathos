@@ -7,6 +7,54 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-25
+
+Fixes only, from an audit of every plugin (AUDIT.md in the repository): wrong
+readings with large buffers and broken input, settings lost in Audio Unit
+hosts, and standalone apps that lost their audio device.
+
+### Changed
+
+- Standalone apps: an input device keeps the sample rate it is set to, and
+  the app follows when another program changes it. A rate is set on the
+  device only when you choose one in the settings; one chosen before has to be
+  chosen once more.
+- Standalone apps: when the input device is unplugged, a message says so and
+  leads to the audio settings.
+
+### Fixed
+
+- Kathos Tuner: one extremely loud sample from a broken plugin froze the host
+  for good while the Tuner was open. A broken sample also made notes under
+  100 Hz read wrong until the editor was reopened.
+- Kathos Analyzer: with a buffer of 1024 or more at 48 kHz levels read too low
+  and jumped, the more the longer the buffer. Auto gain waited longer than its
+  5 seconds then, and moved the scale in one step after the window had been
+  covered.
+- Kathos Vectorscope: one broken sample blanked the trace and the band meters.
+  With buffers over 50 ms only the end of each was drawn.
+- Kathos Meter: a bounce is measured whole, also when it runs much faster than
+  playback; most of it used to be missing from the integrated loudness. An
+  absurdly loud sample no longer stays in the loudness and TP MAX, and the
+  measurement time survives a change of the sample rate.
+- Kathos Compass: at 176.4 kHz and up the resolutions no longer give the same
+  result.
+- The Studio theme no longer turns into Custom in Kathos Analyzer and Suite
+  Theme.
+- Audio Units: settings are saved and restored also before the host has
+  started the plugin, Gain and Freeze changed while nothing plays are kept, and
+  the host hears of every change made in the editor.
+- VST3: the editor keeps its size when the host refuses another.
+- Removing a plugin while its menu, a dialog or a settings popup is open can no
+  longer crash the host.
+- Presets: a preset is reported as saved only when it is, a failed save keeps
+  the old one, and long names with accents or in other scripts can be saved.
+- Standalone apps: unplugging the input device no longer makes the app hang and
+  crash when it quits. The device, its channels and its rate are remembered
+  while it is not connected.
+- Standalone apps: system audio comes back by itself when the output device
+  changes, and frequencies stay right when its sample rate does.
+
 ## [0.3.1] - 2026-12-25
 
 The same picture for less processor work and memory, most of all in Kathos
@@ -578,7 +626,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/Scannou/kathos/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Scannou/kathos/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Scannou/kathos/compare/v0.2.8...v0.3.0
 [0.2.8]: https://github.com/Scannou/kathos/compare/v0.2.7...v0.2.8
