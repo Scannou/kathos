@@ -593,7 +593,7 @@ bool PluginBase::paramTextToValue(clap_id id, const char* text, double* value) c
     }
     char* end = nullptr;
     const double v = std::strtod(text, &end);
-    if (end == text) return false;
+    if (end == text || std::isnan(v)) return false;
     *value = std::clamp(v, kParams[id].min, kParams[id].max);
     if (id == kParamFreeze) *value = *value >= 0.5 ? 1.0 : 0.0;
     return true;
@@ -607,6 +607,7 @@ void PluginBase::handleInputEvents(const clap_input_events* in) {
         if (h->space_id != CLAP_CORE_EVENT_SPACE_ID || h->type != CLAP_EVENT_PARAM_VALUE) continue;
         const auto* ev = reinterpret_cast<const clap_event_param_value*>(h);
         if (ev->param_id >= kParamCount) continue;
+        if (std::isnan(ev->value)) continue;   // clamp() lets it through
         const ParamDef& d = kParams[ev->param_id];
         _params[ev->param_id].store(std::clamp(ev->value, d.min, d.max), std::memory_order_relaxed);
     }
