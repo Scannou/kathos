@@ -225,16 +225,19 @@ section { padding-top: var(--section); }
 
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: 1.75rem; }
 .split { display: grid; gap: clamp(3rem, 5vw, 4rem) clamp(2rem, 5vw, 4rem); }
-.scope-spectrogram { grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr); }
+/* Column widths in the ratio of the two clips' shapes, so they come out equally tall. */
+.scope-spectrogram { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3526fr); }
+.scope-spectrogram article { display: flex; flex-direction: column; }
+.scope-spectrogram .text { flex: 1; }
 .split .clip { margin-top: 1.75rem; }
-.meter { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
+.meter { grid-template-columns: 320px minmax(0, 1fr); }
 .meter .clip { margin-top: 0; }
-.meter .side { display: grid; gap: 1.75rem; }
+.meter .side { display: grid; grid-template-rows: 1fr auto auto; gap: 1.75rem; }
 .vu { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
-.tuner { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
+.tuner { grid-template-columns: minmax(0, 1fr) 360px; align-items: end; }
 .tuner .clip { margin-top: 0; }
 .tuner .text .clip { margin-top: 1.75rem; max-width: 520px; }
-.compass { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: center; }
+.compass { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: start; }
 .compass .clip { margin-top: 0; }
 .compass .text { padding-right: 1rem; }
 
