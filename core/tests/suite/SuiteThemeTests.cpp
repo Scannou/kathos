@@ -39,6 +39,25 @@ TEST_CASE("every theme applies to every panel and reads back") {
     }
 }
 
+// The panels keep their settings sanitized. A theme past an old limit there
+// read as Custom afterwards.
+TEST_CASE("a theme survives sanitizing in every panel") {
+    for (int theme = 1; theme < suite::kThemeCount; ++theme) {
+        CAPTURE(theme);
+        spectrum::SpectrumSettings sp;
+        scope::ScopeSettings sc;
+        spectrogram::SpectrogramSettings sg;
+        meter::MeterSettings me;
+        tuner::TunerSettings tu;
+        compass::CompassSettings co;
+        suite::applyTheme(theme, sp, sc, sg, me, tu, co);
+        CHECK(sp.sanitized().theme == theme);
+        CHECK(sc.sanitized().theme == theme);
+        CHECK(suite::sharedTheme(sp.sanitized(), sc.sanitized(), sg.sanitized(), me.sanitized(), tu.sanitized(),
+                                 co.sanitized()) == theme);
+    }
+}
+
 TEST_CASE("panels on different themes share none") {
     spectrum::SpectrumSettings sp;
     scope::ScopeSettings sc;

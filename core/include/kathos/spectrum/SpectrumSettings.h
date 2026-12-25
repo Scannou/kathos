@@ -129,6 +129,9 @@ struct SpectrumColors {
     uint32_t grid;
 };
 
+// The last of kThemes, which needs the settings to be declared first.
+inline constexpr int kLastTheme = 15;
+
 struct SpectrumSettings {
     // Analysis
     int  fftSize = 4096;
@@ -220,7 +223,7 @@ struct SpectrumSettings {
         s.ledGlowMs = oneOf(ledGlowMs, kLedGlowChoices, 500);
         s.gridOpacity = std::clamp(gridOpacity, 0, 100);
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
-        s.theme = pick(theme, 0, 14, 0);   // kThemeCount - 1
+        s.theme = pick(theme, 0, kLastTheme, 0);
         return s;
     }
 
@@ -393,6 +396,7 @@ inline constexpr SpectrumTheme kThemes[] = {
 inline constexpr int kThemeCount = static_cast<int>(sizeof(kThemes) / sizeof(kThemes[0]));
 // sanitized() checks the theme index against this count.
 static_assert(kThemeCount == 16);
+static_assert(kLastTheme == kThemeCount - 1);
 
 // Theme menu order: Custom, the phosphors, then the rest.
 inline constexpr int kThemeMenuOrder[] = {0, 11, 12, 13, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};

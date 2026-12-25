@@ -71,6 +71,9 @@ struct ScopeColors {
     uint32_t bands[kBandCount];   // low, mid, high
 };
 
+// The last of kThemes, which needs the settings to be declared first.
+inline constexpr int kLastTheme = 15;
+
 struct ScopeSettings {
     // Scope
     int  style = ScopeStyleGoniometer;
@@ -129,7 +132,7 @@ struct ScopeSettings {
                          ? textSize
                          : 10;
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
-        s.theme = pick(theme, 0, 14, 0);   // kThemeCount - 1
+        s.theme = pick(theme, 0, kLastTheme, 0);
         return s;
     }
 };
@@ -251,6 +254,7 @@ inline constexpr ScopeTheme kThemes[] = {
 inline constexpr int kThemeCount = static_cast<int>(sizeof(kThemes) / sizeof(kThemes[0]));
 // sanitized() checks the theme index against this count.
 static_assert(kThemeCount == 16);
+static_assert(kLastTheme == kThemeCount - 1);
 
 // Theme menu order: Custom, the phosphors, Studio, then the rest.
 inline constexpr int kThemeMenuOrder[] = {0, 11, 12, 13, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10};
