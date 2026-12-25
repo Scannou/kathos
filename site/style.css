@@ -129,7 +129,7 @@ figcaption { margin-top: 0.8rem; font-size: 0.875rem; max-width: 70ch; }
 .clip button::before { content: ""; box-sizing: border-box; width: 0.65em; height: 0.8em; border: solid currentColor; border-width: 0 0.2em; }
 .clip button.stopped::before { width: 0; height: 0; border-color: transparent transparent transparent currentColor; border-width: 0.5em 0 0.5em 0.8em; }
 .clip > button.stopped::before { margin-left: 0.2em; }
-.under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; margin-top: 0.8rem; min-height: 2.4rem; font-size: 0.875rem; }
+.under { display: flex; justify-content: flex-end; margin-top: 0.8rem; min-height: 2.4rem; font-size: 0.875rem; }
 .screen button {
   display: inline-flex;
   align-items: center;
@@ -204,9 +204,9 @@ section { padding-top: var(--section); }
 
 /* Suite */
 .points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem); margin-top: 2rem; }
-.points strong, .steps strong, .strips strong { color: var(--p4); font-weight: 700; }
+.points strong, .steps strong, figcaption strong { color: var(--p4); font-weight: 700; }
 .strips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; margin-top: 2.5rem; }
-.strips figcaption { margin: 0 0 0.9rem; font-size: 1rem; max-width: none; }
+.strips figcaption, .screens figcaption { margin: 0 0 0.9rem; font-size: 1rem; max-width: none; }
 .strip-scroll { overflow-x: auto; border-radius: 10px; }
 
 /* Plugins: each in its own icon's phosphor */
