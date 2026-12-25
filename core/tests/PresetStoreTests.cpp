@@ -139,6 +139,25 @@ TEST_CASE("Preset names cannot escape the folder") {
     CHECK(store.names() == std::vector<std::string>{"-.-escape"});
 }
 
+// A name is cut at 100 bytes; cut inside a character it is no file name.
+TEST_CASE("Long names in any script can be saved") {
+    TempDir dir;
+    const PresetStore store(dir.path / "presets", dir.path / "default.kathospreset");
+    for (const std::string& letter : {std::string("\xC3\xAD"), std::string("\xE3\x81\x82"), std::string("\xF0\x9F\x8E\x9B")}) {
+        for (size_t lead = 0; lead < 4; ++lead) {
+            std::string name(lead, 'a');
+            while (name.size() < 140) name += letter;
+            CAPTURE(name);
+            CHECK(PresetStore::cleanName(name).size() <= 100);
+            CHECK(PresetStore::cleanName(name).size() > 96);
+            CHECK(store.save(name, "a=1\n"));
+            CHECK(store.load(name).has_value());
+        }
+    }
+    // Nor does the cut leave a space at the end.
+    CHECK(PresetStore::cleanName(std::string(99, 'x') + " yz") == std::string(99, 'x'));
+}
+
 TEST_CASE("Default settings for new instances") {
     TempDir dir;
     const PresetStore store(dir.path / "presets", dir.path / "support" / "default.kathospreset");

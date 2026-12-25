@@ -107,9 +107,14 @@ std::string PresetStore::cleanName(std::string_view name) {
     }
     const auto notSpace = [](unsigned char c) { return !std::isspace(c); };
     s.erase(s.begin(), std::find_if(s.begin(), s.end(), notSpace));
+    if (s.size() > 100) {
+        // Not inside a UTF-8 character: the file system refuses half of one.
+        size_t end = 100;
+        while (end > 0 && (static_cast<unsigned char>(s[end]) & 0xC0) == 0x80) --end;
+        s.resize(end);
+    }
     s.erase(std::find_if(s.rbegin(), s.rend(), notSpace).base(), s.end());
     while (!s.empty() && s.front() == '.') s.front() = '-';   // no hidden files
-    if (s.size() > 100) s.resize(100);
     return s;
 }
 
