@@ -204,8 +204,9 @@ section { padding-top: var(--section); }
 
 /* Suite */
 .points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem); margin-top: 2rem; }
-.points strong, .steps strong { color: var(--p4); font-weight: 700; }
-.strips { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin-top: 2.5rem; }
+.points strong, .steps strong, .strips strong { color: var(--p4); font-weight: 700; }
+.strips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; margin-top: 2.5rem; }
+.strips figcaption { margin: 0 0 0.9rem; font-size: 1rem; max-width: none; }
 .strip-scroll { overflow-x: auto; border-radius: 10px; }
 
 /* Plugins: each in its own icon's phosphor */
