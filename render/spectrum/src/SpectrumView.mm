@@ -8,6 +8,8 @@
 #import "kathos/render/AutoTag.h"
 #import "kathos/render/ThemeColor.h"
 
+#include "SpectrumGpu.h"
+
 #import <QuartzCore/QuartzCore.h>
 
 #include <kathos/core/AutoTop.h>
@@ -17,14 +19,76 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
+#include <memory>
 #include <vector>
 
 // LED afterglow: brightness steps it fades out in (see drawBarsBase).
 static constexpr int kLedGlowLevels = 8;   // brightness steps it fades out in
 
 using namespace kathos::spectrum;
+using kathos::ui::SpectrumGpu;
 
+// Hosts the GPU's layer. `drawHandler` runs once per screen update in which
+// the view needs display, whoever asked for it and however often.
+@interface KathosSpectrumTraceView : NSView
+- (instancetype)initWithFrame:(NSRect)frame traceLayer:(CALayer *)layer;
+@property (nonatomic, copy, nullable) void (^drawHandler)(void);
+@end
+
+@implementation KathosSpectrumTraceView {
+    CALayer *_traceLayer;
+}
+- (instancetype)initWithFrame:(NSRect)frame traceLayer:(CALayer *)layer {
+    self = [super initWithFrame:frame];
+    if (self) {
+        _traceLayer = layer;
+        self.wantsLayer = YES;
+        self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawDuringViewResize;
+    }
+    return self;
+}
+- (CALayer *)makeBackingLayer {
+    _traceLayer.delegate = (id<CALayerDelegate>)self;
+    _traceLayer.needsDisplayOnBoundsChange = YES;
+    return _traceLayer;
+}
+// AppKit does not call updateLayer for a Metal layer; the layer asks its
+// delegate, this view, directly.
+- (void)setNeedsDisplay:(BOOL)needsDisplay {
+    if (needsDisplay) [_traceLayer setNeedsDisplay];
+}
+- (BOOL)isOpaque { return NO; }
+- (NSView *)hitTest:(NSPoint)point { return nil; }   // the mouse is the spectrum view's
+- (void)displayLayer:(CALayer *)layer {
+    if (self.drawHandler) self.drawHandler();
+}
+@end
+
+// What lies over the curves: the legend, the AUTO tag and the readout.
+@interface KathosSpectrumOverlayView : NSView
+@property (nonatomic, copy, nullable) void (^drawHandler)(void);
+@end
+
+@implementation KathosSpectrumOverlayView
+- (BOOL)isOpaque { return NO; }
+- (NSView *)hitTest:(NSPoint)point { return nil; }
+- (void)drawRect:(NSRect)dirtyRect {
+    if (self.drawHandler) self.drawHandler();
+}
+@end
+
+// With the GPU three views share the work: this one draws the background,
+// the grid and its labels, which only change with the settings, the size or
+// auto gain; the trace view above it the curves and bars, every frame; the
+// overlay on top the legend, the AUTO tag and the readout. Without the GPU
+// this view draws it all.
 @implementation KathosSpectrumView {
+    std::unique_ptr<SpectrumGpu> _gpu;   // null: Core Graphics draws everything
+    KathosSpectrumTraceView *_traceView;
+    KathosSpectrumOverlayView *_overlayView;
+    std::vector<float> _samples;         // a curve or stripes for the GPU, reused
+
     std::vector<float> _bars;
     std::vector<float> _shadow;
     std::vector<float> _peaks;
@@ -47,8 +111,13 @@ using namespace kathos::spectrum;
     double   _maxHz;
     int      _freqScale;   // kathos::spectrum::FreqScale
 
-    // Transient plot geometry (set each drawRect). Frequency runs along one
-    // axis, magnitude along the other, depending on orientation.
+    // Plot geometry (set by layoutPlot). Frequency runs along one axis,
+    // magnitude along the other, depending on orientation.
+    BOOL     _layoutKnown;     // the geometry is up to date
+    BOOL     _plotVisible;     // there are levels, and room to draw them
+    BOOL     _drawDb;          // the dB guides are shown
+    BOOL     _drawBarLabels;   // a label per bar instead of the frequency axis
+    CGFloat  _dbColumn;        // dbColumnWidth, measured; < 0: not yet
     CGFloat  _pOx, _pOy;   // plot origin (left, bottom)
     CGFloat  _pFreq;       // pixels along the frequency axis
     CGFloat  _pMag;        // pixels along the magnitude axis
@@ -78,7 +147,7 @@ using namespace kathos::spectrum;
     uint32_t _gridColorDark;
 
     // Per-bar frequency labels (bars mode). Text and sizes are cached per bar
-    // count; lane layout is recomputed each drawRect from the plot length.
+    // count; lane layout is recomputed by layoutPlot from the plot length.
     NSArray<NSString *> *_barLabels;
     CGFloat  _barLabelMaxW;
     CGFloat  _barLabelH;
@@ -86,7 +155,7 @@ using namespace kathos::spectrum;
     NSInteger _blStride;   // label every Nth bar
     CGFloat  _blLaneSize;  // row height (horizontal) or column width (vertical)
 
-    BOOL     _freqAxisDrawn;  // frequency labels drawn this frame
+    BOOL     _freqAxisDrawn;  // frequency labels are shown
 
     // Readout under the mouse while it is over the plot.
     BOOL     _hovering;
@@ -107,12 +176,58 @@ using namespace kathos::spectrum;
     self = [super initWithFrame:frameRect];
     if (self) {
         self.wantsLayer = YES;
+        _dbColumn = -1.0;
+        if (!std::getenv("KATHOS_ANALYZER_CPU")) _gpu = SpectrumGpu::create();
+        if (_gpu) {
+            __weak KathosSpectrumView *weakSelf = self;
+            _traceView = [[KathosSpectrumTraceView alloc] initWithFrame:self.bounds traceLayer:_gpu->layer()];
+            _traceView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            _traceView.drawHandler = ^{ [weakSelf drawTrace]; };
+            [self addSubview:_traceView];
+            _overlayView = [[KathosSpectrumOverlayView alloc] initWithFrame:self.bounds];
+            _overlayView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+            _overlayView.wantsLayer = YES;
+            _overlayView.drawHandler = ^{ [weakSelf drawGuarded:^{ [weakSelf drawOverlay]; }]; };
+            [self addSubview:_overlayView];
+        }
         [self applySettings:SpectrumSettings{}];
     }
     return self;
 }
 
 - (BOOL)isFlipped { return NO; }  // origin bottom-left: bars grow upward
+
+// Everything: the settings, the size, the colours or the scale changed. New
+// levels and the mouse go through levelsChanged and hoverChanged.
+- (void)setNeedsDisplay:(BOOL)needsDisplay {
+    [super setNeedsDisplay:needsDisplay];
+    if (!needsDisplay) return;
+    _layoutKnown = NO;
+    _dbColumn = -1.0;
+    [_traceView setNeedsDisplay:YES];
+    [_overlayView setNeedsDisplay:YES];
+}
+
+- (void)levelsChanged {
+    if (!_gpu) { [super setNeedsDisplay:YES]; return; }
+    [_traceView setNeedsDisplay:YES];
+    if (_hovering) [_overlayView setNeedsDisplay:YES];   // the readout follows the levels
+}
+
+- (void)hoverChanged {
+    if (_gpu) [_overlayView setNeedsDisplay:YES];
+    else [super setNeedsDisplay:YES];
+}
+
+- (void)setFrameSize:(NSSize)newSize {
+    [super setFrameSize:newSize];
+    [self setNeedsDisplay:YES];
+}
+
+- (void)viewDidChangeBackingProperties {
+    [super viewDidChangeBackingProperties];
+    [self setNeedsDisplay:YES];
+}
 
 - (void)applySettings:(const SpectrumSettings &)settings {
     const SpectrumSettings s = settings.sanitized();
@@ -190,12 +305,14 @@ using namespace kathos::spectrum;
                side:(const float *)side
               count:(NSInteger)count {
     if (count < 0) count = 0;
+    const bool relayout = (size_t)count != _bars.size();
     _bars.assign(bars, bars + count);
     _shadow.assign(shadow, shadow + count);
     _peaks.assign(peaks, peaks + count);
     if (side) _side.assign(side, side + count);
     else      _side.clear();
-    [self setNeedsDisplay:YES];
+    if (relayout) [self setNeedsDisplay:YES];
+    else [self levelsChanged];
 }
 
 #pragma mark - Color helpers
@@ -259,10 +376,7 @@ static NSGradient *gradientP3(NSColor *from, NSColor *to) {
 
 - (void)drawSideLine {
     if (_side.size() != _bars.size() || _side.empty()) return;
-    NSBezierPath *line = [self linePathForValues:_side];
-    line.lineWidth = 1.5;
-    [[self sideColor] setStroke];
-    [line stroke];
+    [self strokeCurve:_side width:1.5 color:[self sideColor]];
 }
 
 - (NSColor *)gridColor {
@@ -434,6 +548,11 @@ static const CGFloat kLedGlowStart = 0.34;
 // With auto gain also for the lowest top it can reach (the longest numbers),
 // so the plot does not change width as the top moves.
 - (CGFloat)dbColumnWidth {
+    if (_dbColumn < 0.0) _dbColumn = [self measureDbColumn];
+    return _dbColumn;
+}
+
+- (CGFloat)measureDbColumn {
     NSDictionary *attrs = textAttrs(labelFont(kLabelWeight, _textSize), nil);
     CGFloat widest = 0;
     for (const auto &g : [self dbGuides]) widest = std::max(widest, [g.second sizeWithAttributes:attrs].width);
@@ -465,30 +584,35 @@ static const CGFloat kLedGlowStart = 0.34;
 
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
-    // An exception must not leave drawRect: - AppKit swallows it in the middle
-    // of its display transaction, which can corrupt memory and crash the host
-    // later. Log it and skip the frame instead.
+    [self drawGuarded:^{ [self drawSpectrum]; }];
+}
+
+// Run a drawing step in the current context. An exception must not leave
+// drawRect: - AppKit swallows it in the middle of its display transaction,
+// which can corrupt memory and crash the host later. Log it and skip the
+// frame instead.
+- (void)drawGuarded:(void (^)(void))draw {
     CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
     CGContextSaveGState(ctx);
     @try {
-        [self drawSpectrum];
+        draw();
     } @catch (NSException *e) {
         NSLog(@"Kathos Analyzer: drawing failed: %@", e);
     }
     CGContextRestoreGState(ctx);
 }
 
-- (void)drawSpectrum {
-    CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
+// Place the plot and its labels in the view. Measures text, so it runs when
+// something changed, not every frame.
+- (void)layoutPlot {
+    if (_layoutKnown) return;
+    _layoutKnown = YES;
+    _plotVisible = NO;
     const CGRect bounds = self.bounds;
     // The layout below works inside the outer margin.
     const CGFloat W = bounds.size.width - kMarginLeft - kMarginRight;
-
-    CGContextSetFillColorWithColor(ctx, [self bgColor].CGColor);
-    CGContextFillRect(ctx, bounds);
-
     const NSInteger n = (NSInteger)_bars.size();
-    if (n <= 0) { [self drawPlaceholder:bounds]; return; }
+    if (n <= 0) return;
 
     BOOL drawDb, drawFreq;
     CGFloat rightMargin = 0, bottomMargin = 0;
@@ -536,14 +660,56 @@ static const CGFloat kLedGlowStart = 0.34;
     _pOy = bottomEdge + bottomMargin;
     _pFreq = _vertical ? plotH : plotW;
     _pMag  = _vertical ? plotW : plotH;
+    _drawDb = drawDb;
+    _drawBarLabels = barLabels;
+    _freqAxisDrawn = drawFreq;
+    _plotVisible = YES;
+}
+
+- (CGRect)plotRect {
+    return CGRectMake(_pOx, _pOy, _vertical ? _pMag : _pFreq, _vertical ? _pFreq : _pMag);
+}
+
+// The background and the grid; without the GPU the rest on top of them.
+- (void)drawSpectrum {
+    CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
+    const CGRect bounds = self.bounds;
+    CGContextSetFillColorWithColor(ctx, [self bgColor].CGColor);
+    CGContextFillRect(ctx, bounds);
+
+    [self layoutPlot];
+    if (_bars.empty()) { [self drawPlaceholder:bounds]; return; }
+    if (!_plotVisible) return;
 
     // Grid behind the spectrum. In bars mode the bars themselves mark the
     // frequency axis, so each gets a label instead of frequency gridlines.
-    _freqAxisDrawn = drawFreq;
-    if (barLabels)     [self drawBarLabelsCount:n];
-    else if (drawFreq) [self drawFreqAxisInContext:ctx];
-    if (drawDb)        [self drawDbGuidesInContext:ctx];
+    if (_drawBarLabels)      [self drawBarLabelsCount:(NSInteger)_bars.size()];
+    else if (_freqAxisDrawn) [self drawFreqAxisInContext:ctx];
+    if (_drawDb)             [self drawDbGuidesInContext:ctx];
 
+    if (_gpu) return;
+    [self drawLevels];
+    [self drawOverlay];
+}
+
+// The trace view's turn: the curves or bars, on the GPU.
+- (void)drawTrace {
+    if (!_gpu) return;
+    @try {
+        [self layoutPlot];
+        const CGFloat scale = self.window.backingScaleFactor > 0 ? self.window.backingScaleFactor : 2.0;
+        // Colours in the window's own space: any other would be converted
+        // with every frame.
+        _gpu->setColorSpace([self traceColorSpace].CGColorSpace);
+        _gpu->begin(self.bounds.size, scale, _plotVisible ? [self plotRect] : CGRectZero, _vertical);
+        if (_plotVisible) [self drawLevels];
+        _gpu->end();
+    } @catch (NSException *e) {
+        NSLog(@"Kathos Analyzer: drawing failed: %@", e);
+    }
+}
+
+- (void)drawLevels {
     NSColor *base = [self barColor];
     const BOOL dark = [self isDarkAppearance];
     // blendP3 returns nil when it cannot convert the colors.
@@ -551,18 +717,82 @@ static const CGFloat kLedGlowStart = 0.34;
     NSColor *capColor = orElse(dark ? blendP3(base, 0.7, [NSColor whiteColor])
                                     : blendP3(base, 0.5, [NSColor blackColor]),
                                base);
+    if (_drawMode == DrawModeCurve) [self drawCurveBase:base shadow:shadowColor];
+    else [self drawBarsBase:base shadow:shadowColor cap:capColor count:(NSInteger)_bars.size()];
+}
 
-    if (_drawMode == DrawModeCurve) {
-        [self drawCurveBase:base shadow:shadowColor cap:capColor context:ctx];
-    } else {
-        [self drawBarsBase:base shadow:shadowColor cap:capColor count:n context:ctx];
-    }
-
+// Over the curves and bars.
+- (void)drawOverlay {
+    [self layoutPlot];
+    if (!_plotVisible) return;
+    if (_drawMode == DrawModeCurve && _curveStyle != CurveStyleColorBars) [self drawLegendBase:[self barColor]];
     if (_autoTop && _showAutoTag) {
-        const NSRect plot = NSMakeRect(_pOx, _pOy, _vertical ? _pMag : _pFreq, _vertical ? _pFreq : _pMag);
-        kathos::ui::drawAutoTag(plot, [self gridLabelColor], [self bgColor], self.toolbarRect);
+        kathos::ui::drawAutoTag([self plotRect], [self gridLabelColor], [self bgColor], self.toolbarRect);
     }
-    if (_hovering) [self drawReadoutInContext:ctx];
+    if (_hovering) [self drawReadoutInContext:[[NSGraphicsContext currentContext] CGContext]];
+}
+
+#pragma mark - GPU or Core Graphics
+
+- (NSColorSpace *)traceColorSpace {
+    NSColorSpace *space = self.window.colorSpace;
+    return space.CGColorSpace && space.colorSpaceModel == NSColorSpaceModelRGB ? space
+                                                                              : [NSColorSpace displayP3ColorSpace];
+}
+
+- (SpectrumGpu::Colour)traceColour:(NSColor *)color {
+    NSColor *c = [color colorUsingColorSpace:[self traceColorSpace]];
+    if (!c) return {};
+    return {(float)c.redComponent, (float)c.greenComponent, (float)c.blueComponent, (float)c.alphaComponent};
+}
+
+// Rectangles of one colour, none overlapping another.
+- (void)fillRects:(const std::vector<CGRect> &)rects color:(NSColor *)color {
+    if (rects.empty()) return;
+    if (_gpu) {
+        const SpectrumGpu::Colour c = [self traceColour:color];
+        for (const CGRect &r : rects) _gpu->addRect(r, c, c);
+        return;
+    }
+    CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
+    CGContextSetFillColorWithColor(ctx, color.CGColor);
+    CGContextFillRects(ctx, rects.data(), rects.size());
+}
+
+// The curve through `values` as the GPU's samples; the return value is its index.
+- (int)addCurve:(const std::vector<float> &)values {
+    [self sampleCurve:values];
+    return _gpu->addCurve(_samples);
+}
+
+- (void)strokeCurve:(const std::vector<float> &)values width:(CGFloat)width color:(NSColor *)color {
+    if (_gpu) {
+        _gpu->addLine([self addCurve:values], width, [self traceColour:color]);
+        return;
+    }
+    NSBezierPath *line = [self linePathForValues:values];
+    line.lineWidth = width;
+    line.lineJoinStyle = NSLineJoinStyleRound;
+    [color setStroke];
+    [line stroke];
+}
+
+// The area under the curve, from `bottom` at the floor to `top` at the
+// curve's highest point.
+- (void)fillUnderCurve:(const std::vector<float> &)values bottom:(NSColor *)bottom top:(NSColor *)top {
+    if (_gpu) {
+        const float highest = values.empty() ? 0.0f : *std::max_element(values.begin(), values.end());
+        _gpu->addArea([self addCurve:values], [self traceColour:bottom], [self traceColour:top],
+                      std::clamp(highest, 0.0f, 1.0f));
+        return;
+    }
+    NSBezierPath *area = [self areaPathForValues:values];
+    if (bottom == top) {
+        [bottom setFill];
+        [area fill];
+    } else {
+        [gradientP3(bottom, top) drawInBezierPath:area angle:(_vertical ? 0.0 : 90.0)];
+    }
 }
 
 #pragma mark - Bars
@@ -570,8 +800,8 @@ static const CGFloat kLedGlowStart = 0.34;
 - (void)drawBarsBase:(NSColor *)base
               shadow:(NSColor *)shadowColor
                  cap:(NSColor *)capColor
-               count:(NSInteger)n
-             context:(CGContextRef)ctx {
+               count:(NSInteger)n {
+    CGContextRef ctx = _gpu ? nullptr : [[NSGraphicsContext currentContext] CGContext];
     const CGFloat slot = _pFreq / (CGFloat)n;
     CGFloat gap = slot * (_gapPercent / 100.0);
     if (gap > slot - 1.0) gap = slot - 1.0;
@@ -611,19 +841,24 @@ static const CGFloat kLedGlowStart = 0.34;
         if (!led || c <= 0) return c;
         return std::min<CGFloat>(1.0, std::ceil(c * _pMag / pitch - 0.05) * pitch / _pMag);
     };
+    std::vector<CGRect> rects;   // one colour's bars
+    rects.reserve((size_t)n);
     if (led) {
         const CGFloat dark = std::max(px, snap(kLedGap));
-        std::vector<CGRect> stripes;
-        for (CGFloat t = 0; t < _pMag; t += pitch) {
-            const CGFloat lit = std::min(pitch - dark, _pMag - t);
-            stripes.push_back(_vertical ? CGRectMake(_pOx + t, _pOy, lit, _pFreq) : CGRectMake(_pOx, _pOy + t, _pFreq, lit));
+        if (_gpu) {
+            _gpu->setLedStripes(pitch, pitch - dark);
+        } else {
+            std::vector<CGRect> stripes;
+            for (CGFloat t = 0; t < _pMag; t += pitch) {
+                const CGFloat lit = std::min(pitch - dark, _pMag - t);
+                stripes.push_back(_vertical ? CGRectMake(_pOx + t, _pOy, lit, _pFreq)
+                                            : CGRectMake(_pOx, _pOy + t, _pFreq, lit));
+            }
+            CGContextSaveGState(ctx);
+            CGContextClipToRects(ctx, stripes.data(), stripes.size());
         }
-        CGContextSaveGState(ctx);
-        CGContextClipToRects(ctx, stripes.data(), stripes.size());
-        CGContextBeginPath(ctx);
-        for (NSInteger i = 0; i < n; ++i) CGContextAddRect(ctx, barRect(i, 1.0));
-        CGContextSetFillColorWithColor(ctx, [base colorWithAlphaComponent:kLedUnlitAlpha].CGColor);
-        CGContextFillPath(ctx);
+        for (NSInteger i = 0; i < n; ++i) rects.push_back(barRect(i, 1.0));
+        [self fillRects:rects color:[base colorWithAlphaComponent:kLedUnlitAlpha]];
     }
 
     // Each layer is drawn for all bars before the next (bars never overlap),
@@ -645,7 +880,7 @@ static const CGFloat kLedGlowStart = 0.34;
         // (neighbours in a bar merged into one rect) are filled at once.
         // A fill per segment, each through the stripe clip, cost more to
         // render than everything else in the frame together.
-        for (auto &rects : _ledGlowRects) rects.clear();
+        for (auto &step : _ledGlowRects) step.clear();
         const double now = CACurrentMediaTime();
         for (NSInteger i = 0; i < n; ++i) {
             const NSInteger lit = std::min(segs, (NSInteger)std::lround(clamp01(_bars[i]) * _pMag / pitch));
@@ -676,23 +911,18 @@ static const CGFloat kLedGlowStart = 0.34;
             flush(segs);
         }
         for (int level = 0; level < kLedGlowLevels; ++level) {
-            const auto &rects = _ledGlowRects[(size_t)level];
-            if (rects.empty()) continue;
             const CGFloat glow = kLedGlowStart * (CGFloat)(level + 1) / kLedGlowLevels;
             const CGFloat alpha = kLedUnlitAlpha + (1.0 - kLedUnlitAlpha) * glow;
-            CGContextSetFillColorWithColor(ctx, [base colorWithAlphaComponent:alpha].CGColor);
-            CGContextFillRects(ctx, rects.data(), rects.size());
+            [self fillRects:_ledGlowRects[(size_t)level] color:[base colorWithAlphaComponent:alpha]];
         }
     }
     if (_shadowFill && !led) {
-        CGContextBeginPath(ctx);
+        rects.clear();
         for (NSInteger i = 0; i < n; ++i) {
             const CGFloat sv = clamp01(_shadow[i]);
-            if (sv > clamp01(_bars[i]) + 0.005)
-                CGContextAddRect(ctx, barRect(i, sv));
+            if (sv > clamp01(_bars[i]) + 0.005) rects.push_back(barRect(i, sv));
         }
-        CGContextSetFillColorWithColor(ctx, shadowColor.CGColor);
-        CGContextFillPath(ctx);
+        [self fillRects:rects color:shadowColor];
     }
 
     if (_barStyle == BarStyleGradient) {
@@ -700,10 +930,12 @@ static const CGFloat kLedGlowStart = 0.34;
         NSColor *hi = orElse(blendP3(base, 0.25, [NSColor whiteColor]), base);
         NSGradient *grad = gradientP3(lo, hi);
         const CGFloat angle = _vertical ? 0.0 : 90.0;  // along the magnitude axis
+        const SpectrumGpu::Colour bottom = [self traceColour:lo], top = [self traceColour:hi];
         for (NSInteger i = 0; i < n; ++i) {
             const CGFloat bv = clamp01(_bars[i]);
-            if (bv * _pMag >= 1.0)
-                [grad drawInRect:barRect(i, bv) angle:angle];
+            if (bv * _pMag < 1.0) continue;
+            if (_gpu) _gpu->addRect(barRect(i, bv), bottom, top);
+            else [grad drawInRect:barRect(i, bv) angle:angle];
         }
     } else if (_barStyle == BarStyleSpectrum) {
         const CGFloat brightness = [self isDarkAppearance] ? 1.0 : 0.9;
@@ -714,32 +946,32 @@ static const CGFloat kLedGlowStart = 0.34;
             if (h < 0) h = 0;
             NSColor *c = hueColorP3(h, 0.85, brightness);
             if (!c) continue;
-            CGContextSetFillColorWithColor(ctx, c.CGColor);
-            CGContextFillRect(ctx, barRect(i, bv));
+            rects.assign(1, barRect(i, bv));
+            [self fillRects:rects color:c];
         }
     } else {
-        CGContextBeginPath(ctx);
+        rects.clear();
         for (NSInteger i = 0; i < n; ++i) {
             const CGFloat bv = clamp01(_bars[i]);
-            if (bv * _pMag >= 1.0)
-                CGContextAddRect(ctx, barRect(i, bv));
+            if (bv * _pMag >= 1.0) rects.push_back(barRect(i, bv));
         }
-        CGContextSetFillColorWithColor(ctx, base.CGColor);
-        CGContextFillPath(ctx);
+        [self fillRects:rects color:base];
     }
-    if (led) CGContextRestoreGState(ctx);
+    if (led) {
+        if (_gpu) _gpu->setLedStripes(0, 0);
+        else CGContextRestoreGState(ctx);
+    }
 
     [self drawSideLine];
 
     if (_peakHold) {
-        CGContextBeginPath(ctx);
+        rects.clear();
         for (NSInteger i = 0; i < n; ++i) {
             const CGFloat pv = clamp01(_peaks[i]);
             if (pv > 0.001)
-                CGContextAddRect(ctx, [self capRectAtOffset:spans[(size_t)i].off thickness:spans[(size_t)i].th magnitude:pv]);
+                rects.push_back([self capRectAtOffset:spans[(size_t)i].off thickness:spans[(size_t)i].th magnitude:pv]);
         }
-        CGContextSetFillColorWithColor(ctx, capColor.CGColor);
-        CGContextFillPath(ctx);
+        [self fillRects:rects color:capColor];
     }
 }
 
@@ -757,30 +989,22 @@ static const CGFloat kLedGlowStart = 0.34;
 
 #pragma mark - Curve
 
-- (void)drawCurveBase:(NSColor *)base
-               shadow:(NSColor *)shadowColor
-                  cap:(NSColor *)capColor
-              context:(CGContextRef)ctx {
+- (void)drawCurveBase:(NSColor *)base shadow:(NSColor *)shadowColor {
     const BOOL colorBars = _curveStyle == CurveStyleColorBars || _curveStyle == CurveStyleLineColorBars;
     const BOOL hasLine = _curveStyle != CurveStyleColorBars;
 
     // Shadow area behind, then the fill, then the instantaneous curve and peak line.
     if (_shadowFill && !colorBars) {
-        [[shadowColor colorWithAlphaComponent:0.35] setFill];
-        [[self areaPathForValues:_shadow] fill];
+        NSColor *shade = [shadowColor colorWithAlphaComponent:0.35];
+        [self fillUnderCurve:_shadow bottom:shade top:shade];
     }
 
     if (colorBars) {
-        CGContextSaveGState(ctx);
-        // With a line the stripes only fill the area under it.
-        if (hasLine) [[self areaPathForValues:_bars] addClip];
-        // In the theme's own colour: one colour per theme.
-        [self drawColorBarsColor:base context:ctx];
-        CGContextRestoreGState(ctx);
+        // In the theme's own colour: one colour per theme. With a line the
+        // stripes only fill the area under it.
+        [self drawColorBarsColor:base underCurve:hasLine];
     } else if (_curveStyle == CurveStyleFilled) {
-        NSBezierPath *area = [self areaPathForValues:_bars];
-        NSGradient *grad = gradientP3([base colorWithAlphaComponent:0.10], [base colorWithAlphaComponent:0.65]);
-        [grad drawInBezierPath:area angle:(_vertical ? 0.0 : 90.0)];
+        [self fillUnderCurve:_bars bottom:[base colorWithAlphaComponent:0.10] top:[base colorWithAlphaComponent:0.65]];
     }
     [self drawSideLine];
     if (!hasLine) return;
@@ -788,19 +1012,9 @@ static const CGFloat kLedGlowStart = 0.34;
     // Peak hold first, thin and faded, so the live curve on top is the one
     // the eye follows.
     if (_peakHold) {
-        NSBezierPath *peak = [self linePathForValues:_peaks];
-        peak.lineWidth = kPeakLineWidth;
-        [[base colorWithAlphaComponent:kPeakLineAlpha] setStroke];
-        [peak stroke];
+        [self strokeCurve:_peaks width:kPeakLineWidth color:[base colorWithAlphaComponent:kPeakLineAlpha]];
     }
-
-    NSBezierPath *line = [self linePathForValues:_bars];
-    line.lineWidth = kLiveLineWidth;
-    line.lineJoinStyle = NSLineJoinStyleRound;
-    [base setStroke];
-    [line stroke];
-
-    [self drawLegendBase:base];
+    [self strokeCurve:_bars width:kLiveLineWidth color:base];
 }
 
 // "Live" and "Peak hold" with their line styles, in the plot's top-left
@@ -843,15 +1057,31 @@ static CGFloat colorBarStrength(CGFloat level) {
 // dominant frequencies stand out. The brightness setting caps how strong the
 // loudest stripe gets. Drawn as a single gradient along the frequency axis
 // with a stop at each band centre, which blends neighbouring bands smoothly.
-- (void)drawColorBarsColor:(NSColor *)color context:(CGContextRef)ctx {
+- (void)drawColorBarsColor:(NSColor *)color underCurve:(BOOL)underCurve {
     const size_t n = _bars.size();
     if (n == 0) return;
+    const CGFloat maxStrength = MIN(100, MAX(0, _colorBarBrightness)) / 100.0;
+    if (_gpu) {
+        const int under = underCurve ? [self addCurve:_bars] : -1;
+        const int count = _gpu->sampleCount();
+        _samples.resize((size_t)count);
+        for (int s = 0; s < count; ++s) {
+            // Between the two nearest band centres, as the gradient below.
+            const CGFloat x = std::clamp<CGFloat>(_gpu->sampleFraction(s) * n - 0.5, 0.0, (CGFloat)(n - 1));
+            const size_t i = (size_t)x, j = std::min(i + 1, n - 1);
+            const CGFloat u = x - (CGFloat)i;
+            _samples[(size_t)s] = (float)(maxStrength * (colorBarStrength(_bars[i]) * (1.0 - u) +
+                                                         colorBarStrength(_bars[j]) * u));
+        }
+        _gpu->addStripes(_samples, under, [self traceColour:color]);
+        return;
+    }
+    CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
     NSColorSpace *p3 = [NSColorSpace displayP3ColorSpace];
     NSColor *h = [color colorUsingColorSpace:p3];
     if (!h) return;
     const CGFloat h3[3] = {h.redComponent, h.greenComponent, h.blueComponent};
 
-    const CGFloat maxStrength = MIN(100, MAX(0, _colorBarBrightness)) / 100.0;
     std::vector<CGFloat> comps(n * 4), locs(n);
     for (size_t i = 0; i < n; ++i) {
         const CGFloat a = maxStrength * colorBarStrength(_bars[i]);
@@ -863,6 +1093,7 @@ static CGFloat colorBarStrength(CGFloat level) {
     if (!grad) return;
 
     CGContextSaveGState(ctx);
+    if (underCurve) [[self areaPathForValues:_bars] addClip];
     const CGPoint lo = [self mapF:0.0 mag:0.0], hi = [self mapF:1.0 mag:1.0];
     CGContextClipToRect(ctx, CGRectMake(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y));
     CGContextDrawLinearGradient(ctx, grad, lo, [self mapF:1.0 mag:0.0], 0);
@@ -891,20 +1122,15 @@ static CGFloat colorBarStrength(CGFloat level) {
     return k;
 }
 
-// Append a smooth curve through the knots, assuming the path's current point
-// is already at k[0]. Uses Steffen's monotone cubic tangents: the curve never
-// overshoots past neighbouring knots, so peaks stay where the data puts them
-// and the curve cannot leave the 0..1 magnitude range. It also lies flat
-// between two knots on the floor, so with `liftAtFloor` those spans are left
-// out: a line meets the floor and stops instead of tracing the plot's bottom
-// edge where (or while) there is no signal.
-- (void)appendSmoothCurve:(const std::vector<CGPoint> &)k
-                   toPath:(NSBezierPath *)p
-              liftAtFloor:(BOOL)liftAtFloor {
+// Slopes of the smooth curve through the knots: Steffen's monotone cubic
+// tangents. The curve never overshoots past neighbouring knots, so peaks stay
+// where the data puts them and the curve cannot leave the 0..1 magnitude
+// range.
+static std::vector<CGFloat> curveTangents(const std::vector<CGPoint> &k) {
     const size_t n = k.size();
-    if (n < 2) return;
-
-    std::vector<CGFloat> slope(n - 1), tangent(n, 0.0);
+    std::vector<CGFloat> tangent(n, 0.0);
+    if (n < 2) return tangent;
+    std::vector<CGFloat> slope(n - 1);
     for (size_t i = 0; i + 1 < n; ++i) {
         const CGFloat h = k[i + 1].x - k[i].x;
         slope[i] = h > 0 ? (k[i + 1].y - k[i].y) / h : 0.0;
@@ -919,11 +1145,58 @@ static CGFloat colorBarStrength(CGFloat level) {
         const CGFloat lim = std::min({std::fabs(s0), std::fabs(s1), 0.5 * std::fabs(pm)});
         tangent[i] = (s0 > 0 ? 2.0 : -2.0) * lim;
     }
+    return tangent;
+}
 
+// The curve lies flat between two knots on the floor. A line leaves those
+// spans out: it meets the floor and stops instead of tracing the plot's
+// bottom edge where (or while) there is no signal.
+static bool spanOnFloor(CGPoint a, CGPoint b) {
     static const CGFloat kFloor = 0.001;
+    return a.y <= kFloor && b.y <= kFloor;
+}
+
+// The curve through `values` at each of the GPU's samples, into _samples:
+// what appendSmoothCurve draws, spans on the floor marked as having no line.
+- (void)sampleCurve:(const std::vector<float> &)values {
+    const int count = _gpu->sampleCount();
+    _samples.assign((size_t)count, SpectrumGpu::kNoLine);
+    const std::vector<CGPoint> k = [self curveKnotsForValues:values];
+    if (k.size() < 2) return;
+    const std::vector<CGFloat> tangent = curveTangents(k);
+    size_t i = 0;   // the span the sample is in
+    for (int s = 0; s < count; ++s) {
+        const CGFloat x = std::clamp(_gpu->sampleFraction(s), 0.0, 1.0);
+        while (i + 2 < k.size() && x > k[i + 1].x) ++i;
+        const CGPoint a = k[i], b = k[i + 1];
+        const CGFloat h = b.x - a.x;
+        const CGFloat t = h > 0 ? (x - a.x) / h : 0.0;
+        if (spanOnFloor(a, b) && t > 0.0 && t < 1.0) continue;
+        const CGFloat t2 = t * t, t3 = t2 * t;
+        _samples[(size_t)s] = (float)((2 * t3 - 3 * t2 + 1) * a.y + (t3 - 2 * t2 + t) * h * tangent[i] +
+                                      (3 * t2 - 2 * t3) * b.y + (t3 - t2) * h * tangent[i + 1]);
+    }
+    // The sample nearest to a knot takes its level, so a narrow peak that
+    // falls between two samples keeps its height.
+    const double span = _gpu->sampleFraction(count - 1) - _gpu->sampleFraction(0);
+    if (span <= 0.0) return;
+    for (const CGPoint &p : k) {
+        const long s = std::lround((p.x - _gpu->sampleFraction(0)) / span * (count - 1));
+        if (s >= 0 && s < count && _samples[(size_t)s] > SpectrumGpu::kNoLine) _samples[(size_t)s] = (float)p.y;
+    }
+}
+
+// Append the smooth curve through the knots, assuming the path's current
+// point is already at k[0].
+- (void)appendSmoothCurve:(const std::vector<CGPoint> &)k
+                   toPath:(NSBezierPath *)p
+              liftAtFloor:(BOOL)liftAtFloor {
+    const size_t n = k.size();
+    if (n < 2) return;
+    const std::vector<CGFloat> tangent = curveTangents(k);
     bool lifted = false;
     for (size_t i = 0; i + 1 < n; ++i) {
-        if (liftAtFloor && k[i].y <= kFloor && k[i + 1].y <= kFloor) { lifted = true; continue; }
+        if (liftAtFloor && spanOnFloor(k[i], k[i + 1])) { lifted = true; continue; }
         if (lifted) { [p moveToPoint:[self mapF:k[i].x mag:k[i].y]]; lifted = false; }
         const CGFloat h3 = (k[i + 1].x - k[i].x) / 3.0;
         [p curveToPoint:[self mapF:k[i + 1].x mag:k[i + 1].y]
@@ -1406,12 +1679,14 @@ static constexpr double kReadoutFallDbPerSec = 12.0;
     [super viewDidMoveToWindow];
     _hovering = NO;   // no mouseExited: when the view changes windows
     [self resetReadout];
+    [self hoverChanged];
 }
 
 - (void)viewDidHide {
     [super viewDidHide];
     _hovering = NO;   // nor when it is hidden
     [self resetReadout];
+    [self hoverChanged];
 }
 
 #pragma mark - Appearance changes
@@ -1450,7 +1725,10 @@ static constexpr double kReadoutFallDbPerSec = 12.0;
     // still mouse without a mouseExited:.
     if (_hovering && self.window) {
         const NSPoint p = [self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
-        if (!NSPointInRect(p, self.bounds)) _hovering = NO;
+        if (!NSPointInRect(p, self.bounds)) {
+            _hovering = NO;
+            [self hoverChanged];
+        }
     }
 }
 
@@ -1458,21 +1736,21 @@ static constexpr double kReadoutFallDbPerSec = 12.0;
     _hovering = YES;
     [self resetReadout];
     _hoverPoint = [self convertPoint:event.locationInWindow fromView:nil];
-    [self setNeedsDisplay:YES];
+    [self hoverChanged];
     [super mouseEntered:event];
 }
 
 - (void)mouseMoved:(NSEvent *)event {
     _hovering = YES;
     _hoverPoint = [self convertPoint:event.locationInWindow fromView:nil];
-    [self setNeedsDisplay:YES];
+    [self hoverChanged];
     [super mouseMoved:event];
 }
 
 - (void)mouseExited:(NSEvent *)event {
     _hovering = NO;
     [self resetReadout];
-    [self setNeedsDisplay:YES];
+    [self hoverChanged];
     [super mouseExited:event];
 }
 

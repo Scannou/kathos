@@ -2,10 +2,11 @@
 //  SpectrumView.h
 //  kathos-render (ported from foo_jl_spectrum_mac SpectrumView.h)
 //
-//  Core Graphics view that draws the spectrum as bars or a curve, with the
-//  shadow layer, peak caps or line, dB guides and frequency labels. Hover
-//  to read the frequency, note and level under the cursor. Objective-C++
-//  only.
+//  Draws the spectrum as bars or a curve, with the shadow layer, peak caps
+//  or line, dB guides and frequency labels. Hover to read the frequency,
+//  note and level under the cursor. The curves and bars go to the GPU
+//  (SpectrumGpu), the rest is Core Graphics and only drawn when it changes;
+//  without Metal everything is Core Graphics. Objective-C++ only.
 //
 
 #pragma once

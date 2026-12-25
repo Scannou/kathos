@@ -34,9 +34,10 @@ target_link_libraries(kathos-render-scope INTERFACE kathos-render-common kathos-
 add_library(kathos-render-spectrum INTERFACE)
 target_sources(kathos-render-spectrum INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumGpu.mm
 )
 target_include_directories(kathos-render-spectrum INTERFACE spectrum/include)
-target_link_libraries(kathos-render-spectrum INTERFACE kathos-render-common kathos-core)
+target_link_libraries(kathos-render-spectrum INTERFACE kathos-render-common kathos-core "-framework Metal")
 
 add_library(kathos-render-meter INTERFACE)
 target_sources(kathos-render-meter INTERFACE

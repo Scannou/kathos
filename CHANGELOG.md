@@ -7,6 +7,13 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- Kathos Analyzer draws its curves and bars on the GPU, as Kathos
+  Vectorscope draws its trace, and redraws the grid and labels only when they
+  change. The picture is the same; the Analyzer takes about half the
+  processor work it did.
+
 ## [0.3.0] - 2026-12-14
 
 The first signed release: Kathos is now signed with a Developer ID and

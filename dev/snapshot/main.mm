@@ -32,6 +32,9 @@
 //  editor (0,0 is top left) and drops it; with KATHOS_MOVE_HOLD=1 the capture is
 //  taken before the drop. KATHOS_HIDE=panel clicks the panel's hide button.
 //  KATHOS_PANELS=title picks that item in the first panel's Panels menu.
+//  KATHOS_LIVE=1 draws as in a host, Metal included, for measuring; what Metal
+//  draws is then missing from the PNG. KATHOS_ORIGIN=x,y puts the window's
+//  bottom-left corner there, to measure on another screen.
 //  signals: mix (default), mono, left, wide, antiphase, silence,
 //           sine (1 kHz at -6 dBFS), tones (100 Hz / 1 kHz / 10 kHz at -12 dBFS),
 //           white (white noise at -20 dBFS RMS),
@@ -332,9 +335,12 @@ bool writePng(NSView* view, NSString* path) {
 } // namespace
 
 int main(int argc, const char* argv[]) {
-    // The scope draws its trace with the CPU: renderInContext: cannot
-    // capture the Metal layer it uses on screen.
-    setenv("KATHOS_SCOPE_CPU", "1", 0);
+    // The scope and the analyzer draw with the CPU: renderInContext: cannot
+    // capture the Metal layers they use on screen.
+    if (!std::getenv("KATHOS_LIVE")) {
+        setenv("KATHOS_SCOPE_CPU", "1", 0);
+        setenv("KATHOS_ANALYZER_CPU", "1", 0);
+    }
     // Analyzers skip frames while their window is covered; this one may sit
     // behind a full-screen app and still has to animate.
     setenv("KATHOS_IGNORE_OCCLUSION", "1", 0);
@@ -384,6 +390,11 @@ int main(int argc, const char* argv[]) {
                                                          backing:NSBackingStoreBuffered
                                                            defer:NO];
         window.title = @"kathos-snapshot";
+        double originX = 0, originY = 0;
+        const char* origin = std::getenv("KATHOS_ORIGIN");
+        if (origin && std::sscanf(origin, "%lf,%lf", &originX, &originY) == 2) {
+            [window setFrameOrigin:NSMakePoint(originX, originY)];
+        }
         g_window = window;
         window.releasedWhenClosed = NO;
         clap_window cw{CLAP_WINDOW_API_COCOA, {}};
