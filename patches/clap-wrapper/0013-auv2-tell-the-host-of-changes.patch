@@ -1,0 +1,154 @@
+diff --git a/src/detail/auv2/auv2_base_classes.h b/src/detail/auv2/auv2_base_classes.h
+index 8e2b509..cfbfb98 100644
+--- a/src/detail/auv2/auv2_base_classes.h
++++ b/src/detail/auv2/auv2_base_classes.h
+@@ -581,6 +581,7 @@ class WrapAsAUV2 : public ausdk::AUBase,
+   // ---------------- Clap::IHost
+   void mark_dirty() override
+   {
++    _stateChanged = true;  // told to the host in onIdle()
+   }
+   void restartPlugin() override
+   {
+@@ -608,6 +609,7 @@ class WrapAsAUV2 : public ausdk::AUBase,
+   }
+   void param_request_flush() override
+   {
++    _requestedFlush = true;
+   }
+ 
+   void latency_changed() override;
+@@ -741,9 +743,10 @@ class WrapAsAUV2 : public ausdk::AUBase,
+ 
+   void activateCLAP();
+   void deactivateCLAP();
+-  // Hands the plugin the parameter changes no render has delivered. Main
+-  // thread. With a render that does not end they are left to the next one.
+-  void flushParameters();
++  // Hands the plugin the parameter changes no render has delivered, and takes
++  // its own edits. Main thread. Without `always` only when changes wait. False
++  // when a render did not end in time: they are left to the next one.
++  bool flushParameters(bool always = false);
+   // Forgets them: a state being loaded replaces them. Main thread.
+   void discardParameterChanges();
+   bool IsBypassEffect()
+@@ -840,6 +843,12 @@ class WrapAsAUV2 : public ausdk::AUBase,
+ #endif
+ 
+   std::atomic_bool _requestUICallback = false;
++  // The plugin's state changed, apart from its parameters.
++  std::atomic_bool _stateChanged = false;
++  // The plugin has edits for the host. The next render takes them; without
++  // one onIdle() does, after a few rounds.
++  std::atomic_bool _requestedFlush = false;
++  int _idlesWithFlush = 0;
+ 
+   // the queue from audiothread to UI thread
+   ClapWrapper::detail::shared::fixedqueue<queueEvent, 8192> _queueToUI;
+diff --git a/src/detail/auv2/process.cpp b/src/detail/auv2/process.cpp
+index b03ebb0..282a366 100644
+--- a/src/detail/auv2/process.cpp
++++ b/src/detail/auv2/process.cpp
+@@ -808,6 +808,13 @@ void ProcessAdapter::addParameterChange(std::vector<clap_multi_event_t> &list,
+                                         const clap_param_info_t &info, double value,
+                                         uint32_t inOffsetSampleFrame, size_t maxChanges)
+ {
++  // Hosts set a parameter's changes of one render in order. One for an earlier
++  // offset is for a later render, and those left from before are out of date:
++  // sorted by offset they would come last, and win.
++  list.erase(std::remove_if(list.begin(), list.end(),
++                            [&](const clap_multi_event_t &e)
++                            { return e.param.param_id == info.id && e.header.time > inOffsetSampleFrame; }),
++             list.end());
+   for (auto &e : list)
+   {
+     if (e.param.param_id == info.id && e.header.time == inOffsetSampleFrame)
+diff --git a/src/wrapasauv2.cpp b/src/wrapasauv2.cpp
+index 00335d1..710b5d3 100644
+--- a/src/wrapasauv2.cpp
++++ b/src/wrapasauv2.cpp
+@@ -1186,6 +1186,8 @@ void WrapAsAUV2::activateCLAP()
+       _processAdapter = std::move(adapter);
+     }
+ 
++    // a host may do this on another thread than onIdle()'s
++    AdapterLock notWhileFlushing(_processOrFlushLock);
+     _plugin->activate();
+     _plugin->start_processing();
+     _initialized = true;
+@@ -1196,6 +1198,7 @@ void WrapAsAUV2::deactivateCLAP()
+ {
+   if (_plugin)
+   {
++    AdapterLock notWhileFlushing(_processOrFlushLock);
+     _initialized = false;
+     std::unique_ptr<Clap::AUv2::ProcessAdapter> retired;
+     {
+@@ -1219,20 +1222,21 @@ void WrapAsAUV2::deactivateCLAP()
+ #endif
+ }
+ 
+-void WrapAsAUV2::flushParameters()
++bool WrapAsAUV2::flushParameters(bool always)
+ {
+   using Events = std::vector<Clap::AUv2::clap_multi_event_t>;
+   const auto *params = _plugin->_ext._params;
+-  if (!params) return;
++  if (!params) return true;
++  if (!always)
+   {
+     AdapterLock lock(_processAdapterLock);
+-    if (_idleParams.empty() && !(_processAdapter && _processAdapter->hasPendingParameters())) return;
++    if (_idleParams.empty() && !(_processAdapter && _processAdapter->hasPendingParameters())) return true;
+   }
+ 
+   // Not forever: a render may be waiting for something this thread holds.
+   for (int tries = 0; _processOrFlushLock.test_and_set(std::memory_order_acquire); ++tries)
+   {
+-    if (tries == 200) return;
++    if (tries == 200) return false;
+     usleep(1000);
+   }
+ 
+@@ -1285,6 +1289,7 @@ void WrapAsAUV2::flushParameters()
+     if (e.header.type == CLAP_EVENT_PARAM_GESTURE_BEGIN) onBeginEdit(gesture->param_id);
+     if (e.header.type == CLAP_EVENT_PARAM_GESTURE_END) onEndEdit(gesture->param_id);
+   }
++  return true;
+ }
+ 
+ void WrapAsAUV2::discardParameterChanges()
+@@ -1338,6 +1343,7 @@ OSStatus WrapAsAUV2::Render(AudioUnitRenderActionFlags &inFlags, const AudioTime
+ 
+     {
+       AdapterLock notWhileFlushing(_processOrFlushLock);
++      _requestedFlush = false;  // before: an edit made from here on asks again
+       _processAdapter->process(data);
+     }
+ 
+@@ -1503,6 +1509,25 @@ void WrapAsAUV2::onIdle()
+     }
+   }
+ 
++  if (_requestedFlush)
++  {
++    if (++_idlesWithFlush >= 3)
++    {
++      _idlesWithFlush = 0;
++      auto guarantee_mainthread = _plugin->AlwaysMainThread();
++      _requestedFlush = false;
++      if (!flushParameters(true)) _requestedFlush = true;
++    }
++  }
++  else
++  {
++    _idlesWithFlush = 0;
++  }
++
++  // Once for any number of changes. Hosts mark their document as changed, or
++  // read the state again.
++  if (_stateChanged.exchange(false)) PropertyChanged(kAudioUnitProperty_ClassInfo, kAudioUnitScope_Global, 0);
++
+   if (_requestUICallback)
+   {
+     _requestUICallback = false;
