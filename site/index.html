@@ -40,10 +40,10 @@
     <div>
       <p>Spectrum, vectorscope, spectrogram, level meter, tuner and compass. Use them together as Kathos Suite or one at a time, in your DAW or as standalone apps. Free and open source.</p>
       <div class="actions">
-        <a class="button" href="https://github.com/Scannou/kathos/releases/latest">Download for macOS</a>
+        <a class="button" id="download" href="https://github.com/Scannou/kathos/releases/latest">Download for macOS</a>
         <a href="https://www.youtube.com/watch?v=TRax4PbpRt8">Watch it with sound</a>
       </div>
-      <p class="note">macOS 12 or later, Apple silicon and Intel. CLAP, VST3, Audio Unit.</p>
+      <p class="note"><span id="version"></span>macOS 12 or later, Apple silicon and Intel. CLAP, VST3, Audio Unit.</p>
     </div>
   </div>
   <div class="screen">
@@ -203,6 +203,19 @@
   toggle.hidden = false;
   label();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) loop.play().catch(label);
+
+  // Point the button at the latest installer itself. The file name carries the version, so ask
+  // GitHub for it; without an answer the button still opens the release page.
+  fetch('https://api.github.com/repos/Scannou/kathos/releases/latest')
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(release => {
+      const pkg = release.assets.find(a => a.name.endsWith('.pkg'));
+      if (!pkg) return;
+      document.getElementById('download').href = pkg.browser_download_url;
+      document.getElementById('version').textContent =
+        `Version ${release.tag_name.replace(/^v/, '')}, ${Math.round(pkg.size / 1e6)} MB. `;
+    })
+    .catch(() => {});
 </script>
 </body>
 </html>
