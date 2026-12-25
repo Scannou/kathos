@@ -3,8 +3,6 @@
   <img alt="Kathos" src="assets/brand/kathos-logo/readme/kathos-lockup-light.svg" height="48">
 </picture>
 
-# kathos
-
 A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
 all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
 Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
