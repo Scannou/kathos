@@ -209,3 +209,15 @@ TEST_CASE("Meter loudness: range") { testRange(); }
 TEST_CASE("Meter loudness: windows") { testWindows(); }
 TEST_CASE("Meter loudness: gap") { testGap(); }
 TEST_CASE("Meter loudness: histogram") { testHistogram(); }
+
+// The measurement goes on over a sample-rate change, its time as well.
+TEST_CASE("Loudness: the measured time survives a sample-rate change") {
+    g_context = "rate change";
+    LoudnessMeter m;
+    m.configure(48000.0, 2);
+    feed(m, 48000.0, { { -23.0, 10.0 } });
+    m.configure(96000.0, 2);
+    EXPECT(std::fabs(m.measuredSeconds() - 10.0) < 0.01, "right after it");
+    feed(m, 96000.0, { { -23.0, 5.0 } });
+    EXPECT(std::fabs(m.measuredSeconds() - 15.0) < 0.01, "and on from there");
+}

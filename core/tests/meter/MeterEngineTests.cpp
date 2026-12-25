@@ -412,3 +412,28 @@ TEST_CASE("Meter engine: a backlog read in pieces is measured whole") {
     EXPECT_FLOAT_EQ(late.snapshot().range, direct.snapshot().range, "range");
     EXPECT_FLOAT_EQ(late.snapshot().truePeakMaxDb, direct.snapshot().truePeakMaxDb, "true peak max");
 }
+
+// A broken plugin upstream. It used to fill the loudness histogram's top bin
+// and the true peak maximum until the measurement was reset.
+TEST_CASE("Meter engine: a huge sample is silence, not a level") {
+    g_context = "huge sample";
+    for (float bad : {1e20f, -1e20f, 5000.0f}) {
+        MeterEngine e, clean;
+        std::vector<float> lr(9600);
+        for (int block = 0; block < 100; ++block) {
+            for (size_t i = 0; i < 4800; ++i) {
+                lr[2 * i] = lr[2 * i + 1] = (float)(0.1 * std::sin(2.0 * kPi * 997.0 * (double)(block * 4800 + i) / kSR));
+            }
+            if (block == 5) lr[100] = 0.0f;
+            clean.process(lr.data(), 4800, kSR, 2);
+            clean.advance(0.1);
+            if (block == 5) lr[100] = bad;
+            e.process(lr.data(), 4800, kSR, 2);
+            e.advance(0.1);
+        }
+        EXPECT_FLOAT_EQ(e.snapshot().integrated, clean.snapshot().integrated, "integrated");
+        EXPECT_FLOAT_EQ(e.snapshot().truePeakMaxDb, clean.snapshot().truePeakMaxDb, "true peak max");
+        EXPECT_FLOAT_EQ(e.snapshot().ch[0].rmsDb, clean.snapshot().ch[0].rmsDb, "RMS");
+        EXPECT_FLOAT_EQ(e.snapshot().ch[0].maxDb, clean.snapshot().ch[0].maxDb, "peak max");
+    }
+}

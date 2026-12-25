@@ -162,7 +162,7 @@ void LoudnessMeter::reset() {
     _shortTermValues.clear();
     _integrated = kNegInf;
     _range = 0.0;
-    _measuredSamples = 0;
+    _measuredSeconds = 0.0;
 }
 
 void LoudnessMeter::process(const float *lr, size_t frames) {
@@ -176,7 +176,7 @@ void LoudnessMeter::process(const float *lr, size_t frames) {
         _subBlockSum += sum;
         if (++_subBlockFill >= _subBlockLength) closeSubBlock();
     }
-    _measuredSamples += frames;
+    _measuredSeconds += (double)frames / _sampleRate;
 }
 
 void LoudnessMeter::closeSubBlock() {
@@ -258,8 +258,6 @@ double LoudnessMeter::integrated() const { return _integrated; }
 
 double LoudnessMeter::range() const { return _range; }
 
-double LoudnessMeter::measuredSeconds() const {
-    return _sampleRate > 0 ? (double)_measuredSamples / _sampleRate : 0.0;
-}
+double LoudnessMeter::measuredSeconds() const { return _measuredSeconds; }
 
 } // namespace kathos::meter

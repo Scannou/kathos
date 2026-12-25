@@ -136,7 +136,7 @@ private:
     LoudnessHistogram _shortTermValues;
     double _integrated;
     double _range = 0;
-    size_t _measuredSamples = 0;
+    double _measuredSeconds = 0.0;   // not samples: the rate may change
 };
 
 } // namespace kathos::meter

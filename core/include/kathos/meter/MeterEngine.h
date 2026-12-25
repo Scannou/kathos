@@ -104,8 +104,8 @@ private:
     void notePsrPeak(float peak, size_t frames);
     // The RMS, needle, stereo and loudness readings are at rest.
     bool detectorsSettled() const;
-    // `lr`, or a copy with non-finite samples set to 0 when it has any.
-    const float *finiteSamples(const float *lr, size_t frames);
+    // `lr`, or a copy with broken samples silenced when it has any.
+    const float *cleanSamples(const float *lr, size_t frames);
 
     EngineSettings _settings;
     double _sampleRate = 0;
@@ -134,7 +134,7 @@ private:
     size_t _psrFill = 0;
 
     std::vector<float> _silence;
-    std::vector<float> _finite;
+    std::vector<float> _clean;
     Snapshot _snap;
 };
 
