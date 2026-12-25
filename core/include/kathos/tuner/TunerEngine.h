@@ -35,7 +35,7 @@ struct EngineSettings {
     double referenceHz = 440.0;   // A4
     double minHz = 40.0;          // lowest pitch looked for
     double maxHz = 4400.0;
-    double gateDb = -55.0;        // quieter windows have no pitch
+    double gateDb = -48.0;        // quieter windows have no pitch
     double responseSeconds = 0.08;   // the needle's smoothing time constant
     double historySeconds = 30.0;    // readings kept
 };

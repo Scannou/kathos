@@ -145,7 +145,7 @@ struct TunerSettings {
     int toleranceCents = 3;                         // in tune within +/- this
     int accidentals = static_cast<int>(pitch::Accidentals::Sharps);
     int response = static_cast<int>(Response::Normal);
-    int gateDb = -55;                               // quieter input is ignored
+    int gateDb = -48;                               // quieter input is ignored
     int historySeconds = 10;                        // one of kHistoryChoices
     int historySide = static_cast<int>(HistorySide::Below);
     bool showSettled = true;                        // settled pitch readout and labels

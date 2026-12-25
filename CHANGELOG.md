@@ -7,6 +7,13 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- Kathos Tuner: the threshold is -48 dBFS to begin with (was -55), and in
+  Kathos Compass -42 dBFS (was -70), also in the Suite and its presets: hiss and
+  quiet leftovers no longer light notes. Saved projects and presets keep
+  theirs.
+
 ## [0.3.2] - 2026-12-25
 
 Fixes only, from an audit of every plugin (AUDIT.md in the repository): wrong

@@ -196,6 +196,8 @@ TEST_CASE("Tuner engine: unconfigured it only keeps time") {
 }
 
 TEST_CASE("Tuner settings: sanitizing and the state text") {
+    CHECK(TunerSettings().sanitized().gateDb == -48);
+    CHECK(engineSettings(TunerSettings()).gateDb == EngineSettings().gateDb);
     TunerSettings bad;
     bad.view = 9;
     bad.referenceTenths = 100;

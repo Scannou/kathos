@@ -52,7 +52,7 @@ struct EngineSettings {
     // resolution: a lone bass note reads right, two close ones blur.
     double minHz = 25.0;
     double maxHz = 5000.0;           // 10 kHz at most, where the Decimator's flat range ends
-    double gateDb = -70.0;           // quieter peaks are ignored (dBFS, sine peak)
+    double gateDb = -42.0;           // quieter peaks are ignored (dBFS, sine peak)
     double floorDb = -50.0;          // and peaks this far below the frame's loudest
     // Focus, for busy mixes. A peak counts only when it stands this far
     // above the spectrum round it (noise and drum hits make low, ragged

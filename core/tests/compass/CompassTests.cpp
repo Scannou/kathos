@@ -417,6 +417,8 @@ TEST_CASE("Compass: the wheel") {
 }
 
 TEST_CASE("Compass settings: sanitizing, state text, themes") {
+    CHECK(CompassSettings().sanitized().gateDb == -42);
+    CHECK(engineSettings(CompassSettings()).gateDb == EngineSettings().gateDb);
     CompassSettings bad;
     bad.order = 4;
     bad.referenceTenths = 9000;

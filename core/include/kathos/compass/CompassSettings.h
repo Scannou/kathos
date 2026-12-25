@@ -116,7 +116,7 @@ struct CompassSettings {
     bool foldHarmonics = true;
     int rangeDb = kDefaultRangeDb;   // one of kRangeChoices
     int releaseMs = 300;
-    int gateDb = -70;
+    int gateDb = -42;
     int leanCents = 20;        // one of kLeanChoices
     bool outline = true;       // a shape through the spoke tips
     int centre = static_cast<int>(Centre::Chord);
