@@ -1,0 +1,24 @@
+diff --git a/src/wrapasauv2.cpp b/src/wrapasauv2.cpp
+index 9363125..962b525 100644
+--- a/src/wrapasauv2.cpp
++++ b/src/wrapasauv2.cpp
+@@ -1400,7 +1400,9 @@ OSStatus WrapAsAUV2::SaveState(CFPropertyListRef *ptPList)
+ {
+   if (!ptPList) return kAudioUnitErr_InvalidParameter;
+ 
+-  if (!IsInitialized()) return kAudioUnitErr_Uninitialized;
++  // Not IsInitialized(): hosts may save and restore before AudioUnitInitialize
++  // and after Uninitialize, and CLAP allows both for a plugin not activated.
++  if (!_plugin) return kAudioUnitErr_Uninitialized;
+ 
+   auto guarantee_mainthread = _plugin->AlwaysMainThread();
+ 
+@@ -1468,7 +1470,7 @@ OSStatus WrapAsAUV2::RestoreState(CFPropertyListRef plist)
+ {
+   if (!plist) return kAudioUnitErr_InvalidParameter;
+ 
+-  if (!IsInitialized()) return kAudioUnitErr_Uninitialized;
++  if (!_plugin) return kAudioUnitErr_Uninitialized;  // as in SaveState
+ 
+   CFDictionaryRef tDict = CFDictionaryRef(plist);
+ 

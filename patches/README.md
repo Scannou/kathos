@@ -102,6 +102,18 @@ causes, all at launch, while the window still has the nib's title bar:
 - Hiding the title bar kept the content in place, so the frame shrank. At
   launch it now keeps the frame; later switches still keep the content.
 
+### 0007-auv2-save-and-restore-state-while-uninitialized
+
+`WrapAsAUV2::SaveState` and `RestoreState` returned
+`kAudioUnitErr_Uninitialized` before `AudioUnitInitialize` and after
+`AudioUnitUninitialize`. A host that restores a project before it initializes
+the AU got the plugin's defaults, and one that saves while the AU is
+uninitialized saved no state. Audio Units allow both, and so does CLAP for a
+plugin that is not activated. The two now need only the plugin itself, which
+exists from the AU's constructor on. auval and pluginval do not test this.
+
+Upstream: free-audio/clap-wrapper, affects 1cca996.
+
 ## rtaudio
 
 ### 0001-core-remove-the-input-disconnect-listener-on-close
