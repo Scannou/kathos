@@ -778,10 +778,13 @@ bool PluginBase::loadState(const clap_istream* stream) {
     if (r.get(kKeyEditorWidth, w) && r.get(kKeyEditorHeight, h) && w > 0 && h > 0 && w < 100000 && h < 100000) {
         uint32_t width = static_cast<uint32_t>(w), height = static_cast<uint32_t>(h);
         guiClampSize(width, height);
-        const bool resize = _editor && (width != _editorWidth || height != _editorHeight);
-        _editorWidth = width;
-        _editorHeight = height;
-        if (resize && _hostGui && _hostGui->request_resize(_host, width, height)) _editor->setSize(width, height);
+        // An open editor keeps its size when the host refuses the new one.
+        if (_editor) {
+            requestEditorResize(width, height);
+        } else {
+            _editorWidth = width;
+            _editorHeight = height;
+        }
     }
 
     if (r.get(kKeySource, v)) setInputSource(static_cast<int>(v));

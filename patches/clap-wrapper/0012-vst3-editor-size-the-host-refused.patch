@@ -1,0 +1,53 @@
+diff --git a/src/detail/vst3/plugview.cpp b/src/detail/vst3/plugview.cpp
+index 61f9ebf..f13d133 100644
+--- a/src/detail/vst3/plugview.cpp
++++ b/src/detail/vst3/plugview.cpp
+@@ -263,13 +263,20 @@ bool WrappedView::request_resize(uint32_t width, uint32_t height)
+   _rect.right = _rect.left + (int32)width;
+   _rect.bottom = _rect.top + (int32)height;
+ 
+-  if (_plugFrame && !_plugFrame->resizeView(this, &_rect))
++  if (_plugFrame && _plugFrame->resizeView(this, &_rect) != kResultOk)
+   {
+     _rect = oldrect;
+     return false;
+   }
+   return true;
+ }
++
++void WrappedView::restore_size()
++{
++  if (_rect.getWidth() > 0 && _rect.getHeight() > 0)
++    _extgui->set_size(_plugin, (uint32_t)_rect.getWidth(), (uint32_t)_rect.getHeight());
++}
++
+ tresult WrappedView::setContentScaleFactor(IPlugViewContentScaleSupport::ScaleFactor factor)
+ {
+   ensure_ui();
+diff --git a/src/detail/vst3/plugview.h b/src/detail/vst3/plugview.h
+index ecfeb1e..d107e6f 100644
+--- a/src/detail/vst3/plugview.h
++++ b/src/detail/vst3/plugview.h
+@@ -93,6 +93,8 @@ class WrappedView : public Steinberg::IPlugView,
+ 
+   // wrapper needed interfaces
+   bool request_resize(uint32_t width, uint32_t height);
++  // The plugin back to the size the host has for the view.
++  void restore_size();
+ 
+  private:
+   void ensure_ui();
+diff --git a/src/wrapasvst3.cpp b/src/wrapasvst3.cpp
+index 6901c15..f8311a4 100644
+--- a/src/wrapasvst3.cpp
++++ b/src/wrapasvst3.cpp
+@@ -1520,7 +1520,8 @@ void ClapAsVst3::onIdle()
+     {
+       auto w = (size >> 16) & 0xffff;
+       auto h = (size & 0xffff);
+-      _wrappedview->request_resize(w, h);
++      // The plugin was told yes when it asked, and has the new size already.
++      if (!_wrappedview->request_resize(w, h)) _wrappedview->restore_size();
+     }
+   }
+ 
