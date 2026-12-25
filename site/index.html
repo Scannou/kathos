@@ -57,7 +57,7 @@
     </video>
     <div class="under">
       <span>Kathos Suite with all six panels, in P3 amber</span>
-      <button type="button" class="link" id="loop-toggle" hidden>Pause</button>
+      <button type="button" class="loop-toggle" id="loop-toggle" hidden>Pause the video</button>
     </div>
   </div>
 </div>
@@ -198,16 +198,22 @@
 </footer>
 
 <script>
-  // The loop plays unless the visitor prefers less motion; either way they can switch it.
+  // The loop plays unless the visitor prefers less motion. Stopped, it has a large play button
+  // over the picture; playing, a small pause button under it.
   const loop = document.getElementById('loop');
   const toggle = document.getElementById('loop-toggle');
-  const label = () => { toggle.textContent = loop.paused ? 'Play' : 'Pause'; };
-  loop.addEventListener('play', label);
-  loop.addEventListener('pause', label);
-  toggle.addEventListener('click', () => { loop.paused ? loop.play() : loop.pause(); });
-  toggle.hidden = false;
-  label();
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) loop.play().catch(label);
+  const show = () => {
+    toggle.textContent = loop.paused ? 'See it in motion' : 'Pause the video';
+    toggle.classList.toggle('stopped', loop.paused);
+    toggle.hidden = false;
+  };
+  const flip = () => { loop.paused ? loop.play().catch(show) : loop.pause(); };
+  loop.addEventListener('play', show);
+  loop.addEventListener('pause', show);
+  loop.addEventListener('click', flip);
+  toggle.addEventListener('click', flip);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) show();
+  else loop.play().catch(show);
 
   // What's new: closed until asked for. The releases are only there in the built page.
   const news = document.getElementById('news');
