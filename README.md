@@ -340,7 +340,7 @@ To uninstall, delete `Kathos Analyzer.*`, `Kathos Vectorscope.*`, `Kathos Spectr
 ## Feedback
 
 Bugs and ideas: [GitHub Issues](https://github.com/Scannou/kathos/issues).
-Tried in Ableton Live; every build passes clap-validator, the VST3 validator,
+Tested in Ableton Live and Bitwig; every build passes clap-validator, the VST3 validator,
 `auval` and pluginval, so other hosts should work too. Please report one that
 does not, with the host's name and version.
 
