@@ -1,11 +1,12 @@
-# Publish site/ to GitHub Pages (https://scannou.github.io/kathos/).
+# Publish site/, with the latest releases from CHANGELOG.md in it, to GitHub
+# Pages (https://scannou.github.io/kathos/).
 # Needs Settings → Pages → Source: GitHub Actions.
 name: Pages
 
 on:
   push:
     branches: [main]
-    paths: ['site/**', '.github/workflows/pages.yml']
+    paths: ['site/**', 'CHANGELOG.md', 'scripts/build-site.py', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,9 +26,10 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - run: python3 scripts/build-site.py _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
