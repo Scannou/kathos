@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Kathos Tuner</title>
+<!-- App icon: the Kathos mark's ring as a round CRT screen showing what the app shows, in one
+     phosphor colour (#4CFF7C). Tile: 824 x 824 at 100,100, as macOS app icons are laid out.
+     Rendered to an .icns by scripts/icons.sh. -->
+<defs>
+<linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#1C2024"/>
+<stop offset="1" stop-color="#0B0D0F"/>
+</linearGradient>
+<radialGradient id="screen" cx="0.5" cy="0.5" r="0.5">
+<stop offset="0" stop-color="#4CFF7C" stop-opacity="0.10"/>
+<stop offset="1" stop-color="#4CFF7C" stop-opacity="0.02"/>
+</radialGradient>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+<feGaussianBlur stdDeviation="14"/>
+</filter>
+<filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+<feGaussianBlur stdDeviation="2.6"/>
+</filter>
+<clipPath id="inside"><circle cx="50" cy="50" r="45.5"/></clipPath>
+</defs>
+<rect x="100" y="112" width="824" height="824" rx="185" fill="#000" fill-opacity="0.35" filter="url(#shadow)"/>
+<rect x="100" y="100" width="824" height="824" rx="185" fill="url(#tile)"/>
+<rect x="101.5" y="101.5" width="821" height="821" rx="183.5" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="3"/>
+<!-- The mark's 100 x 100 box, scaled to a 640 box in the middle of the tile. -->
+<g transform="translate(192 192) scale(6.4)" fill="none" stroke="#4CFF7C" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="50" cy="50" r="45.5" fill="url(#screen)" stroke="none"/>
+<g stroke-width="0.5" stroke-opacity="0.16"><path d="M4.5,50 H95.5 M50,4.5 V95.5"/></g>
+<g clip-path="url(#inside)">
+<!-- A +-50 cent arc with its ticks and the in-tune zone at the top, the needle on it, and below
+     a short pitch history that starts sharp and settles. -->
+<g stroke-linecap="butt">
+<path stroke-width="2.5" stroke-opacity="0.8" d="M22.42,42.86 A36.00,36.00 0 0 1 77.58,42.86"/>
+<path stroke-width="7" stroke-opacity="0.45" d="M46.86,30.14 A36.00,36.00 0 0 1 53.14,30.14"/>
+<path stroke-width="2.5" stroke-opacity="0.8" d="M22.42,42.86 L27.02,46.72 M34.79,33.37 L36.90,37.90 M65.21,33.37 L63.10,37.90 M77.58,42.86 L72.98,46.72"/>
+</g>
+<g filter="url(#glow)" stroke-opacity="0.55"><path stroke-width="6.5" d="M50.00,49.00 L50.00,27.00"/></g>
+<path stroke-width="4.5" d="M50.00,49.00 L50.00,27.00"/>
+<path stroke-width="3" stroke-opacity="0.85" d="M18,67 C25,67 26,82 32,79 S40,74.5 46,75.5 L82,75.5"/>
+</g>
+<circle cx="50" cy="50" r="47" stroke-width="2.5"/>
+</g>
+</svg>

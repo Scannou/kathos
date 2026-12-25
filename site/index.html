@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kathos: audio analyzers for macOS</title>
+<meta name="description" content="Spectrum analyzer, vectorscope, spectrogram, level meter, tuner and compass for macOS. Free, as CLAP, VST3 and Audio Unit plugins and standalone apps.">
+<meta name="theme-color" content="#0b0d0f">
+<link rel="canonical" href="https://scannou.github.io/kathos/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kathos: audio analyzers for macOS">
+<meta property="og:description" content="Spectrum analyzer, vectorscope, spectrogram, level meter, tuner and compass, in one window or each on its own. Free.">
+<meta property="og:url" content="https://scannou.github.io/kathos/">
+<meta property="og:image" content="https://scannou.github.io/kathos/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="img/icon-suite.svg">
+<link rel="preload" href="fonts/b612-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top wrap">
+  <a href="./" aria-label="Kathos"><img src="img/kathos-lockup.svg" width="185" height="30" alt="Kathos"></a>
+  <nav aria-label="Main">
+    <a href="#suite">Suite</a>
+    <a href="#plugins">Plugins</a>
+    <a href="#install">Install</a>
+    <a href="#about">About</a>
+    <a href="https://github.com/Scannou/kathos">GitHub</a>
+  </nav>
+</header>
+
+<main>
+
+<div class="hero wrap">
+  <div class="hero-text">
+    <h1>Six audio analyzers for macOS, in one window</h1>
+    <div>
+      <p>Spectrum, vectorscope, spectrogram, level meter, tuner and compass. Use them together as Kathos Suite or one at a time, in your DAW or as standalone apps. Free and open source.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/Scannou/kathos/releases/latest">Download for macOS</a>
+        <a href="https://www.youtube.com/watch?v=TRax4PbpRt8">Watch it with sound</a>
+      </div>
+      <p class="note">macOS 12 or later, Apple silicon and Intel. CLAP, VST3, Audio Unit.</p>
+    </div>
+  </div>
+  <div class="screen">
+    <video id="loop" class="shot" width="1920" height="1080" poster="img/suite-loop-poster.webp" muted loop playsinline preload="metadata" aria-label="Kathos Suite running with all six panels in amber: spectrogram, analyzer, vectorscope and meter above, tuner and compass below">
+      <source src="img/suite-loop.mp4" type="video/mp4">
+    </video>
+    <div class="under">
+      <span>Kathos Suite with all six panels, in P3 amber</span>
+      <button type="button" id="loop-toggle" hidden>Pause</button>
+    </div>
+  </div>
+</div>
+
+<section id="suite" class="wrap">
+  <h2>Kathos Suite: one window, arranged your way</h2>
+  <div class="points">
+    <p><strong>Move the panels.</strong> Drag a panel to any side of another, or drag the line between two to resize them. Hidden panels do no work.</p>
+    <p><strong>Save the whole setup.</strong> A suite preset keeps the layout, the window size and every panel's settings. Six come with it.</p>
+    <p><strong>Use it without a DAW.</strong> The standalone apps show whatever your Mac is playing (macOS 14.2 or later), or an audio input.</p>
+  </div>
+  <div class="strips">
+    <img class="shot" src="img/suite.webp" width="2400" height="1308" loading="lazy" alt="Kathos Suite in the Horizontal preset: a spectrogram above LED spectrum bars, a vectorscope above the level meter">
+    <figure>
+      <div class="strip-scroll"><img class="shot" src="img/suite-thin.webp" width="3600" height="480" loading="lazy" alt="Kathos Suite as a thin strip: spectrogram, analyzer, vectorscope and meter side by side"></div>
+      <figcaption>The Thin Strip preset sits along the top of the screen, above your DAW. The standalone app can stay on top of other windows.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="plugins" class="wrap">
+  <h2>Each one is also its own plugin</h2>
+  <p class="lead">Install only the ones you want. Audio passes through untouched, with zero latency.</p>
+
+  <article class="plugin p-blue">
+    <div class="intro">
+      <div class="name"><img src="img/icon-spectrum.svg" width="56" height="56" alt=""><h3>Analyzer</h3></div>
+      <p>A live curve with peak hold, or LED bars with an afterglow, in 1/3-octave bands if you like. Hover over it to read the frequency, the nearest note with its cents, and the true level. Auto gain keeps quiet material in view without changing the reading.</p>
+    </div>
+    <div class="pair">
+      <img class="shot" src="img/analyzer.webp" width="960" height="540" loading="lazy" alt="Kathos Analyzer as a blue curve, with the hover readout at 162 Hz, E3 minus 30 cents, minus 30.1 dB">
+      <img class="shot" src="img/analyzer-rta.webp" width="960" height="540" loading="lazy" alt="Kathos Analyzer as 1/3-octave LED bars with held peaks">
+    </div>
+  </article>
+
+  <div class="plugin split scope-spectrogram">
+    <article class="p-green">
+      <div class="text">
+        <div class="name"><img src="img/icon-scope.svg" width="56" height="56" alt=""><h3>Vectorscope</h3></div>
+        <p>Your stereo image as a phosphor trace, mid/side or left/right, in one colour or split into low, mid and high bands. A correlation meter for each band shows what will suffer in mono.</p>
+      </div>
+      <img class="shot" src="img/scope.webp" width="1116" height="856" loading="lazy" alt="Kathos Vectorscope: a trace split into amber lows and green mids, with three correlation meters below">
+    </article>
+    <article class="p-amber">
+      <div class="text">
+        <div class="name"><img src="img/icon-spectrogram.svg" width="56" height="56" alt=""><h3>Spectrogram</h3></div>
+        <p>Frequency over time, with level as colour. Reassigned analysis keeps held notes thin, bass included, while kicks stay narrow in time. Nine colormaps, or four colours of your own.</p>
+      </div>
+      <img class="shot" src="img/spectrogram.webp" width="859" height="487" loading="lazy" alt="Kathos Spectrogram of a piece of music in the Inferno colormap">
+    </article>
+  </div>
+
+  <article class="plugin split meter p-white">
+    <img class="shot" src="img/meter.webp" width="640" height="1200" loading="lazy" alt="Kathos Meter, vertical: peak and loudness bars, integrated loudness, loudness range, true peak, PLR, correlation and balance">
+    <div class="side">
+      <div class="text">
+        <div class="name"><img src="img/icon-meter.svg" width="56" height="56" alt=""><h3>Meter</h3></div>
+        <p>Peak, RMS and true peak beside momentary, short-term and integrated loudness after EBU R128. The loudness bars turn amber above your target, and red only ever means clipping. It keeps measuring while its window is closed.</p>
+        <p>Prefer needles? Switch to analog VU, with vintage or dark faces and VU or PPM ballistics.</p>
+      </div>
+      <img class="shot" src="img/meter-h.webp" width="1840" height="400" loading="lazy" alt="Kathos Meter, horizontal">
+      <div class="vu">
+        <img class="shot" src="img/meter-vu.webp" width="1120" height="380" loading="lazy" alt="Kathos Meter as two vintage VU meters">
+        <img class="shot" src="img/meter-vu-dark.webp" width="1120" height="380" loading="lazy" alt="Kathos Meter as two dark VU meters">
+      </div>
+    </div>
+  </article>
+
+  <article class="plugin split tuner p-green">
+    <div class="text">
+      <div class="name"><img src="img/icon-tuner.svg" width="56" height="56" alt=""><h3>Tuner</h3></div>
+      <p>A plucked string starts sharp and falls back. The tuner skips the attack and shows where each note settled, which is the value to tune to. The history draws vibrato, drift and every note's cents over the last 5 to 30 seconds.</p>
+      <p>It reads from A0 to C7 within a cent, 808s and sub bass included. A4 goes from 400 to 480 Hz.</p>
+      <img class="shot" src="img/tuner-history.webp" width="1040" height="520" loading="lazy" alt="Kathos Tuner, history only: six guitar strings over 20 seconds, each labelled with where it settled">
+    </div>
+    <img class="shot" src="img/tuner.webp" width="720" height="864" loading="lazy" alt="Kathos Tuner: the needle on E4, one cent sharp, with the history of six strings below">
+  </article>
+
+  <article class="plugin split compass p-amber">
+    <div class="text">
+      <div class="name"><img src="img/icon-compass.svg" width="56" height="56" alt=""><h3>Compass</h3></div>
+      <p>The twelve notes on a wheel, each spoke as long as its note is loud, with the chord named in the middle. Play a riff or a whole mix and see which notes are in it.</p>
+      <p>In circle-of-fifths order, a chord or a key makes one compact shape.</p>
+    </div>
+    <img class="shot" src="img/compass.webp" width="800" height="800" loading="lazy" alt="Kathos Compass in chromatic order showing C major over E">
+    <img class="shot" src="img/compass-fifths.webp" width="800" height="800" loading="lazy" alt="Kathos Compass in circle-of-fifths order showing G7">
+  </article>
+</section>
+
+<section id="install" class="wrap">
+  <h2>Install</h2>
+  <div class="columns">
+    <div>
+      <ol class="steps">
+        <li><strong>Download the installer</strong> from the <a href="https://github.com/Scannou/kathos/releases/latest">latest release</a>: the file ending in <code>.pkg</code>.</li>
+        <li><strong>Open it and pick what you want.</strong> There is a box for each plugin and each format. It is signed and notarized by Apple, so a double-click is enough.</li>
+        <li><strong>Rescan plugins in your DAW</strong> if Kathos does not show up, or open a standalone app from Applications.</li>
+      </ol>
+      <details>
+        <summary>Uninstall</summary>
+        <p>Delete the files whose names start with "Kathos" from the folders listed here, then run this in Terminal:</p>
+        <pre><code>pkgutil --pkgs | grep com.scannou.kathos | xargs -n1 sudo pkgutil --forget</code></pre>
+      </details>
+    </div>
+    <table>
+      <caption>Where things go</caption>
+      <tr><th scope="row">CLAP</th><td><code>/Library/Audio/Plug-Ins/CLAP</code></td></tr>
+      <tr><th scope="row">VST3</th><td><code>/Library/Audio/Plug-Ins/VST3</code></td></tr>
+      <tr><th scope="row">Audio Unit</th><td><code>/Library/Audio/Plug-Ins/Components</code></td></tr>
+      <tr><th scope="row">Apps</th><td><code>/Applications</code></td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="about" class="wrap about">
+  <h2>Why I made it</h2>
+  <div class="prose">
+    <p>I was curious how far an analysis-only toolkit for macOS could go with the tools we have today. It started with the components I developed for foobar2000 on the Mac, part of <a href="https://jendat.github.io/fb2k-components-mac-suite/">Jenda's component suite</a>.</p>
+    <p>I wanted it as optimized as I could make it, with as few third-party libraries as possible.</p>
+    <p>The name is from the cathode-ray tube, the screen of old oscilloscopes. The colour themes are named after its phosphors: P31 green, P3 amber, P7 blue and P4 white.</p>
+    <p>Tested in Ableton Live and Bitwig, and every build passes the CLAP, VST3 and Audio Unit validators.<br>If your host has trouble with it, or you have an idea, please <a href="https://github.com/Scannou/kathos/issues">open an issue</a>.</p>
+    <p>Kathos is free. If it is useful to you, you can <a href="https://ko-fi.com/scannou">support it on Ko-fi</a>.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Kathos by Scannou. <a href="https://github.com/Scannou/kathos/blob/main/LICENSE">MIT license</a>.</span>
+    <nav aria-label="Links">
+      <a href="https://github.com/Scannou/kathos">GitHub</a>
+      <a href="https://github.com/Scannou/kathos/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://www.kvraudio.com/product/kathos-suite-by-scannou">KVR</a>
+      <a href="https://ko-fi.com/scannou">Ko-fi</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  // The loop plays unless the visitor prefers less motion; either way they can switch it.
+  const loop = document.getElementById('loop');
+  const toggle = document.getElementById('loop-toggle');
+  const label = () => { toggle.textContent = loop.paused ? 'Play' : 'Pause'; };
+  loop.addEventListener('play', label);
+  loop.addEventListener('pause', label);
+  toggle.addEventListener('click', () => { loop.paused ? loop.play() : loop.pause(); });
+  toggle.hidden = false;
+  label();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) loop.play().catch(label);
+</script>
+</body>
+</html>
