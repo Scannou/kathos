@@ -30,6 +30,7 @@ add_library(kathos-core STATIC
     src/scope/StereoAnalysis.cpp
     src/spectrogram/SpectrogramEngine.cpp
     src/spectrum/BandMap.cpp
+    src/spectrum/Decimator.cpp
     src/spectrum/Fft.cpp
     src/spectrum/SpectrumAnalyzer.cpp
     src/spectrum/Stft.cpp

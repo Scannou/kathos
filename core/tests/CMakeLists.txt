@@ -23,6 +23,7 @@ add_executable(kathos-core-tests
     spectrogram/SpectrogramEngineTests.cpp
     spectrogram/SpectrogramSettingsTests.cpp
     spectrum/BandMapTests.cpp
+    spectrum/DecimatorTests.cpp
     spectrum/FftTests.cpp
     spectrum/SpectrumAnalyzerTests.cpp
     spectrum/StftTests.cpp

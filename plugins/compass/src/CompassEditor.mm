@@ -329,8 +329,8 @@ Form CompassEditor::buildForm() {
                        {"Fine", static_cast<int>(Resolution::Fine)},
                        {"Finest (bass, slower)", static_cast<int>(Resolution::Finest)}},
                       [p] { return p->resolution; }, [p](int v) { p->resolution = v; },
-                      "How much audio each look takes: 0.17, 0.34 or 0.68 s at 48 kHz. More tells low notes a "
-                      "semitone apart, less follows quick changes."));
+                      "How much audio each look takes: 0.17, 0.34 or 0.68 s at 48 kHz, and about as much at "
+                      "other rates. More tells low notes a semitone apart, less follows quick changes."));
     {
         Row r = slider("Release", kMinReleaseMs, kMaxReleaseMs, [p] { return p->releaseMs; },
                        [p](double v) { p->releaseMs = static_cast<int>(v); },

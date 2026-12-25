@@ -46,10 +46,11 @@ enum class Centre : int {
 };
 
 enum class Resolution : int {
-    Fast = 0,     // ~0.12 s of audio: quick, but low notes a semitone apart blur
-    Fine = 1,
-    Finest = 2,   // ~0.5 s: separates bass notes, slow to follow
+    Fast = 0,     // 0.17 s of audio at 48 kHz: quick, but low notes a semitone apart blur
+    Fine = 1,     // 0.34 s
+    Finest = 2,   // 0.68 s: separates bass notes, slow to follow
 };
+// At least this much; the FFT takes the next power of two.
 constexpr double kResolutionSeconds[] = {0.12, 0.25, 0.5};
 
 // --- Ranges ---

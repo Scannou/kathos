@@ -30,6 +30,11 @@ namespace {
     // release instead).
     constexpr float kCentsFollow = 0.35f;
 
+    // The analysis runs at the lowest halving of the sample rate that is not
+    // under this: with nothing to hear above maxHz, a higher rate would only
+    // need longer FFTs for the same window, past the largest there is.
+    constexpr double kMinAnalysisRate = 44100.0;
+
     double dbToPower(double db) { return std::pow(10.0, db / 10.0); }
 
     size_t fftSizeFor(double sampleRate, double seconds) {
@@ -43,10 +48,15 @@ void CompassEngine::configure(const EngineSettings& settings, double sampleRate)
     _settings = settings;
     _sampleRate = sampleRate;
     if (sampleRate > 0.0) {
+        size_t factor = 1;
+        while (sampleRate / static_cast<double>(2 * factor) >= kMinAnalysisRate) factor *= 2;
+        _analysisRate = sampleRate / static_cast<double>(factor);
+        _decimated = factor > 1;
+        if (_decimated) _decimator.configure(factor);
         spectrum::Stft::Config c;
-        c.fftSize = fftSizeFor(sampleRate, settings.windowSeconds);
+        c.fftSize = fftSizeFor(_analysisRate, settings.windowSeconds);
         c.window = spectrum::WindowHann;
-        c.hop = std::max<size_t>(1, static_cast<size_t>(std::lround(sampleRate * kHopSeconds)));
+        c.hop = std::max<size_t>(1, static_cast<size_t>(std::lround(_analysisRate * kHopSeconds)));
         c.input = spectrum::InputMid;
         _stft.configure(c);
     }
@@ -63,6 +73,7 @@ void CompassEngine::update(const EngineSettings& settings) {
 }
 
 void CompassEngine::reset() {
+    _decimator.reset();
     _stft.reset();
     _previous.clear();
     _chroma = Chroma{};
@@ -72,7 +83,14 @@ void CompassEngine::reset() {
 
 void CompassEngine::process(const float* lr, size_t frames) {
     if (_sampleRate <= 0.0 || _stft.binCount() == 0) return;
-    _stft.feed(lr, frames, [this](const float* mid, const float*) { frame(mid); });
+    const auto analyse = [this](const float* in, size_t n) {
+        _stft.feed(in, n, [this](const float* mid, const float*) { frame(mid); });
+    };
+    if (_decimated) {
+        _decimator.feed(lr, frames, analyse);
+    } else {
+        analyse(lr, frames);
+    }
 }
 
 void CompassEngine::idle(double seconds) {
@@ -96,7 +114,7 @@ void CompassEngine::fall(double seconds) {
 
 void CompassEngine::frame(const float* power) {
     const size_t bins = _stft.binCount();
-    const double binHz = _sampleRate / static_cast<double>(_stft.config().fftSize);
+    const double binHz = _analysisRate / static_cast<double>(_stft.config().fftSize);
     findPeaks(power, bins, binHz, _settings, _peaks);
     trackPeaks(_peaks, _previous, binHz);
     assignNotes(_peaks, _settings.referenceHz);

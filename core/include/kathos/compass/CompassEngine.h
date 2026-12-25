@@ -6,7 +6,8 @@
 //  whatever its octave, and how far from the tempered note it sits. Every
 //  20 ms a long windowed FFT (Stft) is searched for peaks; each peak's
 //  frequency is refined between bins and counted towards its note (its
-//  pitch class).
+//  pitch class). From 88.2 kHz up the audio is first brought down to 44.1
+//  to 88.2 kHz (Decimator), so the window is as long at any rate.
 //
 //  With harmonics folded, a peak at a whole multiple k (2 to 8) of a lower
 //  one counts towards that lower one's note (of several such, the one whose
@@ -31,6 +32,7 @@
 #pragma once
 
 #include "kathos/compass/Chords.h"
+#include "kathos/spectrum/Decimator.h"
 #include "kathos/spectrum/Stft.h"
 
 #include <array>
@@ -49,7 +51,7 @@ struct EngineSettings {
     // Below about 60 Hz semitones are under two bins apart at the default
     // resolution: a lone bass note reads right, two close ones blur.
     double minHz = 25.0;
-    double maxHz = 5000.0;
+    double maxHz = 5000.0;           // 10 kHz at most, where the Decimator's flat range ends
     double gateDb = -70.0;           // quieter peaks are ignored (dBFS, sine peak)
     double floorDb = -50.0;          // and peaks this far below the frame's loudest
     // Focus, for busy mixes. A peak counts only when it stands this far
@@ -167,6 +169,9 @@ private:
 
     EngineSettings _settings;
     double _sampleRate = 0.0;
+    double _analysisRate = 0.0;   // what _stft is fed at
+    bool _decimated = false;      // _decimator in use
+    spectrum::Decimator _decimator;
     spectrum::Stft _stft;
     std::vector<Peak> _peaks;
     std::vector<Peak> _previous;   // the last frame's peaks, all of them, for their ages

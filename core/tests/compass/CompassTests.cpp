@@ -38,18 +38,18 @@ struct Partial {
 // `seconds` of the partials, as stereo, through the engine in host blocks.
 // Every call starts at phase 0, so no test depends on the ones before it
 // (partials a few cents apart beat, and the phase decides how they fold).
-void play(CompassEngine& e, const std::vector<Partial>& partials, double seconds) {
+void play(CompassEngine& e, const std::vector<Partial>& partials, double seconds, double rate = kRate) {
     constexpr size_t kBlock = 512;
     double t = 0.0;
     std::vector<float> lr(kBlock * 2);
-    size_t left = static_cast<size_t>(seconds * kRate);
+    size_t left = static_cast<size_t>(seconds * rate);
     while (left > 0) {
         const size_t n = std::min(left, kBlock);
         for (size_t i = 0; i < n; ++i) {
             double v = 0.0;
             for (const Partial& p : partials) v += p.amplitude * std::sin(2.0 * kPi * p.hz * t);
             lr[2 * i] = lr[2 * i + 1] = static_cast<float>(v);
-            t += 1.0 / kRate;
+            t += 1.0 / rate;
         }
         e.process(lr.data(), n);
         left -= n;
@@ -192,6 +192,165 @@ TEST_CASE("Compass: silence and noise floors find no notes") {
     CHECK(e.chroma().top == 0.0f);
     play(e, {{440.0, 0.00005}}, 0.6);   // -92 dBFS, under the gate
     CHECK(e.chroma().top == 0.0f);
+}
+
+namespace {
+
+constexpr double kRates[] = {44100.0, 48000.0, 88200.0, 96000.0, 176400.0, 192000.0, 352800.0, 384000.0};
+constexpr Resolution kResolutions[] = {Resolution::Fast, Resolution::Fine, Resolution::Finest};
+
+CompassEngine engineAt(double rate, Resolution resolution = Resolution::Fine, int gateDb = -70) {
+    CompassSettings s;
+    s.resolution = static_cast<int>(resolution);
+    s.gateDb = gateDb;
+    CompassEngine e;
+    e.configure(engineSettings(s), rate);
+    return e;
+}
+
+} // namespace
+
+TEST_CASE("Compass: up to 48 kHz the FFT takes the audio as it comes") {
+    for (double rate : {44100.0, 48000.0}) {
+        CHECK(engineAt(rate, Resolution::Fast).fftSize() == 8192);
+        CHECK(engineAt(rate, Resolution::Fine).fftSize() == 16384);
+        CHECK(engineAt(rate, Resolution::Finest).fftSize() == 32768);
+    }
+}
+
+TEST_CASE("Compass: each resolution tells the same notes apart at every rate") {
+    // Whether two notes a semitone apart, equally loud, both show.
+    const auto apart = [](double rate, Resolution resolution, int lower) {
+        CompassEngine e = engineAt(rate, resolution);
+        play(e, {{pitch::hzFromNote(lower), 0.2}, {pitch::hzFromNote(lower + 1), 0.2}}, 1.2, rate);
+        const Chroma& c = e.chroma();
+        return db(c.power[pitch::pitchClass(lower)], c.top) > -6.0 &&
+               db(c.power[pitch::pitchClass(lower + 1)], c.top) > -6.0;
+    };
+    for (double rate : kRates) {
+        CAPTURE(rate);
+        // E2 and F2, 5 Hz apart: only Finest. G#3 and A3, 12 Hz: Fine as well.
+        CHECK_FALSE(apart(rate, Resolution::Fast, 40));
+        CHECK_FALSE(apart(rate, Resolution::Fine, 40));
+        CHECK(apart(rate, Resolution::Finest, 40));
+        CHECK_FALSE(apart(rate, Resolution::Fast, 56));
+        CHECK(apart(rate, Resolution::Fine, 56));
+        CHECK(apart(rate, Resolution::Finest, 56));
+    }
+}
+
+TEST_CASE("Compass: high rates show the picture of 48 kHz") {
+    // C3 and G3 with harmonics, and a C8 near the top of the range.
+    const std::vector<Partial> chord = note(48) + note(55, 6, 0.1) + std::vector<Partial>{{4186.0, 0.02}};
+    for (Resolution resolution : kResolutions) {
+        CompassEngine at48 = engineAt(48000.0, resolution);
+        play(at48, chord, 1.2);
+        for (double rate : {96000.0, 192000.0, 384000.0}) {
+            CAPTURE(static_cast<int>(resolution));
+            CAPTURE(rate);
+            CompassEngine e = engineAt(rate, resolution);
+            play(e, chord, 1.2, rate);
+            for (int n = 0; n < kNotes; ++n) {
+                CAPTURE(n);
+                const double was = db(at48.chroma().power[n], at48.chroma().top);
+                if (was < -40.0) {
+                    CHECK(db(e.chroma().power[n], e.chroma().top) < -39.0);
+                } else {
+                    CHECK(std::fabs(db(e.chroma().power[n], at48.chroma().power[n])) < 0.2);
+                    CHECK(std::fabs(e.chroma().cents[n] - at48.chroma().cents[n]) < 0.5);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Compass: cents are right at every rate") {
+    for (double rate : kRates) {
+        for (double midi : {33.2, 45.23, 69.0, 107.77}) {   // A1 to B7, near the top of the range
+            CAPTURE(rate);
+            CAPTURE(midi);
+            CompassEngine e = engineAt(rate);
+            play(e, {{pitch::hzFromNote(midi), 0.25}}, 1.0, rate);
+            const int nearest = static_cast<int>(std::lround(midi));
+            const Chroma& c = e.chroma();
+            CHECK(loudest(c) == pitch::pitchClass(nearest));
+            CHECK(std::fabs(c.cents[pitch::pitchClass(nearest)] - 100.0 * (midi - nearest)) < 2.0);
+            CHECK(std::fabs(db(c.top, 0.0625f)) < 0.5);   // and its level
+        }
+    }
+}
+
+TEST_CASE("Compass: ultrasound at high rates is not a note") {
+    // Full scale, where dropping samples would land it on A4 or the top of
+    // the range, with the gate as low as it goes.
+    for (double rate : {88200.0, 96000.0, 176400.0, 192000.0, 352800.0, 384000.0}) {
+        const double base = std::fmod(rate, 44100.0) == 0.0 ? 44100.0 : 48000.0;
+        for (double k = 1.0; k * base <= rate / 2.0; k += 1.0) {
+            for (double off : {-4900.0, -440.0, 440.0, 4900.0}) {
+                if (k * base + off >= rate / 2.0) continue;
+                CAPTURE(rate);
+                CAPTURE(k * base + off);
+                CompassEngine e = engineAt(rate, Resolution::Fine, kMinGateDb);
+                // Faded in, so its start is no click.
+                std::vector<float> lr(static_cast<size_t>(rate * 0.6) * 2);
+                for (size_t i = 0; i < lr.size() / 2; ++i) {
+                    const double t = static_cast<double>(i) / rate;
+                    const double fade = t < 0.1 ? 0.5 - 0.5 * std::cos(kPi * t / 0.1) : 1.0;
+                    lr[2 * i] = lr[2 * i + 1] = static_cast<float>(fade * std::sin(2.0 * kPi * (k * base + off) * t));
+                }
+                e.process(lr.data(), lr.size() / 2);
+                CHECK(e.chroma().top == 0.0f);
+            }
+        }
+    }
+}
+
+TEST_CASE("Compass: broken samples do not stay at high rates") {
+    CompassEngine e = engineAt(192000.0);
+    std::vector<float> bad(512, 0.0f);
+    bad[10] = std::nanf("");
+    bad[101] = INFINITY;
+    bad[200] = -1e30f;
+    e.process(bad.data(), bad.size() / 2);
+    play(e, {{440.0, 0.25}}, 0.6, 192000.0);
+    CHECK(loudest(e.chroma()) == 9);
+    CHECK(db(e.chroma().top, 0.0625f) == doctest::Approx(0.0).epsilon(0.1));
+}
+
+TEST_CASE("Compass: block size, reset and a new rate leave no trace") {
+    std::mt19937 rng(5);
+    std::normal_distribution<float> noise(0.0f, 0.05f);
+    for (double rate : {48000.0, 96000.0, 192000.0, 384000.0}) {
+        CAPTURE(rate);
+        std::vector<float> lr(static_cast<size_t>(rate * 0.5) * 2);
+        for (size_t i = 0; i < lr.size(); ++i) {
+            const double t = static_cast<double>(i / 2) / rate;
+            lr[i] = static_cast<float>(0.2 * std::sin(2.0 * kPi * 330.0 * t)) + noise(rng);
+        }
+        const auto feed = [&lr](CompassEngine& e, size_t block) {
+            for (size_t at = 0; at < lr.size() / 2; at += block) {
+                e.process(lr.data() + 2 * at, std::min(block, lr.size() / 2 - at));
+            }
+            return e.chroma().power;
+        };
+        CompassEngine whole = engineAt(rate);
+        const auto expected = feed(whole, lr.size() / 2);
+        CHECK(whole.chroma().top > 0.0f);
+        for (size_t block : {size_t{1}, size_t{7}, size_t{512}, size_t{5000}}) {
+            CAPTURE(block);
+            CompassEngine e = engineAt(rate);
+            CHECK(feed(e, block) == expected);
+        }
+        // Stopped in the middle of a hop, after something else.
+        CompassEngine used = engineAt(rate);
+        play(used, {{1000.0, 0.5}}, 0.111, rate);
+        used.reset();
+        CHECK(feed(used, 512) == expected);
+        CompassEngine moved = engineAt(rate == 48000.0 ? 384000.0 : 48000.0);
+        play(moved, {{1000.0, 0.5}}, 0.111);
+        moved.configure(moved.settings(), rate);
+        CHECK(feed(moved, 512) == expected);
+    }
 }
 
 TEST_CASE("Compass: peaks are refined between bins") {
