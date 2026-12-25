@@ -61,6 +61,10 @@ public:
     static constexpr int kMaxBarCount = 2048;
     // The peak history grows with the hold time.
     static constexpr float kMaxPeakHoldSec = 2.0f;
+    // A host hands audio over a buffer at a time, so a tick often finds
+    // nothing new. Only a gap longer than this is a stop: until then the
+    // levels stay as if the audio went on, from then on they fall.
+    static constexpr double kStallSeconds = 0.3;
 
     SpectrumAnalyzer();
 
@@ -126,6 +130,8 @@ private:
     std::vector<float> _tickMax, _tickMaxSide;
     bool _fresh = false;      // a spectrum arrived since the last tick
     bool _live = false;       // audio arrived since the last tick
+    static constexpr double kNoAudio = 1e9;
+    double _sinceAudio = kNoAudio;   // seconds of ticks without new audio
     float _hopRmsKeep = 0.0f; // RMS average decay per hop
     std::vector<float> _mag;  // scratch: per-bin magnitude
     std::vector<float> _probe; // scratch: loudestDb()'s levels per bar

@@ -19,7 +19,7 @@ How sure each finding is:
 |---|---|---|---|---|
 | H1 | High | One huge sample hangs the host's UI for good | Tuner, Suite with the Tuner panel | **Fixed** 2026-12-25 (was reproduced) |
 | H2 | High | State is refused before the AU is initialized | All, AU | Reproduced; hosts unproven |
-| H3 | High | Levels read low and pump with buffers of 1024 and up | Analyzer, Suite | Reproduced in the engine |
+| H3 | High | Levels read low and pump with buffers of 1024 and up | Analyzer, Suite | **Fixed** 2026-12-25 (was reproduced) |
 | H4 | High | Unplugging the input device opens an alert off the main thread | Standalone apps | Traced; crash plausible |
 | M1 | Medium | A NaN or Inf sample blanks the trace until a reset | Vectorscope, Suite | Reproduced |
 | M2 | Medium | A NaN or Inf sample makes low notes read wrong until a reset | Tuner, Suite | **Fixed** 2026-12-25 with H1 |

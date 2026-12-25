@@ -209,6 +209,63 @@ TEST_CASE("Motion is the same at 60 and 120 Hz refresh") {
     }
 }
 
+// A buffer longer than a display frame leaves frames without new audio while
+// the music plays on. They used to count as a stop: every level sagged.
+TEST_CASE("A steady tone reads the same at any host buffer size") {
+    for (int mode : {SmoothingAttackDecay, SmoothingRms, SmoothingPeak}) {
+        for (double refresh : {60.0, 120.0}) {
+            for (size_t block : {64u, 512u, 1024u, 2048u, 4096u, 8192u}) {
+                CAPTURE(mode);
+                CAPTURE(refresh);
+                CAPTURE(block);
+                SpectrumAnalyzer a;
+                a.configure(baseSettings(mode));
+                a.setSampleRate(kRate);
+                Driver d{a};
+                d.amplitude = 0.5f;
+                d.run(2.0);
+                const float expected = maxOf(a.bars());
+                float lowest = 1.0f, highest = 0.0f;
+                size_t sent = 0;
+                std::vector<float> buffer(block * 2);
+                for (int t = 1; t <= static_cast<int>(2.0 * refresh); ++t) {
+                    // The whole buffers the host has handed over by now.
+                    while (static_cast<double>(sent + block) <= t / refresh * kRate) {
+                        for (size_t i = 0; i < block; ++i) {
+                            buffer[2 * i] = buffer[2 * i + 1] = d.amplitude * static_cast<float>(std::sin(d.phase));
+                            d.phase += kTwoPi * d.hz / kRate;
+                        }
+                        a.process(buffer.data(), block);
+                        sent += block;
+                    }
+                    a.tick(1.0 / refresh);
+                    lowest = std::min(lowest, maxOf(a.bars()));
+                    highest = std::max(highest, maxOf(a.bars()));
+                }
+                // Within 0.1 dB of the 90 dB range.
+                CHECK(lowest > expected - 0.1f / 90.0f);
+                CHECK(highest < expected + 0.1f / 90.0f);
+            }
+        }
+    }
+}
+
+TEST_CASE("Levels start to fall soon after the host stops calling") {
+    for (int mode : {SmoothingAttackDecay, SmoothingRms, SmoothingPeak}) {
+        CAPTURE(mode);
+        SpectrumAnalyzer a;
+        a.configure(baseSettings(mode));
+        a.setSampleRate(kRate);
+        Driver d{a};
+        d.run(1.0);
+        const float playing = maxOf(a.bars());
+        d.run(0.2, 1.0 / 60.0, false);   // still within a long buffer
+        CHECK(maxOf(a.bars()) == doctest::Approx(playing).epsilon(1e-3));
+        d.run(0.3, 1.0 / 60.0, false);
+        CHECK(maxOf(a.bars()) < playing - 1.0f / 90.0f);
+    }
+}
+
 TEST_CASE("Peaks hold, then fall at the set rate") {
     SpectrumAnalyzer::Settings s = baseSettings(SmoothingAttackDecay);
     s.smoothing = 0;

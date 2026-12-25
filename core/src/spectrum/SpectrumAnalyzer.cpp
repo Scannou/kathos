@@ -303,7 +303,10 @@ bool SpectrumAnalyzer::tick(double dt) {
     const float decayKeep = std::pow(0.60f + 0.39f * s, frames);    // ~0.60 .. 0.99 per frame
     const float attackKeep = std::pow(0.10f + 0.50f * s, frames);   // ~0.10 .. 0.60 per frame
 
-    const bool live = _live;
+    const bool arrived = _live;
+    _live = false;
+    _sinceAudio = arrived ? 0.0 : _sinceAudio + std::max(dt, 0.0);
+    const bool live = _sinceAudio <= kStallSeconds;
     // No audio, and everything has fallen off the display: skip the per-frame
     // work until audio returns. The averaged spectrum is below the display by
     // now, so it restarts from silence.
@@ -321,7 +324,6 @@ bool SpectrumAnalyzer::tick(double dt) {
     updateLayer(_bars, _target, _binPow, _tickMax, live, attackKeep, decayKeep, step);
     if (_settings.side) updateLayer(_sideBars, _targetSide, _binPowSide, _tickMaxSide, live, attackKeep, decayKeep, step);
     _fresh = false;
-    _live = false;
 
     // Three timescales, each rising instantly to the bar and falling slower
     // than the layer beneath it: bar (fast) < shadow (medium) < peak (slowest).
@@ -348,7 +350,7 @@ bool SpectrumAnalyzer::tick(double dt) {
     for (size_t i = 0; i < bars && !active; ++i) active = _bars[i] > 0.0f || _shadow[i] > 0.0f || _peaks[i] > 0.0f;
     for (size_t i = 0; i < _sideBars.size() && !active; ++i) active = _sideBars[i] > 0.0f;
     _active = active;
-    return live;
+    return arrived;
 }
 
 float SpectrumAnalyzer::loudestDb() {
@@ -408,6 +410,7 @@ void SpectrumAnalyzer::reset() {
     clearPeakHistory();
     _fresh = false;
     _live = false;
+    _sinceAudio = kNoAudio;
     _active = false;
 }
 
