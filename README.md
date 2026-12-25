@@ -1,7 +1,9 @@
+<p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/kathos-logo/readme/kathos-lockup-dark.svg">
   <img alt="Kathos" src="assets/brand/kathos-logo/readme/kathos-lockup-light.svg" height="48">
 </picture>
+</p>
 
 A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
 all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
