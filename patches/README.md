@@ -174,6 +174,39 @@ fast the host renders.
 
 Upstream: free-audio/clap-wrapper, affects 1cca996.
 
+### 0012-vst3-editor-size-the-host-refused
+
+`WrappedView::request_resize` took `resizeView()`'s result the wrong way round
+(`kResultOk` is 0). The request also reaches the host later, from `onIdle()`:
+the main thread's ID it is compared with is never set, so the plugin is always
+told yes. When the host then refuses, the plugin now gets back the size the host
+has for the view.
+
+Upstream: free-audio/clap-wrapper, affects 1cca996.
+
+### 0013-auv2-tell-the-host-of-changes
+
+- `mark_dirty()` did nothing: a host could not know that a theme or a layout had
+  changed, and that there is something to save. It now announces a changed
+  `kAudioUnitProperty_ClassInfo`, once for any number of changes.
+- `param_request_flush()` did nothing: a parameter edited in the plugin's editor
+  reached the host with the next render only. Without one, `onIdle()` now takes
+  it with `flush()`.
+- Two changes of a parameter staged for different renders (0001) were sorted by
+  their offsets, and the older could win. One for an earlier offset now replaces
+  those left for later ones.
+
+Upstream: free-audio/clap-wrapper, affects 1cca996.
+
+### 0014-standalone-failed-start-and-safe-settings
+
+- After `startStream()` failed the stream stayed open, and the next
+  `openStream()` failed for that alone.
+- The settings file was overwritten in place and write errors were ignored. It
+  is now written beside the old one and takes its place when it is complete.
+
+Upstream: free-audio/clap-wrapper, affects 1cca996.
+
 ## rtaudio
 
 ### 0001-core-remove-the-input-disconnect-listener-on-close
