@@ -5,6 +5,8 @@
 
 #include "kathos/spectrum/Stft.h"
 
+#include "kathos/core/CleanSample.h"
+
 #include <cmath>
 
 namespace kathos::spectrum {
@@ -13,13 +15,6 @@ namespace {
     constexpr double kTwoPi = 6.283185307179586476925286766559;
     // Upper bound on the time between spectra.
     constexpr double kMaxHopSeconds = 0.01;
-
-    // Samples beyond +60 dBFS, NaN or infinite come from a broken plugin
-    // upstream and read as silence. One of them would otherwise turn every
-    // bin into NaN and keep the averaged spectrum NaN from then on.
-    inline float cleanSample(float v) {
-        return std::fabs(v) <= 1000.0f ? v : 0.0f;
-    }
 }
 
 void makeWindow(int type, float* out, size_t n) {

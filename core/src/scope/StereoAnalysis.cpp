@@ -4,6 +4,8 @@
 //
 
 #include "kathos/scope/StereoAnalysis.h"
+
+#include "kathos/core/CleanSample.h"
 #include <algorithm>
 #include <cmath>
 
@@ -264,8 +266,21 @@ void StereoAnalyzer::rebuild() {
     _dirty = false;
 }
 
+// `lr`, or a copy with broken samples silenced when it has any: the band
+// filters and the auto gain would never let go of one.
+const float* StereoAnalyzer::cleaned(const float* lr, size_t frames) {
+    const size_t n = frames * 2;
+    size_t i = 0;
+    while (i < n && cleanSample(lr[i]) == lr[i]) ++i;
+    if (i == n) return lr;
+    _clean.resize(n);
+    std::transform(lr, lr + n, _clean.begin(), cleanSample);
+    return _clean.data();
+}
+
 void StereoAnalyzer::process(const float* lr, size_t frames, double sampleRate, float* xy) {
     if (frames == 0 || sampleRate <= 0.0) return;
+    lr = cleaned(lr, frames);
     if (sampleRate != _sampleRate) {
         _sampleRate = sampleRate;
         _wide.reset();

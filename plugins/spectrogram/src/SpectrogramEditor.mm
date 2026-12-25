@@ -15,6 +15,7 @@
 
 #include <kathos/core/AudioRing.h>
 #include <kathos/core/AutoTop.h>
+#include <kathos/core/CleanSample.h>
 #include <kathos/plugin/EditorSupport.h>
 #include <kathos/spectrogram/SpectrogramClock.h>
 #include <kathos/spectrogram/SpectrogramEngine.h>
@@ -43,12 +44,6 @@ std::string fmt(const char* format, double v) {
     char s[48];
     std::snprintf(s, sizeof(s), format, v);
     return s;
-}
-
-// Samples beyond +60 dBFS, NaN or infinite come from a broken plugin
-// upstream and read as silence, as in Kathos Analyzer.
-inline float cleanSample(float v) {
-    return std::fabs(v) <= 1000.0f ? v : 0.0f;
 }
 
 int mapNamed(const char* name) {
@@ -233,19 +228,19 @@ private:
         float* out = _samples.data();
         switch (_channel) {
             case ChannelLeft:
-                for (size_t i = 0; i < count; ++i) out[i] = gain * cleanSample(lr[2 * i]);
+                for (size_t i = 0; i < count; ++i) out[i] = gain * kathos::cleanSample(lr[2 * i]);
                 break;
             case ChannelRight:
-                for (size_t i = 0; i < count; ++i) out[i] = gain * cleanSample(lr[2 * i + 1]);
+                for (size_t i = 0; i < count; ++i) out[i] = gain * kathos::cleanSample(lr[2 * i + 1]);
                 break;
             case ChannelSide:
                 for (size_t i = 0; i < count; ++i) {
-                    out[i] = 0.5f * gain * (cleanSample(lr[2 * i]) - cleanSample(lr[2 * i + 1]));
+                    out[i] = 0.5f * gain * (kathos::cleanSample(lr[2 * i]) - kathos::cleanSample(lr[2 * i + 1]));
                 }
                 break;
             default:
                 for (size_t i = 0; i < count; ++i) {
-                    out[i] = 0.5f * gain * (cleanSample(lr[2 * i]) + cleanSample(lr[2 * i + 1]));
+                    out[i] = 0.5f * gain * (kathos::cleanSample(lr[2 * i]) + kathos::cleanSample(lr[2 * i + 1]));
                 }
                 break;
         }

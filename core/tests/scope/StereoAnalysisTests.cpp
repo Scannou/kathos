@@ -496,5 +496,46 @@ TEST_CASE("StereoAnalysis: analyzer") {
     EXPECT(std::isfinite(an.correlation()), "sample-rate change keeps readings finite");
 }
 
+// A broken plugin upstream: the band filters and the auto gain used to keep
+// such a sample, and the trace and band meters stayed blank.
+TEST_CASE("StereoAnalysis: a broken sample leaves nothing behind") {
+    g_context = "broken sample";
+    StereoAnalyzer::Settings s;
+    s.multiband = s.bandTrace = true;
+    const size_t block = 800;
+    const auto lr = sinePair(440, 5.0, 0.8f);
+    const auto run = [&](float bad, StereoAnalyzer& a) {
+        a.configure(s);
+        std::vector<float> xy(block * 2);
+        for (size_t off = 0; off + block <= lr.size() / 2; off += block) {
+            std::vector<float> in(lr.begin() + (std::ptrdiff_t)(off * 2), lr.begin() + (std::ptrdiff_t)((off + block) * 2));
+            if (off == 0) in[100] = bad;
+            a.process(in.data(), block, kSR, xy.data());
+            for (float v : xy) {
+                if (!std::isfinite(v)) return false;
+            }
+        }
+        return true;
+    };
+    StereoAnalyzer clean;
+    run(0.0f, clean);
+    const float inf = std::numeric_limits<float>::infinity();
+    for (float bad : {std::numeric_limits<float>::quiet_NaN(), inf, -inf, 1e20f, 3e38f}) {
+        CAPTURE(bad);
+        StereoAnalyzer a;
+        EXPECT(run(bad, a), "the trace stays finite");
+        EXPECT_FLOAT_EQ(a.gain(), clean.gain(), "auto gain as without it");
+        EXPECT_FLOAT_EQ(a.correlation(), clean.correlation(), "correlation as without it");
+        for (int b = 0; b < StereoAnalyzer::BandCount; ++b) {
+            CAPTURE(b);
+            EXPECT(a.bandSilent(b) == clean.bandSilent(b), "band meter as without it");
+            EXPECT_FLOAT_EQ(a.bandCorrelation(b), clean.bandCorrelation(b), "band correlation as without it");
+            bool same = true;
+            for (size_t i = 0; i < block * 2; ++i) same = same && a.bandPoints(b)[i] == clean.bandPoints(b)[i];
+            EXPECT(same, "band trace as without it");
+        }
+    }
+}
+
 } // namespace
 

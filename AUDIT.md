@@ -21,7 +21,7 @@ How sure each finding is:
 | H2 | High | State is refused before the AU is initialized | All, AU | **Fixed** 2026-12-25 (was reproduced; hosts unproven), patch 0007 |
 | H3 | High | Levels read low and pump with buffers of 1024 and up | Analyzer, Suite | **Fixed** 2026-12-25 (was reproduced) |
 | H4 | High | Unplugging the input device opens an alert off the main thread | Standalone apps | Traced; crash plausible |
-| M1 | Medium | A NaN or Inf sample blanks the trace until a reset | Vectorscope, Suite | Reproduced |
+| M1 | Medium | A NaN or Inf sample blanks the trace until a reset | Vectorscope, Suite | **Fixed** 2026-12-25 (was reproduced) |
 | M2 | Medium | A NaN or Inf sample makes low notes read wrong until a reset | Tuner, Suite | **Fixed** 2026-12-25 with H1 |
 | M3 | Medium | AU parameter changes made while not rendering are lost or win over a loaded state | All, AU | **Fixed** 2026-12-25 (was reproduced), patch 0008 |
 | M4 | Medium | Sample-rate change on the same device is not noticed | Standalone apps | Traced / plausible |

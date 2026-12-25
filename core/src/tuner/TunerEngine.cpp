@@ -5,6 +5,7 @@
 
 #include "kathos/tuner/TunerEngine.h"
 
+#include "kathos/core/CleanSample.h"
 #include "kathos/pitch/Notes.h"
 
 #include <algorithm>
@@ -15,13 +16,6 @@ namespace kathos::tuner {
 namespace {
     // Fewest readings after the attack for a settled value (50 ms).
     constexpr size_t kMinSettleReadings = 5;
-
-    // As Stft: samples beyond +60 dBFS, NaN or infinite come from a broken
-    // plugin upstream and read as silence. One of them would otherwise stay
-    // in the low-pass filter, and the bass notes measured through it be lost.
-    inline float cleanSample(float v) {
-        return std::fabs(v) <= 1000.0f ? v : 0.0f;
-    }
 }
 
 void TunerEngine::configure(const EngineSettings& settings, double sampleRate) {
