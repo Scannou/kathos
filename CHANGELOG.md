@@ -7,6 +7,11 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-25
+
+The same picture for less processor work and memory, most of all in Kathos
+Analyzer and Kathos Vectorscope.
+
 ### Changed
 
 - Kathos Analyzer draws its curves and bars on the GPU, as Kathos
@@ -573,7 +578,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/Scannou/kathos/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Scannou/kathos/compare/v0.2.8...v0.3.0
 [0.2.8]: https://github.com/Scannou/kathos/compare/v0.2.7...v0.2.8
 [0.2.7]: https://github.com/Scannou/kathos/compare/v0.2.6...v0.2.7
