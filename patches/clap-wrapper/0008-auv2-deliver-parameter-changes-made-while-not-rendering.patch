@@ -1,0 +1,330 @@
+diff --git a/src/detail/auv2/auv2_base_classes.h b/src/detail/auv2/auv2_base_classes.h
+index b84d16f..f350921 100644
+--- a/src/detail/auv2/auv2_base_classes.h
++++ b/src/detail/auv2/auv2_base_classes.h
+@@ -741,6 +741,11 @@ class WrapAsAUV2 : public ausdk::AUBase,
+ 
+   void activateCLAP();
+   void deactivateCLAP();
++  // Hands the plugin the parameter changes no render has delivered. Main
++  // thread. With a render that does not end they are left to the next one.
++  void flushParameters();
++  // Forgets them: a state being loaded replaces them. Main thread.
++  void discardParameterChanges();
+   bool IsBypassEffect()
+   {
+     return _isBypassed;
+@@ -765,6 +770,12 @@ class WrapAsAUV2 : public ausdk::AUBase,
+   // Held only around a pointer check and a short copy, never while
+   // rendering; Uninitialize never overlaps a render.
+   std::atomic_flag _processAdapterLock = ATOMIC_FLAG_INIT;
++  // Parameter changes made while there is no _processAdapter (the AU is not
++  // initialized), one per parameter. Guarded by _processAdapterLock.
++  std::vector<Clap::AUv2::clap_multi_event_t> _idleParams;
++  // Keeps the plugin's process() and flush() apart, as in ClapAsVst3. Render
++  // finds it taken only while flushParameters() hands over waiting changes.
++  std::atomic_flag _processOrFlushLock = ATOMIC_FLAG_INIT;
+   std::atomic<bool> _initialized = false;
+ 
+   // some info about the wrapped clap
+diff --git a/src/detail/auv2/process.cpp b/src/detail/auv2/process.cpp
+index f13d632..b03ebb0 100644
+--- a/src/detail/auv2/process.cpp
++++ b/src/detail/auv2/process.cpp
+@@ -804,9 +804,20 @@ void ProcessAdapter::stopNote(int32_t note_id, int16_t channel, UInt32 inOffsetS
+   }
+ }
+ 
+-void ProcessAdapter::addParameterEvent(const clap_param_info_t &info, double value,
+-                                       uint32_t inOffsetSampleFrame)
++void ProcessAdapter::addParameterChange(std::vector<clap_multi_event_t> &list,
++                                        const clap_param_info_t &info, double value,
++                                        uint32_t inOffsetSampleFrame, size_t maxChanges)
+ {
++  for (auto &e : list)
++  {
++    if (e.param.param_id == info.id && e.header.time == inOffsetSampleFrame)
++    {
++      e.param.value = value;
++      return;
++    }
++  }
++  if (list.size() >= maxChanges) return;
++
+   clap_multi_event n;
+   n.header.size = sizeof(n.param);
+   n.header.type = CLAP_EVENT_PARAM_VALUE;
+@@ -821,24 +832,40 @@ void ProcessAdapter::addParameterEvent(const clap_param_info_t &info, double val
+   n.param.key = -1;
+   n.param.channel = -1;
+   n.param.note_id = -1;
++  list.emplace_back(n);
++}
+ 
++void ProcessAdapter::addParameterEvent(const clap_param_info_t &info, double value,
++                                       uint32_t inOffsetSampleFrame)
++{
+   // May run on any thread: stage the change for process() (see
+   // _pendingParams), never touching _events here.
+   while (_pendingParamsLock.test_and_set(std::memory_order_acquire))
+   {
+     // the audio thread or another writer holds it for a short copy
+   }
+-  bool merged = false;
+-  for (auto &e : _pendingParams)
++  // never past the capacity: process() must not find it reallocating
++  addParameterChange(_pendingParams, info, value, inOffsetSampleFrame, _pendingParams.capacity());
++  _pendingParamsLock.clear(std::memory_order_release);
++}
++
++bool ProcessAdapter::hasPendingParameters()
++{
++  while (_pendingParamsLock.test_and_set(std::memory_order_acquire))
++  {
++  }
++  const bool any = !_pendingParams.empty();
++  _pendingParamsLock.clear(std::memory_order_release);
++  return any;
++}
++
++void ProcessAdapter::takePendingParameters(std::vector<clap_multi_event_t> &out)
++{
++  while (_pendingParamsLock.test_and_set(std::memory_order_acquire))
+   {
+-    if (e.param.param_id == n.param.param_id && e.header.time == n.header.time)
+-    {
+-      e.param.value = value;
+-      merged = true;
+-      break;
+-    }
+   }
+-  if (!merged && _pendingParams.size() < _pendingParams.capacity()) _pendingParams.emplace_back(n);
++  out.insert(out.end(), _pendingParams.begin(), _pendingParams.end());
++  _pendingParams.clear();
+   _pendingParamsLock.clear(std::memory_order_release);
+ }
+ }  // namespace Clap::AUv2
+diff --git a/src/detail/auv2/process.h b/src/detail/auv2/process.h
+index 8d63899..cac1dad 100644
+--- a/src/detail/auv2/process.h
++++ b/src/detail/auv2/process.h
+@@ -114,6 +114,14 @@ class ProcessAdapter
+                  UInt32 inOffsetSampleFrame);
+   void stopNote(int32_t note_id, int16_t channel, UInt32 inOffsetSampleFrame);
+   void addParameterEvent(const clap_param_info_t &info, double value, uint32_t inOffsetSampleFrame);
++  bool hasPendingParameters();
++  // Appends the parameter changes no process() has taken yet to `out`, oldest
++  // first, and forgets them. Any thread.
++  void takePendingParameters(std::vector<clap_multi_event_t> &out);
++  // Adds a change to `list`, in place of an earlier one for the same
++  // parameter and time.
++  static void addParameterChange(std::vector<clap_multi_event_t> &list, const clap_param_info_t &info,
++                                 double value, uint32_t inOffsetSampleFrame, size_t maxChanges);
+   // void startNote()
+   ~ProcessAdapter();
+ 
+diff --git a/src/wrapasauv2.cpp b/src/wrapasauv2.cpp
+index 962b525..90f1137 100644
+--- a/src/wrapasauv2.cpp
++++ b/src/wrapasauv2.cpp
+@@ -570,7 +570,7 @@ OSStatus WrapAsAUV2::GetParameterInfo(AudioUnitScope inScope, AudioUnitParameter
+ 
+ namespace
+ {
+-// Spin lock guard for WrapAsAUV2::_processAdapterLock.
++// Spin lock guard for WrapAsAUV2::_processAdapterLock and _processOrFlushLock.
+ struct AdapterLock
+ {
+   explicit AdapterLock(std::atomic_flag &f) : flag(f)
+@@ -594,16 +594,22 @@ OSStatus WrapAsAUV2::SetParameter(AudioUnitParameterID inID, AudioUnitScope inSc
+   if (inScope == kAudioUnitScope_Global)
+   {
+     AdapterLock lock(_processAdapterLock);
+-    if (_processAdapter)
++    // a parameter has been set.
++    // _processAdapter->addParameterEvent(inID,inValue,inBufferOffsetInFrames);
++    auto p = _parametertree.find(inID);
++    if (p != _parametertree.end())
+     {
+-      // a parameter has been set.
+-      // _processAdapter->addParameterEvent(inID,inValue,inBufferOffsetInFrames);
+-      auto p = _parametertree.find(inID);
+-      if (p != _parametertree.end())
++      auto &param = p->second.get()->info();
++      if (_processAdapter)
+       {
+-        auto &param = p->second.get()->info();
+         _processAdapter->addParameterEvent(param, inValue, inBufferOffsetInFrames);
+       }
++      else
++      {
++        // not initialized: kept until activateCLAP() or SaveState()
++        Clap::AUv2::ProcessAdapter::addParameterChange(_idleParams, param, inValue, 0,
++                                                       _parametertree.size());
++      }
+     }
+   }
+   return AUBase::SetParameter(inID, inScope, inElement, inValue, inBufferOffsetInFrames);
+@@ -1125,12 +1131,9 @@ void WrapAsAUV2::activateCLAP()
+   if (_plugin)
+   {
+     assert(!_initialized);
+-    if (!_processAdapter)
+-    {
+-      auto adapter = std::make_unique<Clap::AUv2::ProcessAdapter>();
+-      AdapterLock lock(_processAdapterLock);
+-      _processAdapter = std::move(adapter);
+-    }
++    // The parameters set while the AU was not initialized.
++    flushParameters();
++    auto adapter = std::make_unique<Clap::AUv2::ProcessAdapter>();
+     auto maxSampleFrames = Base::GetMaxFramesPerSlice();
+     auto minSampleFrames = (maxSampleFrames >= 16) ? 16 : 1;
+     _plugin->setBlockSizes(minSampleFrames, maxSampleFrames);
+@@ -1145,9 +1148,14 @@ void WrapAsAUV2::activateCLAP()
+       clapAudioOutputs = _plugin->_ext._audioports->count(_plugin->_plugin, false);
+     }
+ 
+-    _processAdapter->setupProcessing(Inputs(), Outputs(), _plugin->_plugin, _plugin->_ext._params, this,
+-                                     &_parametertree, this, maxSampleFrames, _midi_preferred_dialect,
+-                                     _midi_supported_dialects, clapAudioInputs, clapAudioOutputs);
++    adapter->setupProcessing(Inputs(), Outputs(), _plugin->_plugin, _plugin->_ext._params, this,
++                             &_parametertree, this, maxSampleFrames, _midi_preferred_dialect,
++                             _midi_supported_dialects, clapAudioInputs, clapAudioOutputs);
++    {
++      // Set up first: SetParameter may stage into it at once.
++      AdapterLock lock(_processAdapterLock);
++      _processAdapter = std::move(adapter);
++    }
+ 
+     _plugin->activate();
+     _plugin->start_processing();
+@@ -1164,6 +1172,8 @@ void WrapAsAUV2::deactivateCLAP()
+     {
+       AdapterLock lock(_processAdapterLock);
+       retired = std::move(_processAdapter);
++      // what no render has taken waits for the next activation or save
++      if (retired) retired->takePendingParameters(_idleParams);
+     }
+     retired.reset();
+     _plugin->stop_processing();
+@@ -1180,6 +1190,82 @@ void WrapAsAUV2::deactivateCLAP()
+ #endif
+ }
+ 
++void WrapAsAUV2::flushParameters()
++{
++  using Events = std::vector<Clap::AUv2::clap_multi_event_t>;
++  const auto *params = _plugin->_ext._params;
++  if (!params) return;
++  {
++    AdapterLock lock(_processAdapterLock);
++    if (_idleParams.empty() && !(_processAdapter && _processAdapter->hasPendingParameters())) return;
++  }
++
++  // Not forever: a render may be waiting for something this thread holds.
++  for (int tries = 0; _processOrFlushLock.test_and_set(std::memory_order_acquire); ++tries)
++  {
++    if (tries == 200) return;
++    usleep(1000);
++  }
++
++  Events changes, edits;
++  {
++    AdapterLock lock(_processAdapterLock);
++    changes.swap(_idleParams);
++    if (_processAdapter) _processAdapter->takePendingParameters(changes);
++  }
++  // Oldest first, whatever offsets the host gave them for a render.
++  for (auto &e : changes) e.header.time = 0;
++
++  clap_input_events_t in{&changes,
++                         [](const clap_input_events_t *list) -> uint32_t
++                         { return static_cast<uint32_t>(static_cast<Events *>(list->ctx)->size()); },
++                         [](const clap_input_events_t *list, uint32_t index) -> const clap_event_header_t *
++                         {
++                           auto &events = *static_cast<Events *>(list->ctx);
++                           return index < events.size() ? &events[index].header : nullptr;
++                         }};
++  clap_output_events_t out{&edits,
++                           [](const clap_output_events_t *list, const clap_event_header_t *event) -> bool
++                           {
++                             Clap::AUv2::clap_multi_event_t e{};
++                             if (event->size > sizeof(e)) return false;
++                             memcpy(&e, event, event->size);
++                             static_cast<Events *>(list->ctx)->push_back(e);
++                             return true;
++                           }};
++  if (_initialized)
++  {
++    // CLAP wants flush() on the audio thread while the plugin is active; no
++    // process() can run meanwhile.
++    auto thisFn = _plugin->AlwaysAudioThread();
++    params->flush(_plugin->_plugin, &in, &out);
++  }
++  else
++  {
++    params->flush(_plugin->_plugin, &in, &out);
++  }
++  _processOrFlushLock.clear(std::memory_order_release);
++
++  // The plugin's own edits. After the lock: the host's listeners may run here
++  // and come back in.
++  for (const auto &e : edits)
++  {
++    if (e.header.space_id != CLAP_CORE_EVENT_SPACE_ID) continue;
++    if (e.header.type == CLAP_EVENT_PARAM_VALUE) onPerformEdit(&e.param);
++    const auto *gesture = reinterpret_cast<const clap_event_param_gesture_t *>(&e);
++    if (e.header.type == CLAP_EVENT_PARAM_GESTURE_BEGIN) onBeginEdit(gesture->param_id);
++    if (e.header.type == CLAP_EVENT_PARAM_GESTURE_END) onEndEdit(gesture->param_id);
++  }
++}
++
++void WrapAsAUV2::discardParameterChanges()
++{
++  std::vector<Clap::AUv2::clap_multi_event_t> changes;
++  AdapterLock lock(_processAdapterLock);
++  changes.swap(_idleParams);
++  if (_processAdapter) _processAdapter->takePendingParameters(changes);
++}
++
+ OSStatus WrapAsAUV2::Render(AudioUnitRenderActionFlags &inFlags, const AudioTimeStamp &inTimeStamp,
+                             UInt32 inFrames)
+ {
+@@ -1221,7 +1307,10 @@ OSStatus WrapAsAUV2::Render(AudioUnitRenderActionFlags &inFlags, const AudioTime
+ 
+     auto it_is = _plugin->AlwaysAudioThread();
+ 
+-    _processAdapter->process(data);
++    {
++      AdapterLock notWhileFlushing(_processOrFlushLock);
++      _processAdapter->process(data);
++    }
+ 
+     {
+       for (auto &i : _midi_outports)
+@@ -1405,6 +1494,8 @@ OSStatus WrapAsAUV2::SaveState(CFPropertyListRef *ptPList)
+   if (!_plugin) return kAudioUnitErr_Uninitialized;
+ 
+   auto guarantee_mainthread = _plugin->AlwaysMainThread();
++  // The state holds what the host has set, rendered or not.
++  flushParameters();
+ 
+   if (!_plugin->_ext._state)
+   {
+@@ -1506,6 +1597,7 @@ OSStatus WrapAsAUV2::RestoreState(CFPropertyListRef plist)
+       UInt8 *streamData = (UInt8 *)(CFDataGetBytePtr(juceData));
+ 
+       chunk.setData(streamData, numBytes);
++      discardParameterChanges();
+       _plugin->_ext._state->load(_plugin->_plugin, chunk);
+     }
+     return noErr;
+@@ -1529,6 +1621,7 @@ OSStatus WrapAsAUV2::RestoreState(CFPropertyListRef plist)
+     {
+       Clap::StateMemento chunk;
+       chunk.setData(pData, lLen);
++      discardParameterChanges();
+       _plugin->_ext._state->load(_plugin->_plugin, chunk);
+     }
+   }

@@ -23,7 +23,7 @@ How sure each finding is:
 | H4 | High | Unplugging the input device opens an alert off the main thread | Standalone apps | Traced; crash plausible |
 | M1 | Medium | A NaN or Inf sample blanks the trace until a reset | Vectorscope, Suite | Reproduced |
 | M2 | Medium | A NaN or Inf sample makes low notes read wrong until a reset | Tuner, Suite | **Fixed** 2026-12-25 with H1 |
-| M3 | Medium | AU parameter changes made while not rendering are lost or win over a loaded state | All, AU | Reproduced |
+| M3 | Medium | AU parameter changes made while not rendering are lost or win over a loaded state | All, AU | **Fixed** 2026-12-25 (was reproduced), patch 0008 |
 | M4 | Medium | Sample-rate change on the same device is not noticed | Standalone apps | Traced / plausible |
 | M5 | Medium | System audio stays dead if a restart fails | Standalone apps | Traced; trigger plausible |
 | M6 | Medium | The app sets an old sample rate on the audio interface | Standalone apps | Traced |

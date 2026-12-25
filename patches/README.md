@@ -114,6 +114,28 @@ exists from the AU's constructor on. auval and pluginval do not test this.
 
 Upstream: free-audio/clap-wrapper, affects 1cca996.
 
+### 0008-auv2-deliver-parameter-changes-made-while-not-rendering
+
+On top of 0001 and 0002. Parameter changes reached the plugin only with a
+render, and not at all while the AU was not initialized: the host showed the new
+value and the plugin kept the old one. A state saved before the next render held
+the old value, and a change still waiting when a state was loaded overwrote the
+loaded value afterwards. Now:
+
+- a change made while the AU is not initialized is kept, and handed over with
+  `clap_plugin_params.flush()` before the plugin is activated; changes no
+  render has taken when the AU is uninitialized are kept too;
+- saving a state hands over what is waiting first;
+- loading a state drops what is waiting: the state is newer.
+
+`flush()` must not overlap `process()`, so a spin lock keeps them apart, as in
+the wrapper's VST3 side. Rendering finds it taken only while a save hands over
+waiting changes; a save gives up after 0.2 s and leaves them to the next render.
+The plugin's own edits that come out of `flush()` are announced to the host
+after the lock is released.
+
+Upstream: free-audio/clap-wrapper, affects 1cca996.
+
 ## rtaudio
 
 ### 0001-core-remove-the-input-disconnect-listener-on-close
