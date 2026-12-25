@@ -29,10 +29,12 @@ using kathos::stereo::StereoAnalyzer;
 using kathos::ui::Form;
 
 // Longest stretch analysed in one frame. After a stall (window hidden, UI
-// blocked) the scope resumes at "now" instead of replaying the gap.
-constexpr double kMaxWindowSeconds = 0.05;
-// Covers kMaxWindowSeconds up to 384 kHz.
-constexpr size_t kMaxFramesPerTick = 32768;
+// blocked) the scope resumes at "now" instead of replaying the gap. Longer
+// than any host buffer (8192 frames at 44.1 kHz are 0.19 s): audio comes a
+// buffer at a time, and what is over the limit is never shown.
+constexpr double kMaxWindowSeconds = 0.2;
+// Covers kMaxWindowSeconds up to 192 kHz, and all the ring holds.
+constexpr size_t kMaxFramesPerTick = kScopeRingFrames;
 // Blocks quieter than this (-80 dBFS) leave the trace alone. A stopped DAW
 // keeps sending digital silence, which would otherwise burn a dot into the
 // centre instead of letting the afterglow fade as it does in foobar2000.

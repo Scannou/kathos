@@ -30,10 +30,15 @@ using namespace kathos::spectrum;
 using kathos::ui::Form;
 
 // Longest stretch read in one frame. After a stall (window hidden, UI
-// blocked) the analyzer resumes near "now" instead of replaying the gap.
-constexpr double kMaxWindowSeconds = 0.1;
-// Covers kMaxWindowSeconds up to 192 kHz (85 ms at 384 kHz).
-constexpr size_t kMaxFramesPerTick = 32768;
+// blocked) the analyzer resumes near "now" instead of replaying the gap. Longer
+// than any host buffer (8192 frames at 44.1 kHz are 0.19 s): audio comes a
+// buffer at a time, and what is over the limit is never analysed.
+constexpr double kMaxWindowSeconds = 0.2;
+// Covers kMaxWindowSeconds up to 192 kHz, and all the ring holds.
+constexpr size_t kMaxFramesPerTick = kSpectrumRingFrames;
+// Longest time one frame moves auto gain on by. While the window is covered no
+// frames are drawn: that time is not quiet music, and the scale should glide.
+constexpr double kMaxAutoTopStep = 0.1;
 constexpr CGFloat kToolbarGap = 8.0;   // between the toolbar and the labels right of the plot
 
 std::string fmt(const char* format, double v) {
@@ -278,7 +283,7 @@ private:
             // Before the tick reads the spectrum, so a louder one already fits.
             // Without new audio too, so a glide to the next step finishes.
             if (_autoTopOn) {
-                const float top = _autoTop.process(_analyzer.loudestDb(), dt);
+                const float top = _autoTop.process(_analyzer.loudestDb(), std::min(dt, kMaxAutoTopStep));
                 if (top != _shownTop) {
                     _shownTop = top;
                     _analyzer.setTopDb(top);
