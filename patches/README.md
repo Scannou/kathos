@@ -136,6 +136,22 @@ after the lock is released.
 
 Upstream: free-audio/clap-wrapper, affects 1cca996.
 
+### 0009-standalone-survive-an-unplugged-audio-device
+
+When the open device is unplugged, RtAudio closes the stream on a Core Audio
+thread and reports an error before it has finished. The app showed an `NSAlert`
+right there; off the main thread that throws, so the stream stayed half closed:
+"running", without its handle. Nothing showed, and the next stop (quitting, or
+choosing another device or source) waited 10 s for a callback that could not
+come and then crashed, before the settings were saved.
+
+A disconnect now goes to `StandaloneHost::onAudioDeviceDisconnected`, which only
+queues a message for the main thread, so RtAudio finishes closing. The message is
+a sheet on the app window: which device went, OK, and a button to the audio
+settings. Nothing is reopened by itself; the user chooses. The app can be quit
+with the message open. Other errors RtAudio reports off the main thread are shown
+on it as well, and stopping no longer waits once the stream is closed.
+
 ## rtaudio
 
 ### 0001-core-remove-the-input-disconnect-listener-on-close

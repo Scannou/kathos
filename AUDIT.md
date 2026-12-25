@@ -20,7 +20,7 @@ How sure each finding is:
 | H1 | High | One huge sample hangs the host's UI for good | Tuner, Suite with the Tuner panel | **Fixed** 2026-12-25 (was reproduced) |
 | H2 | High | State is refused before the AU is initialized | All, AU | **Fixed** 2026-12-25 (was reproduced; hosts unproven), patch 0007 |
 | H3 | High | Levels read low and pump with buffers of 1024 and up | Analyzer, Suite | **Fixed** 2026-12-25 (was reproduced) |
-| H4 | High | Unplugging the input device opens an alert off the main thread | Standalone apps | Traced; crash plausible |
+| H4 | High | Unplugging the input device opens an alert off the main thread | Standalone apps | **Fixed** 2026-12-25 (was reproduced), patch 0009; a real USB unplug ends in a clean quit |
 | M1 | Medium | A NaN or Inf sample blanks the trace until a reset | Vectorscope, Suite | **Fixed** 2026-12-25 (was reproduced) |
 | M2 | Medium | A NaN or Inf sample makes low notes read wrong until a reset | Tuner, Suite | **Fixed** 2026-12-25 with H1 |
 | M3 | Medium | AU parameter changes made while not rendering are lost or win over a loaded state | All, AU | **Fixed** 2026-12-25 (was reproduced), patch 0008 |
@@ -85,6 +85,7 @@ Repro programs are in `build/audit/` (gitignored). `SA/` below means `libs/clap-
 - **Effect:** probable crash on unplug. At best the display stops until the source is picked again.
 - **Not proven:** the crash. No device was unplugged in this audit.
 - **Repro:** open any Kathos app, set Source to Input device, choose a USB interface, unplug it. If an alert appears, leave it open and change Source.
+- **Found while fixing it:** reproduced with a virtual input device that was removed while the Meter app used it. No alert appeared and the app looked alive, but quitting took 11 s and ended in a crash (exit 139), and the settings were not saved.
 
 ## Medium
 

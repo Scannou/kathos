@@ -1,0 +1,133 @@
+diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
+index ed215f5..7b74965 100644
+--- a/src/detail/standalone/macos/AppDelegate.mm
++++ b/src/detail/standalone/macos/AppDelegate.mm
+@@ -85,6 +85,7 @@
+   BOOL windowPlaced;  // the title bar has been applied once, at launch
+ }
+ 
++- (void)showDeviceDisconnected;
+ - (void)applyTitleBar;
+ - (void)restoreWindowFrame;
+ - (void)saveWindowFrame;
+@@ -312,13 +313,28 @@
+     NSLog(@"Error Reported: %s", s.c_str());
+     @autoreleasepool
+     {
+-      NSAlert *alert = [[NSAlert alloc] init];
+-      [alert setMessageText:@"Unable to configure audio"];
+-      [alert setInformativeText:[[NSString alloc] initWithUTF8String:s.c_str()]];
+-      [alert addButtonWithTitle:@"OK"];
+-      [alert runModal];
++      NSString *text = [NSString stringWithUTF8String:s.c_str()];
++      void (^show)(void) = ^{
++        NSAlert *alert = [[[NSAlert alloc] init] autorelease];
++        [alert setMessageText:@"Unable to configure audio"];
++        [alert setInformativeText:text ? text : @""];
++        [alert addButtonWithTitle:@"OK"];
++        [alert runModal];
++      };
++      // RtAudio reports some errors on its own threads; windows are for the
++      // main thread only.
++      if ([NSThread isMainThread])
++        show();
++      else
++        dispatch_async(dispatch_get_main_queue(), show);
+     }
+   };
++  freeaudio::clap_wrapper::standalone::getStandaloneHost()->onAudioDeviceDisconnected = [self]
++  {
++    dispatch_async(dispatch_get_main_queue(), ^{
++      [self showDeviceDisconnected];
++    });
++  };
+ 
+   freeaudio::clap_wrapper::standalone::mainStartAudio();
+ }
+@@ -343,6 +359,7 @@
+   [self saveWindowFrame];
+   LOGDETAIL("Application terminating");
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->displayAudioError = nullptr;
++  freeaudio::clap_wrapper::standalone::getStandaloneHost()->onAudioDeviceDisconnected = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onRequestResize = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onTitleBarChanged = nullptr;
+   if (dragMonitor)
+@@ -366,6 +383,34 @@
+   freeaudio::clap_wrapper::standalone::mainFinish();
+ }
+ 
++// A sheet, so that the app runs on behind it. Nothing is reopened: the user
++// chooses what to listen to next.
++- (void)showDeviceDisconnected
++{
++  auto *host = freeaudio::clap_wrapper::standalone::getStandaloneHost();
++  NSWindow *w = [self window];
++  if (!w || !host->onAudioDeviceDisconnected) return;  // quitting
++
++  // "Manufacturer: Name"
++  std::string name = host->audioInputUsed ? host->audioInputDeviceName : host->audioOutputDeviceName;
++  if (auto colon = name.find(": "); colon != std::string::npos) name = name.substr(colon + 2);
++  NSString *device = name.empty() ? nil : [NSString stringWithUTF8String:name.c_str()];
++
++  NSAlert *alert = [[[NSAlert alloc] init] autorelease];
++  [alert setMessageText:device ? [NSString stringWithFormat:@"\u201C%@\u201D was disconnected", device]
++                               : @"The audio device was disconnected"];
++  [alert setInformativeText:@"The app gets no audio from it any more. To go on, choose a device or "
++                            @"another source in the audio settings."];
++  [alert addButtonWithTitle:@"OK"];
++  [alert addButtonWithTitle:@"Audio Settings\u2026"];
++  // The app can still be quit with the message open.
++  [[alert window] setPreventsApplicationTerminationWhenModal:NO];
++  [alert beginSheetModalForWindow:w
++                completionHandler:^(NSModalResponse response) {
++                  if (response == NSAlertSecondButtonReturn) [self openAudioSettingsWindow:nil];
++                }];
++}
++
+ - (IBAction)openAudioSettingsWindow:(id)sender
+ {
+   // a plugin that shows these settings in its own settings window
+diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
+index 83dd816..ab233b9 100644
+--- a/src/detail/standalone/standalone_host.h
++++ b/src/detail/standalone/standalone_host.h
+@@ -274,6 +274,9 @@ struct StandaloneHost : Clap::IHost
+   // Actual audio IO In standalone_host_audio.cpp
+   std::unique_ptr<RtAudio> rtaDac;
+   std::function<void(const std::string &)> displayAudioError{nullptr};
++  // The device of the open stream went away; RtAudio closes the stream when
++  // this returns. Called on a Core Audio thread, and must not throw.
++  std::function<void()> onAudioDeviceDisconnected{nullptr};
+   RtAudio::Api audioApi{RtAudio::Api::UNSPECIFIED};
+   std::string audioApiName{RtAudio::getApiName(RtAudio::Api::UNSPECIFIED)};
+   std::string audioApiDisplayName{RtAudio::getApiDisplayName(RtAudio::Api::UNSPECIFIED)};
+diff --git a/src/detail/standalone/standalone_host_audio.cpp b/src/detail/standalone/standalone_host_audio.cpp
+index 5ab333e..c7f7de0 100644
+--- a/src/detail/standalone/standalone_host_audio.cpp
++++ b/src/detail/standalone/standalone_host_audio.cpp
+@@ -35,6 +35,13 @@ int rtaCallback(void *outputBuffer, void *inputBuffer, unsigned int nBufferFrame
+ 
+ void rtaErrorCallback(RtAudioErrorType errorType, const std::string &errorText)
+ {
++  if (errorType == RTAUDIO_DEVICE_DISCONNECT)
++  {
++    LOGINFO("[ERROR] RtAudio reports '{}'", errorText);
++    auto disconnected = getStandaloneHost()->onAudioDeviceDisconnected;
++    if (disconnected) disconnected();
++    return;
++  }
+   if (errorType != RTAUDIO_OUTPUT_UNDERFLOW && errorType != RTAUDIO_INPUT_OVERFLOW)
+   {
+     LOGINFO("[ERROR] RtAudio reports '{}' [{}]", errorText, (int)errorType);
+@@ -401,8 +408,9 @@ void StandaloneHost::stopAudioThread()
+   {
+     running = false;
+ 
+-    // bit of a hack. Wait until we get an ack from audio callback
+-    for (auto i = 0; i < 10000 && !finishedRunning; ++i)
++    // bit of a hack. Wait until we get an ack from audio callback, unless the
++    // device goes away meanwhile
++    for (auto i = 0; i < 10000 && !finishedRunning && rtaDac->isStreamRunning(); ++i)
+     {
+       using namespace std::chrono_literals;
+       std::this_thread::sleep_for(1ms);
