@@ -44,7 +44,7 @@
         <a href="https://www.youtube.com/watch?v=TRax4PbpRt8">Watch it with sound</a>
         <button type="button" class="link" id="news-toggle" aria-expanded="false" aria-controls="news" hidden>What's new</button>
       </div>
-      <p class="note"><span id="version"></span>macOS 12 or later, Apple silicon and Intel. CLAP, VST3, Audio Unit.</p>
+      <p class="note"><span id="version"></span>macOS 12 or later, Apple silicon and Intel.<br>Plugin formats: CLAP, VST3, Audio Unit.</p>
     </div>
   </div>
   <div id="news" class="news" role="region" aria-label="What's new" tabindex="0" hidden>
@@ -240,7 +240,7 @@
       if (!pkg) return;
       document.getElementById('download').href = pkg.browser_download_url;
       document.getElementById('version').textContent =
-        `Version ${release.tag_name.replace(/^v/, '')}, ${Math.round(pkg.size / 1e6)} MB. `;
+        `Version ${release.tag_name.replace(/^v/, '')}, ${Math.round(pkg.size / 1e6)} MB installer. `;
     })
     .catch(() => {});
 </script>
