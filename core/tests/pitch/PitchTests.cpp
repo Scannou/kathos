@@ -165,6 +165,19 @@ TEST_CASE("Pitch detector: noise and silence have no pitch") {
     CHECK(voiced <= 1);
 }
 
+// The power spectrum of such a sample overflows a float. The search for the
+// pitch used to never return.
+TEST_CASE("Pitch detector: a huge sample has no pitch and the search ends") {
+    PitchDetector d;
+    d.configure(48000.0, 40.0, 4400.0);
+    for (float bad : {1e18f, 1e19f, 1e20f, -1e20f, 1e30f, 3e38f}) {
+        CAPTURE(bad);
+        std::vector<float> x(d.windowSize(), 0.0f);
+        x[x.size() / 3] = bad;
+        CHECK_FALSE(d.analyze(x.data()).voiced());
+    }
+}
+
 TEST_CASE("Pitch detector: unconfigured or impossible ranges do nothing") {
     PitchDetector d;
     std::vector<float> s(4096, 0.1f);

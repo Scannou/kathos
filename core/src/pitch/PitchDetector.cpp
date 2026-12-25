@@ -92,7 +92,9 @@ PitchEstimate PitchDetector::analyze(const float* samples) {
             m -= a * a + b * b;
         }
         const double r = _re[tau] * scale;
-        _nsdf[tau] = m > 1e-12 ? 2.0 * r / m : 0.0;
+        // Input so loud that the float spectrum overflows has no correlation
+        // to read. The search below never ends on a NaN.
+        _nsdf[tau] = m > 1e-12 && std::isfinite(r) ? 2.0 * r / m : 0.0;
     }
 
     // Key maxima: the highest point of each positive lobe after the lobe

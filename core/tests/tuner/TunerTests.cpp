@@ -16,6 +16,7 @@
 
 #include <cmath>
 #include <functional>
+#include <limits>
 #include <set>
 #include <vector>
 
@@ -298,6 +299,40 @@ TEST_CASE("Tuner engine: a bass under a mix reads its own pitch") {
         CHECK(s.hz == doctest::Approx(47.5).epsilon(0.004));   // within ~7 cents
         const double cents = 1200.0 * std::log2(s.hz / pitch::hzFromNote(30));
         CHECK(std::fabs(cents - expected) < 7.0);
+    }
+}
+
+// A broken plugin upstream: one such sample must not hang the engine, nor
+// stay in the low-pass filter that the bass notes are measured through.
+TEST_CASE("Tuner engine: a broken sample leaves nothing behind") {
+    // E2 with a stretched second partial, which only the low-passed
+    // measurement keeps apart from the fundamental.
+    std::vector<float> note(static_cast<size_t>(2.0 * kRate) * 2);
+    for (size_t i = 0; i < note.size() / 2; ++i) {
+        const double w = 2.0 * kPi * 82.4 * static_cast<double>(i) / kRate;
+        note[2 * i] = note[2 * i + 1] =
+            static_cast<float>(0.2 * std::sin(w) + 0.12 * std::sin(2.03 * w) + 0.12 * std::sin(5.07 * w));
+    }
+    const auto readAfter = [&note](float bad, int channels) {
+        TunerEngine e = makeEngine();
+        std::vector<float> lead(9600 * static_cast<size_t>(channels), 0.0f);
+        lead[0] = bad;
+        e.process(lead.data(), 9600, channels);
+        e.process(note.data(), note.size() / 2, 2);
+        return e.snapshot();
+    };
+    const Snapshot clean = readAfter(0.0f, 2);
+    REQUIRE(clean.active);
+    for (float bad : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(),
+                      -std::numeric_limits<float>::infinity(), 1e20f, 3e38f}) {
+        for (int channels : {1, 2}) {
+            CAPTURE(bad);
+            CAPTURE(channels);
+            const Snapshot s = readAfter(bad, channels);
+            CHECK(s.active);
+            CHECK(s.note == clean.note);
+            CHECK(s.hz == doctest::Approx(clean.hz).epsilon(1e-9));
+        }
     }
 }
 

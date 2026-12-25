@@ -15,6 +15,13 @@ namespace kathos::tuner {
 namespace {
     // Fewest readings after the attack for a settled value (50 ms).
     constexpr size_t kMinSettleReadings = 5;
+
+    // As Stft: samples beyond +60 dBFS, NaN or infinite come from a broken
+    // plugin upstream and read as silence. One of them would otherwise stay
+    // in the low-pass filter, and the bass notes measured through it be lost.
+    inline float cleanSample(float v) {
+        return std::fabs(v) <= 1000.0f ? v : 0.0f;
+    }
 }
 
 void TunerEngine::configure(const EngineSettings& settings, double sampleRate) {
@@ -77,7 +84,8 @@ void TunerEngine::process(const float* frames, size_t count, int channels) {
     const size_t size = _ring.size();
     const bool stereo = channels >= 2;
     for (size_t i = 0; i < count; ++i) {
-        const float v = stereo ? 0.5f * (frames[2 * i] + frames[2 * i + 1]) : frames[i];
+        const float v = stereo ? 0.5f * (cleanSample(frames[2 * i]) + cleanSample(frames[2 * i + 1]))
+                               : cleanSample(frames[i]);
         _ring[_ringPos] = v;
         _lowRing[_ringPos] = _lowPass[1].run(_lowPass[0].run(v));
         _ringPos = _ringPos + 1 == size ? 0 : _ringPos + 1;

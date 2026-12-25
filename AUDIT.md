@@ -1,6 +1,6 @@
 # Kathos audit, 2026-12-25
 
-Audited: `main` at `cd4890b` (0.3.2), all seven plugins, plus the patched clap-wrapper and RtAudio they ship with. macOS 27.3, Apple silicon. Nothing was fixed.
+Audited: `main` at `cd4890b` (0.3.2), all seven plugins, plus the patched clap-wrapper and RtAudio they ship with. macOS 27.3, Apple silicon. The audit itself fixed nothing; later fixes are marked in the table.
 
 ## Result
 
@@ -17,12 +17,12 @@ How sure each finding is:
 
 | # | Severity | Finding | Affects | Status |
 |---|---|---|---|---|
-| H1 | High | One huge sample hangs the host's UI for good | Tuner, Suite with the Tuner panel | Reproduced |
+| H1 | High | One huge sample hangs the host's UI for good | Tuner, Suite with the Tuner panel | **Fixed** 2026-12-25 (was reproduced) |
 | H2 | High | State is refused before the AU is initialized | All, AU | Reproduced; hosts unproven |
 | H3 | High | Levels read low and pump with buffers of 1024 and up | Analyzer, Suite | Reproduced in the engine |
 | H4 | High | Unplugging the input device opens an alert off the main thread | Standalone apps | Traced; crash plausible |
 | M1 | Medium | A NaN or Inf sample blanks the trace until a reset | Vectorscope, Suite | Reproduced |
-| M2 | Medium | A NaN or Inf sample makes low notes read wrong until a reset | Tuner, Suite | Reproduced |
+| M2 | Medium | A NaN or Inf sample makes low notes read wrong until a reset | Tuner, Suite | **Fixed** 2026-12-25 with H1 |
 | M3 | Medium | AU parameter changes made while not rendering are lost or win over a loaded state | All, AU | Reproduced |
 | M4 | Medium | Sample-rate change on the same device is not noticed | Standalone apps | Traced / plausible |
 | M5 | Medium | System audio stays dead if a restart fails | Standalone apps | Traced; trigger plausible |
