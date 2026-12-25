@@ -12,6 +12,11 @@
 #include <random>
 #include <string>
 
+#if defined(__unix__) || defined(__APPLE__)
+#include <csignal>
+#include <sys/resource.h>
+#endif
+
 namespace fs = std::filesystem;
 using kathos::PresetStore;
 
@@ -55,6 +60,68 @@ TEST_CASE("Presets save, list, load and delete") {
     // Other files in the folder are not presets.
     { std::ofstream(dir.path / "presets" / "notes.txt") << "x"; }
     CHECK(store.names().size() == 2);
+}
+
+#if defined(__unix__) || defined(__APPLE__)
+namespace {
+
+// While it lives no file can grow, as on a full disk.
+struct FullDisk {
+    rlimit before{};
+    void (*handler)(int);
+    FullDisk() : handler(std::signal(SIGXFSZ, SIG_IGN)) {
+        getrlimit(RLIMIT_FSIZE, &before);
+        rlimit none = before;
+        none.rlim_cur = 0;
+        setrlimit(RLIMIT_FSIZE, &none);
+    }
+    ~FullDisk() {
+        setrlimit(RLIMIT_FSIZE, &before);
+        std::signal(SIGXFSZ, handler);
+    }
+};
+
+} // namespace
+
+// A small text only reaches the disk when the file is closed. That error went
+// unseen, and the empty file replaced the preset.
+TEST_CASE("A failed save keeps the old preset and says so") {
+    for (size_t size : {10u, 700u, 1500u, 6000u, 100000u}) {
+        CAPTURE(size);
+        TempDir dir;
+        const PresetStore store(dir.path / "presets", dir.path / "default.kathospreset");
+        REQUIRE(store.save("mine", "a=1\n"));
+        REQUIRE(store.saveDefault("b=1\n"));
+        bool saved = true, savedDefault = true;
+        {
+            const FullDisk full;
+            saved = store.save("mine", std::string(size, 'x'));
+            savedDefault = store.saveDefault(std::string(size, 'x'));
+        }
+        CHECK_FALSE(saved);
+        CHECK_FALSE(savedDefault);
+        CHECK(store.load("mine").value() == "a=1\n");
+        CHECK(store.loadDefault().value() == "b=1\n");
+        // Nothing half-written stays behind.
+        size_t files = 0;
+        for (const auto& entry : fs::recursive_directory_iterator(dir.path)) files += entry.is_regular_file();
+        CHECK(files == 2);
+        CHECK(store.save("mine", "a=2\n"));
+        CHECK(store.load("mine").value() == "a=2\n");
+    }
+}
+#endif
+
+// Removing the temporary file used to hide that the preset was not replaced:
+// so it went on a full APFS disk.
+TEST_CASE("A preset that cannot be put in place is not reported as saved") {
+    TempDir dir;
+    const PresetStore store(dir.path / "presets", dir.path / "default.kathospreset");
+    const fs::path taken = dir.path / "presets" / "mine.kathospreset";
+    fs::create_directories(taken / "in the way");
+    CHECK_FALSE(store.save("mine", "a=1\n"));
+    CHECK(fs::is_directory(taken));
+    CHECK_FALSE(fs::exists(dir.path / "presets" / "mine.kathospreset.tmp"));
 }
 
 TEST_CASE("Preset names cannot escape the folder") {

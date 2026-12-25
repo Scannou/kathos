@@ -39,15 +39,15 @@ namespace {
         if (ec) return false;
         fs::path tmp = path;
         tmp += ".tmp";
-        {
-            std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-            if (!out) return false;
-            out.write(text.data(), static_cast<std::streamsize>(text.size()));
-            if (!out) return false;
-        }
-        fs::rename(tmp, path, ec);
-        if (ec) fs::remove(tmp, ec);
-        return !ec;
+        std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out.write(text.data(), static_cast<std::streamsize>(text.size()));
+        // Only closing it writes a small text to the disk, and says if that failed.
+        out.close();
+        if (out) fs::rename(tmp, path, ec);
+        if (out && !ec) return true;
+        fs::remove(tmp, ec);
+        return false;
     }
 
     // Copies the .p31preset files in `from` into `to` with the current

@@ -28,7 +28,7 @@ How sure each finding is:
 | M5 | Medium | System audio stays dead if a restart fails | Standalone apps | Traced; trigger plausible |
 | M6 | Medium | The app sets an old sample rate on the audio interface | Standalone apps | Traced |
 | M7 | Medium | The app forgets the input device or its channels | Standalone apps | Traced |
-| M8 | Medium | A failed preset write empties the old preset and reports success | All | Reproduced |
+| M8 | Medium | A failed preset write empties the old preset and reports success | All | **Fixed** 2026-12-25 (was reproduced) |
 | M9 | Medium | Integrated loudness skips audio in fast bounces and long stalls | Meter, Suite | Traced |
 | M10 | Medium | An open Save Preset sheet can outlive the plugin | All | Plausible |
 | L1–L15 | Low | See [Low](#low) | | |
@@ -147,6 +147,7 @@ Repro programs are in `build/audit/` (gitignored). `SA/` below means `libs/clap-
 - **Where:** `core/src/PresetStore.cpp:42-48`.
 - **What happens:** the stream is checked before its buffer is written out. Small files only reach the disk when the stream closes, and that error is ignored. The empty temporary file is then renamed over the good preset. Default settings of the panels measured are 444 to 733 bytes, so ordinary presets are affected.
 - **Repro:** `build/audit/state/w` blocks writes and saves over an existing preset. With 1500 bytes, `save` returns true and the file is 0 bytes. With 6000 bytes it fails correctly. By hand: Save Preset > Replace on a full disk.
+- **Found while fixing it:** on real full disks (APFS and HFS+ images) the old preset was never emptied, because creating or renaming the file fails first. That takes a disk that accepts the new file but not its contents. On a full APFS disk the save still reported success although nothing was saved: line 49 dropped the rename's error.
 
 ### M9. Integrated loudness skips audio in fast bounces and long stalls (Meter)
 
