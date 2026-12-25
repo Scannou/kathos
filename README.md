@@ -18,7 +18,7 @@ the green phosphor of oscilloscope tubes. Another audio plugin project already
 had that name, so it became Kathos, from the cathode-ray tube itself. 
 The phosphor names live on in the colour themes.
 
-Status: the latest release is 0.3.1; `main` is working toward 0.3.2. macOS 12+
+Status: the latest release is 0.3.2; `main` is working toward 0.3.3. macOS 12+
 (Apple silicon and Intel). 
 Installers are on the [Releases](https://github.com/Scannou/kathos/releases) page.
 
@@ -458,7 +458,7 @@ publishes a GitHub release. Before tagging, rename `## [Unreleased]` in
 refuses a tag without that section. Then:
 
 ```sh
-git tag v0.3.2 && git push origin v0.3.2
+git tag v0.3.3 && git push origin v0.3.3
 ```
 
 The release notes are that section, the install notes and every commit since
