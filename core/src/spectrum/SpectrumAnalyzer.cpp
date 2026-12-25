@@ -50,6 +50,7 @@ void SpectrumAnalyzer::configure(const Settings& settings) {
     const Settings old = _settings;
     const bool first = _stft.binCount() == 0;
     _settings = settings;
+    _loudest = -std::numeric_limits<float>::infinity();   // read with the old settings
 
     Settings& s = _settings;
     s.barCount = std::clamp(s.barCount, kMinBarCount, kMaxBarCount);
@@ -355,13 +356,15 @@ bool SpectrumAnalyzer::tick(double dt) {
 
 float SpectrumAnalyzer::loudestDb() {
     constexpr float kNone = -std::numeric_limits<float>::infinity();
+    // Between two host buffers the picture still shows the last reading.
+    if (!_live) return _sinceAudio <= kStallSeconds ? _loudest : kNone;
     if (_bandsDirty) rebuildBands();
     const size_t bins = _binPow.size();
     if (_bars.size() != static_cast<size_t>(_bands.bandCount()) || bins != _bands.binCount() || _mag.size() != bins) {
         return kNone;
     }
     const bool rms = _settings.smoothingMode == SmoothingRms;
-    if (!rms && !_fresh) return kNone;
+    if (!rms && !_fresh) return _loudest;
     const std::vector<float>& power = rms ? _binPow : _tickMax;
     for (size_t b = 0; b < bins; ++b) _mag[b] = std::sqrt(power[b]);
 
@@ -371,7 +374,8 @@ float SpectrumAnalyzer::loudestDb() {
     _probe.resize(_bars.size());
     _bands.read(_mag.data(), top, range, _probe.data());
     const float loudest = *std::max_element(_probe.begin(), _probe.end());
-    return loudest > 0.0f ? top - range + loudest * range : kNone;
+    _loudest = loudest > 0.0f ? top - range + loudest * range : kNone;
+    return _loudest;
 }
 
 void SpectrumAnalyzer::setTopDb(float topDb) {
@@ -411,6 +415,7 @@ void SpectrumAnalyzer::reset() {
     _fresh = false;
     _live = false;
     _sinceAudio = kNoAudio;
+    _loudest = -std::numeric_limits<float>::infinity();
     _active = false;
 }
 

@@ -17,6 +17,7 @@
 #include "kathos/spectrum/Stft.h"
 
 #include <deque>
+#include <limits>
 #include <vector>
 
 namespace kathos::spectrum {
@@ -87,8 +88,8 @@ public:
 
     // The loudest level the next tick() will show, in dB and not limited to
     // the display (slope included, side channel not): for a top that follows
-    // the material. -inf when there is nothing new to show (attack / decay
-    // between spectra) or it is silent. Call before tick().
+    // the material. The last reading stands until there is a new spectrum;
+    // -inf when it is silent or the audio has stopped. Call before tick().
     float loudestDb();
     // Move the top of the display to `topDb`, keeping the levels already
     // shown at their dB values (they shift down when the top rises).
@@ -135,6 +136,7 @@ private:
     float _hopRmsKeep = 0.0f; // RMS average decay per hop
     std::vector<float> _mag;  // scratch: per-bin magnitude
     std::vector<float> _probe; // scratch: loudestDb()'s levels per bar
+    float _loudest = -std::numeric_limits<float>::infinity();   // loudestDb()'s last reading
 
     // Attack/decay: the level each layer eases towards.
     std::vector<float> _target, _targetSide;

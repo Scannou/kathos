@@ -5,6 +5,7 @@
 
 #include <kathos/spectrum/SpectrumAnalyzer.h>
 #include <kathos/spectrum/SpectrumSettings.h>
+#include <kathos/core/AutoTop.h>
 #include <kathos/core/StateCodec.h>
 
 #include <doctest/doctest.h>
@@ -107,8 +108,10 @@ TEST_CASE("loudestDb reads the level the bars show, also past the top") {
         CHECK(loudest >= -6.02f - 1.5f);
         CHECK(maxOf(a.bars()) == doctest::Approx(1.0f));
         a.tick(1.0 / 60.0);
-        // Attack / decay has nothing new until the next spectrum.
-        if (mode == SmoothingAttackDecay) CHECK(std::isinf(a.loudestDb()));
+        // Between two buffers the picture still shows it; after a stop not.
+        CHECK(a.loudestDb() == loudest);
+        d.run(0.5, 1.0 / 60.0, false);
+        CHECK(std::isinf(a.loudestDb()));
     }
 
     SpectrumAnalyzer silent;
@@ -246,6 +249,42 @@ TEST_CASE("A steady tone reads the same at any host buffer size") {
                 CHECK(lowest > expected - 0.1f / 90.0f);
                 CHECK(highest < expected + 0.1f / 90.0f);
             }
+        }
+    }
+}
+
+// Auto gain counts how long the music has been quiet. It used to count only
+// the frames with new audio: 13 s for 5 s at a buffer of 2048.
+TEST_CASE("Auto gain comes down after its hold at any host buffer size") {
+    for (int mode : {SmoothingAttackDecay, SmoothingRms, SmoothingPeak}) {
+        for (size_t block : {64u, 512u, 2048u, 4096u, 8192u}) {
+            CAPTURE(mode);
+            CAPTURE(block);
+            SpectrumAnalyzer a;
+            a.configure(baseSettings(mode));
+            a.setSampleRate(kRate);
+            kathos::AutoTop top;
+            top.configure(kathos::AutoTop::Settings::forDisplay(90.0f));
+            top.reset(0.0f);
+            Driver d{a};
+            std::vector<float> buffer(block * 2);
+            size_t sent = 0;
+            double t = 0.0;
+            while (t < 30.0 && top.targetDb() == 0.0f) {
+                t += 1.0 / 60.0;
+                while (static_cast<double>(sent + block) <= t * kRate) {
+                    for (size_t i = 0; i < block; ++i) {
+                        buffer[2 * i] = buffer[2 * i + 1] = 0.003f * static_cast<float>(std::sin(d.phase));
+                        d.phase += kTwoPi * d.hz / kRate;
+                    }
+                    a.process(buffer.data(), block);
+                    sent += block;
+                }
+                top.process(a.loudestDb(), 1.0 / 60.0);
+                a.tick(1.0 / 60.0);
+            }
+            CHECK(t >= 5.0);
+            CHECK(t <= 5.3);
         }
     }
 }

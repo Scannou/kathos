@@ -278,8 +278,7 @@ private:
             // Before the tick reads the spectrum, so a louder one already fits.
             // Without new audio too, so a glide to the next step finishes.
             if (_autoTopOn) {
-                const float loudest = frames > 0 ? _analyzer.loudestDb() : -INFINITY;
-                const float top = _autoTop.process(loudest, dt);
+                const float top = _autoTop.process(_analyzer.loudestDb(), dt);
                 if (top != _shownTop) {
                     _shownTop = top;
                     _analyzer.setTopDb(top);

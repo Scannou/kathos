@@ -7,7 +7,7 @@ Audited: `main` at `cd4890b` (0.3.2), all seven plugins, plus the patched clap-w
 - **Audio thread: clean.** `analyze()` in every plugin is one `AudioRing::write`. No allocation, lock or I/O was found by reading or by the test host.
 - **Data races: none found** on the audio path.
 - **Validators: all pass.** See [Validators](#validators).
-- **4 High, 10 Medium, 14 Low findings.** They sit on the UI thread, in the AU wrapper and in the standalone apps, where the validators do not look.
+- **4 High, 10 Medium, 15 Low findings.** They sit on the UI thread, in the AU wrapper and in the standalone apps, where the validators do not look.
 
 How sure each finding is:
 
@@ -31,7 +31,7 @@ How sure each finding is:
 | M8 | Medium | A failed preset write empties the old preset and reports success | All | Reproduced |
 | M9 | Medium | Integrated loudness skips audio in fast bounces and long stalls | Meter, Suite | Traced |
 | M10 | Medium | An open Save Preset sheet can outlive the plugin | All | Plausible |
-| L1–L14 | Low | See [Low](#low) | | |
+| L1–L15 | Low | See [Low](#low) | | |
 
 Repro programs are in `build/audit/` (gitignored). `SA/` below means `libs/clap-wrapper/src/detail/standalone/`.
 
@@ -181,6 +181,7 @@ Repro programs are in `build/audit/` (gitignored). `SA/` below means `libs/clap-
 | L12 | The apps' settings file is overwritten in place and write errors are ignored. A crash or full disk at that moment loses it. | `SA/standalone_host.cpp:327-343` (upstream) | Quit an app with a full disk | Traced |
 | L13 | A preset name over 100 bytes cut inside a non-ASCII character cannot be saved, and no reason is given. | `core/src/PresetStore.cpp`, `cleanName()` | `build/audit/state/s`: 33 kana save, 34 fail | Reproduced |
 | L14 | Intel only: filters and averages on the UI thread run without a denormal guard. | `core/src/spectrum/SpectrumAnalyzer.cpp:157`, `core/src/meter/`, `core/src/tuner/` | Intel Mac, long digital silence, watch CPU | Plausible |
+| L15 | Analyzer auto gain waits too long before it lowers the scale: only frames with new audio counted towards the 5 s. Found while fixing H3. | `plugins/spectrum/src/SpectrumEditor.mm:281` at `d653df9` | Buffer 2048 at 48 kHz, quiet steady tone: the scale moved after about 14 s | **Fixed** 2026-12-25 (was reproduced) |
 
 ## Validators
 
