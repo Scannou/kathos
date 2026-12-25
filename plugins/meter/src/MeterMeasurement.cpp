@@ -6,6 +6,7 @@
 #include "MeterMeasurement.h"
 
 #include <kathos/core/AudioRing.h>
+#include <kathos/core/DenormalGuard.h>
 
 #include <dispatch/dispatch.h>
 
@@ -49,6 +50,7 @@ struct MeterMeasurement::State {
 
     // With the mutex held.
     void update() {
+        const kathos::DenormalGuard denormals;   // the timer has none
         const Clock::time_point now = Clock::now();
         const double elapsed = updated ? std::chrono::duration<double>(now - lastUpdate).count() : 0.0;
         lastUpdate = now;

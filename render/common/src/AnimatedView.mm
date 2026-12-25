@@ -7,6 +7,8 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#include <kathos/core/DenormalGuard.h>
+
 #include <algorithm>
 #include <cstdlib>
 
@@ -173,6 +175,8 @@ namespace {
     if (!ignoreOcclusion && !(window.occlusionState & NSWindowOcclusionStateVisible)) return;
 
     @autoreleasepool {
+        // The analyzers' filters and averages run down in here during silence.
+        const kathos::DenormalGuard denormals;
         if (self.onFrame) self.onFrame(timestamp);
     }
 }
