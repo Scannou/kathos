@@ -51,13 +51,11 @@
     <!-- changelog: filled in by scripts/build-site.py -->
     <p><a href="https://github.com/Scannou/kathos/blob/main/CHANGELOG.md">Full changelog</a></p>
   </div>
-  <div class="screen">
-    <video id="loop" class="shot" width="1920" height="1080" poster="img/suite-loop-poster.webp" muted loop playsinline preload="metadata" aria-label="Kathos Suite running with all six panels in amber: spectrogram, analyzer, vectorscope and meter above, tuner and compass below">
-      <source src="img/suite-loop.mp4" type="video/mp4">
-    </video>
+  <div class="screen clip">
+    <video class="shot" src="video/suite-all.mp4" width="1920" height="1080" poster="img/suite-all.webp" muted loop playsinline preload="metadata" aria-label="Kathos Suite running with all six panels in amber: spectrogram, analyzer, vectorscope and meter above, tuner and compass below"></video>
     <div class="under">
       <span>Kathos Suite with all six panels, in P3 amber</span>
-      <button type="button" class="loop-toggle" id="loop-toggle" hidden>Pause the video</button>
+      <button type="button" hidden></button>
     </div>
   </div>
 </div>
@@ -70,9 +68,9 @@
     <p><strong>Use it without a DAW.</strong> The standalone apps show whatever your Mac is playing (macOS 14.2 or later), or an audio input.</p>
   </div>
   <div class="strips">
-    <img class="shot" src="img/suite.webp" width="2400" height="1308" loading="lazy" alt="Kathos Suite in the Horizontal preset: a spectrogram above LED spectrum bars, a vectorscope above the level meter">
+    <div class="clip"><video class="shot" src="video/suite.mp4" width="1800" height="982" poster="img/suite.webp" muted loop playsinline preload="none" aria-label="Kathos Suite in the Horizontal preset: a spectrogram above LED spectrum bars, a vectorscope above the level meter"></video><button type="button" hidden></button></div>
     <figure>
-      <div class="strip-scroll"><img class="shot" src="img/suite-thin.webp" width="3600" height="480" loading="lazy" alt="Kathos Suite as a thin strip: spectrogram, analyzer, vectorscope and meter side by side"></div>
+      <div class="strip-scroll"><div class="clip"><video class="shot" src="video/suite-thin.mp4" width="2400" height="320" poster="img/suite-thin.webp" muted loop playsinline preload="none" aria-label="Kathos Suite as a thin strip: spectrogram, analyzer, vectorscope and meter side by side"></video><button type="button" hidden></button></div></div>
       <figcaption>The Thin Strip preset sits along the top of the screen, above your DAW. The standalone app can stay on top of other windows.</figcaption>
     </figure>
   </div>
@@ -88,8 +86,8 @@
       <p>A live curve with peak hold, or LED bars with an afterglow, in 1/3-octave bands if you like. Hover over it to read the frequency, the nearest note with its cents, and the true level. Auto gain keeps quiet material in view without changing the reading.</p>
     </div>
     <div class="pair">
-      <img class="shot" src="img/analyzer.webp" width="960" height="540" loading="lazy" alt="Kathos Analyzer as a blue curve, with the hover readout at 162 Hz, E3 minus 30 cents, minus 30.1 dB">
-      <img class="shot" src="img/analyzer-rta.webp" width="960" height="540" loading="lazy" alt="Kathos Analyzer as 1/3-octave LED bars with held peaks">
+      <div class="clip"><video class="shot" src="video/analyzer.mp4" width="1280" height="720" poster="img/analyzer.webp" muted loop playsinline preload="none" aria-label="Kathos Analyzer as a blue curve"></video><button type="button" hidden></button></div>
+      <div class="clip"><video class="shot" src="video/analyzer-rta.mp4" width="1280" height="720" poster="img/analyzer-rta.webp" muted loop playsinline preload="none" aria-label="Kathos Analyzer as 1/3-octave LED bars with held peaks"></video><button type="button" hidden></button></div>
     </div>
   </article>
 
@@ -99,29 +97,29 @@
         <div class="name"><img src="img/icon-scope.svg" width="56" height="56" alt=""><h3>Vectorscope</h3></div>
         <p>Your stereo image as a phosphor trace, mid/side or left/right, in one colour or split into low, mid and high bands. A correlation meter for each band shows what will suffer in mono.</p>
       </div>
-      <img class="shot" src="img/scope.webp" width="1116" height="856" loading="lazy" alt="Kathos Vectorscope: a trace split into amber lows and green mids, with three correlation meters below">
+      <div class="clip"><video class="shot" src="video/scope.mp4" width="1116" height="856" poster="img/scope.webp" muted loop playsinline preload="none" aria-label="Kathos Vectorscope: a trace split into amber lows and green mids, with three correlation meters below"></video><button type="button" hidden></button></div>
     </article>
     <article class="p-amber">
       <div class="text">
         <div class="name"><img src="img/icon-spectrogram.svg" width="56" height="56" alt=""><h3>Spectrogram</h3></div>
         <p>Frequency over time, with level as colour. Reassigned analysis keeps held notes thin, bass included, while kicks stay narrow in time. Nine colormaps, or four colours of your own.</p>
       </div>
-      <img class="shot" src="img/spectrogram.webp" width="859" height="487" loading="lazy" alt="Kathos Spectrogram of a piece of music in the Inferno colormap">
+      <div class="clip"><video class="shot" src="video/spectrogram.mp4" width="1312" height="744" poster="img/spectrogram.webp" muted loop playsinline preload="none" aria-label="Kathos Spectrogram of a piece of music in the Inferno colormap"></video><button type="button" hidden></button></div>
     </article>
   </div>
 
   <article class="plugin split meter p-white">
-    <img class="shot" src="img/meter.webp" width="640" height="1200" loading="lazy" alt="Kathos Meter, vertical: peak and loudness bars, integrated loudness, loudness range, true peak, PLR, correlation and balance">
+    <div class="clip"><video class="shot" src="video/meter.mp4" width="640" height="1200" poster="img/meter.webp" muted loop playsinline preload="none" aria-label="Kathos Meter, vertical: peak and loudness bars, integrated loudness, loudness range, true peak, PLR, correlation and balance"></video><button type="button" hidden></button></div>
     <div class="side">
       <div class="text">
         <div class="name"><img src="img/icon-meter.svg" width="56" height="56" alt=""><h3>Meter</h3></div>
         <p>Peak, RMS and true peak beside momentary, short-term and integrated loudness after EBU R128. The loudness bars turn amber above your target, and red only ever means clipping. It keeps measuring while its window is closed.</p>
         <p>Prefer needles? Switch to analog VU, with vintage or dark faces and VU or PPM ballistics.</p>
       </div>
-      <img class="shot" src="img/meter-h.webp" width="1840" height="400" loading="lazy" alt="Kathos Meter, horizontal">
+      <div class="clip"><video class="shot" src="video/meter-h.mp4" width="1840" height="400" poster="img/meter-h.webp" muted loop playsinline preload="none" aria-label="Kathos Meter, horizontal"></video><button type="button" hidden></button></div>
       <div class="vu">
-        <img class="shot" src="img/meter-vu.webp" width="1120" height="380" loading="lazy" alt="Kathos Meter as two vintage VU meters">
-        <img class="shot" src="img/meter-vu-dark.webp" width="1120" height="380" loading="lazy" alt="Kathos Meter as two dark VU meters">
+        <div class="clip"><video class="shot" src="video/meter-vu.mp4" width="1120" height="380" poster="img/meter-vu.webp" muted loop playsinline preload="none" aria-label="Kathos Meter as two vintage VU meters"></video><button type="button" hidden></button></div>
+        <div class="clip"><video class="shot" src="video/meter-vu-dark.mp4" width="1120" height="380" poster="img/meter-vu-dark.webp" muted loop playsinline preload="none" aria-label="Kathos Meter as two dark VU meters"></video><button type="button" hidden></button></div>
       </div>
     </div>
   </article>
@@ -131,9 +129,9 @@
       <div class="name"><img src="img/icon-tuner.svg" width="56" height="56" alt=""><h3>Tuner</h3></div>
       <p>A plucked string starts sharp and falls back. The tuner skips the attack and shows where each note settled, which is the value to tune to. The history draws vibrato, drift and every note's cents over the last 5 to 30 seconds.</p>
       <p>It reads from A0 to C7 within a cent, 808s and sub bass included. A4 goes from 400 to 480 Hz.</p>
-      <img class="shot" src="img/tuner-history.webp" width="1040" height="520" loading="lazy" alt="Kathos Tuner, history only: six guitar strings over 20 seconds, each labelled with where it settled">
+      <div class="clip"><video class="shot" src="video/tuner-history.mp4" width="1040" height="520" poster="img/tuner-history.webp" muted loop playsinline preload="none" aria-label="Kathos Tuner, history only: six guitar strings over 20 seconds, each labelled with where it settled"></video><button type="button" hidden></button></div>
     </div>
-    <img class="shot" src="img/tuner.webp" width="720" height="864" loading="lazy" alt="Kathos Tuner: the needle on E4, one cent sharp, with the history of six strings below">
+    <div class="clip"><video class="shot" src="video/tuner.mp4" width="720" height="864" poster="img/tuner.webp" muted loop playsinline preload="none" aria-label="Kathos Tuner: the needle on E4, one cent sharp, with the history of six strings below"></video><button type="button" hidden></button></div>
   </article>
 
   <article class="plugin split compass p-amber">
@@ -142,8 +140,8 @@
       <p>The twelve notes on a wheel, each spoke as long as its note is loud, with the chord named in the middle. Play a riff or a whole mix and see which notes are in it.</p>
       <p>In circle-of-fifths order, a chord or a key makes one compact shape.</p>
     </div>
-    <img class="shot" src="img/compass.webp" width="800" height="800" loading="lazy" alt="Kathos Compass in chromatic order showing C major over E">
-    <img class="shot" src="img/compass-fifths.webp" width="800" height="800" loading="lazy" alt="Kathos Compass in circle-of-fifths order showing G7">
+    <div class="clip"><video class="shot" src="video/compass.mp4" width="800" height="800" poster="img/compass.webp" muted loop playsinline preload="none" aria-label="Kathos Compass in chromatic order showing C major over E"></video><button type="button" hidden></button></div>
+    <div class="clip"><video class="shot" src="video/compass-fifths.mp4" width="800" height="800" poster="img/compass-fifths.webp" muted loop playsinline preload="none" aria-label="Kathos Compass in circle-of-fifths order showing G7"></video><button type="button" hidden></button></div>
   </article>
 </section>
 
@@ -198,22 +196,31 @@
 </footer>
 
 <script>
-  // The loop plays unless the visitor prefers less motion. Stopped, it has a large play button
-  // over the picture; playing, a small pause button under it.
-  const loop = document.getElementById('loop');
-  const toggle = document.getElementById('loop-toggle');
-  const show = () => {
-    toggle.textContent = loop.paused ? 'See it in motion' : 'Pause the video';
-    toggle.classList.toggle('stopped', loop.paused);
-    toggle.hidden = false;
-  };
-  const flip = () => { loop.paused ? loop.play().catch(show) : loop.pause(); };
-  loop.addEventListener('play', show);
-  loop.addEventListener('pause', show);
-  loop.addEventListener('click', flip);
-  toggle.addEventListener('click', flip);
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) show();
-  else loop.play().catch(show);
+  // Each clip plays while it is on screen, unless the visitor stopped it or prefers less motion.
+  // Its button, or a click on the picture, starts and stops it.
+  const lessMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const clip of document.querySelectorAll('.clip')) {
+    const video = clip.querySelector('video');
+    const button = clip.querySelector('button');
+    const large = clip.classList.contains('screen');
+    let wanted = !lessMotion, visible = false;
+    const update = () => {
+      if (wanted && visible) {
+        // AbortError only means it scrolled away before it had loaded.
+        video.play().catch(e => { if (e.name !== 'AbortError') { wanted = false; update(); } });
+      } else {
+        video.pause();
+      }
+      button.classList.toggle('stopped', !wanted);
+      if (large) button.textContent = wanted ? 'Pause the video' : 'See it in motion';
+      else button.setAttribute('aria-label', (wanted ? 'Pause: ' : 'Play: ') + video.getAttribute('aria-label'));
+      button.hidden = false;
+    };
+    const flip = () => { wanted = !wanted; update(); };
+    video.addEventListener('click', flip);
+    button.addEventListener('click', flip);
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }, { threshold: 0.25 }).observe(video);
+  }
 
   // What's new: closed until asked for. The releases are only there in the built page.
   const news = document.getElementById('news');

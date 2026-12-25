@@ -101,9 +101,36 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
 .screen video { width: 100%; aspect-ratio: 16 / 9; background: #120e06; }
 figure { margin: 0; }
 figcaption { margin-top: 0.8rem; font-size: 0.875rem; max-width: 70ch; }
-.screen video { cursor: pointer; }
+/* Clips: the button is in the corner, shown when stopped, hovered or focused */
+.clip { position: relative; }
+.clip video { width: 100%; cursor: pointer; }
+.clip > button {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--tile);
+  background: var(--p4);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 0.6);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.clip > button[hidden] { display: none; }
+.clip > button.stopped, .clip > button:focus-visible { opacity: 1; }
+@media (hover: hover) { .clip:hover > button { opacity: 1; } }
+.clip > button:hover { background: #fff; }
+.clip button::before { content: ""; box-sizing: border-box; width: 0.65em; height: 0.8em; border: solid currentColor; border-width: 0 0.2em; }
+.clip button.stopped::before { width: 0; height: 0; border-color: transparent transparent transparent currentColor; border-width: 0.5em 0 0.5em 0.8em; }
+.clip > button.stopped::before { margin-left: 0.2em; }
 .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; margin-top: 0.8rem; min-height: 2.4rem; font-size: 0.875rem; }
-.loop-toggle {
+.screen button {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
@@ -115,10 +142,9 @@ figcaption { margin-top: 0.8rem; font-size: 0.875rem; max-width: 70ch; }
   border-radius: 8px;
   cursor: pointer;
 }
-.loop-toggle[hidden] { display: none; }
-.loop-toggle:hover { border-color: currentColor; }
-.loop-toggle::before { content: ""; width: 0.65em; height: 0.8em; border: solid currentColor; border-width: 0 0.2em; }
-.loop-toggle.stopped {
+.screen button[hidden] { display: none; }
+.screen button:hover { border-color: currentColor; }
+.screen button.stopped {
   position: absolute;
   top: calc(50% - 1.6rem);
   left: 50%;
@@ -132,8 +158,7 @@ figcaption { margin-top: 0.8rem; font-size: 0.875rem; max-width: 70ch; }
   border-color: var(--p4);
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.6);
 }
-.loop-toggle.stopped:hover { background: #fff; }
-.loop-toggle.stopped::before { width: 0; height: 0; border-color: transparent transparent transparent currentColor; border-width: 0.5em 0 0.5em 0.8em; }
+.screen button.stopped:hover { background: #fff; }
 .link {
   font: inherit;
   color: var(--p4);
@@ -201,16 +226,16 @@ section { padding-top: var(--section); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: 1.75rem; }
 .split { display: grid; gap: clamp(3rem, 5vw, 4rem) clamp(2rem, 5vw, 4rem); }
 .scope-spectrogram { grid-template-columns: minmax(0, 1fr) minmax(0, 1.36fr); }
-.split .shot { margin-top: 1.75rem; width: 100%; }
+.split .clip { margin-top: 1.75rem; }
 .meter { grid-template-columns: 320px minmax(0, 1fr); align-items: start; }
-.meter .shot { margin-top: 0; }
+.meter .clip { margin-top: 0; }
 .meter .side { display: grid; gap: 1.75rem; }
 .vu { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
 .tuner { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
-.tuner .shot { margin-top: 0; }
-.tuner .text .shot { margin-top: 1.75rem; max-width: 520px; }
+.tuner .clip { margin-top: 0; }
+.tuner .text .clip { margin-top: 1.75rem; max-width: 520px; }
 .compass { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); align-items: center; }
-.compass .shot { margin-top: 0; }
+.compass .clip { margin-top: 0; }
 .compass .text { padding-right: 1rem; }
 
 /* Install */
@@ -242,11 +267,11 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 
 @media (max-width: 56rem) {
   .hero-text, .points, .intro, .scope-spectrogram, .meter, .tuner, .columns { grid-template-columns: minmax(0, 1fr); }
-  .meter > .shot, .tuner > .shot { max-width: 320px; }
+  .meter > .clip, .tuner > .clip { max-width: 320px; }
   .meter .side { order: -1; }
   .compass { grid-template-columns: 1fr 1fr; }
   .compass .text { grid-column: 1 / -1; padding-right: 0; }
-  .strip-scroll img { width: 60rem; max-width: none; }
+  .strip-scroll .clip { width: 60rem; }
 }
 @media (max-width: 36rem) {
   .release { grid-template-columns: minmax(0, 1fr); }
