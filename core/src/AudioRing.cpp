@@ -93,24 +93,26 @@ AudioRingReader::AudioRingReader(const AudioRing& ring) : _ring(ring), _cursor(r
 
 AudioRingReader::Result AudioRingReader::readNew(float* out, size_t maxFrames) {
     const uint64_t end = _ring.writePosition();
-    const uint64_t pending = end - _cursor;
-    _cursor = end;
+    const uint64_t frames = std::min<uint64_t>({end - _cursor, maxFrames, _ring.capacity()});
+    return read(end - frames, static_cast<size_t>(frames), out);
+}
 
+AudioRingReader::Result AudioRingReader::readNext(float* out, size_t maxFrames) {
+    const uint64_t end = _ring.writePosition();
+    const uint64_t from = std::max(_cursor, end - std::min<uint64_t>(end, _ring.capacity()));
+    return read(from, static_cast<size_t>(std::min<uint64_t>(end - from, maxFrames)), out);
+}
+
+AudioRingReader::Result AudioRingReader::read(uint64_t from, size_t frames, float* out) {
+    const uint64_t intact = _ring.copy(from, frames, out);
+    const size_t lost = static_cast<size_t>(intact - from);
     Result r;
-    r.frames = static_cast<size_t>(std::min<uint64_t>({pending, maxFrames, _ring.capacity()}));
-    r.skipped = pending - r.frames;
-    if (r.frames == 0) return r;
-
-    const uint64_t from = end - r.frames;
-    const uint64_t intact = _ring.copy(from, r.frames, out);
-    if (intact > from) {
-        // Drop the overwritten head; keep what survived at the front.
-        const size_t lost = static_cast<size_t>(intact - from);
-        const size_t ch = _ring.channels();
-        std::memmove(out, out + lost * ch, (r.frames - lost) * ch * sizeof(float));
-        r.frames -= lost;
-        r.skipped += lost;
-    }
+    r.frames = frames - lost;
+    r.skipped = intact - _cursor;
+    // Drop the overwritten head; keep what survived at the front.
+    const size_t ch = _ring.channels();
+    if (lost > 0) std::memmove(out, out + lost * ch, r.frames * ch * sizeof(float));
+    _cursor = from + frames;
     return r;
 }
 

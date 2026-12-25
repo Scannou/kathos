@@ -1,0 +1,75 @@
+diff --git a/src/detail/auv2/auv2_base_classes.h b/src/detail/auv2/auv2_base_classes.h
+index f350921..8e2b509 100644
+--- a/src/detail/auv2/auv2_base_classes.h
++++ b/src/detail/auv2/auv2_base_classes.h
+@@ -751,6 +751,9 @@ class WrapAsAUV2 : public ausdk::AUBase,
+     return _isBypassed;
+   }
+   void SetBypassEffect(bool bypass);
++  // the plugin can be told about offline rendering (kAudioUnitProperty_OfflineRender)
++  bool supportsOfflineRender() const;
++  bool _offlineRender = false;
+ 
+   // --------------- internals
+ 
+diff --git a/src/wrapasauv2.cpp b/src/wrapasauv2.cpp
+index 90f1137..00335d1 100644
+--- a/src/wrapasauv2.cpp
++++ b/src/wrapasauv2.cpp
+@@ -757,6 +757,11 @@ OSStatus WrapAsAUV2::GetPropertyInfo(AudioUnitPropertyID inID, AudioUnitScope in
+         outWritable = true;
+         outDataSize = sizeof(UInt32);
+         return noErr;
++      case kAudioUnitProperty_OfflineRender:
++        if (!supportsOfflineRender()) return kAudioUnitErr_InvalidProperty;
++        outWritable = true;
++        outDataSize = sizeof(UInt32);
++        return noErr;
+ #ifdef DUAL_SCHEDULING_ENABLED
+       case kMusicDeviceProperty_DualSchedulingMode:
+         outWritable = true;
+@@ -855,6 +860,10 @@ OSStatus WrapAsAUV2::GetProperty(AudioUnitPropertyID inID, AudioUnitScope inScop
+         return kAudioUnitErr_InvalidProperty;
+         // return  GetInstrumentCount(*static_cast<UInt32*>(outData));
+ 
++      case kAudioUnitProperty_OfflineRender:
++        if (!supportsOfflineRender()) return kAudioUnitErr_InvalidProperty;
++        *static_cast<UInt32 *>(outData) = _offlineRender ? 1 : 0;
++        return noErr;
+       case kAudioUnitProperty_BypassEffect:
+         *static_cast<UInt32 *>(outData) = (IsBypassEffect() ? 1 : 0);  // NOLINT
+         return noErr;
+@@ -957,6 +966,13 @@ OSStatus WrapAsAUV2::GetProperty(AudioUnitPropertyID inID, AudioUnitScope inScop
+   }
+   return Base::GetProperty(inID, inScope, inElement, outData);
+ }
++
++bool WrapAsAUV2::supportsOfflineRender() const
++{
++  return _plugin && _plugin->_ext._render &&
++         !_plugin->_ext._render->has_hard_realtime_requirement(_plugin->_plugin);
++}
++
+ OSStatus WrapAsAUV2::SetProperty(AudioUnitPropertyID inID, AudioUnitScope inScope,
+                                  AudioUnitElement inElement, const void *inData, UInt32 inDataSize)
+ {
+@@ -983,6 +999,19 @@ OSStatus WrapAsAUV2::SetProperty(AudioUnitPropertyID inID, AudioUnitScope inScop
+         }
+         return noErr;
+       }
++      case kAudioUnitProperty_OfflineRender:
++      {
++        // a host sets it around a bounce
++        if (!supportsOfflineRender()) return kAudioUnitErr_InvalidProperty;
++        if (inDataSize < sizeof(UInt32)) return kAudioUnitErr_InvalidPropertyValue;
++        const bool offline = *static_cast<const UInt32 *>(inData) != 0;
++        auto guarantee_mainthread = _plugin->AlwaysMainThread();
++        if (!_plugin->_ext._render->set(_plugin->_plugin,
++                                        offline ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME))
++          return kAudioUnitErr_InvalidPropertyValue;
++        _offlineRender = offline;
++        return noErr;
++      }
+       //    case kAudioUnitProperty_InPlaceProcessing:
+       //      mProcessesInPlace = *static_cast<const UInt32*>(inData) != 0;
+       //      return noErr;

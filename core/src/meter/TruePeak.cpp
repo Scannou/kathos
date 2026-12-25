@@ -67,6 +67,12 @@ TruePeakDetector::TruePeakDetector() { reset(); }
 void TruePeakDetector::reset() {
     std::memset(_hist, 0, sizeof(_hist));
     _pos = 0;
+    _skip = 0;
+}
+
+void TruePeakDetector::gap() {
+    // Until the taps hold only samples from after it.
+    _skip = kTapsPerPhase - 1;
 }
 
 float TruePeakDetector::coeff(int phase, int tap) {
@@ -82,6 +88,10 @@ float TruePeakDetector::process(const float *x, size_t frames, size_t stride) {
         const float v = x[i * stride];
         _hist[_pos] = v;
         _hist[_pos + kTapsPerPhase] = v;
+        if (_skip > 0) {
+            --_skip;
+            continue;
+        }
         const float *h = _hist + _pos;
         for (int p = 0; p < kFactor; ++p) {
             float acc = 0.0f;

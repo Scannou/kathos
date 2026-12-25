@@ -164,6 +164,16 @@ for is set on the device (`StandaloneAudioSetup::sample_rate`). The app looks at
 the open stream's rate now and then and reopens it, at the device's rate, when
 that has changed. Needs rtaudio patch 0002.
 
+### 0011-auv2-offline-render-property
+
+Passes `kAudioUnitProperty_OfflineRender`, which hosts set around a bounce, on to
+the plugin's `clap.render` extension, as the VST3 side does with
+`kOffline`. Offered only by a plugin that has the extension and no hard
+realtime requirement. Kathos Meter then measures every block of a bounce, however
+fast the host renders.
+
+Upstream: free-audio/clap-wrapper, affects 1cca996.
+
 ## rtaudio
 
 ### 0001-core-remove-the-input-disconnect-listener-on-close

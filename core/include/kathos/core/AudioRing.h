@@ -95,10 +95,32 @@ public:
     // the rest skipped. `out` holds maxFrames * channels floats.
     Result readNew(float* out, size_t maxFrames);
 
+    // For a reader that must not miss any frame: the oldest ones first, at
+    // most `maxFrames` of them, and what did not fit stays for the next call.
+    // Only frames the ring no longer holds are skipped; they lie before those
+    // returned.
+    Result readNext(float* out, size_t maxFrames);
+
+    // Everything the ring holds, in pieces of at most `maxFrames` (over 0)
+    // frames: calls take(frames, skipped) after each piece is in `out`, with
+    // the number of frames lost right before it.
+    template <class Take>
+    void readAll(float* out, size_t maxFrames, Take&& take) {
+        // Up to where the writer is now: a fast one is not chased.
+        const uint64_t end = _ring.writePosition();
+        while (_cursor < end) {
+            const Result r = readNext(out, maxFrames);
+            take(r.frames, r.skipped);
+        }
+    }
+
     // Forget everything written so far (e.g. after the view was hidden).
     void skipToNow() { _cursor = _ring.writePosition(); }
 
 private:
+    // Move on to `from` + `frames`, handing out the frames from `from` on.
+    Result read(uint64_t from, size_t frames, float* out);
+
     const AudioRing& _ring;
     uint64_t _cursor;
 };

@@ -29,7 +29,7 @@ How sure each finding is:
 | M6 | Medium | The app sets an old sample rate on the audio interface | Standalone apps | **Fixed** 2026-12-25 (was reproduced) |
 | M7 | Medium | The app forgets the input device or its channels | Standalone apps | **Fixed** 2026-12-25 (was reproduced) |
 | M8 | Medium | A failed preset write empties the old preset and reports success | All | **Fixed** 2026-12-25 (was reproduced) |
-| M9 | Medium | Integrated loudness skips audio in fast bounces and long stalls | Meter, Suite | Traced |
+| M9 | Medium | Integrated loudness skips audio in fast bounces and long stalls | Meter, Suite | **Fixed** 2026-12-25 (was reproduced), patch 0011 for AU; a host that does not say it renders offline can still outrun it |
 | M10 | Medium | An open Save Preset sheet can outlive the plugin | All | **Fixed** 2026-12-25 (was reproduced, also for open menus and settings popups) |
 | L1–L15 | Low | See [Low](#low) | | |
 

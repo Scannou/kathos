@@ -6,6 +6,7 @@
 //
 
 #include "../TestHarness.h"
+#include <kathos/core/AudioRing.h>
 #include <kathos/meter/DisplaySettings.h>
 #include <kathos/meter/MeterEngine.h>
 
@@ -340,4 +341,74 @@ TEST_CASE("Meter engine: clip light after samples in a row at full scale") {
     EXPECT(withRun(3, 3).first, "3: three in a row do");
     EXPECT(!withRun(3, 3).second, "only on that channel");
     EXPECT(!withRun(10, 9).first, "10: nine in a row do not");
+}
+
+TEST_CASE("Meter engine: nothing is measured across a gap") {
+    g_context = "gap";
+    const auto constant = [](MeterEngine &e, float value, size_t frames) {
+        const std::vector<float> lr(frames * 2, value);
+        e.process(lr.data(), frames, kSR, 2);
+        e.advance(kFrame);
+    };
+    MeterEngine e;
+    EngineSettings s;
+    s.overSamples = 3;
+    e.configure(s);
+    const double amp = std::pow(10.0, -23.0 / 20.0);
+    run(e, 5.0, amp, amp);
+    const double integrated = e.snapshot().integrated;
+    e.gap();
+    run(e, 0.3, 0.7, 0.7);
+    EXPECT_FLOAT_EQ(e.snapshot().integrated, integrated, "no gating block across it");
+    run(e, 1.0, 0.7, 0.7);
+    EXPECT(e.snapshot().integrated > integrated + 1.0, "the measurement goes on");
+
+    // A jump from 0.9 to -0.9 that never was in the audio has no peak.
+    constant(e, 0.9f, 4800);
+    e.resetLoudness();
+    e.gap();
+    constant(e, -0.9f, 4800);
+    EXPECT(std::fabs(e.snapshot().truePeakMaxDb - 20.0 * std::log10(0.9)) < 0.001, "no true peak across it");
+
+    // Two full-scale samples on either side are not four in a row.
+    e.resetPeaks();
+    constant(e, 1.0f, 2);
+    e.gap();
+    constant(e, 1.0f, 2);
+    EXPECT(!e.snapshot().ch[0].clip, "no run at full scale across it");
+}
+
+// What the Meter does after its main thread was held up: the engine gets the
+// whole backlog, in pieces smaller than it, as if it had read all along.
+TEST_CASE("Meter engine: a backlog read in pieces is measured whole") {
+    g_context = "backlog";
+    kathos::AudioRing ring(2, 262144);
+    kathos::AudioRingReader reader(ring);
+    std::vector<float> piece(2 * 65536);
+    MeterEngine late, direct;
+    std::vector<float> l(480), r(480), lr(960);
+    double phase = 0.0;
+    // Louder every 100 ms, so that a missing stretch shows.
+    for (int block = 0; block < 500; ++block) {
+        const double amp = 0.02 * (1 + block / 10);
+        for (size_t i = 0; i < l.size(); ++i) {
+            l[i] = r[i] = lr[2 * i] = lr[2 * i + 1] = (float)(amp * std::sin(phase));
+            phase += 2.0 * kPi * 997.0 / kSR;
+        }
+        const float *planar[] = {l.data(), r.data()};
+        ring.write(planar, 2, 480);
+        direct.process(lr.data(), 480, kSR, 2);
+    }
+    direct.advance(5.0);
+    uint64_t lost = 0;
+    reader.readAll(piece.data(), 65536, [&](size_t frames, uint64_t skipped) {
+        lost += skipped;
+        late.process(piece.data(), frames, kSR, 2);
+    });
+    late.advance(0.25);
+    EXPECT_EQ(lost, 0, "nothing lost");
+    EXPECT_FLOAT_EQ(late.snapshot().measuredSeconds, 5.0, "measured time");
+    EXPECT_FLOAT_EQ(late.snapshot().integrated, direct.snapshot().integrated, "integrated");
+    EXPECT_FLOAT_EQ(late.snapshot().range, direct.snapshot().range, "range");
+    EXPECT_FLOAT_EQ(late.snapshot().truePeakMaxDb, direct.snapshot().truePeakMaxDb, "true peak max");
 }

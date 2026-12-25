@@ -221,6 +221,17 @@ void LoudnessMeter::pushSilence(double seconds) {
     }
 }
 
+void LoudnessMeter::gap() {
+    // A partly filled sub-block is dropped, and the filters start afresh: what
+    // rings in them belongs to the audio before. The momentary and short-term
+    // windows keep theirs, being the last audio received.
+    for (int c = 0; c < 2; ++c) { _shelf[c].clear(); _highPass[c].clear(); }
+    _subBlockFill = 0;
+    _subBlockSum = 0.0;
+    _contiguous = 0;
+    _sinceStep = 0;
+}
+
 // Mean square (channel-summed) over the last `subBlocks`. Sub-blocks not
 // yet seen count as silence, so readings rise from nothing after a reset.
 double LoudnessMeter::windowEnergy(int subBlocks) const {

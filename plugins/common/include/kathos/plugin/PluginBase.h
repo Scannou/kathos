@@ -156,6 +156,10 @@ public:
         return system > 0 ? system : _sampleRate.load(std::memory_order_relaxed);
     }
 
+    // The host renders offline (a bounce): process() is not in a hurry and
+    // may wait. Never in the apps. Any thread.
+    bool renderingOffline() const { return _offline.load(std::memory_order_relaxed); }
+
 protected:
     // Main thread. Settings to and from text; decodeSettings starts from the
     // defaults and must leave sanitized settings.
@@ -172,6 +176,10 @@ protected:
     virtual void analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) {
         (void)channels; (void)channelCount; (void)frames;
     }
+    // Offline rendering only, right after analyze() and on the same thread:
+    // take the block in here if the main thread might not get to it in time.
+    // May lock and allocate.
+    virtual void analyzeOffline() {}
     // Main thread, while deactivated.
     virtual bool onActivate(double sampleRate, uint32_t minFrames, uint32_t maxFrames) {
         (void)sampleRate; (void)minFrames; (void)maxFrames;
@@ -213,6 +221,9 @@ private:
     bool portInfo(uint32_t index, bool isInput, clap_audio_port_info* info) const;
     bool canApplyConfiguration(const clap_audio_port_configuration_request* requests, uint32_t count,
                                uint32_t& inChannels, uint32_t& outChannels) const;
+
+    // render
+    bool setRenderMode(clap_plugin_render_mode mode);
 
     // state
     bool saveState(const clap_ostream* stream);
@@ -256,6 +267,8 @@ private:
     std::atomic<uint32_t> _analysisChannels{2};
     std::unique_ptr<SystemAudioCapture> _systemAudio;
 
+    std::atomic<bool> _offline{false};   // CLAP_RENDER_OFFLINE
+
     // Parameter values, and edits from the editor waiting to be reported to
     // the host from process() or flush(): kEditBegin / kEditValue / kEditEnd.
     std::atomic<double> _params[kParamCount];
@@ -289,6 +302,7 @@ private:
     static const clap_plugin_configurable_audio_ports s_configurablePorts;
     static const clap_plugin_latency s_latency;
     static const clap_plugin_params s_params;
+    static const clap_plugin_render s_render;
     static const clap_plugin_state s_state;
     static const clap_plugin_gui s_gui;
 };

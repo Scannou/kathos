@@ -22,6 +22,9 @@ public:
 
     TruePeakDetector();
     void reset();
+    // The samples to come do not follow the ones before (audio was lost): no
+    // value is interpolated between the two.
+    void gap();
 
     // Feed `frames` samples read with `stride` (2 for one channel of an
     // interleaved stereo buffer). Returns the largest absolute interpolated
@@ -35,6 +38,7 @@ public:
 private:
     float _hist[kTapsPerPhase * 2];   // doubled ring so the taps read contiguously
     int _pos;
+    int _skip;   // samples still to take in before the next value
 };
 
 } // namespace kathos::meter

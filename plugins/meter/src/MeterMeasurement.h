@@ -6,9 +6,14 @@
 //  buffer, runs the meter engine over it and keeps the latest snapshot.
 //
 //  It belongs to the plugin, not to the editor: a timer on the main thread
-//  keeps it measuring while the editor is closed or covered, so the
-//  integrated loudness misses nothing. An open editor also updates it on
-//  every display frame, for readings as fresh as the picture.
+//  keeps it measuring while the editor is closed or covered. An open editor
+//  also updates it on every display frame, for readings as fresh as the
+//  picture. In an offline render the plugin updates it after every block, so
+//  the integrated loudness misses nothing however fast the host is.
+//
+//  In real time audio is lost only when the main thread is held up for longer
+//  than the ring lasts. The loudness then goes on after the gap, and nothing
+//  is measured across it.
 //
 //  Every call may come from any thread (hosts differ on what the main thread
 //  is); they exclude each other.
@@ -36,7 +41,8 @@ public:
     void settingsChanged();
 
     // Take in the audio received since the last call and move the display
-    // ballistics on by the time that passed.
+    // ballistics on by the time that passed. May wait for another thread's
+    // update: never from the audio thread, except in an offline render.
     void update();
 
     kathos::meter::Snapshot snapshot() const;

@@ -73,6 +73,10 @@ public:
     // in which case both values of each frame are the same).
     void process(const float *lr, size_t frames, double sampleRate, int channels);
 
+    // Frames were lost between the last process() and the next one. Nothing is
+    // measured across the gap; every measurement goes on after it.
+    void gap();
+
     // No audio for `dt` seconds (paused, stopped): levels fall as if fed
     // silence, but the integrated loudness keeps its value.
     void idle(double dt);

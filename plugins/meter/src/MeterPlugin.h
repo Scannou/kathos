@@ -4,7 +4,8 @@
 //
 //  Kathos Meter: the audio thread copies every block into a ring buffer; the
 //  measurement reads it on the main thread, from a timer and from the
-//  editor's display refresh, and the editor draws its readings.
+//  editor's display refresh, and the editor draws its readings. In an offline
+//  render the measurement reads each block right away.
 //
 
 #pragma once
@@ -23,6 +24,7 @@ public:
 
 private:
     void analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) override;
+    void analyzeOffline() override { _measurement.update(); }
     std::unique_ptr<kathos::Editor> createEditor(uint32_t width, uint32_t height) override;
     bool hasEditor() const override { return true; }
     kathos::EditorSizeLimits editorSizeLimits() const override;

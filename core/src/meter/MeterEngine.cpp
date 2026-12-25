@@ -132,6 +132,14 @@ void MeterEngine::process(const float *lr, size_t frames, double sampleRate, int
     _gotAudio = true;
 }
 
+void MeterEngine::gap() {
+    _loudness.gap();
+    for (int c = 0; c < 2; ++c) {
+        _tp[c].gap();
+        _fullScaleRun[c] = 0;
+    }
+}
+
 void MeterEngine::idle(double dt) {
     if (dt <= 0 || _sampleRate <= 0) return;
     // Silence changes nothing more once the detectors are at rest; the

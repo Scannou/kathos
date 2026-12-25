@@ -260,6 +260,7 @@ clap_process_status PluginBase::process(const clap_process* proc) {
         if (_source.load() == SourceInput && !_systemAnalysing.load()) {
             _analysisChannels.store(inCount == 1 ? 1 : 2, std::memory_order_relaxed);
             analyze(inData, inCount, frames);
+            if (renderingOffline()) analyzeOffline();
         }
         _hostAnalysing.store(false);
     }
@@ -278,6 +279,7 @@ const void* PluginBase::getExtension(const char* id) {
     if (std::strcmp(id, CLAP_EXT_CONFIGURABLE_AUDIO_PORTS) == 0) return &s_configurablePorts;
     if (std::strcmp(id, CLAP_EXT_LATENCY) == 0) return &s_latency;
     if (std::strcmp(id, CLAP_EXT_PARAMS) == 0) return &s_params;
+    if (std::strcmp(id, CLAP_EXT_RENDER) == 0) return &s_render;
     if (std::strcmp(id, CLAP_EXT_STATE) == 0) return &s_state;
     if (std::strcmp(id, CLAP_EXT_GUI) == 0 && hasEditor()) return &s_gui;
     if (std::strcmp(id, kExtStandaloneSettings) == 0 && _standalone) {
@@ -534,6 +536,21 @@ const clap_plugin_configurable_audio_ports PluginBase::s_configurablePorts{
 
 const clap_plugin_latency PluginBase::s_latency{
     [](const clap_plugin*) -> uint32_t { return 0; },
+};
+
+#pragma mark - render
+
+bool PluginBase::setRenderMode(clap_plugin_render_mode mode) {
+    if (mode != CLAP_RENDER_REALTIME && mode != CLAP_RENDER_OFFLINE) return false;
+    // The apps only ever play live.
+    if (_standalone && mode == CLAP_RENDER_OFFLINE) return false;
+    _offline.store(mode == CLAP_RENDER_OFFLINE, std::memory_order_relaxed);
+    return true;
+}
+
+const clap_plugin_render PluginBase::s_render{
+    [](const clap_plugin*) { return false; },
+    [](const clap_plugin* p, clap_plugin_render_mode mode) { return self(p)->setRenderMode(mode); },
 };
 
 #pragma mark - params

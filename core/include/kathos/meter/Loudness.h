@@ -84,6 +84,11 @@ public:
     // silence (playback paused) without feeding the integrated measurement.
     void pushSilence(double seconds);
 
+    // Audio was lost between the frames before and the ones to come: they do
+    // not belong together, so no gating block or range value runs across. The
+    // integrated measurement goes on with what follows.
+    void gap();
+
     // Start a new measurement: integrated, range and both windows.
     void reset();
 

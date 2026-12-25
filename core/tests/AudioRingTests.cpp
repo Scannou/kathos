@@ -161,6 +161,63 @@ TEST_CASE("a reader that fell behind gets the last capacity frames") {
     CHECK(isRamp(out.data(), 16, 24));
 }
 
+TEST_CASE("readNext takes the oldest frames and leaves the rest") {
+    AudioRing ring(2, 64);
+    AudioRingReader reader(ring);
+    RampWriter writer;
+    std::vector<float> out(2 * 64);
+    writer.write(ring, 50);
+
+    auto res = reader.readNext(out.data(), 20);
+    CHECK(res.frames == 20);
+    CHECK(res.skipped == 0);
+    CHECK(isRamp(out.data(), 20, 0));
+
+    // 100 written, 20 read: frames 20 to 35 are overwritten.
+    writer.write(ring, 50);
+    res = reader.readNext(out.data(), 20);
+    CHECK(res.frames == 20);
+    CHECK(res.skipped == 16);
+    CHECK(isRamp(out.data(), 20, 36));
+
+    res = reader.readNext(out.data(), 64);
+    CHECK(res.frames == 44);
+    CHECK(res.skipped == 0);
+    CHECK(isRamp(out.data(), 44, 56));
+    CHECK(reader.readNext(out.data(), 64).frames == 0);
+}
+
+TEST_CASE("readAll hands out everything the ring holds, piece by piece") {
+    AudioRing ring(2, 64);
+    AudioRingReader reader(ring);
+    RampWriter writer;
+    std::vector<float> out(2 * 10);
+    uint64_t pos = 0, skippedTotal = 0;
+    bool ok = true;
+    const auto readAll = [&] {
+        reader.readAll(out.data(), 10, [&](size_t frames, uint64_t skipped) {
+            pos += skipped;
+            skippedTotal += skipped;
+            ok = ok && frames <= 10 && isRamp(out.data(), frames, pos);
+            pos += frames;
+        });
+    };
+    writer.write(ring, 64);
+    readAll();
+    CHECK(ok);
+    CHECK(pos == 64);
+    CHECK(skippedTotal == 0);
+
+    writer.write(ring, 100);
+    readAll();
+    CHECK(ok);
+    CHECK(pos == 164);
+    CHECK(skippedTotal == 36);
+
+    readAll();
+    CHECK(pos == 164);
+}
+
 TEST_CASE("a single block larger than the capacity keeps its tail") {
     AudioRing ring(2, 16);
     AudioRingReader reader(ring);
@@ -284,6 +341,14 @@ TEST_CASE("concurrent writer and reader never see torn or misplaced frames") {
         expectedNext += res.frames;
         skippedTotal += res.skipped;
         ++reads;
+
+        // The other way to read: in order, a piece at a time.
+        reader.readAll(out.data(), 1 + rng() % 256, [&](size_t frames, uint64_t skipped) {
+            expectedNext += skipped;
+            if (!isRamp(out.data(), frames, expectedNext)) ok = false;
+            expectedNext += frames;
+            skippedTotal += skipped;
+        });
 
         const size_t want = 1 + rng() % 2048;
         const size_t got = ring.latest(out.data(), want);

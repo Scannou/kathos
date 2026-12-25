@@ -19,9 +19,10 @@ namespace {
 
     // The timer's period. An open editor updates more often.
     constexpr uint64_t kTimerNanoseconds = 50'000'000;
-    // Longest stretch taken in one update (2.7 s at 48 kHz). After a longer
-    // stall the measurement resumes at "now" instead of replaying the gap.
-    constexpr size_t kMaxFramesPerUpdate = 131072;
+    // An update takes in all the ring holds, in pieces of this many frames.
+    // A full ring is about 12 ms of work on an M-series Mac, and only follows
+    // a stall of seconds: no need to spread it over several updates.
+    constexpr size_t kFramesPerRead = 131072;
     // Longest time one update moves the ballistics on by.
     constexpr double kMaxStep = 0.25;
     // A host hands audio over a buffer at a time, so an update often finds
@@ -31,7 +32,7 @@ namespace {
 }
 
 struct MeterMeasurement::State {
-    explicit State(MeterModule& m) : module(m), reader(m.ring()), lr(kMaxFramesPerUpdate * 2) {}
+    explicit State(MeterModule& m) : module(m), reader(m.ring()), lr(kFramesPerRead * 2) {}
 
     std::mutex mutex;
     bool alive = true;       // false once the measurement is gone: the module is too
@@ -39,7 +40,7 @@ struct MeterMeasurement::State {
     MeterModule& module;
     kathos::AudioRingReader reader;
     kathos::meter::MeterEngine engine;
-    std::vector<float> lr;   // interleaved L/R read by one update
+    std::vector<float> lr;   // interleaved L/R, one read
     Clock::time_point lastUpdate{};
     bool updated = false;
     double sinceAudio = kStallSeconds;
@@ -50,26 +51,42 @@ struct MeterMeasurement::State {
     void update() {
         const Clock::time_point now = Clock::now();
         const double elapsed = updated ? std::chrono::duration<double>(now - lastUpdate).count() : 0.0;
-        const double dt = std::clamp(elapsed, 0.0, kMaxStep);
         lastUpdate = now;
         updated = true;
 
         const double sampleRate = module.sampleRate();
-        const size_t frames = sampleRate > 0 ? reader.readNew(lr.data(), kMaxFramesPerUpdate).frames : 0;
+        const size_t frames = sampleRate > 0 ? readAll(sampleRate) : 0;
+        // In an offline render the clock says nothing: blocks come much faster
+        // than they play, or seconds apart in a heavy project. The levels move
+        // by the length of the audio and stand still between blocks.
+        const bool offline = module.plugin().renderingOffline();
+        const double dt = offline ? static_cast<double>(frames) / sampleRate : std::clamp(elapsed, 0.0, kMaxStep);
         if (frames > 0) {
-            const float gain = module.plugin().analysisGain();
-            if (gain != 1.0f) {
-                for (size_t i = 0; i < frames * 2; ++i) lr[i] *= gain;
-            }
-            engine.process(lr.data(), frames, sampleRate, static_cast<int>(module.plugin().analysisChannels()));
             sinceAudio = 0.0;
         } else {
+            if (offline) return;
             sinceAudio += elapsed;
             // Everything has fallen back: nothing left to measure or move.
             if (engine.settled(restDb)) return;
             if (sinceAudio > kStallSeconds) engine.idle(dt);
         }
         engine.advance(dt);
+    }
+
+    // Run the engine over everything new; returns the number of frames.
+    size_t readAll(double sampleRate) {
+        const float gain = module.plugin().analysisGain();
+        const int channels = static_cast<int>(module.plugin().analysisChannels());
+        size_t total = 0;
+        reader.readAll(lr.data(), kFramesPerRead, [&](size_t frames, uint64_t skipped) {
+            if (skipped > 0) engine.gap();
+            if (gain != 1.0f) {
+                for (size_t i = 0; i < frames * 2; ++i) lr[i] *= gain;
+            }
+            engine.process(lr.data(), frames, sampleRate, channels);
+            total += frames;
+        });
+        return total;
     }
 
     static void tick(void* context) {
@@ -116,6 +133,7 @@ void MeterMeasurement::setRunning(bool running) {
     if (running) {
         // Continue at "now".
         _state->reader.skipToNow();
+        _state->engine.gap();
         _state->updated = false;
     }
 }

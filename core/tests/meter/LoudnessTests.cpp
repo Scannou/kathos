@@ -157,6 +157,36 @@ void testWindows() {
     EXPECT_FLOAT_EQ(m.range(), 0.0, "reset clears range");
 }
 
+// Audio lost between two stretches: nothing is measured across the splice.
+void testGap() {
+    g_context = "gap";
+    LoudnessMeter m;
+    m.configure(48000.0, 2);
+    feed(m, 48000.0, { { -23.0, 10.005 } });   // ends inside a sub-block
+    const double before = m.integrated();
+    m.gap();
+    EXPECT_FLOAT_EQ(m.integrated(), before, "a gap keeps the integrated value");
+    EXPECT_FLOAT_EQ(m.measuredSeconds(), 10.005, "a gap adds no time");
+
+    feed(m, 48000.0, { { -3.0, 0.395 } });
+    EXPECT_FLOAT_EQ(m.integrated(), before, "no gating block until 400 ms of unbroken audio");
+    feed(m, 48000.0, { { -3.0, 2.6 } });
+    EXPECT(m.integrated() > before + 1.0, "the measurement goes on after the gap");
+    EXPECT(m.range() < 0.1, "no range value until 3 s of unbroken audio");
+    EXPECT_FLOAT_EQ(m.measuredSeconds(), 13.0, "only audio received counts");
+
+    // After the gap everything is measured as from a fresh start.
+    g_context = "gap, then as from the start";
+    LoudnessMeter a, b;
+    a.configure(48000.0, 2);
+    b.configure(48000.0, 2);
+    feed(a, 48000.0, { { -80.0, 5.003 } });   // under the absolute gate: leaves no block
+    a.gap();
+    for (LoudnessMeter *x : { &a, &b }) feed(*x, 48000.0, { { -20.0, 4.0 }, { -30.0, 4.0 } });
+    EXPECT(std::fabs(a.integrated() - b.integrated()) < 1e-9, "integrated");
+    EXPECT(std::fabs(a.range() - b.range()) < 1e-9, "range");
+}
+
 void testHistogram() {
     g_context = "histogram";
     LoudnessHistogram h;
@@ -177,4 +207,5 @@ TEST_CASE("Meter loudness: steady sine") { testSteadySine(); }
 TEST_CASE("Meter loudness: gating") { testGating(); }
 TEST_CASE("Meter loudness: range") { testRange(); }
 TEST_CASE("Meter loudness: windows") { testWindows(); }
+TEST_CASE("Meter loudness: gap") { testGap(); }
 TEST_CASE("Meter loudness: histogram") { testHistogram(); }
