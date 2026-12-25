@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <utility>
 
 using namespace kathos::meter_layout;
 
@@ -81,8 +83,17 @@ NSString *formatLufs(double v) {
 }
 
 NSFont *systemFont(CGFloat size, NSFontWeight weight) {
+    // Kept once made: AppKit looks this font up afresh on every call, which
+    // took most of the time the live readings need. Only the main thread draws.
+    static std::map<std::pair<CGFloat, NSFontWeight>, NSFont *> fonts;
+    const auto key = std::make_pair(size, weight);
+    const auto found = fonts.find(key);
+    if (found != fonts.end()) return found->second;
+    if (fonts.size() >= 64) fonts.clear();   // some sizes follow the view's while it is resized
     // Tabular figures so numbers do not jitter as they change.
-    return [NSFont monospacedDigitSystemFontOfSize:size weight:weight];
+    NSFont *font = [NSFont monospacedDigitSystemFontOfSize:size weight:weight];
+    fonts.emplace(key, font);
+    return font;
 }
 
 // Small caps-style label: tracked capitals.

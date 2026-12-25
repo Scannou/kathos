@@ -13,6 +13,8 @@ page on GitHub carries its section from here plus the list of its commits.
   Vectorscope draws its trace, and redraws the grid and labels only when they
   change. The picture is the same; the Analyzer takes about half the
   processor work it did.
+- Kathos Meter takes about a tenth less processor work: it no longer looks up
+  its font for every frame.
 
 ## [0.3.0] - 2026-12-14
 
