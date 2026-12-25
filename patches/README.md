@@ -63,6 +63,22 @@ Settings are kept. When an answer changes the plugin calls
 needed then. A plugin without the extension behaves as before. `PluginBase`
 implements the plugin side.
 
+### 0004-standalone-app-settings-in-the-plugin-and-hidden-title-bar
+
+Not a fix: lets the plugin show the standalone app's settings in its own
+settings window.
+
+- The host extension `clap-wrapper.standalone-app/1` lists the audio devices,
+  gets and sets the ones in use, and shows or hides the window's title bar.
+  `IHost::host_get_extension` passes extensions of the wrapper itself on to the
+  plugin.
+- The plugin extension `clap-wrapper.standalone-settings/1` (`show`) opens the
+  plugin's settings from the app menu's Settings… instead of the wrapper's
+  Audio/MIDI window.
+- With the title bar hidden the content fills the window. The window buttons
+  show while the mouse is over the top edge, and the window moves by dragging
+  that edge, or anywhere with Command held.
+
 ### 0005-standalone-input-only-stream-device-names-and-input-channels
 
 Four changes to the standalone app's audio, on top of 0003 and 0004:

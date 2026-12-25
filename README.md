@@ -149,7 +149,9 @@ Or with analog VU meters:
   bars on their own −40 to 0 LUFS scale, blue up to the target (−14 LUFS by
   default) and amber above it. Gated integrated loudness, loudness range,
   the highest true peak (TP MAX) and PLR, and optionally how long it has
-  been measuring. It keeps measuring while the plugin window is closed
+  been measuring. It keeps measuring while the plugin window is closed, and
+  takes in a whole bounce however fast it runs (when the host says that it
+  renders offline)
 - Phase correlation and balance bars with their values
 - One meaning per colour: green level, amber near full scale or over the
   loudness target, red only for clipping
@@ -300,12 +302,13 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   later; macOS asks once for permission to record system audio). The settings
   window's General tab (also the app menu's Settings…, ⌘,) has the Source:
   switch it to Input device to analyse an input instead, chosen there with its
-  input channels and sample rate (kept between launches, also while the device
-  is not connected). The app follows the rate the device is set to, unless you
-  choose one there. To analyse what an
-  audio interface plays, send its output back to one of its inputs (on RME
-  interfaces: Loopback in TotalMix FX) and pick that input's channels. On
-  older macOS the apps show the input device.
+  input channels (kept between launches, also while the device is not
+  connected). The app follows the sample rate the device is set to; a rate
+  chosen there is set on the device, for every app that uses it. When the
+  device is unplugged the app says so and waits for you to choose what to
+  listen to next. To analyse what an audio interface plays, send its output
+  back to one of its inputs (on RME interfaces: Loopback in TotalMix FX) and
+  pick that input's channels. On older macOS the apps show the input device.
 - **Hidden title bar** (standalone apps): untick General → Show title bar and
   the analyzers fill the whole window. Drag the window's top edge to move it,
   or hold ⌘ and drag anywhere; the close, minimize and zoom buttons appear
@@ -364,6 +367,8 @@ cmake --build --preset dev
 
 Bundles land in `<build>/plugins/`. With `KATHOS_COPY_AFTER_BUILD=ON` (default for
 `dev`) they are also copied to `~/Library/Audio/Plug-Ins/{CLAP,VST3,Components}`.
+A host may load those instead of the installed ones in `/Library`: delete them
+when you are done, or a later release can stay hidden behind an old build.
 
 In CLion: open the folder, enable the `dev` CMake preset, build `kathos-spectrum_all`,
 `kathos-scope_all`, `kathos-spectrogram_all`, `kathos-meter_all`, `kathos-tuner_all`,
@@ -403,6 +408,13 @@ window and saves that instead of the editor.
 | `KATHOS_HOLD=1` | stop the audio a second before the capture, as a stopped DAW does |
 | `KATHOS_CLICK=x,y` | click the editor at that fraction (0,0 is top left) just before the capture: resets Kathos Meter's bars or figures |
 | `KATHOS_DUMP_STATE=1` | print the saved state at the end |
+| `KATHOS_FRAME=1` | with `settings`: save the window with its title bar |
+| `KATHOS_ORIGIN=x,y` | put the window at that place on the screen |
+| `KATHOS_LIVE=1` | draw as in a host, Metal included, for measuring; what Metal draws is missing from the PNG |
+
+The plugins themselves read three more, in any host: `KATHOS_ANALYZER_CPU=1` and
+`KATHOS_SCOPE_CPU=1` draw the Analyzer and the Vectorscope without Metal, and
+`KATHOS_IGNORE_OCCLUSION=1` keeps them drawing while their window is covered.
 
 For Kathos Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram`, `Meter`, `Tuner` or `Compass`:
 
@@ -422,7 +434,10 @@ scripts/validate.sh [build-dir]
 ```
 
 Runs clap-validator, the Steinberg VST3 validator, `auval -strict` and pluginval
-(strictness 10, including GUI tests) against every plugin.
+(strictness 10, including GUI tests) against every plugin. The Audio Unit steps
+test the components that are installed, not those in `build-dir`: build with
+`KATHOS_COPY_AFTER_BUILD=ON`, or copy them to
+`~/Library/Audio/Plug-Ins/Components` first.
 
 ## Releases
 

@@ -1,6 +1,6 @@
 # Kathos audit, 2026-12-25
 
-Audited: `main` at `cd4890b` (0.3.2), all seven plugins, plus the patched clap-wrapper and RtAudio they ship with. macOS 27.3, Apple silicon. The audit itself fixed nothing; later fixes are marked in the table.
+Audited: `main` at `cd4890b` (0.3.2), all seven plugins, plus the patched clap-wrapper and RtAudio they ship with. macOS 27.3, Apple silicon. The audit itself fixed nothing. **All 29 findings have been fixed since, in 0.3.2**; the tables say how each was confirmed, and the sections below describe the code as it was before.
 
 ## Result
 
@@ -33,7 +33,7 @@ How sure each finding is:
 | M10 | Medium | An open Save Preset sheet can outlive the plugin | All | **Fixed** 2026-12-25 (was reproduced, also for open menus and settings popups) |
 | L1–L15 | Low | See [Low](#low) | | |
 
-Repro programs are in `build/audit/` (gitignored). `SA/` below means `libs/clap-wrapper/src/detail/standalone/`.
+The repro programs named here were in `build/audit/`, a local folder that is not in the repository; most findings also give steps that need none. `SA/` below means `libs/clap-wrapper/src/detail/standalone/`.
 
 ## High
 
@@ -231,7 +231,7 @@ Repro: `cd build/audit/harness`, then `./run.sh rel rt Meter`, `./run.sh rel sta
 
 ## Not covered
 
-- No finding was tried in a real DAW, and no audio device was unplugged or switched.
+- No finding was tried in a real DAW, and neither were the fixes.
 - x86_64 was not run, nor macOS versions before 27.
-- The standalone apps were read, not run.
+- The standalone apps were read, not run, in the audit. For the fixes they were run, with a virtual input device and once with a real USB interface being unplugged.
 - Label, grid and hover drawing were not reviewed.
