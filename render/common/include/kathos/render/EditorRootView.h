@@ -45,6 +45,11 @@ constexpr CGFloat kResizeGripSize = 16.0;
 - (void)setBrandLightColor:(uint32_t)light darkColor:(uint32_t)dark;
 - (void)showAbout;
 
+// The editor is going (its destructor): the view leaves the host's window,
+// and the settings, an open menu and open dialogs go with it. None of them
+// calls back into the editor after this.
+- (void)detach;
+
 @property (nonatomic, readonly) NSView *content;
 @property (nonatomic, readonly) KathosSettingsPanel *settingsPanel;
 

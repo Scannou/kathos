@@ -38,6 +38,16 @@ struct PresetSource {
 // Dialogs run as sheets on `anchor`'s window (or modally without one).
 NSMenu* makePresetMenu(const PresetSource& source, NSView* anchor);
 
+// For an editor that goes while a menu or a dialog of its own is open (the
+// host removed the plugin): the items' handlers and the dialogs' buttons
+// would act on what is no longer there.
+// Every item of `menu`, submenus included, does nothing from now on.
+void disarmMenu(NSMenu* _Nullable menu);
+// End the sheets opened for `anchor`, as if they were cancelled.
+void closeDialogs(NSView* anchor);
+// A sheet of one's own that closeDialogs is to end too.
+void dialogOpened(NSWindow* sheet, NSView* anchor);
+
 struct AboutInfo {
     std::string name;          // "Kathos Analyzer"
     std::string version;       // "0.1.0"

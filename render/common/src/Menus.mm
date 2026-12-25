@@ -23,7 +23,12 @@
 }
 
 - (void)fire:(id)sender {
-    if (_handler) _handler();
+    void (^handler)(void) = _handler;
+    if (handler) handler();
+}
+
+- (void)disarm {
+    _handler = nil;
 }
 
 @end
@@ -39,12 +44,27 @@ NSString* str(const std::string& s) {
     return r ? r : @"";
 }
 
+// The sheets that are up, each with the view it was opened for. Kept here
+// and not asked from the view's window: a host may take the view out of its
+// window first, and the window's other sheets are not ours.
+NSMapTable<NSWindow*, NSView*>* openSheets() {
+    static NSMapTable* sheets = [NSMapTable weakToWeakObjectsMapTable];
+    return sheets;
+}
+
 // Runs `alert` as a sheet when `anchor` is in a window, else modally, and
-// passes the pressed button to `done`.
+// passes the pressed button to `done`, which is not called for a sheet that
+// closeDialogs ended.
 void runAlert(NSAlert* alert, NSView* anchor, void (^done)(NSModalResponse)) {
     NSWindow* window = anchor.window;
     if (window) {
-        [alert beginSheetModalForWindow:window completionHandler:done];
+        NSWindow* sheet = alert.window;
+        dialogOpened(sheet, anchor);
+        [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse r) {
+            if (![openSheets() objectForKey:sheet]) return;
+            [openSheets() removeObjectForKey:sheet];
+            done(r);
+        }];
     } else {
         done([alert runModal]);
     }
@@ -95,8 +115,10 @@ void savePreset(std::shared_ptr<const PresetSource> source, NSView* anchor) {
             if (!source->store.save(name, text)) reportFailure(@"The preset could not be saved.", anchor);
         };
         if (source->store.exists(name)) {
-            // A sheet cannot open while the previous one is closing.
+            // A sheet cannot open while the previous one is closing. By then
+            // the editor may be gone, and nobody is left to ask.
             dispatch_async(dispatch_get_main_queue(), ^{
+                if (!anchor.window) return;
                 confirm([NSString stringWithFormat:@"Replace “%@”?", str(name)],
                         @"A preset with this name already exists.", @"Replace", anchor, ^{ write(); });
             });
@@ -133,6 +155,26 @@ NSString* buildTime() {
 }
 
 } // namespace
+
+void dialogOpened(NSWindow* sheet, NSView* anchor) {
+    [openSheets() setObject:anchor forKey:sheet];
+}
+
+void closeDialogs(NSView* anchor) {
+    for (NSWindow* sheet in openSheets().keyEnumerator.allObjects) {
+        if ([openSheets() objectForKey:sheet] != anchor) continue;
+        // Forgotten first: its completion handler then does nothing.
+        [openSheets() removeObjectForKey:sheet];
+        [sheet.sheetParent endSheet:sheet returnCode:NSModalResponseCancel];
+    }
+}
+
+void disarmMenu(NSMenu* menu) {
+    for (NSMenuItem* item in menu.itemArray) {
+        if ([item isKindOfClass:[KathosMenuItem class]]) [(KathosMenuItem*)item disarm];
+        disarmMenu(item.submenu);
+    }
+}
 
 void showAbout(const AboutInfo& info, NSView* anchor) {
     NSAppearanceName match = [(anchor ? anchor.effectiveAppearance : NSApp.effectiveAppearance)
@@ -180,8 +222,11 @@ void showAbout(const AboutInfo& info, NSView* anchor) {
         if (r == NSAlertSecondButtonReturn) {
             [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:kSupportUrl]];
         } else if (r == NSAlertThirdButtonReturn && notices) {
-            // A sheet cannot open while the previous one is closing.
-            dispatch_async(dispatch_get_main_queue(), ^{ showNotices(notices, anchor); });
+            // A sheet cannot open while the previous one is closing (nor
+            // once the editor is gone).
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (anchor.window) showNotices(notices, anchor);
+            });
         }
     });
 }

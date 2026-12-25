@@ -108,7 +108,7 @@ public:
     ~CompassEditor() override {
         [_view stopAnimating];
         _view.engine = nullptr;
-        [_root removeFromSuperview];
+        [_root detach];
         _root = nil;
         _view = nil;
     }

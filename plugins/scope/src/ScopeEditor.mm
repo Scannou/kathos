@@ -101,7 +101,7 @@ public:
 
     ~ScopeEditor() override {
         [_view stopAnimating];
-        [_root removeFromSuperview];
+        [_root detach];
         _root = nil;
         _view = nil;
     }

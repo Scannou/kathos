@@ -281,6 +281,7 @@ void showNotices(NSURL* file, NSView* _Nullable anchor) {
             NSWindow* s = weakSheet;
             if (s) [s.sheetParent endSheet:s];
         });
+        dialogOpened(sheet, anchor);
         [parent beginSheet:sheet completionHandler:nil];
     } else {
         onAction(done, ^{

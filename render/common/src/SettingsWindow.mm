@@ -133,6 +133,9 @@ namespace {
     if (i < 0) return;
     _pages.erase(_pages.begin() + i);
     [page removeFromSuperview];
+    // Its rows act on an editor that is going. The menu of one of its popups
+    // can still be open and choose an item later: then there is no row.
+    [page setForm:{}];
     if (page == _selected) {
         _selected = nil;
         // Another tab takes its place; with none left the window goes.

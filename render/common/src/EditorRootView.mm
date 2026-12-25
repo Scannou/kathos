@@ -89,6 +89,7 @@ namespace {
     NSButton *_settingsButton;
     KathosResizeGrip *_grip;
     NSTrackingArea *_tracking;
+    __weak NSMenu *_openMenu;   // the last menu shown: it may still be open
     BOOL _hovering;
     BOOL _toolbarShown;   // where the fade is heading; alphaValue lags during it
     BOOL _frozenShown;
@@ -200,7 +201,16 @@ namespace {
 
 - (void)setPresetMenu:(NSMenu * (^)(void))presetMenu {
     _presetMenu = [presetMenu copy];
-    _panel.presetMenu = _presetMenu;
+    __weak KathosEditorRootView *weakSelf = self;
+    _panel.presetMenu = nil;
+    if (_presetMenu) _panel.presetMenu = ^NSMenu * { return [weakSelf settingsPresetMenu]; };
+}
+
+// The Presets menu of the settings page.
+- (NSMenu *)settingsPresetMenu {
+    NSMenu *menu = self.presetMenu();
+    _openMenu = menu;
+    return menu;
 }
 
 #pragma mark - Layout
@@ -344,6 +354,17 @@ namespace {
     if (newSuperview == nil) [self dropSettingsWindow];
 }
 
+// The host may destroy the editor from the event loop an open menu runs, or
+// while a sheet of ours is on a window that stays.
+- (void)detach {
+    kathos::ui::disarmMenu(_openMenu);
+    [_openMenu cancelTrackingWithoutAnimation];
+    kathos::ui::closeDialogs(self);
+    kathos::ui::closeDialogs(_panel);
+    [self dropSettingsWindow];
+    [self removeFromSuperview];
+}
+
 // The host hid the editor: its settings window goes away with it.
 - (void)viewDidHide {
     [super viewDidHide];
@@ -419,6 +440,7 @@ namespace {
     [menu addItem:[KathosMenuItem itemWithTitle:@"Settings…" handler:^{ [weakSelf showSettings]; }]];
     if (self.extendMenu) self.extendMenu(menu);
 
+    _openMenu = menu;
     [NSMenu popUpContextMenu:menu withEvent:event forView:self];
 }
 
