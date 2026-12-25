@@ -1,0 +1,96 @@
+diff --git a/RtAudio.cpp b/RtAudio.cpp
+index ab7afd0..027120c 100644
+--- a/RtAudio.cpp
++++ b/RtAudio.cpp
+@@ -42,6 +42,7 @@
+ // RtAudio: Version 6.0.1
+ 
+ #include "RtAudio.h"
++#include <atomic>
+ #include <iostream>
+ #include <cstdlib>
+ #include <cstring>
+@@ -112,6 +113,9 @@ public:
+   RtAudioErrorType startStream( void ) override;
+   RtAudioErrorType stopStream( void ) override;
+   RtAudioErrorType abortStream( void ) override;
++  // The device's current nominal rate: another program can change it while
++  // the stream runs, and the stream then runs at that rate.
++  unsigned int getStreamSampleRate( void ) override;
+ 
+   // This function is intended for internal use only.  It must be
+   // public because it is called by an internal callback handler,
+@@ -130,6 +134,9 @@ public:
+                         RtAudio::StreamOptions *options ) override;
+   static const char* getErrorCode( OSStatus code );
+   std::vector< AudioDeviceID > deviceIds_;
++  // The open stream's device, 0 without one. Apart from the CoreHandle, which
++  // a disconnect deletes on another thread.
++  std::atomic< AudioDeviceID > streamDevice_{ 0 };
+ };
+ 
+ #endif
+@@ -1127,8 +1134,15 @@ void RtApiCore :: probeDevices( void )
+ 
+   // Fill or update the deviceList_ and also save a corresponding list of Ids.
+   for ( unsigned int n=0; n<nDevices; n++ ) {
+-    if ( std::find( deviceIds_.begin(), deviceIds_.end(), ids[n] ) != deviceIds_.end() ) {
+-      continue; // We already have this device.
++    std::vector<AudioDeviceID>::iterator known = std::find( deviceIds_.begin(), deviceIds_.end(), ids[n] );
++    if ( known != deviceIds_.end() ) {
++      // We already have this device, but its rate may have changed.
++      Float64 rate = 0.0;
++      UInt32 rateSize = sizeof( rate );
++      AudioObjectPropertyAddress rateProperty = { kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, KAUDIOOBJECTPROPERTYELEMENT };
++      if ( AudioObjectGetPropertyData( ids[n], &rateProperty, 0, NULL, &rateSize, &rate ) == noErr )
++        deviceList_[ known - deviceIds_.begin() ].currentSampleRate = (unsigned int) rate;
++      continue;
+     }
+     else { // There is a new device to probe.
+       RtAudio::DeviceInfo info;
+@@ -1828,6 +1842,7 @@ bool RtApiCore :: probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
+   handle->iStream[mode] = firstStream;
+   handle->nStreams[mode] = streamCount;
+   handle->id[mode] = id;
++  streamDevice_ = id;
+ 
+   // Allocate necessary internal buffers.
+   unsigned long bufferBytes;
+@@ -1924,8 +1939,24 @@ bool RtApiCore :: probeDeviceOpen( unsigned int deviceId, StreamMode mode, unsig
+   return FAILURE;
+ }
+ 
++unsigned int RtApiCore :: getStreamSampleRate( void )
++{
++  const AudioDeviceID id = streamDevice_;
++  if ( id != 0 ) {
++    Float64 rate = 0.0;
++    UInt32 dataSize = sizeof( rate );
++    AudioObjectPropertyAddress property = { kAudioDevicePropertyNominalSampleRate,
++                                            kAudioObjectPropertyScopeGlobal,
++                                            KAUDIOOBJECTPROPERTYELEMENT };
++    if ( AudioObjectGetPropertyData( id, &property, 0, NULL, &dataSize, &rate ) == noErr && rate > 0.0 )
++      return (unsigned int) rate;
++  }
++  return RtApi::getStreamSampleRate();
++}
++
+ void RtApiCore :: closeStream( void )
+ {
++  streamDevice_ = 0;
+   if ( stream_.state == STREAM_CLOSED ) {
+     errorText_ = "RtApiCore::closeStream(): no open stream to close!";
+     error( RTAUDIO_WARNING );
+diff --git a/RtAudio.h b/RtAudio.h
+index e767ddb..de4c99c 100644
+--- a/RtAudio.h
++++ b/RtAudio.h
+@@ -766,7 +766,7 @@ public:
+   virtual RtAudioErrorType abortStream( void ) = 0;
+   const std::string getErrorText( void ) const { return errorText_; }
+   long getStreamLatency( void );
+-  unsigned int getStreamSampleRate( void );
++  virtual unsigned int getStreamSampleRate( void );
+   virtual double getStreamTime( void ) const { return stream_.streamTime; }
+   virtual void setStreamTime( double time );
+   bool isStreamOpen( void ) const { return stream_.state != STREAM_CLOSED; }

@@ -300,7 +300,9 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   later; macOS asks once for permission to record system audio). The settings
   window's General tab (also the app menu's Settings…, ⌘,) has the Source:
   switch it to Input device to analyse an input instead, chosen there with its
-  input channels and sample rate (kept between launches). To analyse what an
+  input channels and sample rate (kept between launches, also while the device
+  is not connected). The app follows the rate the device is set to, unless you
+  choose one there. To analyse what an
   audio interface plays, send its output back to one of its inputs (on RME
   interfaces: Loopback in TotalMix FX) and pick that input's channels. On
   older macOS the apps show the input device.

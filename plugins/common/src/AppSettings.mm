@@ -29,8 +29,7 @@ namespace {
 using namespace kathos::ui;
 
 constexpr int kNoInput = -1;
-// Tried in this order when the devices chosen do not offer the current rate.
-constexpr uint32_t kPreferredRates[] = {48000, 44100};
+constexpr int kDeviceRate = 0;
 
 class AppSettingsPage final : public AppSettings {
 public:
@@ -123,8 +122,10 @@ private:
             },
             [this](int v) {
                 auto s = _plugin.audioSetup();
-                s.useInput = v != kNoInput;
-                if (s.useInput) s.inputId = static_cast<uint32_t>(v);
+                s.useInput = false;
+                for (const auto& d : _inputs) {
+                    if (static_cast<int>(d.id) == v) s = _plugin.audioSetupOn(d);
+                }
                 apply(s);
             },
             "What the analyzers listen to while Source is Input device.");
@@ -155,7 +156,11 @@ private:
         ch.visible = appOnly;
         f.push_back(std::move(ch));
 
-        std::vector<std::pair<std::string, int>> rates;
+        // Known only while the input is open.
+        const bool open = channelCount > 0 && devicesUsed() && _plugin.audioSampleRate() > 0;
+        std::vector<std::pair<std::string, int>> rates{
+            {open ? "Set by the device (" + std::to_string(_plugin.audioSampleRate()) + " Hz)" : "Set by the device",
+             kDeviceRate}};
         for (uint32_t r : inputRates(_plugin.audioSetup())) rates.emplace_back(std::to_string(r) + " Hz", static_cast<int>(r));
         Row rate = popup(
             "Sample rate", std::move(rates), [p] { return p->audioSetup().sampleRate; },
@@ -164,7 +169,8 @@ private:
                 s.sampleRate = v;
                 apply(s);
             },
-            "Rates the input device offers.");
+            "A rate chosen here is set on the input device, for every app that uses it. Set by the device: the "
+            "app follows the rate the device has.");
         rate.enabled = devicesUsed;
         rate.visible = appOnly;
         f.push_back(std::move(rate));
@@ -214,22 +220,12 @@ private:
         return rates;
     }
 
-    // Reopen the audio with `s`, at a rate the input offers and channels it
-    // has, then show the rates and channels of the device now chosen.
+    // Reopen the audio with `s`, then show the rates and channels of the
+    // device now chosen.
     void apply(PluginBase::AudioSetup s) {
-        if (const PluginBase::AudioDevice* in = chosenInput(s); in != nullptr && s.inputFirstChannel >= in->channels) {
-            s.inputFirstChannel = 0;
-        }
         const std::vector<uint32_t> rates = inputRates(s);
-        const auto offered = [&rates](uint32_t r) { return std::find(rates.begin(), rates.end(), r) != rates.end(); };
-        if (!rates.empty() && (s.sampleRate <= 0 || !offered(static_cast<uint32_t>(s.sampleRate)))) {
-            s.sampleRate = static_cast<int32_t>(rates.front());
-            for (uint32_t r : kPreferredRates) {
-                if (offered(r)) {
-                    s.sampleRate = static_cast<int32_t>(r);
-                    break;
-                }
-            }
+        if (std::find(rates.begin(), rates.end(), static_cast<uint32_t>(s.sampleRate)) == rates.end()) {
+            s.sampleRate = kDeviceRate;
         }
         _plugin.setAudioSetup(s);
         // After the control that called this has finished with its row.

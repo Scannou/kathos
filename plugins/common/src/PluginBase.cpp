@@ -120,7 +120,10 @@ namespace {
     constexpr const char* kKeyUseInput = "standalone.use_input";
     constexpr const char* kKeyInputDevice = "standalone.input_device";
     constexpr const char* kKeyInputChannel = "standalone.input_channel";
-    constexpr const char* kKeySampleRate = "standalone.sample_rate";
+    // Only a rate chosen in the settings. "standalone.sample_rate" (to 0.3.1)
+    // held whatever rate was in use, and set it on the device at the next
+    // launch, for every app on the Mac: it is not read any more.
+    constexpr const char* kKeyInputRate = "standalone.input_rate";
 
     // Editor gestures waiting for process() / flush().
     constexpr uint32_t kEditBegin = 1;
@@ -361,7 +364,27 @@ PluginBase::AudioSetup PluginBase::audioSetup() const {
     const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
     StandaloneAudioSetup s{};
     if (app) app->audio_setup_get(_host, &s);
-    return audioSetupFrom(s);
+    AudioSetup setup = audioSetupFrom(s);
+    // Not on a device the app fell back to.
+    setup.sampleRate = _chosenInput.id != 0 && _chosenInput.id == setup.inputId ? _chosenInput.sampleRate : 0;
+    return setup;
+}
+
+int32_t PluginBase::audioSampleRate() const {
+    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
+    StandaloneAudioSetup s{};
+    if (app) app->audio_setup_get(_host, &s);
+    return s.sample_rate;
+}
+
+PluginBase::AudioSetup PluginBase::audioSetupOn(const AudioDevice& input) const {
+    AudioSetup s = audioSetup();
+    s.useInput = true;
+    s.inputId = input.id;
+    const bool chosen = input.name == _chosenInput.name;
+    s.inputFirstChannel = chosen && _chosenInput.firstChannel < input.channels ? _chosenInput.firstChannel : 0;
+    s.sampleRate = chosen ? _chosenInput.sampleRate : 0;
+    return s;
 }
 
 PluginBase::AudioSetup PluginBase::defaultAudioSetup() const {
@@ -374,7 +397,12 @@ PluginBase::AudioSetup PluginBase::defaultAudioSetup() const {
 void PluginBase::setAudioSetup(const AudioSetup& setup) {
     const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
     if (!app) return;
-    _pendingInputDevice.clear();
+    _chosenInput = {};
+    if (setup.useInput) {
+        for (const AudioDevice& d : audioDevices(true)) {
+            if (d.id == setup.inputId) _chosenInput = {d.name, setup.inputFirstChannel, setup.sampleRate, d.id};
+        }
+    }
     const StandaloneAudioSetup s{setup.inputId,   setup.useInput,   setup.outputId,
                                  setup.useOutput, setup.sampleRate, setup.inputFirstChannel};
     app->audio_setup_set(_host, &s);
@@ -383,42 +411,46 @@ void PluginBase::setAudioSetup(const AudioSetup& setup) {
 void PluginBase::saveAudioSetup(StateWriter& w) const {
     const AudioSetup s = audioSetup();
     w.put(kKeyUseInput, s.useInput ? 1 : 0);
-    if (!s.useInput && _pendingInputDevice.empty()) return;
-    std::string name = _pendingInputDevice;
-    if (name.empty()) {
+    if (!s.useInput) return;
+    ChosenInput input = _chosenInput;
+    if (input.name.empty()) {
         for (const AudioDevice& d : audioDevices(true)) {
-            if (d.id == s.inputId) name = d.name;
+            if (d.id == s.inputId) input = {d.name, s.inputFirstChannel, 0, d.id};
         }
     }
     // Before the app has opened any device there is nothing to save yet.
-    if (name.empty()) return;
-    w.putString(kKeyInputDevice, name);
-    w.put(kKeyInputChannel, s.inputFirstChannel);
-    if (s.sampleRate > 0) w.put(kKeySampleRate, s.sampleRate);
+    if (input.name.empty()) return;
+    w.putString(kKeyInputDevice, input.name);
+    w.put(kKeyInputChannel, input.firstChannel);
+    if (input.sampleRate > 0) w.put(kKeyInputRate, input.sampleRate);
 }
 
 // Called while the app starts, before it opens its audio: the setup given
 // here is what it opens. A device that is not connected leaves the app's
-// default, and is remembered for the next save.
+// default, and stays the one chosen.
 void PluginBase::loadAudioSetup(const StateReader& r) {
     int64_t v = 0;
     const bool useInput = !(r.get(kKeyUseInput, v) && v == 0);
     std::string name;
     if (useInput && !r.getString(kKeyInputDevice, name)) return;
-    AudioSetup s = audioSetup();
-    s.useInput = useInput;
-    if (s.useInput) {
-        const std::vector<AudioDevice> inputs = audioDevices(true);
-        const auto it = std::find_if(inputs.begin(), inputs.end(), [&name](const auto& d) { return d.name == name; });
-        if (it == inputs.end()) {
-            _pendingInputDevice = name;
-            return;
-        }
-        s.inputId = it->id;
-        s.inputFirstChannel = r.get(kKeyInputChannel, v) && v >= 0 && v < it->channels ? static_cast<uint32_t>(v) : 0;
+    if (!useInput) {
+        AudioSetup s = audioSetup();
+        s.useInput = false;
+        setAudioSetup(s);
+        return;
     }
-    if (r.get(kKeySampleRate, v) && v > 0 && v <= 1'000'000) s.sampleRate = static_cast<int32_t>(v);
-    setAudioSetup(s);
+    _chosenInput = {};
+    _chosenInput.name = name;
+    if (r.get(kKeyInputChannel, v) && v >= 0 && v < 1024) _chosenInput.firstChannel = static_cast<uint32_t>(v);
+    if (r.get(kKeyInputRate, v) && v > 0 && v <= 1'000'000) _chosenInput.sampleRate = static_cast<int32_t>(v);
+    const std::vector<AudioDevice> inputs = audioDevices(true);
+    const auto it = std::find_if(inputs.begin(), inputs.end(), [&name](const auto& d) { return d.name == name; });
+    if (it == inputs.end()) return;
+    // The channels as saved, also when the device has fewer just now (an
+    // interface at a high rate).
+    const uint32_t firstChannel = _chosenInput.firstChannel;
+    setAudioSetup(audioSetupOn(*it));
+    _chosenInput.firstChannel = firstChannel;
 }
 
 void PluginBase::setTitleBarVisible(bool visible) {

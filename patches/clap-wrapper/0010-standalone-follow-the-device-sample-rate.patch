@@ -1,0 +1,205 @@
+diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
+index 7b74965..899e8c2 100644
+--- a/src/detail/standalone/macos/AppDelegate.mm
++++ b/src/detail/standalone/macos/AppDelegate.mm
+@@ -103,6 +103,8 @@
+     plugin->on_main_thread(plugin);
+   }
+ 
++  standaloneHost->followDeviceSampleRate();
++
+   if (standaloneHost->restartRequested.exchange(false))
+   {
+     if (!standaloneHost->audioInputMatchesPlugin())
+diff --git a/src/detail/standalone/standalone_app_extension.h b/src/detail/standalone/standalone_app_extension.h
+index dd32629..32330ac 100644
+--- a/src/detail/standalone/standalone_app_extension.h
++++ b/src/detail/standalone/standalone_app_extension.h
+@@ -38,6 +38,8 @@ struct StandaloneAudioSetup
+   bool use_input;
+   uint32_t output_id;
+   bool use_output;
++  // As set: 0 leaves the device at its own rate, any other is set on the
++  // device. As got: the rate in use.
+   int32_t sample_rate;
+   // the first of the two input channels read (0-based)
+   uint32_t input_first_channel;
+@@ -53,7 +55,7 @@ struct StandaloneAppExtension
+   // The devices the settings ask for; the input may stay closed while the
+   // plugin does not want it. [main-thread]
+   void(CLAP_ABI *audio_setup_get)(const clap_host_t *host, StandaloneAudioSetup *setup);
+-  // The system's default devices and the output's sample rate. [main-thread]
++  // The system's default devices at their own rate. [main-thread]
+   void(CLAP_ABI *audio_setup_get_default)(const clap_host_t *host, StandaloneAudioSetup *setup);
+   // Reopen the audio with these devices, as the settings window's OK does.
+   // [main-thread]
+diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
+index ab233b9..13770c5 100644
+--- a/src/detail/standalone/standalone_host.h
++++ b/src/detail/standalone/standalone_host.h
+@@ -293,6 +293,13 @@ struct StandaloneHost : Clap::IHost
+   bool audioStarted{false};
+   bool audioInputUsed{true}, audioOutputUsed{true};
+   int32_t currentSampleRate{0};
++  // The rate asked for, which is set on the device; 0: the device's own rate,
++  // whatever it is when the stream opens.
++  int32_t requestedSampleRate{0};
++  // Reopens the stream when another program has changed the device's rate.
++  // Called now and then on the main thread.
++  void followDeviceSampleRate();
++  int32_t changedSampleRate{0};
+   uint32_t currentBufferSize{0};
+   uint32_t currentInputChannels{0}, currentOutputChannels{0};
+   void guaranteeRtAudioDAC();
+diff --git a/src/detail/standalone/standalone_host_audio.cpp b/src/detail/standalone/standalone_host_audio.cpp
+index c7f7de0..83ce8ca 100644
+--- a/src/detail/standalone/standalone_host_audio.cpp
++++ b/src/detail/standalone/standalone_host_audio.cpp
+@@ -17,6 +17,9 @@
+ #include "entry.h"
+ 
+ #include <cstdio>
++#include <tuple>
++#include <cstdlib>
++#include <algorithm>
+ #include <iterator>
+ 
+ namespace freeaudio::clap_wrapper::standalone
+@@ -110,7 +113,7 @@ void StandaloneHost::startAudioThread()
+   else
+   {
+     auto [in, out, sr] = getDefaultAudioInOutSampleRate();
+-    startAudioThreadOn(in, 2, numAudioInputs > 0, out, 2, numAudioOutputs > 0, sr);
++    startAudioThreadOn(in, 2, numAudioInputs > 0, out, 2, numAudioOutputs > 0, 0);
+   }
+ }
+ 
+@@ -193,6 +196,8 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+ 
+   audioInputRequested = useInput;
+   audioOutputRequested = useOutput;
++  requestedSampleRate = std::max(reqSampleRate, 0);
++  changedSampleRate = 0;
+   useInput = useInput && pluginWantsAudioInput();
+   // an input-only stream runs process() just as well
+   useOutput = useOutput && pluginWantsAudioOutput();
+@@ -214,6 +219,10 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+ 
+   RtAudio::StreamParameters oParams;
+   int32_t sampleRate{reqSampleRate};
++  // Without a rate asked for the device keeps the one it has: setting another
++  // would change it for every program on the machine.
++  auto ownSampleRate = [](const RtAudio::DeviceInfo &info)
++  { return (int32_t)(info.currentSampleRate ? info.currentSampleRate : info.preferredSampleRate); };
+ 
+   if (useOutput)
+   {
+@@ -221,9 +230,9 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+     auto outInfo = rtaDac->getDeviceInfo(oParams.deviceId);
+     oParams.nChannels = std::min(outputChannels, outInfo.outputChannels);
+     oParams.firstChannel = 0;
+-    if (sampleRate < 0)
++    if (sampleRate <= 0)
+     {
+-      sampleRate = outInfo.preferredSampleRate;
++      sampleRate = ownSampleRate(outInfo);
+     }
+     else
+     {
+@@ -235,7 +244,7 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+       }
+       if (!isPossible)
+       {
+-        sampleRate = outInfo.preferredSampleRate;
++        sampleRate = ownSampleRate(outInfo);
+       }
+     }
+   }
+@@ -249,20 +258,25 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
+     if (audioInputFirstChannel >= inInfo.inputChannels) audioInputFirstChannel = 0;
+     iParams.firstChannel = audioInputFirstChannel;
+     iParams.nChannels = std::min(inputChannels, inInfo.inputChannels - iParams.firstChannel);
+-    if (sampleRate < 0)
++    if (sampleRate <= 0)
+     {
+-      sampleRate = inInfo.preferredSampleRate;
++      sampleRate = ownSampleRate(inInfo);
+     }
+     else if (!useOutput)
+     {
+       // without an output the input alone sets the rate
+       bool isPossible{false};
+       for (auto sr : inInfo.sampleRates) isPossible = isPossible || ((int)sr == (int)sampleRate);
+-      if (!isPossible) sampleRate = inInfo.preferredSampleRate;
++      if (!isPossible) sampleRate = ownSampleRate(inInfo);
+     }
+   }
+ 
+-  if (sampleRate < 0)
++  if (sampleRate <= 0 && !useInput && !useOutput)
++  {
++    // no device to ask: the plugin still wants a rate to be activated with
++    sampleRate = std::get<2>(getDefaultAudioInOutSampleRate());
++  }
++  if (sampleRate <= 0)
+   {
+     LOGINFO("[WARNING] No preferred sample rate detected; using 48k");
+     sampleRate = 48000;
+@@ -393,7 +407,29 @@ bool StandaloneHost::audioInputMatchesPlugin()
+ void StandaloneHost::restartAudio()
+ {
+   startAudioThreadOn(audioInputDeviceID, 2, audioInputRequested, audioOutputDeviceID, 2,
+-                     audioOutputRequested, currentSampleRate);
++                     audioOutputRequested, requestedSampleRate);
++}
++
++void StandaloneHost::followDeviceSampleRate()
++{
++  if (!rtaDac || !rtaDac->isStreamRunning()) return;
++  const auto rate = (int32_t)rtaDac->getStreamSampleRate();
++  if (rate <= 0 || std::abs(rate - currentSampleRate) <= 1)
++  {
++    changedSampleRate = 0;
++    return;
++  }
++  // The same twice: it has settled.
++  if (rate != changedSampleRate)
++  {
++    changedSampleRate = rate;
++    return;
++  }
++  LOGINFO("The audio device now runs at {} Hz", rate);
++  // At its own rate, also when another was asked for: setting that again
++  // would fight the program that changed it.
++  startAudioThreadOn(audioInputDeviceID, 2, audioInputRequested, audioOutputDeviceID, 2,
++                     audioOutputRequested, 0);
+ }
+ 
+ void StandaloneHost::stopAudioThread()
+@@ -479,11 +515,12 @@ void CLAP_ABI appAudioSetupGetDefault(const clap_host_t *, StandaloneAudioSetup
+   auto *h = getStandaloneHost();
+   if (!setup) return;
+   auto [in, out, sr] = h->getDefaultAudioInOutSampleRate();
++  (void)sr;
+   setup->input_id = in;
+   setup->use_input = true;
+   setup->output_id = out;
+   setup->use_output = true;
+-  setup->sample_rate = sr;
++  setup->sample_rate = 0;
+   setup->input_first_channel = 0;
+ }
+ 
+@@ -497,10 +534,11 @@ void CLAP_ABI appAudioSetupSet(const clap_host_t *, const StandaloneAudioSetup *
+     // from the plugin's saved state, while the app starts: the setup the
+     // audio starts with, instead of the default devices
+     auto [defaultIn, defaultOut, defaultRate] = h->getDefaultAudioInOutSampleRate();
++    (void)defaultRate;
+     h->startupAudioSet = true;
+     h->startAudioIn = setup->use_input ? setup->input_id : 0;
+     h->startAudioOut = setup->output_id ? setup->output_id : defaultOut;
+-    h->startSampleRate = setup->sample_rate > 0 ? setup->sample_rate : defaultRate;
++    h->startSampleRate = std::max(setup->sample_rate, 0);
+     return;
+   }
+   h->startAudioThreadOn(setup->input_id, 2, setup->use_input, setup->output_id, 2, setup->use_output,

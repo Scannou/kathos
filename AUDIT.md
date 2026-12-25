@@ -24,10 +24,10 @@ How sure each finding is:
 | M1 | Medium | A NaN or Inf sample blanks the trace until a reset | Vectorscope, Suite | **Fixed** 2026-12-25 (was reproduced) |
 | M2 | Medium | A NaN or Inf sample makes low notes read wrong until a reset | Tuner, Suite | **Fixed** 2026-12-25 with H1 |
 | M3 | Medium | AU parameter changes made while not rendering are lost or win over a loaded state | All, AU | **Fixed** 2026-12-25 (was reproduced), patch 0008 |
-| M4 | Medium | Sample-rate change on the same device is not noticed | Standalone apps | Traced / plausible |
-| M5 | Medium | System audio stays dead if a restart fails | Standalone apps | Traced; trigger plausible |
-| M6 | Medium | The app sets an old sample rate on the audio interface | Standalone apps | Traced |
-| M7 | Medium | The app forgets the input device or its channels | Standalone apps | Traced |
+| M4 | Medium | Sample-rate change on the same device is not noticed | Standalone apps | **Fixed** 2026-12-25 (both halves were real: measured), patches 0010 and rtaudio 0002 |
+| M5 | Medium | System audio stays dead if a restart fails | Standalone apps | **Fixed** 2026-12-25 (was reproduced) |
+| M6 | Medium | The app sets an old sample rate on the audio interface | Standalone apps | **Fixed** 2026-12-25 (was reproduced) |
+| M7 | Medium | The app forgets the input device or its channels | Standalone apps | **Fixed** 2026-12-25 (was reproduced) |
 | M8 | Medium | A failed preset write empties the old preset and reports success | All | **Fixed** 2026-12-25 (was reproduced) |
 | M9 | Medium | Integrated loudness skips audio in fast bounces and long stalls | Meter, Suite | Traced |
 | M10 | Medium | An open Save Preset sheet can outlive the plugin | All | Plausible |

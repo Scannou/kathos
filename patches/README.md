@@ -152,6 +152,18 @@ settings. Nothing is reopened by itself; the user chooses. The app can be quit
 with the message open. Other errors RtAudio reports off the main thread are shown
 on it as well, and stopping no longer waits once the stream is closed.
 
+### 0010-standalone-follow-the-device-sample-rate
+
+The app always asked for a rate, by default the output's, and RtAudio sets that
+on the device: opening an interface at another rate changed it for every program
+on the machine. And when another program changed the rate, the stream went on at
+the new one while the plugin was still activated for the old.
+
+A rate of 0 now means the device's own, which is the default; only a rate asked
+for is set on the device (`StandaloneAudioSetup::sample_rate`). The app looks at
+the open stream's rate now and then and reopens it, at the device's rate, when
+that has changed. Needs rtaudio patch 0002.
+
 ## rtaudio
 
 ### 0001-core-remove-the-input-disconnect-listener-on-close
@@ -164,3 +176,14 @@ disconnect listener for device (N)". The patch checks `[1]`. Duplex streams
 hid it; clap-wrapper patch 0005 opens input-only streams.
 
 Upstream: thestk/rtaudio, affects 6.0.1 (latest release at the time).
+
+### 0002-core-current-rate-of-the-device
+
+`RtApiCore::getStreamSampleRate()` returned the rate the stream was opened with.
+Another program can change the device's nominal rate, and the stream then runs at
+that, so it now returns the device's current one. `probeDevices()` updates
+`currentSampleRate` of devices it already knows, too. The open stream's device ID
+is kept apart from the `CoreHandle`, which a disconnect deletes on another
+thread.
+
+Upstream: thestk/rtaudio, affects 6.0.1.
