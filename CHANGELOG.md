@@ -15,6 +15,11 @@ page on GitHub carries its section from here plus the list of its commits.
   processor work it did.
 - Kathos Meter takes about a tenth less processor work: it no longer looks up
   its font for every frame.
+- Kathos Analyzer rests while its picture stands still, as in silence, and
+  takes about a fifth of the processor work it did there.
+- Kathos Vectorscope redraws only the bars and readouts of its correlation
+  meter for every frame, not the whole scope view: about a third less
+  processor work, and less memory.
 
 ## [0.3.0] - 2026-12-14
 

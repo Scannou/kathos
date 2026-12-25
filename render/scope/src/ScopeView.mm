@@ -43,12 +43,26 @@ namespace {
     // Scopes smaller than this skip the quarter-scale guide.
     const CGFloat kMinQuarterRingRadius = 80.0;
 
-    // Only the correlation bars are redrawn every frame; the background,
-    // grid and labels stay in the layer's backing store. A GPU error can
-    // drop that store (the plot turned plain grey until a resize), so the
-    // whole view is redrawn this often anyway.
+    // The background, grid and labels stay in the layer's backing store. A
+    // GPU error can drop that store (the plot turned plain grey until a
+    // resize), so the view is redrawn this often anyway.
     const double kFullRedrawInterval = 1.0;
 }
+
+// The moving part of the correlation meter: the bars and their readouts, in
+// a view just large enough for them. Redrawn every frame, they would
+// otherwise have the scope view's whole backing store updated with them.
+@interface KathosScopeBarsView : NSView
+@property (nonatomic, copy, nullable) void (^drawHandler)(void);
+@end
+
+@implementation KathosScopeBarsView
+- (BOOL)isOpaque { return NO; }
+- (NSView *)hitTest:(NSPoint)point { return nil; }   // the mouse is the scope view's
+- (void)drawRect:(NSRect)dirtyRect {
+    if (self.drawHandler) self.drawHandler();
+}
+@end
 
 @implementation KathosScopeView {
     // The afterglow on the GPU; without one (or with KATHOS_SCOPE_CPU set, as
@@ -89,6 +103,7 @@ namespace {
     scope_layout::Result _layout;
     NSRect   _plotRect;      // square the diamond is inscribed in; empty = hidden
     NSRect   _corrRect;      // correlation meter strip; empty = hidden
+    KathosScopeBarsView *_barsView;   // over that strip
     bool     _labelsVisible;
 
     // Correlation rows: [0] broadband, or low / mid / high in band mode.
@@ -101,6 +116,7 @@ namespace {
     kathos::stereo::HeldRange _range[kMaxRows];
     double   _sinceFullRedraw; // seconds
     NSDictionary *_labelAttrs; // built on first use after a settings or appearance change
+    NSMutableDictionary<NSString *, NSValue *> *_labelSizes;   // of texts drawn with them
 }
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
@@ -126,6 +142,12 @@ namespace {
         _traceLayer.actions = @{ @"contents": [NSNull null], @"bounds": [NSNull null],
                                  @"position": [NSNull null], @"hidden": [NSNull null] };
         [self.layer addSublayer:_traceLayer];
+
+        _barsView = [[KathosScopeBarsView alloc] initWithFrame:NSZeroRect];
+        _barsView.wantsLayer = YES;
+        __weak KathosScopeView *weakSelf = self;
+        _barsView.drawHandler = ^{ [weakSelf drawBars]; };
+        [self addSubview:_barsView];
 
         [self applySettings:kathos::scope::ScopeSettings{}];
     }
@@ -179,6 +201,7 @@ namespace {
     }
     _lutDirty = true;
     _labelAttrs = nil;
+    _labelSizes = nil;
     [self updateLayout];
     [self setNeedsDisplay:YES];
 }
@@ -206,6 +229,11 @@ namespace {
     _plotRect = NSMakeRect(_layout.plot.x, _layout.plot.y, _layout.plot.w, _layout.plot.h);
     _corrRect = NSMakeRect(_layout.meter.x, _layout.meter.y, _layout.meter.w, _layout.meter.h);
     _labelsVisible = _layout.axisLabels;
+    // The view covers the strip; its coordinates stay the scope view's.
+    _barsView.hidden = NSIsEmptyRect(_corrRect);
+    _barsView.frame = _corrRect;
+    _barsView.boundsOrigin = _corrRect.origin;
+    [_barsView setNeedsDisplay:YES];
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -353,6 +381,16 @@ using kathos::ui::colorFromARGB;
     return _labelAttrs;
 }
 
+// Size of a text in the label font; the readouts are measured every frame.
+- (NSSize)labelSize:(NSString *)text {
+    NSValue *known = _labelSizes[text];
+    if (known) return known.sizeValue;
+    const NSSize size = [text sizeWithAttributes:[self labelAttrs]];
+    if (!_labelSizes) _labelSizes = [NSMutableDictionary dictionary];
+    _labelSizes[text] = [NSValue valueWithSize:size];
+    return size;
+}
+
 #pragma mark - Trace
 
 - (BOOL)advanceTrace:(const float *)xy
@@ -364,6 +402,7 @@ using kathos::ui::colorFromARGB;
     if (_sinceFullRedraw >= kFullRedrawInterval) {
         _sinceFullRedraw = 0.0;
         [self setNeedsDisplay:YES];
+        [_barsView setNeedsDisplay:YES];
     }
     [self easeBars:dt];
 
@@ -452,7 +491,7 @@ using kathos::ui::colorFromARGB;
         _targetSilent[i] = _shownSilent[i] = true;
         _range[i].reset(0.0f);
     }
-    [self setNeedsDisplayInRect:_corrRect];
+    [_barsView setNeedsDisplay:YES];
 }
 
 #pragma mark - Correlation
@@ -487,7 +526,7 @@ using kathos::ui::colorFromARGB;
         else _range[i].update(next, dt);
         if (_range[i].low() != low || _range[i].high() != high) changed = true;
     }
-    if (changed && !NSIsEmptyRect(_corrRect)) [self setNeedsDisplayInRect:_corrRect];
+    if (changed && !NSIsEmptyRect(_corrRect)) [_barsView setNeedsDisplay:YES];
 }
 
 #pragma mark - Drawing
@@ -504,7 +543,7 @@ using kathos::ui::colorFromARGB;
         if (_labelsVisible) [self drawAxisLabels];
     }
     if (!NSIsEmptyRect(_corrRect) && NSIntersectsRect(dirtyRect, _corrRect)) {
-        [self drawCorrelationInContext:ctx];
+        [self drawBarScaleInContext:ctx];
     }
 }
 
@@ -589,32 +628,69 @@ using kathos::ui::colorFromARGB;
     }
 }
 
-- (void)drawCorrelationInContext:(CGContextRef)ctx {
+// The still part of the correlation meter, under the bars: their tracks and
+// names, and the scale.
+- (void)drawBarScaleInContext:(CGContextRef)ctx {
     using namespace scope_layout;
     const int rows = _layout.bars;
     if (rows == 0) return;
     const bool vertical = _layout.vertical;
     NSDictionary *attrs = [self labelAttrs];
+    static NSString * const kBandNames[3] = { @"Lo", @"Mid", @"Hi" };
 
     NSColor *track = [[self gridColor] colorWithAlphaComponent:0.30];
+    for (int i = 0; i < rows; ++i) {
+        const scope_layout::Rect &t = _layout.track[i];
+        CGContextSetFillColorWithColor(ctx, track.CGColor);
+        CGContextFillRect(ctx, CGRectMake(t.x, t.y, t.w, t.h));
+        if (!_showLabels || !_bandMode) continue;
+        const NSSize sz = [self labelSize:kBandNames[i]];
+        const scope_layout::Rect &line = _layout.legend[i];
+        const NSPoint at = vertical ? NSMakePoint(line.x, line.y + line.h / 2.0 - sz.height / 2)
+                                    : NSMakePoint(t.x - _layout.metrics.rowLabelWidth, t.y + t.h / 2.0 - sz.height / 2);
+        [kBandNames[i] drawAtPoint:at withAttributes:attrs];
+    }
+
+    if (_showLabels) {
+        NSString *lo = @"-1", *zero = @"0", *hi = @"+1";
+        const NSSize ls = [self labelSize:lo];
+        const NSSize zs = [self labelSize:zero];
+        const NSSize hs = [self labelSize:hi];
+        const scope_layout::Rect &t = _layout.track[rows - 1];
+        if (vertical) {
+            // Right-aligned in a column on the outer edge of the strip.
+            const CGFloat right = _layout.position == MeterLeft
+                ? NSMinX(_corrRect) + kMeterPad + _layout.metrics.scaleWidth - 4.0
+                : NSMaxX(_corrRect) - kMeterPad;
+            [hi drawAtPoint:NSMakePoint(right - hs.width, t.y + t.h - hs.height) withAttributes:attrs];
+            [zero drawAtPoint:NSMakePoint(right - zs.width, std::round(t.y + t.h / 2.0) - zs.height / 2) withAttributes:attrs];
+            [lo drawAtPoint:NSMakePoint(right - ls.width, t.y) withAttributes:attrs];
+        } else {
+            const CGFloat y = t.y - kBarGap / 2.0 - _layout.metrics.scaleHeight + 1.0;
+            [lo drawAtPoint:NSMakePoint(t.x, y) withAttributes:attrs];
+            [zero drawAtPoint:NSMakePoint(std::round(t.x + t.w / 2.0) - zs.width / 2, y) withAttributes:attrs];
+            [hi drawAtPoint:NSMakePoint(t.x + t.w - hs.width, y) withAttributes:attrs];
+        }
+    }
+}
+
+// The moving part, drawn by the bars view in this view's coordinates: the
+// bars and their readouts.
+- (void)drawBars {
+    CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
+    const int rows = _layout.bars;
+    const bool vertical = _layout.vertical;
+    NSDictionary *attrs = [self labelAttrs];
+
     // Band bars take the band colours of a band-coloured trace, so the meter
     // doubles as its legend.
     const bool bandColors = _bandTrace && _bandMode;
     NSColor *positive = [self traceColor];
     NSColor *negative = [NSColor systemRedColor];
     NSColor *tick = [[self gridColor] colorWithAlphaComponent:0.9];
-    static NSString * const kBandNames[3] = { @"Lo", @"Mid", @"Hi" };
-
-    auto drawCentered = [&](NSString *s, CGFloat x, CGFloat y) {
-        const NSSize sz = [s sizeWithAttributes:attrs];
-        [s drawAtPoint:NSMakePoint(x - sz.width / 2, y - sz.height / 2) withAttributes:attrs];
-    };
 
     for (int i = 0; i < rows; ++i) {
         const scope_layout::Rect &t = _layout.track[i];
-        CGContextSetFillColorWithColor(ctx, track.CGColor);
-        CGContextFillRect(ctx, CGRectMake(t.x, t.y, t.w, t.h));
-
         // Along the bar -1 is at `lo` and +1 at `hi`; `across` is its other axis.
         const CGFloat lo = vertical ? t.y : t.x;
         const CGFloat hi = lo + (vertical ? t.h : t.w);
@@ -655,48 +731,16 @@ using kathos::ui::colorFromARGB;
 
         if (_showLabels) {
             NSString *readout = _shownSilent[i] ? @"--" : [NSString stringWithFormat:@"%+.2f", v];
+            const NSSize sz = [self labelSize:readout];
+            NSPoint at;
             if (vertical) {
                 const scope_layout::Rect &line = _layout.legend[i];
-                const CGFloat textY = line.y + line.h / 2.0;
-                if (_bandMode) {
-                    const NSSize ns = [kBandNames[i] sizeWithAttributes:attrs];
-                    [kBandNames[i] drawAtPoint:NSMakePoint(line.x, textY - ns.height / 2) withAttributes:attrs];
-                    const NSSize sz = [readout sizeWithAttributes:attrs];
-                    [readout drawAtPoint:NSMakePoint(line.x + line.w - sz.width, textY - sz.height / 2) withAttributes:attrs];
-                } else {
-                    drawCentered(readout, line.x + line.w / 2.0, textY);
-                }
+                const CGFloat x = _bandMode ? line.x + line.w - sz.width : line.x + line.w / 2.0 - sz.width / 2;
+                at = NSMakePoint(x, line.y + line.h / 2.0 - sz.height / 2);
             } else {
-                const CGFloat textY = t.y + t.h / 2.0;
-                if (_bandMode) {
-                    const NSSize sz = [kBandNames[i] sizeWithAttributes:attrs];
-                    [kBandNames[i] drawAtPoint:NSMakePoint(t.x - _layout.metrics.rowLabelWidth, textY - sz.height / 2) withAttributes:attrs];
-                }
-                const NSSize sz = [readout sizeWithAttributes:attrs];
-                [readout drawAtPoint:NSMakePoint(t.x + t.w + _layout.metrics.readoutWidth - sz.width, textY - sz.height / 2) withAttributes:attrs];
+                at = NSMakePoint(t.x + t.w + _layout.metrics.readoutWidth - sz.width, t.y + t.h / 2.0 - sz.height / 2);
             }
-        }
-    }
-
-    if (_showLabels) {
-        NSString *lo = @"-1", *zero = @"0", *hi = @"+1";
-        const NSSize ls = [lo sizeWithAttributes:attrs];
-        const NSSize zs = [zero sizeWithAttributes:attrs];
-        const NSSize hs = [hi sizeWithAttributes:attrs];
-        const scope_layout::Rect &t = _layout.track[rows - 1];
-        if (vertical) {
-            // Right-aligned in a column on the outer edge of the strip.
-            const CGFloat right = _layout.position == MeterLeft
-                ? NSMinX(_corrRect) + kMeterPad + _layout.metrics.scaleWidth - 4.0
-                : NSMaxX(_corrRect) - kMeterPad;
-            [hi drawAtPoint:NSMakePoint(right - hs.width, t.y + t.h - hs.height) withAttributes:attrs];
-            [zero drawAtPoint:NSMakePoint(right - zs.width, std::round(t.y + t.h / 2.0) - zs.height / 2) withAttributes:attrs];
-            [lo drawAtPoint:NSMakePoint(right - ls.width, t.y) withAttributes:attrs];
-        } else {
-            const CGFloat y = t.y - kBarGap / 2.0 - _layout.metrics.scaleHeight + 1.0;
-            [lo drawAtPoint:NSMakePoint(t.x, y) withAttributes:attrs];
-            [zero drawAtPoint:NSMakePoint(std::round(t.x + t.w / 2.0) - zs.width / 2, y) withAttributes:attrs];
-            [hi drawAtPoint:NSMakePoint(t.x + t.w - hs.width, y) withAttributes:attrs];
+            [readout drawAtPoint:at withAttributes:attrs];
         }
     }
 }
@@ -707,7 +751,9 @@ using kathos::ui::colorFromARGB;
     [super viewDidChangeEffectiveAppearance];
     _lutDirty = true;
     _labelAttrs = nil;
+    _labelSizes = nil;
     [self setNeedsDisplay:YES];
+    [_barsView setNeedsDisplay:YES];
 }
 
 #pragma mark - Mouse

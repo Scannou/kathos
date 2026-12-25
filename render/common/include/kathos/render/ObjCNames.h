@@ -26,6 +26,7 @@
 #define KathosDisplayLinkTarget  KATHOS_OBJC_CLASS(KathosDisplayLinkTarget)
 #define KathosRightEdgeGroup     KATHOS_OBJC_CLASS(KathosRightEdgeGroup)
 #define KathosScopeView          KATHOS_OBJC_CLASS(KathosScopeView)
+#define KathosScopeBarsView      KATHOS_OBJC_CLASS(KathosScopeBarsView)
 #define KathosSpectrumView       KATHOS_OBJC_CLASS(KathosSpectrumView)
 #define KathosSpectrumTraceView  KATHOS_OBJC_CLASS(KathosSpectrumTraceView)
 #define KathosSpectrumOverlayView KATHOS_OBJC_CLASS(KathosSpectrumOverlayView)

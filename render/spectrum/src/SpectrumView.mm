@@ -305,6 +305,17 @@ using kathos::ui::SpectrumGpu;
                side:(const float *)side
               count:(NSInteger)count {
     if (count < 0) count = 0;
+    // The same levels again (silence, or a peak line held over it): the
+    // picture stands. Segments still glowing fade on, and the readout under
+    // the mouse falls on, without new levels.
+    const auto same = [count](const std::vector<float> &shown, const float *next) {
+        return next ? shown.size() == (size_t)count && std::equal(shown.begin(), shown.end(), next) : shown.empty();
+    };
+    if (count > 0 && !_ledGlowing && same(_bars, bars) && same(_shadow, shadow) && same(_peaks, peaks) &&
+        same(_side, side)) {
+        if (_hovering) [self hoverChanged];
+        return;
+    }
     const bool relayout = (size_t)count != _bars.size();
     _bars.assign(bars, bars + count);
     _shadow.assign(shadow, shadow + count);
