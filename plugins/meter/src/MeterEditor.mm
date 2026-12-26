@@ -10,26 +10,17 @@
 
 #include "MeterEditor.h"
 
-#import <kathos/render/EditorRootView.h>
-#import <kathos/render/Menus.h>
 #import <kathos/render/MeterView.h>
 
-#include <kathos/plugin/EditorSupport.h>
+#include <kathos/plugin/AnalyzerEditor.h>
 
-#include <algorithm>
-#include <cstdio>
 #include <vector>
 
 namespace {
 
 using namespace kathos::meter;
+using kathos::editor::fmt;
 using kathos::ui::Form;
-
-std::string fmt(const char* format, double v) {
-    char s[48];
-    std::snprintf(s, sizeof(s), format, v);
-    return s;
-}
 
 std::vector<std::pair<std::string, MeterSettings>> factoryPresets() {
     std::vector<std::pair<std::string, MeterSettings>> out;
@@ -61,108 +52,31 @@ std::vector<std::pair<std::string, MeterSettings>> factoryPresets() {
     return out;
 }
 
-class MeterEditor final : public kathos::Editor {
+class MeterEditor final : public kathos::editor::AnalyzerEditor<MeterSettings, KathosMeterView> {
 public:
     MeterEditor(MeterModule& module, MeterMeasurement& measurement, uint32_t width, uint32_t height)
-        : _module(module), _plugin(module.plugin()), _measurement(measurement), _settings(module.settings()) {
-        _params.changed(_plugin);
-
-        const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[KathosMeterView alloc] initWithFrame:frame];
-        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Meter"];
-        [_root setVersion:@KATHOS_VERSION
-              description:@"Peak, RMS and loudness meter with an analog VU look"
-                      url:@KATHOS_PROJECT_URL];
-
+        : AnalyzerEditor(module, width, height, @"Meter", @"Peak, RMS and loudness meter with an analog VU look"),
+          _measurement(measurement) {
         MeterEditor* editor = this;
-        _root.makeForm = ^Form { return editor->buildForm(); };
-        _root.settingsPanel.onChange = ^{ editor->edited(); };
-        _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
-        _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
-        _root.requestResize = ^BOOL(NSSize size) {
-            return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
-                                                       static_cast<uint32_t>(std::max(0.0, size.height)));
-        };
-        _root.extendMenu = ^(NSMenu* menu) { editor->addMenuItems(menu); };
         _view.onResetPeaks = ^{ editor->resetPeaks(); };
         _view.onResetLoudness = ^{ editor->resetLoudness(); };
-        _view.onFrame = ^(double timestamp) { editor->tick(timestamp); };
-
         apply();
     }
-
-    ~MeterEditor() override {
-        [_view stopAnimating];
-        [_root detach];
-        _root = nil;
-        _view = nil;
-    }
-
-    bool attach(void* parent) override {
-        NSView* parentView = (__bridge NSView*)parent;
-        if (parentView == nil) return false;
-        [parentView addSubview:_root];
-        return true;
-    }
-
-    void setSize(uint32_t width, uint32_t height) override {
-        [_root setFrameSize:NSMakeSize(width, height)];
-    }
-
-    void* view() const override { return (__bridge void*)_root; }
-    void showAbout() override { [_root showAbout]; }
-
-    void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
-
-    void setVisible(bool visible) override {
-        _root.hidden = !visible;
-        if (visible) show();
-    }
-
-    void settingsChanged() override {
-        _settings = _module.settings();
-        apply();
-        [_root reloadSettings];
-    }
+    ~MeterEditor() override { close(); }
 
 private:
-    // Push _settings to the view and the measurement.
-    void apply() {
-        // The brand takes the theme's main color, as the logo README asks.
-        [_root setBrandLightColor:_settings.light[ColorLevel] darkColor:_settings.dark[ColorLevel]];
-        [_root setAppearanceMode:_settings.appearance];
+    Presets factoryPresets() const override { return ::factoryPresets(); }
+
+    void apply() override {
+        applyLook(_settings.light[ColorLevel], _settings.dark[ColorLevel]);
         [_view applySettings:_settings];
         _measurement.settingsChanged();
         show();
     }
 
     // The readings as they are now, whether or not anything moves.
-    void show() {
-        [_view showSnapshot:_measurement.snapshot()];
-    }
-
-    // A control on the settings page changed _settings.
-    void edited() {
-        _module.setSettings(_settings);
-        _settings = _module.settings();
-        apply();
-    }
-
-    void applyPreset(const MeterSettings& preset) {
-        MeterSettings s = preset;
-        s.appearance = _settings.appearance;
-        _module.setSettings(s);
-        settingsChanged();
-    }
-
-    NSMenu* presetMenu() {
-        MeterEditor* editor = this;
-        return kathos::ui::makePresetMenu(
-            kathos::editor::presetSource<MeterSettings>(_module, factoryPresets(),
-                                                     [editor](const MeterSettings& s) { editor->applyPreset(s); }),
-            _root.dialogAnchor);
-    }
+    void show() { [_view showSnapshot:_measurement.snapshot()]; }
+    void resume() override { show(); }
 
     void resetPeaks() {
         _measurement.resetPeaks();
@@ -174,42 +88,19 @@ private:
         show();
     }
 
-    void setStyle(MeterStyle style) {
-        _settings.style = static_cast<int>(style);
-        edited();
-        [_root reloadSettings];
-    }
-
-    // The meter's part of the right-click menu.
-    void addMenuItems(NSMenu* menu) {
+    void addMenuItems(NSMenu* menu) override {
         MeterEditor* editor = this;
         [menu addItem:[NSMenuItem separatorItem]];
         [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
         [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Loudness" handler:^{ editor->resetLoudness(); }]];
         [menu addItem:[NSMenuItem separatorItem]];
-        const auto style = [&](NSString* title, MeterStyle value) {
-            // A block captures C++ references as references: through `&` the
-            // handler would read `editor` from this function's stack after it
-            // returned (a crash once the stack was reused). Copy it here.
-            MeterEditor* const target = editor;
-            KathosMenuItem* item = [KathosMenuItem itemWithTitle:title handler:^{ target->setStyle(value); }];
-            const bool chosen = _settings.style == static_cast<int>(value);
-            item.state = chosen ? NSControlStateValueOn : NSControlStateValueOff;
-            [menu addItem:item];
-        };
-        style(@"Digital", MeterStyle::Digital);
-        style(@"Analog VU", MeterStyle::Analog);
+        addChoice(menu, @"Digital", &MeterSettings::style, static_cast<int>(MeterStyle::Digital));
+        addChoice(menu, @"Analog VU", &MeterSettings::style, static_cast<int>(MeterStyle::Analog));
     }
 
-    Form buildForm();
+    Form buildForm() override;
 
-    void tick(double) {
-        if (_params.changed(_plugin)) {
-            [_root reloadSettings];
-            _plugin.reloadAppSettings();
-        }
-        [_root refreshFreeze];
-        [_root snapContentToPixels];
+    void tick(double) override {
         // The measurement goes on while the picture is frozen.
         _measurement.update();
         if (_plugin.frozen()) return;
@@ -220,14 +111,8 @@ private:
         show();
     }
 
-    MeterModule& _module;
-    kathos::PluginBase& _plugin;   // parameters and source
     MeterMeasurement& _measurement;
-    MeterSettings _settings;    // what the settings page edits
-    kathos::editor::ParamWatch _params;
     bool _settledShown = false;
-    KathosMeterView* _view = nil;
-    KathosEditorRootView* _root = nil;
 };
 
 Form MeterEditor::buildForm() {
@@ -428,22 +313,11 @@ Form MeterEditor::buildForm() {
     f.push_back(section("Appearance"));
     f.back().lastColumn = true;
     f.push_back(kathos::editor::appearanceRow(s.appearance));
-    f.push_back(popup("Theme", kathos::editor::themeChoices(kMeterThemes, kMeterThemeMenuOrder), [p] { return p->theme; },
-                      [p](int v) {
-                          if (v == 0) p->theme = 0;
-                          else applyTheme(*p, v);
-                      },
-                      "A color preset for the levels, the loudness bars, text and background"));
-    {
-        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
-        std::vector<std::pair<std::string, int>> sizes;
-        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
-            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
-        }
-        f.push_back(onlyIf(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
-                                 "Readouts, scales, labels and loudness figures."),
-                           digital));
-    }
+    f.push_back(kathos::editor::themeRow(s, kathos::editor::themeChoices(kMeterThemes, kMeterThemeMenuOrder),
+                                         "A color preset for the levels, the loudness bars, text and background"));
+    f.push_back(onlyIf(kathos::editor::textSizeRow(s.textSize, kTextSizes,
+                                                   "Readouts, scales, labels and loudness figures."),
+                       digital));
     for (int i = 0; i < kColorCount; ++i) f.push_back(colorPair(kColorNames[i], s.light[i], s.dark[i]));
     return f;
 }

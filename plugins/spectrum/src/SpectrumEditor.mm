@@ -10,23 +10,20 @@
 
 #include "SpectrumEditor.h"
 
-#import <kathos/render/EditorRootView.h>
-#import <kathos/render/Menus.h>
 #import <kathos/render/SpectrumView.h>
 
-#include <kathos/core/AudioRing.h>
 #include <kathos/core/AutoTop.h>
-#include <kathos/plugin/EditorSupport.h>
+#include <kathos/plugin/AnalyzerEditor.h>
 #include <kathos/spectrum/SpectrumAnalyzer.h>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <vector>
 
 namespace {
 
 using namespace kathos::spectrum;
+using kathos::editor::fmt;
 using kathos::ui::Form;
 
 // Longest stretch read in one frame. After a stall (window hidden, UI
@@ -39,13 +36,6 @@ constexpr size_t kMaxFramesPerTick = kSpectrumRingFrames;
 // Longest time one frame moves auto gain on by. While the window is covered no
 // frames are drawn: that time is not quiet music, and the scale should glide.
 constexpr double kMaxAutoTopStep = 0.1;
-constexpr CGFloat kToolbarGap = 8.0;   // between the toolbar and the labels right of the plot
-
-std::string fmt(const char* format, double v) {
-    char s[48];
-    std::snprintf(s, sizeof(s), format, v);
-    return s;
-}
 
 std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     std::vector<std::pair<std::string, SpectrumSettings>> out;
@@ -103,90 +93,21 @@ std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     return out;
 }
 
-class SpectrumEditor final : public kathos::Editor {
+class SpectrumEditor final : public kathos::editor::StreamEditor<SpectrumSettings, KathosSpectrumView> {
 public:
     SpectrumEditor(SpectrumModule& module, uint32_t width, uint32_t height)
-        : _module(module), _plugin(module.plugin()), _reader(module.ring()), _settings(module.settings()) {
-        _lr.resize(kMaxFramesPerTick * 2);
-        _params.changed(_plugin);
-
-        const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[KathosSpectrumView alloc] initWithFrame:frame];
-        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Analyzer"];
-        [_root setVersion:@KATHOS_VERSION description:@"Real-time spectrum analyzer" url:@KATHOS_PROJECT_URL];
-
+        : StreamEditor(module, width, height, @"Analyzer", @"Real-time spectrum analyzer", kMaxFramesPerTick) {
         SpectrumEditor* editor = this;
-        _root.makeForm = ^Form { return editor->buildForm(); };
-        _root.settingsPanel.onChange = ^{ editor->edited(); };
-        _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
-        _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
-        _root.requestResize = ^BOOL(NSSize size) {
-            return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
-                                                       static_cast<uint32_t>(std::max(0.0, size.height)));
-        };
-        _view.onFrame = ^(double timestamp) { editor->tick(timestamp); };
         _view.onClick = ^{ editor->resetPeaks(); };
-        _root.extendMenu = ^(NSMenu* menu) {
-            [menu addItem:[NSMenuItem separatorItem]];
-            [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
-        };
-
         apply();
-        pushToView();
     }
-
-    ~SpectrumEditor() override {
-        [_view stopAnimating];
-        [_root detach];
-        _root = nil;
-        _view = nil;
-    }
-
-    bool attach(void* parent) override {
-        NSView* parentView = (__bridge NSView*)parent;
-        if (parentView == nil) return false;
-        [parentView addSubview:_root];
-        _reader.skipToNow();
-        return true;
-    }
-
-    void setSize(uint32_t width, uint32_t height) override {
-        [_root setFrameSize:NSMakeSize(width, height)];
-    }
-
-    void* view() const override { return (__bridge void*)_root; }
-
-    void resetPeaks() {
-        _analyzer.resetPeaks();
-        pushToView();
-    }
-    void showAbout() override { [_root showAbout]; }
-
-    void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
-
-    void setVisible(bool visible) override {
-        _root.hidden = !visible;
-        if (visible) {
-            // Start clean rather than from levels frozen when it was hidden.
-            _reader.skipToNow();
-            _analyzer.reset();
-            pushToView();
-        }
-    }
-
-    void settingsChanged() override {
-        _settings = _module.settings();
-        apply();
-        [_root reloadSettings];
-    }
+    ~SpectrumEditor() override { close(); }
 
 private:
-    // Push _settings to the view and the analyzer.
-    void apply() {
-        // The brand takes the theme's main color, as the logo README asks.
-        [_root setBrandLightColor:_settings.light.bar darkColor:_settings.dark.bar];
-        [_root setAppearanceMode:_settings.appearance];
+    Presets factoryPresets() const override { return ::factoryPresets(); }
+
+    void apply() override {
+        applyLook(_settings.light.bar, _settings.dark.bar);
         [_view applySettings:_settings];
         // Auto gain starts from the Top setting when it is switched on.
         if (_settings.autoGain) {
@@ -200,36 +121,34 @@ private:
         pushToView();
     }
 
+    // Starts clean rather than from levels frozen when it was hidden.
+    void resume() override {
+        StreamEditor::resume();
+        _analyzer.reset();
+        pushToView();
+    }
+
+    void resetPeaks() {
+        _analyzer.resetPeaks();
+        pushToView();
+    }
+
+    void addMenuItems(NSMenu* menu) override {
+        SpectrumEditor* editor = this;
+        [menu addItem:[NSMenuItem separatorItem]];
+        [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
+    }
+
+    void placeToolbar() override { keepToolbarLeftOf([_view plotInsetRight]); }
+
+    Form buildForm() override;
+
     // The analyzer's settings, with the top auto gain has moved to.
     SpectrumAnalyzer::Settings currentAnalyzerSettings(int barCount) const {
         SpectrumAnalyzer::Settings a = analyzerSettings(_settings, barCount);
         if (_autoTopOn) a.topDb = _autoTop.topDb();
         return a;
     }
-
-    // A control on the settings page changed _settings.
-    void edited() {
-        _module.setSettings(_settings);
-        _settings = _module.settings();
-        apply();
-    }
-
-    void applyPreset(const SpectrumSettings& preset) {
-        SpectrumSettings s = preset;
-        s.appearance = _settings.appearance;
-        _module.setSettings(s);
-        settingsChanged();
-    }
-
-    NSMenu* presetMenu() {
-        SpectrumEditor* editor = this;
-        return kathos::ui::makePresetMenu(
-            kathos::editor::presetSource<SpectrumSettings>(_module, factoryPresets(),
-                                                         [editor](const SpectrumSettings& s) { editor->applyPreset(s); }),
-            _root.dialogAnchor);
-    }
-
-    Form buildForm();
 
     // In Curve mode and with "Auto" bars the bar count follows the view.
     void syncBarCount() {
@@ -238,52 +157,19 @@ private:
         if (count != _analyzer.settings().barCount) _analyzer.configure(currentAnalyzerSettings(count));
     }
 
-    // The toolbar stays over the plot, left of the labels beside it.
-    void placeToolbar() {
-        const CGFloat inset = [_view plotInsetRight] + kToolbarGap;
-        if (std::fabs(_root.toolbarInsetRight - inset) > 0.5) _root.toolbarInsetRight = inset;
-    }
-
-    void tick(double now) {
-        placeToolbar();
-        if (_params.changed(_plugin)) {
-            [_root reloadSettings];
-            _plugin.reloadAppSettings();
-        }
-        [_root refreshFreeze];
-        [_root snapContentToPixels];
-        // Frozen: the picture holds; on release it continues from "now".
-        if (_plugin.frozen()) {
-            _wasFrozen = true;
-            return;
-        }
-        if (_wasFrozen) {
-            _wasFrozen = false;
-            _reader.skipToNow();
-            _lastTick = now;
-        }
-
-        // Real elapsed time drives smoothing and falls, so a late frame does
-        // not slow them down.
-        const double dt = _lastTick > 0 ? now - _lastTick : 1.0 / 60.0;
-        _lastTick = now;
-
+    // Real elapsed time drives smoothing and falls, so a late frame does not
+    // slow them down.
+    void advance(double elapsed) override {
         const double sampleRate = _module.sampleRate();
         if (sampleRate > 0) {
             _analyzer.setSampleRate(sampleRate);
             [_view setSampleRate:sampleRate];
-            const auto maxFrames = std::min(kMaxFramesPerTick,
-                                            static_cast<size_t>(std::ceil(sampleRate * kMaxWindowSeconds)));
-            const size_t frames = _reader.readNew(_lr.data(), maxFrames).frames;
-            const float gain = _plugin.analysisGain();
-            if (gain != 1.0f) {
-                for (size_t i = 0; i < frames * 2; ++i) _lr[i] *= gain;
-            }
+            const size_t frames = readAudio(static_cast<size_t>(std::ceil(sampleRate * kMaxWindowSeconds)));
             _analyzer.process(_lr.data(), frames);
             // Before the tick reads the spectrum, so a louder one already fits.
             // Without new audio too, so a glide to the next step finishes.
             if (_autoTopOn) {
-                const float top = _autoTop.process(_analyzer.loudestDb(), std::min(dt, kMaxAutoTopStep));
+                const float top = _autoTop.process(_analyzer.loudestDb(), std::min(elapsed, kMaxAutoTopStep));
                 if (top != _shownTop) {
                     _shownTop = top;
                     _analyzer.setTopDb(top);
@@ -293,7 +179,7 @@ private:
         }
         syncBarCount();
 
-        const bool live = _analyzer.tick(dt);
+        const bool live = _analyzer.tick(elapsed);
         // Redraw while there is audio or levels are still settling.
         if (live || _analyzer.isActive() || _wasActive || [_view isGlowing]) pushToView();
         _wasActive = _analyzer.isActive();
@@ -309,21 +195,11 @@ private:
                  count:static_cast<NSInteger>(bars.size())];
     }
 
-    SpectrumModule& _module;
-    kathos::PluginBase& _plugin;   // parameters and source
-    kathos::AudioRingReader _reader;
-    SpectrumSettings _settings;   // what the settings page edits
     SpectrumAnalyzer _analyzer;
-    kathos::editor::ParamWatch _params;
-    kathos::AutoTop _autoTop;        // the top while auto gain is on
+    kathos::AutoTop _autoTop;   // the top while auto gain is on
     bool _autoTopOn = false;
-    float _shownTop = 0.0f;       // the top the analyzer and view have
-    std::vector<float> _lr;       // interleaved L/R read this frame
-    double _lastTick = 0.0;
+    float _shownTop = 0.0f;     // the top the analyzer and view have
     bool _wasActive = false;
-    bool _wasFrozen = false;
-    KathosSpectrumView* _view = nil;
-    KathosEditorRootView* _root = nil;
 };
 
 Form SpectrumEditor::buildForm() {
@@ -569,24 +445,13 @@ Form SpectrumEditor::buildForm() {
     f.push_back(section("Appearance"));
     f.back().lastColumn = true;
     f.push_back(kathos::editor::appearanceRow(s.appearance));
-    f.push_back(popup("Theme", kathos::editor::themeChoices(kThemes, kThemeMenuOrder), [p] { return p->theme; },
-                      [p](int v) {
-                          if (v == 0) p->theme = 0;
-                          else applyTheme(*p, v);
-                      },
-                      "A color preset for levels, background and grid"));
+    f.push_back(kathos::editor::themeRow(s, kathos::editor::themeChoices(kThemes, kThemeMenuOrder),
+                                         "A color preset for levels, background and grid"));
     f.push_back(slider("Grid opacity", 0, 100, [p] { return p->gridOpacity; },
                        [p](double v) { p->gridOpacity = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f %%", v); }));
-    {
-        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
-        std::vector<std::pair<std::string, int>> sizes;
-        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
-            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
-        }
-        f.push_back(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
-                          "Frequency and dB labels, the legend and the hover readout"));
-    }
+    f.push_back(kathos::editor::textSizeRow(s.textSize, kTextSizes,
+                                            "Frequency and dB labels, the legend and the hover readout"));
     const auto custom = [p] { p->theme = 0; };
     f.push_back(colorPair("Levels", s.light.bar, s.dark.bar, custom));
     f.push_back(colorPair("Background", s.light.background, s.dark.background, custom));

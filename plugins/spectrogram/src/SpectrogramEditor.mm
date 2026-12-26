@@ -10,25 +10,24 @@
 
 #include "SpectrogramEditor.h"
 
-#import <kathos/render/EditorRootView.h>
 #import <kathos/render/SpectrogramView.h>
 
 #include <kathos/core/AudioRing.h>
 #include <kathos/core/AutoTop.h>
 #include <kathos/core/CleanSample.h>
-#include <kathos/plugin/EditorSupport.h>
+#include <kathos/plugin/AnalyzerEditor.h>
 #include <kathos/spectrogram/SpectrogramClock.h>
 #include <kathos/spectrogram/SpectrogramEngine.h>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <string>
 #include <vector>
 
 namespace {
 
 using namespace kathos::spectrogram;
+using kathos::editor::fmt;
 using kathos::ui::Form;
 
 // No new audio for this long means the host stopped processing: the picture
@@ -37,14 +36,6 @@ using kathos::ui::Form;
 constexpr double kStallSeconds = 0.6;
 // A display frame later than this says nothing about the host's buffer length.
 constexpr double kLateFrameSeconds = 0.1;
-// Toolbar to the plot's right edge.
-constexpr CGFloat kToolbarGap = 8.0;
-
-std::string fmt(const char* format, double v) {
-    char s[48];
-    std::snprintf(s, sizeof(s), format, v);
-    return s;
-}
 
 int mapNamed(const char* name) {
     for (int m = 0; m < kMapCount; ++m) {
@@ -83,81 +74,27 @@ std::vector<std::pair<std::string, SpectrogramSettings>> factoryPresets() {
     return out;
 }
 
-class SpectrogramEditor final : public kathos::Editor {
+class SpectrogramEditor final : public kathos::editor::AnalyzerEditor<SpectrogramSettings, KathosSpectrogramView> {
 public:
     SpectrogramEditor(SpectrogramModule& module, uint32_t width, uint32_t height)
-        : _module(module), _plugin(module.plugin()), _settings(module.settings()) {
-        _params.changed(_plugin);
-        _written = module.ring().writePosition();
-
-        const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[KathosSpectrogramView alloc] initWithFrame:frame];
-        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Spectrogram"];
-        [_root setVersion:@KATHOS_VERSION description:@"Scrolling spectrogram" url:@KATHOS_PROJECT_URL];
-
-        SpectrogramEditor* editor = this;
-        _root.makeForm = ^Form { return editor->buildForm(); };
-        _root.settingsPanel.onChange = ^{ editor->edited(); };
-        _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
-        _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
-        _root.requestResize = ^BOOL(NSSize size) {
-            return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
-                                                       static_cast<uint32_t>(std::max(0.0, size.height)));
-        };
-        _view.onFrame = ^(double timestamp) { editor->tick(timestamp); };
-
+        : AnalyzerEditor(module, width, height, @"Spectrogram", @"Scrolling spectrogram"),
+          _written(module.ring().writePosition()) {
         apply();
     }
-
-    ~SpectrogramEditor() override {
-        [_view stopAnimating];
-        [_root detach];
-        _root = nil;
-        _view = nil;
-    }
-
-    bool attach(void* parent) override {
-        NSView* parentView = (__bridge NSView*)parent;
-        if (parentView == nil) return false;
-        [parentView addSubview:_root];
-        _clock.reset();
-        return true;
-    }
-
-    void setSize(uint32_t width, uint32_t height) override {
-        [_root setFrameSize:NSMakeSize(width, height)];
-    }
-
-    void* view() const override { return (__bridge void*)_root; }
-    void showAbout() override { [_root showAbout]; }
-
-    void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
-
-    void setVisible(bool visible) override {
-        _root.hidden = !visible;
-        // Continue at "now" rather than replaying what played while hidden.
-        if (visible) _clock.reset();
-    }
-
-    void settingsChanged() override {
-        _settings = _module.settings();
-        apply();
-        [_root reloadSettings];
-    }
+    ~SpectrogramEditor() override { close(); }
 
 private:
-    // Push _settings to the view and the engine.
-    void apply() {
-        const SpectrogramSettings s = _settings.sanitized();
+    Presets factoryPresets() const override { return ::factoryPresets(); }
+
+    void apply() override {
+        const SpectrogramSettings& s = _settings;
         // The brand takes the colormap's accent, the color of the probe
         // marker; darkened where it sits on a light background.
         uint32_t lut[kLutSize];
         buildLut(s, lut);
         uint32_t accent = accentColor(lut);
         if (!isDisplayP3Map(s.colormap)) accent = srgbToDisplayP3(accent);
-        [_root setBrandLightColor:darkened(accent) darkColor:accent];
-        [_root setAppearanceMode:s.appearance];
+        applyLook(darkened(accent), accent);
         [_view applySettings:s];
         // Auto gain starts from the Top level setting when it is switched on.
         SpectrogramEngine::Settings e = engineSettings(s);
@@ -182,35 +119,10 @@ private:
         return out;
     }
 
-    // A control on the settings page changed _settings.
-    void edited() {
-        _module.setSettings(_settings);
-        _settings = _module.settings();
-        apply();
-    }
+    void resume() override { _clock.reset(); }
+    void placeToolbar() override { keepToolbarLeftOf([_view plotInsetRight]); }
 
-    void applyPreset(const SpectrogramSettings& preset) {
-        SpectrogramSettings s = preset;
-        s.appearance = _settings.appearance;
-        _module.setSettings(s);
-        settingsChanged();
-    }
-
-    NSMenu* presetMenu() {
-        SpectrogramEditor* editor = this;
-        return kathos::ui::makePresetMenu(
-            kathos::editor::presetSource<SpectrogramSettings>(
-                _module, factoryPresets(), [editor](const SpectrogramSettings& s) { editor->applyPreset(s); }),
-            _root.dialogAnchor);
-    }
-
-    Form buildForm();
-
-    // The toolbar stays over the plot, left of the labels beside it.
-    void placeToolbar() {
-        const CGFloat inset = [_view plotInsetRight] + kToolbarGap;
-        if (std::fabs(_root.toolbarInsetRight - inset) > 0.5) _root.toolbarInsetRight = inset;
-    }
+    Form buildForm() override;
 
     // `count` frames ending at ring position `end` (at most the write
     // position), as the mono signal the channel setting asks for. Frames
@@ -249,15 +161,7 @@ private:
     // Columns sit on a fixed time grid (one per device pixel of travel). Each
     // tick renders the grid points SpectrogramClock says the display has
     // passed. The stream time is the audio written to the ring so far.
-    void tick(double now) {
-        if (_params.changed(_plugin)) {
-            [_root reloadSettings];
-            _plugin.reloadAppSettings();
-        }
-        [_root refreshFreeze];
-        [_root snapContentToPixels];
-        placeToolbar();
-
+    void tick(double now) override {
         const double sampleRate = _module.sampleRate();
         const uint64_t written = _module.ring().writePosition();
         const bool onTime = _lastTick > 0 && now - _lastTick < kLateFrameSeconds;
@@ -322,12 +226,8 @@ private:
         [_view flushWithPhase:_clock.phase(hop)];
     }
 
-    SpectrogramModule& _module;
-    kathos::PluginBase& _plugin;   // parameters and source
-    SpectrogramSettings _settings;   // what the settings page edits
     SpectrogramEngine _engine;
     SpectrogramClock _clock;
-    kathos::editor::ParamWatch _params;
     kathos::AutoTop _autoTop;           // the top level while auto gain is on
     bool _autoTopOn = false;
     float _drawnTop = 0.0f;          // the top the newest column was drawn with
@@ -341,8 +241,6 @@ private:
     double _lastTick = 0.0;
     double _lastAudio = 0.0;         // time of the last tick that found new audio
     bool _holding = false;           // the picture is at rest (frozen, no audio)
-    KathosSpectrogramView* _view = nil;
-    KathosEditorRootView* _root = nil;
 };
 
 Form SpectrogramEditor::buildForm() {

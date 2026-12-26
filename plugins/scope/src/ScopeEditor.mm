@@ -10,22 +10,20 @@
 
 #include "ScopeEditor.h"
 
-#import <kathos/render/EditorRootView.h>
 #import <kathos/render/ScopeView.h>
 
-#include <kathos/core/AudioRing.h>
-#include <kathos/plugin/EditorSupport.h>
+#include <kathos/plugin/AnalyzerEditor.h>
 #include <kathos/scope/StereoAnalysis.h>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <vector>
 
 namespace {
 
 using namespace kathos::scope;
 using kathos::stereo::StereoAnalyzer;
+using kathos::editor::fmt;
 using kathos::ui::Form;
 
 // Longest stretch analysed in one frame. After a stall (window hidden, UI
@@ -39,12 +37,6 @@ constexpr size_t kMaxFramesPerTick = kScopeRingFrames;
 // keeps sending digital silence, which would otherwise burn a dot into the
 // centre instead of letting the afterglow fade as it does in foobar2000.
 constexpr float kTraceGate = 1e-4f;
-
-std::string fmt(const char* format, double v) {
-    char s[48];
-    std::snprintf(s, sizeof(s), format, v);
-    return s;
-}
 
 std::vector<std::pair<std::string, ScopeSettings>> factoryPresets() {
     std::vector<std::pair<std::string, ScopeSettings>> out;
@@ -73,76 +65,22 @@ std::vector<std::pair<std::string, ScopeSettings>> factoryPresets() {
     return out;
 }
 
-class ScopeEditor final : public kathos::Editor {
+class ScopeEditor final : public kathos::editor::StreamEditor<ScopeSettings, KathosScopeView> {
 public:
     ScopeEditor(ScopeModule& module, uint32_t width, uint32_t height)
-        : _module(module), _plugin(module.plugin()), _reader(module.ring()), _settings(module.settings()) {
-        _lr.resize(kMaxFramesPerTick * 2);
-        _xy.resize(kMaxFramesPerTick * 2);
-        _params.changed(_plugin);
-
-        const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[KathosScopeView alloc] initWithFrame:frame];
-        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Vectorscope"];
-        [_root setVersion:@KATHOS_VERSION description:@"Vectorscope with tri-band phase correlation" url:@KATHOS_PROJECT_URL];
-
-        ScopeEditor* editor = this;
-        _root.makeForm = ^Form { return editor->buildForm(); };
-        _root.settingsPanel.onChange = ^{ editor->edited(); };
-        _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
-        _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
-        _root.requestResize = ^BOOL(NSSize size) {
-            return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
-                                                       static_cast<uint32_t>(std::max(0.0, size.height)));
-        };
-        _view.onFrame = ^(double timestamp) { editor->tick(timestamp); };
-
+        : StreamEditor(module, width, height, @"Vectorscope", @"Vectorscope with tri-band phase correlation",
+                       kMaxFramesPerTick),
+          _xy(kMaxFramesPerTick * 2) {
         apply();
     }
-
-    ~ScopeEditor() override {
-        [_view stopAnimating];
-        [_root detach];
-        _root = nil;
-        _view = nil;
-    }
-
-    bool attach(void* parent) override {
-        NSView* parentView = (__bridge NSView*)parent;
-        if (parentView == nil) return false;
-        [parentView addSubview:_root];
-        _reader.skipToNow();
-        return true;
-    }
-
-    void setSize(uint32_t width, uint32_t height) override {
-        [_root setFrameSize:NSMakeSize(width, height)];
-    }
-
-    void* view() const override { return (__bridge void*)_root; }
-    void showAbout() override { [_root showAbout]; }
-
-    void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
-
-    void setVisible(bool visible) override {
-        _root.hidden = !visible;
-        if (visible) _reader.skipToNow();
-    }
-
-    void settingsChanged() override {
-        _settings = _module.settings();
-        apply();
-        [_root reloadSettings];
-    }
+    ~ScopeEditor() override { close(); }
 
 private:
-    // Push _settings to the view and the analyzer.
-    void apply() {
-        const ScopeSettings s = _settings.sanitized();
-        // The brand takes the theme's main color, as the logo README asks.
-        [_root setBrandLightColor:_settings.light.trace darkColor:_settings.dark.trace];
-        [_root setAppearanceMode:s.appearance];
+    Presets factoryPresets() const override { return ::factoryPresets(); }
+
+    void apply() override {
+        const ScopeSettings& s = _settings;
+        applyLook(s.light.trace, s.dark.trace);
         [_view applySettings:s];
 
         StereoAnalyzer::Settings a;
@@ -158,65 +96,16 @@ private:
         _analyzer.configure(a);
     }
 
-    // A control on the settings page changed _settings.
-    void edited() {
-        _module.setSettings(_settings);
-        _settings = _module.settings();
-        apply();
-    }
+    Form buildForm() override;
 
-    void applyPreset(const ScopeSettings& preset) {
-        ScopeSettings s = preset;
-        s.appearance = _settings.appearance;
-        _module.setSettings(s);
-        settingsChanged();
-    }
-
-    NSMenu* presetMenu() {
-        ScopeEditor* editor = this;
-        return kathos::ui::makePresetMenu(
-            kathos::editor::presetSource<ScopeSettings>(_module, factoryPresets(),
-                                                     [editor](const ScopeSettings& s) { editor->applyPreset(s); }),
-            _root.dialogAnchor);
-    }
-
-    Form buildForm();
-
-    void tick(double now) {
-        if (_params.changed(_plugin)) {
-            [_root reloadSettings];
-            _plugin.reloadAppSettings();
-        }
-        [_root refreshFreeze];
-        [_root snapContentToPixels];
-        // Frozen: the trace and meter hold; on release they continue from "now".
-        if (_plugin.frozen()) {
-            _wasFrozen = true;
-            return;
-        }
-        if (_wasFrozen) {
-            _wasFrozen = false;
-            _reader.skipToNow();
-            _lastTick = now;
-        }
-
+    void advance(double elapsed) override {
         // Real elapsed time drives the afterglow and meter decay, so a late
         // frame does not slow the fade. Capped so the first frame after the
         // view was hidden does not wipe everything at once.
-        const double dt = _lastTick > 0 ? std::clamp(now - _lastTick, 0.0, 0.1) : 1.0 / 60.0;
-        _lastTick = now;
-
+        const double dt = std::clamp(elapsed, 0.0, 0.1);
         const double sampleRate = _module.sampleRate();
         size_t frames = 0;
-        if (sampleRate > 0) {
-            const auto maxFrames = std::min(kMaxFramesPerTick,
-                                            static_cast<size_t>(std::ceil(sampleRate * kMaxWindowSeconds)));
-            frames = _reader.readNew(_lr.data(), maxFrames).frames;
-            const float gain = _plugin.analysisGain();
-            if (gain != 1.0f) {
-                for (size_t i = 0; i < frames * 2; ++i) _lr[i] *= gain;
-            }
-        }
+        if (sampleRate > 0) frames = readAudio(static_cast<size_t>(std::ceil(sampleRate * kMaxWindowSeconds)));
         if (frames > 0) {
             _analyzer.process(_lr.data(), frames, sampleRate, _xy.data());
             if (kathos::stereo::blockPeak(_lr.data(), frames) < kTraceGate) frames = 0;
@@ -243,18 +132,8 @@ private:
                   deltaTime:dt];
     }
 
-    ScopeModule& _module;
-    kathos::PluginBase& _plugin;   // parameters and source
-    kathos::AudioRingReader _reader;
-    ScopeSettings _settings;   // what the settings page edits
     StereoAnalyzer _analyzer;
-    kathos::editor::ParamWatch _params;
-    std::vector<float> _lr;   // interleaved L/R read this frame
-    std::vector<float> _xy;   // its goniometer points
-    double _lastTick = 0.0;
-    bool _wasFrozen = false;
-    KathosScopeView* _view = nil;
-    KathosEditorRootView* _root = nil;
+    std::vector<float> _xy;   // the goniometer points of the audio read
 };
 
 Form ScopeEditor::buildForm() {
@@ -352,12 +231,8 @@ Form ScopeEditor::buildForm() {
     f.push_back(section("Appearance"));
     f.back().lastColumn = true;
     f.push_back(kathos::editor::appearanceRow(s.appearance));
-    f.push_back(popup("Theme", kathos::editor::themeChoices(kThemes, kThemeMenuOrder), [p] { return p->theme; },
-                      [p](int v) {
-                          if (v == 0) p->theme = 0;
-                          else applyTheme(*p, v);
-                      },
-                      "A color preset for trace, background, grid and bands"));
+    f.push_back(kathos::editor::themeRow(s, kathos::editor::themeChoices(kThemes, kThemeMenuOrder),
+                                         "A color preset for trace, background, grid and bands"));
     f.push_back(checkbox("Show grid", [p] { return p->showGrid; }, [p](bool v) { p->showGrid = v; },
                          "Full-scale outline, level guides and the mid / side and left / right axes"));
     f.push_back(checkbox("Show labels", [p] { return p->showLabels; }, [p](bool v) { p->showLabels = v; },
@@ -366,13 +241,8 @@ Form ScopeEditor::buildForm() {
                        [p](double v) { p->gridOpacity = static_cast<int>(v); },
                        [](double v) { return fmt("%.0f %%", v); }));
     {
-        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
-        std::vector<std::pair<std::string, int>> sizes;
-        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
-            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
-        }
-        Row r = popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
-                      "The labels, the correlation readouts and their scale");
+        Row r = kathos::editor::textSizeRow(s.textSize, kTextSizes,
+                                            "The labels, the correlation readouts and their scale");
         r.enabled = [p] { return p->showLabels; };
         f.push_back(std::move(r));
     }

@@ -11,21 +11,19 @@
 #include "CompassEditor.h"
 
 #import <kathos/render/CompassView.h>
-#import <kathos/render/EditorRootView.h>
-#import <kathos/render/Menus.h>
 
 #include <kathos/compass/CompassEngine.h>
 #include <kathos/meter/MeterThemes.h>
-#include <kathos/plugin/EditorSupport.h>
+#include <kathos/plugin/AnalyzerEditor.h>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <vector>
 
 namespace {
 
 using namespace kathos::compass;
+using kathos::editor::fmt;
 using kathos::ui::Form;
 
 // Most frames taken in one display frame; after a longer stall the engine
@@ -33,12 +31,6 @@ using kathos::ui::Form;
 constexpr size_t kMaxFramesPerTick = 32768;
 // A gap in the audio longer than this is a stop: the notes fall from then on.
 constexpr double kStallSeconds = 0.3;
-
-std::string fmt(const char* format, double v) {
-    char s[48];
-    std::snprintf(s, sizeof(s), format, v);
-    return s;
-}
 
 std::vector<std::pair<std::string, CompassSettings>> factoryPresets() {
     std::vector<std::pair<std::string, CompassSettings>> out;
@@ -74,173 +66,56 @@ std::vector<std::pair<std::string, CompassSettings>> factoryPresets() {
     return out;
 }
 
-class CompassEditor final : public kathos::Editor {
+class CompassEditor final : public kathos::editor::StreamEditor<CompassSettings, KathosCompassView> {
 public:
     CompassEditor(CompassModule& module, uint32_t width, uint32_t height)
-        : _module(module), _plugin(module.plugin()), _reader(module.ring()), _settings(module.settings()) {
-        _params.changed(_plugin);
-        _lr.resize(kMaxFramesPerTick * 2);
-
-        const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[KathosCompassView alloc] initWithFrame:frame];
+        : StreamEditor(module, width, height, @"Compass",
+                       @"The twelve notes on a wheel: how loud each is and how far off pitch", kMaxFramesPerTick) {
         _view.engine = &_engine;
-        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:@"Compass"];
-        [_root setVersion:@KATHOS_VERSION
-              description:@"The twelve notes on a wheel: how loud each is and how far off pitch"
-                      url:@KATHOS_PROJECT_URL];
-
-        CompassEditor* editor = this;
-        _root.makeForm = ^Form { return editor->buildForm(); };
-        _root.settingsPanel.onChange = ^{ editor->edited(); };
-        _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
-        _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
-        _root.requestResize = ^BOOL(NSSize size) {
-            return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
-                                                       static_cast<uint32_t>(std::max(0.0, size.height)));
-        };
-        _root.extendMenu = ^(NSMenu* menu) { editor->addMenuItems(menu); };
-        _view.onFrame = ^(double timestamp) { editor->tick(timestamp); };
-
         apply();
     }
-
     ~CompassEditor() override {
-        [_view stopAnimating];
         _view.engine = nullptr;
-        [_root detach];
-        _root = nil;
-        _view = nil;
-    }
-
-    bool attach(void* parent) override {
-        NSView* parentView = (__bridge NSView*)parent;
-        if (parentView == nil) return false;
-        [parentView addSubview:_root];
-        _reader.skipToNow();
-        return true;
-    }
-
-    void setSize(uint32_t width, uint32_t height) override {
-        [_root setFrameSize:NSMakeSize(width, height)];
-    }
-
-    void* view() const override { return (__bridge void*)_root; }
-    void showAbout() override { [_root showAbout]; }
-
-    void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
-
-    void setVisible(bool visible) override {
-        _root.hidden = !visible;
-        if (visible) _reader.skipToNow();
-    }
-
-    void settingsChanged() override {
-        _settings = _module.settings();
-        apply();
-        [_root reloadSettings];
+        close();
     }
 
 private:
-    void apply() {
-        // The brand takes the theme's main color, as the logo README asks.
-        [_root setBrandLightColor:_settings.light[ColorNotes] darkColor:_settings.dark[ColorNotes]];
-        [_root setAppearanceMode:_settings.appearance];
+    Presets factoryPresets() const override { return ::factoryPresets(); }
+
+    void apply() override {
+        applyLook(_settings.light[ColorNotes], _settings.dark[ColorNotes]);
         [_view applySettings:_settings];
         if (_engine.sampleRate() > 0) _engine.update(engineSettings(_settings));
         [_view refresh];
     }
 
-    void edited() {
-        _module.setSettings(_settings);
-        _settings = _module.settings();
-        apply();
-    }
-
-    void applyPreset(const CompassSettings& preset) {
-        CompassSettings s = preset;
-        s.appearance = _settings.appearance;
-        _module.setSettings(s);
-        settingsChanged();
-    }
-
-    NSMenu* presetMenu() {
-        CompassEditor* editor = this;
-        return kathos::ui::makePresetMenu(
-            kathos::editor::presetSource<CompassSettings>(
-                _module, factoryPresets(), [editor](const CompassSettings& s) { editor->applyPreset(s); }),
-            _root.dialogAnchor);
-    }
-
-    void setOrder(Order order) {
-        _settings.order = static_cast<int>(order);
-        edited();
-        [_root reloadSettings];
-    }
-
-    void toggleOutline() {
-        _settings.outline = !_settings.outline;
-        edited();
-        [_root reloadSettings];
-    }
-
-    void addMenuItems(NSMenu* menu) {
+    void addMenuItems(NSMenu* menu) override {
         CompassEditor* editor = this;
         [menu addItem:[NSMenuItem separatorItem]];
-        const auto order = [&](NSString* title, Order value) {
-            // Copy the pointer: a block would read a captured reference
-            // from this function's stack after it returned.
-            CompassEditor* const target = editor;
-            KathosMenuItem* item = [KathosMenuItem itemWithTitle:title handler:^{ target->setOrder(value); }];
-            item.state = _settings.order == static_cast<int>(value) ? NSControlStateValueOn : NSControlStateValueOff;
-            [menu addItem:item];
-        };
-        order(@"Chromatic", Order::Chromatic);
-        order(@"Circle of Fifths", Order::CircleOfFifths);
-        KathosMenuItem* outline = [KathosMenuItem itemWithTitle:@"Chord Shape" handler:^{ editor->toggleOutline(); }];
+        addChoice(menu, @"Chromatic", &CompassSettings::order, static_cast<int>(Order::Chromatic));
+        addChoice(menu, @"Circle of Fifths", &CompassSettings::order, static_cast<int>(Order::CircleOfFifths));
+        KathosMenuItem* outline = [KathosMenuItem itemWithTitle:@"Chord Shape" handler:^{
+            editor->_settings.outline = !editor->_settings.outline;
+            editor->editedInView();
+        }];
         outline.state = _settings.outline ? NSControlStateValueOn : NSControlStateValueOff;
         [menu addItem:outline];
     }
 
-    Form buildForm();
+    Form buildForm() override;
 
-    void tick(double now) {
-        if (_params.changed(_plugin)) {
-            [_root reloadSettings];
-            _plugin.reloadAppSettings();
-        }
-        [_root refreshFreeze];
-        [_root snapContentToPixels];
-        if (_plugin.frozen()) {
-            _wasFrozen = true;
-            return;
-        }
-        if (_wasFrozen) {
-            _wasFrozen = false;
-            _reader.skipToNow();
-            _lastTick = now;
-        }
-        const double elapsed = _lastTick > 0 ? std::clamp(now - _lastTick, 0.0, 1.0) : 0.0;
-        _lastTick = now;
-
+    void advance(double elapsed) override {
         const double sampleRate = _module.sampleRate();
         if (sampleRate > 0 && sampleRate != _engine.sampleRate()) {
             _engine.configure(engineSettings(_settings), sampleRate);
             _reader.skipToNow();
         }
-
-        size_t frames = 0;
-        if (sampleRate > 0) {
-            frames = _reader.readNew(_lr.data(), kMaxFramesPerTick).frames;
-            const float gain = _plugin.analysisGain();
-            if (gain != 1.0f) {
-                for (size_t i = 0; i < frames * 2; ++i) _lr[i] *= gain;
-            }
-        }
+        const size_t frames = sampleRate > 0 ? readAudio() : 0;
         if (frames > 0) {
             _engine.process(_lr.data(), frames);
             _sinceAudio = 0.0;
         } else {
+            elapsed = std::clamp(elapsed, 0.0, 1.0);
             _sinceAudio += elapsed;
             if (_sinceAudio > kStallSeconds) _engine.idle(elapsed);
         }
@@ -252,19 +127,9 @@ private:
         [_view refresh];
     }
 
-    CompassModule& _module;
-    kathos::PluginBase& _plugin;
-    kathos::AudioRingReader _reader;
-    CompassSettings _settings;
     CompassEngine _engine;
-    kathos::editor::ParamWatch _params;
-    std::vector<float> _lr;
-    double _lastTick = 0.0;
     double _sinceAudio = 0.0;
-    bool _wasFrozen = false;
     bool _settledShown = false;
-    KathosCompassView* _view = nil;
-    KathosEditorRootView* _root = nil;
 };
 
 Form CompassEditor::buildForm() {
@@ -360,22 +225,12 @@ Form CompassEditor::buildForm() {
     f.push_back(section("Appearance"));
     f.back().lastColumn = true;
     f.push_back(kathos::editor::appearanceRow(s.appearance));
-    {
-        static constexpr const char* kSizeNames[] = {"Small", "Medium", "Large", "Extra large"};
-        std::vector<std::pair<std::string, int>> sizes;
-        for (size_t i = 0; i < std::size(kTextSizes); ++i) {
-            sizes.emplace_back(std::string(kSizeNames[i]) + " (" + std::to_string(kTextSizes[i]) + " pt)", kTextSizes[i]);
-        }
-        f.push_back(popup("Text size", sizes, [p] { return p->textSize; }, [p](int v) { p->textSize = v; },
-                          "The note names round the wheel, and the loudest note and its cents in the middle. A chord name fills the middle at any size."));
-    }
-    f.push_back(popup("Theme", kathos::editor::themeChoices(compassThemes(), kathos::meter::kMeterThemeMenuOrder),
-                      [p] { return p->theme; },
-                      [p](int v) {
-                          if (v == 0) p->theme = 0;
-                          else applyTheme(*p, v);
-                      },
-                      "A color preset for the spokes, the loudest note, text and background"));
+    f.push_back(kathos::editor::textSizeRow(s.textSize, kTextSizes,
+                                            "The note names round the wheel, and the loudest note and its cents in the "
+                                            "middle. A chord name fills the middle at any size."));
+    f.push_back(kathos::editor::themeRow(
+        s, kathos::editor::themeChoices(compassThemes(), kathos::meter::kMeterThemeMenuOrder),
+        "A color preset for the spokes, the loudest note, text and background"));
     for (int i = 0; i < kColorCount; ++i) f.push_back(colorPair(kColorNames[i], s.light[i], s.dark[i]));
     return f;
 }

@@ -21,9 +21,19 @@
 
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace kathos::editor {
+
+// A value for a settings row, by a printf format with one %f.
+inline std::string fmt(const char* format, double v) {
+    char s[48];
+    std::snprintf(s, sizeof(s), format, v);
+    return s;
+}
 
 inline void toggleFreeze(PluginBase& plugin) {
     plugin.beginParamEdit(PluginBase::kParamFreeze);
@@ -42,11 +52,7 @@ inline ui::Row inputGainRow(PluginBase& plugin) {
         "Input gain", PluginBase::kGainMinDb, PluginBase::kGainMaxDb,
         [p] { return p->paramValue(PluginBase::kParamGain); },
         [p](double v) { p->setParamFromEditor(PluginBase::kParamGain, v); },
-        [](double v) {
-            char s[32];
-            std::snprintf(s, sizeof(s), "%+.1f dB", v);
-            return std::string(s);
-        },
+        [](double v) { return fmt("%+.1f dB", v); },
         "Boosts or cuts the signal before it is analysed. The audio passing through is never changed." +
             sharedNote(plugin, "the input gain"));
     r.step = 0.5;
@@ -108,6 +114,32 @@ std::vector<std::pair<std::string, int>> themeChoices(const Themes& themes, cons
     std::vector<std::pair<std::string, int>> out;
     for (int i : order) out.emplace_back(themes[i].name, i);
     return out;
+}
+
+// The theme popup of settings with a `theme`, 0 for custom colors, and an
+// applyTheme().
+template <class S>
+ui::Row themeRow(S& settings, std::vector<std::pair<std::string, int>> choices, std::string help) {
+    S* s = &settings;
+    return ui::popup(
+        "Theme", std::move(choices), [s] { return s->theme; },
+        [s](int v) {
+            if (v == 0) s->theme = 0;
+            else applyTheme(*s, v);
+        },
+        std::move(help));
+}
+
+// The text size popup: the analyzer's four sizes in points.
+inline ui::Row textSizeRow(int& textSize, const int (&sizes)[4], std::string help) {
+    static constexpr const char* kNames[] = {"Small", "Medium", "Large", "Extra large"};
+    std::vector<std::pair<std::string, int>> choices;
+    for (size_t i = 0; i < std::size(sizes); ++i) {
+        choices.emplace_back(std::string(kNames[i]) + " (" + std::to_string(sizes[i]) + " pt)", sizes[i]);
+    }
+    int* size = &textSize;
+    return ui::popup("Text size", std::move(choices), [size] { return *size; }, [size](int v) { *size = v; },
+                     std::move(help));
 }
 
 // Gain and freeze as last seen, to notice host automation once per frame.
