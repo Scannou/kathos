@@ -49,7 +49,9 @@ public:
         // The editor is in its window once the app has attached it.
         std::weak_ptr<int> alive = _alive;
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (!alive.expired()) page->applyWindow();
+            if (alive.expired()) return;
+            page->applyWindow();
+            page->tellMissingInput();
         });
 
         // The app menu's About item shows the plugin's own dialog (version,
@@ -92,6 +94,27 @@ public:
     }
 
 private:
+    // The app started without the device it is to listen to. It opens no
+    // other, so without a word the window would just stay empty.
+    void tellMissingInput() {
+        const std::string name = _plugin.missingAudioInput();
+        if (name.empty() || _editorView.window == nil) return;
+        NSAlert* alert = [[NSAlert alloc] init];
+        alert.messageText = [NSString stringWithFormat:@"\u201C%@\u201D is not connected", @(name.c_str())];
+        alert.informativeText = @"It is the input device chosen for this app, which gets no audio without it. "
+                                @"Connect it and choose it in the audio settings, or choose another device or source there.";
+        [alert addButtonWithTitle:@"OK"];
+        [alert addButtonWithTitle:@"Audio Settings\u2026"];
+        // The app can still be quit with the message open.
+        alert.window.preventsApplicationTerminationWhenModal = NO;
+        dialogOpened(alert.window, _editorView);
+        std::weak_ptr<int> alive = _alive;
+        AppSettingsPage* page = this;
+        [alert beginSheetModalForWindow:_editorView.window completionHandler:^(NSModalResponse r) {
+            if (r == NSAlertSecondButtonReturn && !alive.expired()) page->show();
+        }];
+    }
+
     // Each time the tab comes up: the devices may have changed meanwhile.
     void prepare() {
         [_panel setForm:buildForm()];
@@ -107,11 +130,18 @@ private:
         Form f;
         f.push_back(section("Audio"));
         f.back().visible = appOnly;
-        f.push_back(kathos::editor::inputSourceRow(_plugin));
+        // The rows below depend on it: what is open, and why nothing is.
+        Row source = kathos::editor::inputSourceRow(_plugin);
+        source.set = [this, set = std::move(source.set)](double v) {
+            set(v);
+            showWhenApplied(20);
+        };
+        f.push_back(std::move(source));
 
         f.push_back(section("Input device"));
         f.back().visible = appOnly;
 
+        const std::string notice = p->audioInputNotice();
         std::vector<std::pair<std::string, int>> inputs{{"None", kNoInput}};
         for (size_t i = 0; i < _inputs.size(); ++i) inputs.emplace_back(_inputs[i].name, static_cast<int>(i));
         Row in = popup(
@@ -126,7 +156,7 @@ private:
                 if (s.useInput) s = _plugin.audioSetupOn(_inputs[static_cast<size_t>(v)]);
                 apply(s);
             },
-            "What the analyzers listen to while Source is Input device.");
+            notice.empty() ? "What the analyzers listen to while Source is Input device." : notice);
         in.enabled = devicesUsed;
         in.visible = appOnly;
         f.push_back(std::move(in));
@@ -145,7 +175,7 @@ private:
             [this](int v) {
                 auto s = _plugin.audioSetup();
                 s.inputFirstChannel = static_cast<uint32_t>(v);
-                apply(s);
+                applyToDevice(s);
             },
             "The two channels read, as left and right. To analyse what an audio interface plays, send its "
             "output back to one of its inputs (on RME interfaces: Loopback in TotalMix FX) and pick that "
@@ -165,11 +195,11 @@ private:
             [this](int v) {
                 auto s = _plugin.audioSetup();
                 s.sampleRate = v;
-                apply(s);
+                applyToDevice(s);
             },
             "A rate chosen here is set on the input device, for every app that uses it. Set by the device: the "
             "app follows the rate the device has.");
-        rate.enabled = devicesUsed;
+        rate.enabled = [devicesUsed, channelCount] { return devicesUsed() && channelCount > 0; };
         rate.visible = appOnly;
         f.push_back(std::move(rate));
 
@@ -227,6 +257,13 @@ private:
         }
         _plugin.setAudioSetup(s);
         showWhenApplied(20);
+    }
+
+    // For its channels and rate. When the device has gone since the form was
+    // built there is none to set them on, and `s` would open the default.
+    void applyToDevice(const PluginBase::AudioSetup& s) {
+        if (chosenInput(s) != nullptr) apply(s);
+        else showWhenApplied(0);
     }
 
     // The app reopens its audio a moment later, at most a few seconds. Never

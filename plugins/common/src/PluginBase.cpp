@@ -330,16 +330,18 @@ void PluginBase::requestAudio() {
     clap_wrapper_standalone_audio_config config{};
     std::string input;
     if (inputSource() == SourceInput && _chosenInput.used) {
-        // Empty is the system's default input, also in place of a device that
-        // is not connected. That one runs at its own rate: the rate and the
-        // channels are for the device they were chosen for.
         const std::vector<AudioDevice> inputs = listInputs();
         if (const AudioDevice* d = chosenDevice(inputs)) {
             input = d->id;
             config.sample_rate = static_cast<uint32_t>(_chosenInput.sampleRate);
             config.input_first_channel = _chosenInput.firstChannel;
+            config.input_id = input.c_str();
+        } else if (_chosenInput.name.empty()) {
+            config.input_id = input.c_str();   // empty: the system's default input
         }
-        config.input_id = input.c_str();
+        // Nothing in place of a chosen device that is not connected: the
+        // default can be the microphone of a Bluetooth headset, whose playback
+        // drops to call quality while it is open.
     }
     app->request_audio_config(_host, &config);
 }
@@ -381,23 +383,50 @@ const PluginBase::AudioDevice* PluginBase::chosenDevice(const std::vector<AudioD
     return find([this](const auto& i) { return isNameOf(_chosenInput.name, i.name); });
 }
 
+// The device open; null for none.
+const PluginBase::AudioDevice* PluginBase::openDevice(const std::vector<AudioDevice>& inputs) {
+    const auto it = std::find_if(inputs.begin(), inputs.end(), [](const auto& d) { return d.inUse; });
+    return it == inputs.end() ? nullptr : &*it;
+}
+
+// The app listens to an input, and is not about to open another.
+bool PluginBase::inputSettled() const { return inputSource() == SourceInput && !audioRequestPending(); }
+
 PluginBase::AudioSetup PluginBase::audioSetup() const {
     AudioSetup s;
     s.useInput = _chosenInput.used;
     const std::vector<AudioDevice> inputs = listInputs();
-    if (const AudioDevice* d = chosenDevice(inputs)) {
-        s.inputId = d->id;
-        s.sampleRate = _chosenInput.sampleRate;
-        s.inputFirstChannel = _chosenInput.firstChannel < d->channels ? _chosenInput.firstChannel : 0;
-        return s;
+    const AudioDevice* chosen = chosenDevice(inputs);
+    // The device chosen can be connected and not in use: it came back after
+    // the app started without it, or lost it.
+    const AudioDevice* shown = chosen;
+    if (inputSettled()) {
+        shown = openDevice(inputs);
+    } else if (!shown && _chosenInput.name.empty()) {
+        const auto it = std::find_if(inputs.begin(), inputs.end(), [](const auto& d) { return d.isDefault; });
+        if (it != inputs.end()) shown = &*it;
     }
-    // The device in use in its place, or the default that would be. None after
-    // the device chosen went away while it was listened to: nothing is open.
-    const bool lost = inputSource() == SourceInput && !_chosenInput.name.empty();
-    for (const AudioDevice& d : inputs) {
-        if (d.inUse || (d.isDefault && s.inputId.empty() && !lost)) s.inputId = d.id;
+    if (!shown) return s;
+    s.inputId = shown->id;
+    if (shown == chosen) {
+        s.sampleRate = _chosenInput.sampleRate;
+        s.inputFirstChannel = _chosenInput.firstChannel < shown->channels ? _chosenInput.firstChannel : 0;
     }
     return s;
+}
+
+std::string PluginBase::audioInputNotice() const {
+    if (!_hostApp || !_chosenInput.used || _chosenInput.name.empty() || !inputSettled()) return {};
+    const std::vector<AudioDevice> inputs = listInputs();
+    const AudioDevice* chosen = chosenDevice(inputs);
+    if (!chosen) return _chosenInput.name + " is not connected.";
+    if (chosen == openDevice(inputs)) return {};
+    return chosen->name + " is connected but not in use. Choose it to listen to it.";
+}
+
+std::string PluginBase::missingAudioInput() const {
+    if (!_hostApp || !_chosenInput.used || _chosenInput.name.empty() || inputSource() != SourceInput) return {};
+    return chosenDevice(listInputs()) ? std::string{} : _chosenInput.name;
 }
 
 uint32_t PluginBase::audioSampleRate() const {
@@ -427,12 +456,15 @@ PluginBase::AudioSetup PluginBase::audioSetupOn(const AudioDevice& input) const 
 void PluginBase::setAudioSetup(const AudioSetup& setup) {
     if (!_hostApp) return;
     // None keeps the device, for when an input is wanted again.
-    _chosenInput.used = setup.useInput;
-    if (setup.useInput) {
+    if (setup.useInput && !setup.inputId.empty()) {
+        const std::vector<AudioDevice> inputs = listInputs();
+        const auto d = std::find_if(inputs.begin(), inputs.end(), [&setup](const auto& i) { return i.id == setup.inputId; });
+        if (d == inputs.end()) return;   // gone since it was listed
+        _chosenInput = {true, d->id, d->name, setup.inputFirstChannel, setup.sampleRate};
+    } else if (setup.useInput) {
         _chosenInput = {};
-        for (const AudioDevice& d : listInputs()) {
-            if (d.id == setup.inputId) _chosenInput = {true, d.id, d.name, setup.inputFirstChannel, setup.sampleRate};
-        }
+    } else {
+        _chosenInput.used = false;
     }
     settingsEdited();
     requestAudio();
@@ -448,7 +480,7 @@ void PluginBase::saveAudioSetup(StateWriter& w) const {
 }
 
 // Also while the app starts, before it opens its audio. A device that is not
-// connected leaves the system's default, and stays the one chosen.
+// connected stays the one chosen; no other is opened in its place.
 void PluginBase::loadAudioSetup(const StateReader& r) {
     int64_t v = 0;
     _chosenInput = {};

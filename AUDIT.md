@@ -235,3 +235,71 @@ Repro: `cd build/audit/harness`, then `./run.sh rel rt Meter`, `./run.sh rel sta
 - x86_64 was not run, nor macOS versions before 27.
 - The standalone apps were read, not run, in the audit. For the fixes they were run, with a virtual input device and once with a real USB interface being unplugged.
 - Label, grid and hover drawing were not reviewed.
+
+# Second audit, 2026-12-26
+
+Audited: what changed after 0.3.2, `main` at `937399a` (0.3.3, not released): clap-wrapper 0.18.0 with seven patches instead of 0.16.0 with fourteen, no RtAudio, and one base for the six editors. The tests of the first audit were run again on all of it, and for the first time on the x86_64 half, under Rosetta. The audit itself fixed nothing; the Status column says what has been fixed since, and the sections below describe the code as it was. macOS 27.3, Apple silicon.
+
+## Findings
+
+| # | Severity | Finding | Affects | New since 0.3.2 | Status |
+|---|---|---|---|---|---|
+| N1 | High | A block of silence when a host sets a parameter or loads a state while it renders | All, AU | Yes | **Fixed** 2026-12-27 (was reproduced), patch 0008 |
+| N2 | Medium | The settings show the chosen input device while the app listens to another, or to none | Standalone apps | Yes | **Fixed** 2026-12-27 (both repros run again) |
+| N3 | Medium | Without the chosen device the app opens the default input, a Bluetooth headset's microphone included | Standalone apps | No | **Fixed** 2026-12-27 (was reproduced) |
+| N4 | Low | Data race on the bypass parameter's ID while a state loads | All, AU | Yes | Reproduced; harmless here |
+
+### N1. A block of silence while a host acts on the AU
+
+- **Where:** `libs/clap-wrapper/src/wrapasauv2.cpp:1903` (upstream). `Render()` only tries the process lock and writes silence when it is taken (`:1992-2013`). `SetParameter` takes that lock (`:845`), and so does our patch 0001 when a state is loaded (`dropWaitingParameters`, `:2430`).
+- **What happens:** the comment there has a long `flush()` in mind, but a parameter change that holds the lock for microseconds has the same effect. The whole block is lost, not delayed. In 0.3.2 the render waited for the lock.
+- **Effect:** the plugins promise to pass audio through untouched. Here a block of 512 frames is a 10.7 ms hole in it.
+- **Measured** (512 frames at 48 kHz, noise in, output compared bit for bit, the host acting from a second thread):
+
+  | Host action | 0.3.2 | `937399a` |
+  |---|---|---|
+  | none | 0 of 938 blocks | 0 of 33,762 |
+  | Gain set 60 times a second, 4 x 90 s | 0 of 16,877 (3 x 60 s) | 26 of 33,757 |
+  | Gain set 1000 times a second, 3 x 60 s | 0 of 16,880 | 15 of 16,879 |
+  | state loaded 50 times a second, 2 x 60 s | not run this long | 6 of 11,252 |
+  | state saved 50 times a second, 2 x 60 s | not run this long | 0 of 11,253 |
+
+- **Limits:** not tried in a DAW. A host that sets parameters on the render thread, as many do for automation, is not affected; one that does it from its interface while you turn a control is. VST3 waits for its lock (`wrapasvst3.cpp:302`) and is not affected.
+- `auval` and `pluginval` do not notice it.
+- **After the fix:** the render waits for the lock, for half a block at most and in an offline bounce for a second. 0 blocks altered in 4 x 90 s each of 60 and 1000 parameter changes and 50 state loads a second with the Meter, and in 60 s each of 1000 parameter changes and 50 state loads a second with the Suite. Rendering as fast as it goes, with 1000 changes a second for 20 s: 1,457 silent blocks before, 0 after. A `flush()` made to take 200 ms still costs a silent block, after 5.3 ms; offline the render waits for it.
+
+### N2. The settings show a device the app does not listen to
+
+- **Where:** `plugins/common/src/PluginBase.cpp:384`. `audioSetup()` returns the device chosen as soon as it is connected, whether it is the one in use or not. Up to 0.3.2 it asked the app what was open.
+- **Repro 1:** start an app without the chosen device, then connect it and open Settings. The device is shown as chosen, the rate beside it is that of the default input, and that is what the app listens to.
+- **Repro 2:** unplug the device in use, press OK, connect it again and open Settings. The device is shown as chosen; nothing is open and the picture stays still.
+- **Way out:** choosing the same device again opens it, but nothing says that this is needed.
+- **After the fix:** the settings show the device that is open, or None, and a line under it says that the chosen one is not connected, or connected but not in use.
+
+### N3. The default input is opened in place of the chosen device
+
+- **Where:** `plugins/common/src/PluginBase.cpp:327` asks for the default when the device is missing; clap-wrapper's `resolveInputDevice()` returns whatever that is.
+- **What happens:** with a Bluetooth headset connected its microphone is usually the default input. The app opened it, at 16 kHz. Opening a headset's microphone can switch its playback to the lower call quality for as long as it is open (known behaviour of such headsets, not measured here).
+- **Repro:** choose an audio interface, quit, unplug it, connect a headset, start the app.
+- clap-wrapper's own defaults avoid microphones (`defaultInputToOpen()`), but not for a request that names no device.
+- **After the fix:** nothing is opened in place of a chosen device, as after an unplug. At launch a message says that it is not connected, with a button to the audio settings; the choice is kept, and once the device is back the user picks it there. Only an app set to the system's default input still opens whatever that is.
+
+### N4. Race on the bypass parameter's ID
+
+- **Where:** `libs/clap-wrapper/src/wrapasauv2.cpp:568` writes `_bypassParamID` while a state loads; `:887` reads it in `SetParameter` on another thread (upstream). The plugins have no bypass parameter, so it is the same value before and after.
+- **Repro:** thread sanitizer, parameters set while states load.
+
+## What passed
+
+| Test | Result |
+|---|---|
+| Core tests, also with the thread sanitizer and on x86_64 | 273 of 273 each |
+| CLAP test host, all seven: real-time calls, state, races | 0 allocations, locks or file calls; 41,940 blocks each bit-exact; no races |
+| The same on x86_64 under Rosetta (without the call counter) | Bit-exact, all pass; clap-validator 0 failures |
+| `auval`, `pluginval`, clap-validator, VST3 validator | 35 of 35 |
+| Repros of the first audit: H1, H2, M3, L2, L3, L4, L10, and the AU offline switch of M9 | All still fixed |
+| Input device unplugged, back, source switched | Right apart from N2 |
+
+The shared editor base and the six editors on it were read in full: no finding.
+
+**Not covered:** a real DAW, a real Intel Mac, a real unplug with the new audio backend, the first request for microphone access.

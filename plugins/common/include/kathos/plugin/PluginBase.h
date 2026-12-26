@@ -107,9 +107,14 @@ public:
     };
     // The devices with inputs.
     std::vector<AudioDevice> audioInputs() const;
-    // The device chosen, or the one in its place while it is not connected;
-    // it stays closed while system audio is the source.
+    // The device the app listens to, chosen or not; none while nothing is
+    // open. While system audio is the source: the one it would open.
     AudioSetup audioSetup() const;
+    // Why that is not the device chosen; empty when it is.
+    std::string audioInputNotice() const;
+    // The device chosen, by name, when the app is to listen to it and it is
+    // not connected; else empty.
+    std::string missingAudioInput() const;
     // The rate the app's audio runs at; 0 while no device is open.
     uint32_t audioSampleRate() const;
     // Has the app open its audio like this, shortly after this returns: until
@@ -241,6 +246,8 @@ private:
     void requestAudio();
     std::vector<AudioDevice> listInputs() const;   // without their rates
     const AudioDevice* chosenDevice(const std::vector<AudioDevice>& inputs) const;
+    static const AudioDevice* openDevice(const std::vector<AudioDevice>& inputs);
+    bool inputSettled() const;
 
     // source
     void updateSystemAudio();

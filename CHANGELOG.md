@@ -17,6 +17,11 @@ page on GitHub carries its section from here plus the list of its commits.
   manufacturer, and a chosen one is recognised also when another has the same
   name. Reset to System Default follows the input chosen in System Settings
   from then on.
+- Standalone apps: the settings show the input device the app listens to, and say
+  so when the chosen one is not connected or not in use.
+- Standalone apps: when the chosen input device is not connected at launch, the
+  app says so and opens nothing. It used to open the system's default input
+  instead, which could be a Bluetooth headset's microphone.
 - The wrapper that makes the VST3, Audio Unit and standalone versions
   (clap-wrapper) is updated from 0.16 to 0.18. The apps use Core Audio directly
   now, without RtAudio and RtMidi.
