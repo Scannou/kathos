@@ -25,8 +25,8 @@ What upstream's own handling of parameter changes leaves out:
 
 - saving a state hands over the changes no render has taken yet, so that the
   state holds what the host has set. While the host renders it waits for the next
-  render (at most three blocks) rather than flush: a render that finds the
-  process lock taken renders a silent block;
+  render (at most three blocks) rather than flush: a render that has to wait too
+  long for the process lock renders a silent block;
 - loading a state drops them: the state is newer;
 - of two changes of a parameter for different renders the later one wins. They
   were sorted by their offsets, and the older could come last.
@@ -101,5 +101,15 @@ it delivers earlier changes. With a state loaded on another thread both can wait
 for good; pluginval's "Background thread state" and "Plugin state restoration"
 tests hung in about every second run. Off the main thread the host is now told
 from `onIdle()`.
+
+Upstream: free-audio/clap-wrapper, affects v0.18.0.
+
+### 0008-auv2-wait-for-the-lock-in-a-render
+
+A render that found the process lock taken rendered a silent block, so that a long
+`flush()` cannot hold it up. But `SetParameter`, the MIDI entry points and a state
+load (0001) take the same lock for microseconds, and a host that does any of that
+from its own threads while it renders got a hole in the audio now and then. The
+render now waits, for half a block at most, or a second in an offline bounce.
 
 Upstream: free-audio/clap-wrapper, affects v0.18.0.

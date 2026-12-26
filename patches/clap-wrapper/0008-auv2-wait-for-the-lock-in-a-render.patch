@@ -1,0 +1,55 @@
+diff --git a/src/detail/auv2/auv2_base_classes.h b/src/detail/auv2/auv2_base_classes.h
+index 8c47868..c027e23 100644
+--- a/src/detail/auv2/auv2_base_classes.h
++++ b/src/detail/auv2/auv2_base_classes.h
+@@ -1009,7 +1009,7 @@ class WrapAsAUV2 : public ausdk::AUBase,
+   bool _isBypassed = false;
+ 
+   // kAudioUnitProperty_OfflineRender, which a host sets around a faster than real time bounce
+-  bool _offlineRender = false;
++  std::atomic_bool _offlineRender = false;
+ 
+   // Set when the bypass parameter moved from the plugin's side of the wrapper
+   // - a value the plugin emitted, or a host write of the parameter rather than
+diff --git a/src/wrapasauv2.cpp b/src/wrapasauv2.cpp
+index 836c92d..626d2c8 100644
+--- a/src/wrapasauv2.cpp
++++ b/src/wrapasauv2.cpp
+@@ -7,6 +7,7 @@
+ #include <cstring>
+ #include <algorithm>
+ #include <cmath>
++#include <chrono>
+ #include <mutex>
+ #include <thread>
+ #include <Block.h>
+@@ -1897,10 +1898,26 @@ OSStatus WrapAsAUV2::Render(AudioUnitRenderActionFlags &inFlags, const AudioTime
+   constexpr AudioUnitRenderActionFlags cannotProcess =
+       kAudioOfflineUnitRenderAction_Preflight | kAudioOfflineUnitRenderAction_Complete;
+ 
+-  // try_lock, not lock: onIdle() can hold this across clap_plugin_params.flush(),
+-  // which is plugin code of unbounded duration. A block the render thread would
+-  // have had to wait for is a block it renders silent instead.
++  // Most of what holds this lock -- SetParameter, the MIDI entry points, a state
++  // being loaded -- has it for microseconds, and a host may do any of that from its
++  // own threads while it renders: a render that gave up at once would put a silent
++  // block into the audio for nothing, so it waits. But not without a limit: onIdle()
++  // can hold the lock across clap_plugin_params.flush(), which is plugin code of
++  // unbounded duration. Half a block leaves the host the other half; a bounce has no
++  // deadline, and what is missing from it stays missing, so there it is a second.
+   std::unique_lock<ClapWrapper::detail::shared::SpinLock> processGuard(_processLock, std::try_to_lock);
++  if (!processGuard.owns_lock() && _initialized)
++  {
++    const bool offline = _offlineRender;
++    const double sampleRate = std::max(Output(0).GetStreamFormat().mSampleRate, 1.0);
++    const std::chrono::duration<double> longest(offline ? 1.0 : 0.5 * inFrames / sampleRate);
++    const auto start = std::chrono::steady_clock::now();
++    // _initialized: once a restart has closed the door there is nothing to wait for
++    while (_initialized && !processGuard.try_lock() && std::chrono::steady_clock::now() - start < longest)
++    {
++      if (offline) std::this_thread::yield();
++    }
++  }
+   if (processGuard.owns_lock() && _initialized && !(inFlags & cannotProcess))
+   {
+     // do the render dance
