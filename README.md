@@ -308,7 +308,8 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   device is unplugged the app says so and waits for you to choose what to
   listen to next. To analyse what an audio interface plays, send its output
   back to one of its inputs (on RME interfaces: Loopback in TotalMix FX) and
-  pick that input's channels. On older macOS the apps show the input device.
+  pick that input's channels. On older macOS the apps show the input device.<br>
+  ![How a standalone app gets the system audio: macOS sends the original, untouched, to the output driver, the audio interface's own mixer and the speakers, and a copy through a process tap to the Kathos app; the interface's loopback, chosen as Input device, is the other way in](assets/diagrams/system-audio.svg)
 - **Hidden title bar** (standalone apps): untick General → Show title bar and
   the analyzers fill the whole window. Drag the window's top edge to move it,
   or hold ⌘ and drag anywhere; the close, minimize and zoom buttons appear

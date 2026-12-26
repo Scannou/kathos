@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 944 648" width="944" height="648" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">How a Kathos standalone app gets the system audio</title>
+  <desc id="d">The sound of every app goes to macOS Core Audio. The original goes on, untouched, to the output driver, the audio interface's own mixer and the speakers. A copy goes through a process tap to the Kathos standalone app, whose audio callback puts it in a ring buffer for the analysis and drawing. Instead of the tap, Kathos can listen to an input device, for example the interface's loopback.</desc>
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b4bec6"/></marker>
+    <marker id="a31" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#4cff7c"/></marker>
+    <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffb000"/></marker>
+  </defs>
+  <rect width="944" height="648" rx="14" fill="#0b0d0f"/>
+  <rect x="540" y="244" width="384" height="380" rx="12" fill="#4cff7c" fill-opacity=".04" stroke="#4cff7c" stroke-opacity=".45"/>
+
+  <g fill="none" stroke="#b4bec6" stroke-width="2">
+    <path d="M139 72V92Q139 100 147 100H797Q805 100 805 92V72M361 72V100M583 72V100"/>
+    <path d="M472 100V122" marker-end="url(#a4)"/>
+    <path d="M392 184V204Q392 212 384 212H220Q212 212 212 220V266" marker-end="url(#a4)"/>
+    <path d="M212 340V386" marker-end="url(#a4)"/>
+    <path d="M212 460V506" marker-end="url(#a4)"/>
+  </g>
+  <g fill="none" stroke="#4cff7c" stroke-width="2">
+    <path d="M552 184V204Q552 212 560 212H724Q732 212 732 220V266" marker-end="url(#a31)"/>
+    <path d="M732 340V386" marker-end="url(#a31)"/>
+    <path d="M732 460V506" marker-end="url(#a31)"/>
+  </g>
+  <path d="M384 424H558" fill="none" stroke="#ffb000" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a3)"/>
+
+  <g fill="#1c2024" stroke="#2a3036">
+    <rect x="40" y="28" width="198" height="44" rx="8"/>
+    <rect x="262" y="28" width="198" height="44" rx="8"/>
+    <rect x="484" y="28" width="198" height="44" rx="8"/>
+    <rect x="706" y="28" width="198" height="44" rx="8"/>
+    <rect x="292" y="124" width="360" height="60" rx="8"/>
+    <rect x="40" y="268" width="344" height="72" rx="8"/>
+    <rect x="40" y="388" width="344" height="72" rx="8"/>
+    <rect x="40" y="508" width="344" height="72" rx="8"/>
+    <rect x="560" y="268" width="344" height="72" rx="8"/>
+    <rect x="560" y="388" width="344" height="72" rx="8"/>
+    <rect x="560" y="508" width="344" height="72" rx="8"/>
+  </g>
+
+  <g fill="#e6edf2" font-size="17" font-weight="600" text-anchor="middle">
+    <text x="139" y="56">DAW</text>
+    <text x="361" y="56">Browser</text>
+    <text x="583" y="56">Music player</text>
+    <text x="805" y="56">Any other app</text>
+    <text x="472" y="160">macOS (Core Audio)</text>
+    <text x="212" y="299">Output driver</text>
+    <text x="212" y="419">Audio interface's own mixer</text>
+    <text x="212" y="550">Speakers</text>
+    <text x="732" y="299">Process tap</text>
+    <text x="732" y="419">Audio callback</text>
+    <text x="732" y="539">Analysis and drawing</text>
+  </g>
+  <g fill="#b4bec6" font-size="14" text-anchor="middle">
+    <text x="212" y="322">the default output device</text>
+    <text x="212" y="442">its faders don't affect the copy</text>
+    <text x="732" y="322">macOS 14.2 or later, asks once</text>
+    <text x="732" y="442">copies left and right to a ring buffer</text>
+    <text x="732" y="562">nothing is played back</text>
+  </g>
+  <g font-size="14">
+    <text x="196" y="217" text-anchor="end" fill="#b4bec6">the original, untouched</text>
+    <text x="748" y="217" fill="#4cff7c">a copy</text>
+    <text x="462" y="411" text-anchor="middle" fill="#ffb000">or: loopback</text>
+    <text x="462" y="446" text-anchor="middle" fill="#ffb000">as Input device</text>
+    <text x="732" y="607" text-anchor="middle" fill="#4cff7c">Kathos standalone app</text>
+  </g>
+</svg>
