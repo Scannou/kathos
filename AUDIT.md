@@ -1,6 +1,6 @@
 # Kathos audit, 2026-12-25
 
-Audited: `main` at `cd4890b` (0.3.2), all seven plugins, plus the patched clap-wrapper and RtAudio they ship with. macOS 27.3, Apple silicon. The audit itself fixed nothing. **All 29 findings have been fixed since, in 0.3.2**; the tables say how each was confirmed, and the sections below describe the code as it was before.
+Audited: the 0.3.1 release (`main` at `cd4890b`, which differs from the `v0.3.1` tag only in the version number, already raised to 0.3.2), all seven plugins, plus the patched clap-wrapper and RtAudio they ship with. macOS 27.3, Apple silicon. The audit itself fixed nothing. **All 29 findings have been fixed since, in 0.3.2**; the tables say how each was confirmed, and the sections below describe the code as it was before.
 
 ## Result
 
