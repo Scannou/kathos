@@ -1,13 +1,26 @@
-# Build, test and validate every push; package every build. A v* tag (that
-# matches the project version) also publishes a GitHub release: signed and
-# notarized when the Apple signing secrets are set (see "Releases" in
-# README.md), otherwise unsigned, with install notes for Gatekeeper.
+# Build, test and validate every push, except of documentation and the website
+# alone; package every build. A v* tag (that matches the project version) also
+# publishes a GitHub release: signed and notarized when the Apple signing
+# secrets are set (see "Releases" in README.md), otherwise unsigned, with
+# install notes for Gatekeeper.
 name: CI
 
 on:
   push:
     branches: [main]
     tags: ['v*']
+    # A push that changes nothing but these is not built: Macs are scarce at
+    # GitHub, and a run that gets none within 15 minutes fails. Tags are
+    # always built. CHANGELOG.md is left out on purpose: the commit that
+    # completes it is the one a release is tagged on, after its run passed.
+    paths-ignore:
+      - 'README.md'
+      - 'AUDIT.md'
+      - 'patches/README.md'
+      - 'docs/**'
+      - 'site/**'
+      - 'assets/diagrams/**'
+      - 'assets/screenshots/**'
   pull_request:
   workflow_dispatch:
 
