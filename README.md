@@ -512,13 +512,13 @@ dev/             developer tools (kathos-snapshot)
 cmake/ scripts/  build helpers; bootstrap, validate, package, notices, icons
 patches/         fixes to submodules, applied by scripts/bootstrap.sh (see patches/README.md)
 .github/         CI
-libs/            submodules (CLAP, clap-wrapper, VST3 SDK, AudioUnitSDK, RtAudio, RtMidi, pffft, doctest)
+libs/            submodules (CLAP, clap-wrapper, VST3 SDK, AudioUnitSDK, pffft, doctest)
 ```
 
 ## License
 
 MIT, see [LICENSE](LICENSE). Bundled SDKs: CLAP, clap-wrapper and the VST3 SDK (3.8+)
-are MIT; Apple's AudioUnitSDK is Apache 2.0; RtAudio and RtMidi use MIT-style licenses;
+are MIT; Apple's AudioUnitSDK is Apache 2.0;
 pffft uses the BSD-style FFTPACK license; doctest (tests only) is MIT.
 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) (regenerate with
 `scripts/notices.sh` after updating a submodule) ships inside every bundle and

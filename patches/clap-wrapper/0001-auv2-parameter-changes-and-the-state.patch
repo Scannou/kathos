@@ -1,0 +1,177 @@
+diff --git a/src/detail/auv2/auv2_base_classes.h b/src/detail/auv2/auv2_base_classes.h
+index 123d61c..100dd72 100644
+--- a/src/detail/auv2/auv2_base_classes.h
++++ b/src/detail/auv2/auv2_base_classes.h
+@@ -884,6 +884,11 @@ class WrapAsAUV2 : public ausdk::AUBase,
+   // parameter-only round trip on the deactivated-case adapter, for when no render
+   // is running to carry the events. Only legal while the CLAP is deactivated.
+   void flushParameters();
++  // For SaveState: the parameter changes the host has made and no render has taken yet
++  // reach the plugin, so that they are in the state. Main thread.
++  void deliverWaitingParameters();
++  // For RestoreState: forgets them, as the state being loaded is newer. Main thread.
++  void dropWaitingParameters();
+   // the AU-level half of the teardown, which an internal restart must not do
+   void releaseHostMIDIOutput();
+   bool IsBypassEffect()
+@@ -1082,6 +1087,9 @@ class WrapAsAUV2 : public ausdk::AUBase,
+   // "there are parameter events to move": set by param_request_flush() for the
+   // plugin's direction and by SetParameter for the host's, serviced in onIdle()
+   std::atomic_bool _requestedFlush = false;
++  // SetParameter has queued a change that no render or flush has taken yet. Written under
++  // _processLock. See deliverWaitingParameters().
++  std::atomic_bool _parametersWaiting = false;
+   // set by Render(), cleared by onIdle(): tells the idle tick whether a render
+   // has carried the plugin's events since it last looked. See onIdle().
+   std::atomic_bool _renderedSinceIdle = false;
+diff --git a/src/detail/auv2/process.cpp b/src/detail/auv2/process.cpp
+index 4028253..58e85c2 100644
+--- a/src/detail/auv2/process.cpp
++++ b/src/detail/auv2/process.cpp
+@@ -867,10 +867,33 @@ void ProcessAdapter::addParameterEvent(const clap_param_info_t &info, double val
+   n.param.channel = -1;
+   n.param.note_id = -1;
+ 
++  // A host sets a parameter's changes of one render in order. One for an earlier
++  // offset is therefore for a later render, and what is left from before is out of
++  // date: sorted by its offset it would come last, and win. At the same offset the
++  // order of arrival decides.
++  for (auto &e : _events)
++  {
++    if (e.header.type == CLAP_EVENT_PARAM_VALUE && e.param.param_id == info.id &&
++        e.header.time > inOffsetSampleFrame)
++      e.header.time = inOffsetSampleFrame;
++  }
++
+   this->_eventindices.emplace_back(this->_events.size());
+   this->_events.emplace_back(n);
+ }
+ 
++void ProcessAdapter::dropPendingParameters()
++{
++  size_t kept = 0;
++  for (size_t i = 0; i < _events.size(); ++i)
++  {
++    if (!isParameterEvent(_events[i].header.type)) _events[kept++] = _events[i];
++  }
++  _events.resize(kept);
++  _eventindices.clear();
++  for (size_t i = 0; i < kept; ++i) _eventindices.emplace_back(i);
++}
++
+ // Moves the queued parameter events onto another adapter. This exists for one
+ // moment: deactivateCLAP() drops the process adapter, and anything the host set
+ // since the last render or flush is still sitting in it. Those values are as
+diff --git a/src/detail/auv2/process.h b/src/detail/auv2/process.h
+index ad51f3c..0fe6c0b 100644
+--- a/src/detail/auv2/process.h
++++ b/src/detail/auv2/process.h
+@@ -120,6 +120,8 @@ class ProcessAdapter
+   // survive this one being destroyed. Returns how many moved. See
+   // WrapAsAUV2::deactivateCLAP().
+   size_t transferPendingParametersTo(ProcessAdapter &other);
++  // Forgets the parameter changes still queued here: a state being loaded is newer.
++  void dropPendingParameters();
+   // void startNote()
+   ~ProcessAdapter();
+ 
+diff --git a/src/wrapasauv2.cpp b/src/wrapasauv2.cpp
+index b63ab9d..1d46cac 100644
+--- a/src/wrapasauv2.cpp
++++ b/src/wrapasauv2.cpp
+@@ -8,6 +8,7 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <mutex>
++#include <thread>
+ #include <Block.h>
+ 
+ extern bool fillAudioUnitCocoaView(AudioUnitCocoaViewInfo *viewInfo, std::shared_ptr<Clap::Plugin>);
+@@ -846,6 +847,7 @@ OSStatus WrapAsAUV2::SetParameter(AudioUnitParameterID inID, AudioUnitScope inSc
+         // tick or at activation, whichever comes first (see activateCLAP()).
+         flushAdapter->addParameterEvent(param, inValue, inBufferOffsetInFrames);
+       }
++      _parametersWaiting = true;
+     }
+ 
+     // Nothing may ever render this: on an idle track process() is not coming,
+@@ -1748,6 +1750,7 @@ bool WrapAsAUV2::activateCLAP()
+       {
+         auto guarantee_mainthread = _plugin->AlwaysMainThread();
+         _flushAdapter->flush();
++        _parametersWaiting = false;
+       }
+ 
+       if (!_processAdapter) _processAdapter = std::make_unique<Clap::AUv2::ProcessAdapter>();
+@@ -1924,6 +1927,7 @@ OSStatus WrapAsAUV2::Render(AudioUnitRenderActionFlags &inFlags, const AudioTime
+     auto it_is = _plugin->AlwaysAudioThread();
+ 
+     _processAdapter->process(data);
++    _parametersWaiting = false;
+ 
+     // This render carried whatever was queued in either direction, so the next
+     // idle tick has nothing to make up for. See onIdle().
+@@ -2313,6 +2317,7 @@ void WrapAsAUV2::onIdle()
+     // plugin is inside flush() is about events this flush cannot have seen, and
+     // has to survive into the next tick.
+     _requestedFlush = false;
++    _parametersWaiting = false;
+ 
+     if (_initialized && _processAdapter)
+     {
+@@ -2378,6 +2383,38 @@ void WrapAsAUV2::flushParameters()
+   }
+ }
+ 
++void WrapAsAUV2::deliverWaitingParameters()
++{
++  // While the host renders, the next render takes them. Wait for it rather than flush:
++  // a render that finds the process lock held by a flush renders a silent block. As in
++  // onIdle(), a host that has not rendered for three blocks has stopped.
++  const auto longest = static_cast<uint32_t>(kIdleTickMs) * _idleTicksBeforeFlush;
++  for (uint32_t ms = 0; _initialized && _parametersWaiting && ms < longest; ++ms)
++    std::this_thread::sleep_for(std::chrono::milliseconds(1));
++  if (!_parametersWaiting) return;
++
++  ClapWrapper::detail::shared::SpinLockGuard processGuard(_processLock);
++  _parametersWaiting = false;
++  if (_initialized && _processAdapter)
++  {
++    auto guarantee_audiothread = _plugin->AlwaysAudioThread();
++    _processAdapter->flush();
++  }
++  else
++  {
++    auto guarantee_mainthread = _plugin->AlwaysMainThread();
++    flushParameters();
++  }
++}
++
++void WrapAsAUV2::dropWaitingParameters()
++{
++  ClapWrapper::detail::shared::SpinLockGuard processGuard(_processLock);
++  if (_processAdapter) _processAdapter->dropPendingParameters();
++  if (_flushAdapter) _flushAdapter->dropPendingParameters();
++  _parametersWaiting = false;
++}
++
+ OSStatus WrapAsAUV2::SaveState(CFPropertyListRef *ptPList)
+ {
+   if (!ptPList) return kAudioUnitErr_InvalidParameter;
+@@ -2392,6 +2429,7 @@ OSStatus WrapAsAUV2::SaveState(CFPropertyListRef *ptPList)
+   }
+   else
+   {
++    deliverWaitingParameters();
+     Clap::StateMemento chunk;
+     _plugin->_ext._state->save(_plugin->_plugin, chunk);
+ 
+@@ -2472,6 +2510,8 @@ OSStatus WrapAsAUV2::RestoreState(CFPropertyListRef plist)
+     return -1;
+   }
+ 
++  dropWaitingParameters();
++
+   // The saved name becomes the present preset, as in AUBase::RestoreState, so
+   // the next SaveState writes it again. Set before the state loads: a preset
+   // the plugin reports as loaded from it takes its place.

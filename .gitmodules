@@ -12,14 +12,6 @@
 [submodule "libs/AudioUnitSDK"]
 	path = libs/AudioUnitSDK
 	url = https://github.com/apple/AudioUnitSDK.git
-[submodule "libs/rtaudio"]
-	path = libs/rtaudio
-	url = https://github.com/thestk/rtaudio.git
-	# patches/rtaudio is applied on top by scripts/bootstrap.sh
-	ignore = dirty
-[submodule "libs/rtmidi"]
-	path = libs/rtmidi
-	url = https://github.com/thestk/rtmidi.git
 [submodule "libs/doctest"]
 	path = libs/doctest
 	url = https://github.com/doctest/doctest.git

@@ -13,6 +13,13 @@ page on GitHub carries its section from here plus the list of its commits.
   Kathos Compass -42 dBFS (was -70), also in the Suite and its presets: hiss and
   quiet leftovers no longer light notes. Saved projects and presets keep
   theirs.
+- Standalone apps: input devices are listed by their own names, without the
+  manufacturer, and a chosen one is recognised also when another has the same
+  name. Reset to System Default follows the input chosen in System Settings
+  from then on.
+- The wrapper that makes the VST3, Audio Unit and standalone versions
+  (clap-wrapper) is updated from 0.16 to 0.18. The apps use Core Audio directly
+  now, without RtAudio and RtMidi.
 
 ## [0.3.2] - 2026-12-25
 

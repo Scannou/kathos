@@ -88,12 +88,12 @@ TEST_CASE("StateReader parses what it can and skips the rest") {
 }
 
 TEST_CASE("String values survive a round trip, escaped") {
-    const std::string name = "RME-Audio: Babyface Pro (71967269) 100% \"x\"\nnext=1\t\xC3\xA9";
+    const std::string name = "RME-Audio: Babyface Pro (58800644) 100% \"x\"\nnext=1\t\xC3\xA9";
     StateWriter w;
     w.putString("dev.name", name);
     w.putString("empty", "");
     w.put("n", 5);
-    CHECK(w.text() == "dev.name=\"RME-Audio: Babyface Pro (71967269) 100%25 %22x%22%0Anext=1%09\xC3\xA9\"\n"
+    CHECK(w.text() == "dev.name=\"RME-Audio: Babyface Pro (58800644) 100%25 %22x%22%0Anext=1%09\xC3\xA9\"\n"
                       "empty=\"\"\nn=5\n");
 
     const StateReader r(w.text());

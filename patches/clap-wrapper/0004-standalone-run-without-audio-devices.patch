@@ -1,0 +1,175 @@
+diff --git a/include/clapwrapper/standalone_features.h b/include/clapwrapper/standalone_features.h
+index b3c69cf..ff82ccd 100644
+--- a/include/clapwrapper/standalone_features.h
++++ b/include/clapwrapper/standalone_features.h
+@@ -163,6 +163,8 @@ extern "C"
+     const char *api_id;
+ 
+     // nullptr means no device on that side, "" means follow the system default.
++    // with nullptr on both sides no stream is opened: the plugin stays active, but gets no
++    // process() calls, and the standalone asks for no microphone access
+     // a plugin with no audio inputs never opens an input, whatever is asked here
+     const char *input_id;
+     const char *output_id;
+diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
+index caf651a..539cd04 100644
+--- a/src/detail/standalone/macos/AppDelegate.mm
++++ b/src/detail/standalone/macos/AppDelegate.mm
+@@ -31,6 +31,7 @@
+ - (void)prepareWindow;
+ - (void)showWindow;
+ - (void)endSplash;
++- (void)requestMicrophoneAccess;
+ - (void)setWindowContentSize:(NSSize)size;
+ @end
+ 
+@@ -322,10 +323,26 @@ static bool showingAudioError{false};
+ 
+ @implementation ClapWrapperAppDelegate
+ 
++- (void)requestMicrophoneAccess
++{
++#if __MAC_OS_X_VERSION_MIN_REQUIRED >= 101400
++  // asks once; after that macOS answers with what the user chose
++  if ([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio] ==
++      AVAuthorizationStatusNotDetermined)
++    [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio
++                             completionHandler:^(BOOL granted){
++                             }];
++#endif
++}
++
+ - (void)timerCallback:(NSTimer *)instance
+ {
+   auto *standaloneHost = freeaudio::clap_wrapper::standalone::getStandaloneHost();
+ 
++  // the plugin is about to get an input it had not asked for at launch
++  if (standaloneHost->pendingAudioConfig && standaloneHost->pendingAudioConfig->useInput)
++    [self requestMicrophoneAccess];
++
+   // a stream that stopped on its own, devices that came or went
+   standaloneHost->pollAudioEvents();
+   // which may have stopped the stream the window's latency describes, or opened another
+@@ -561,25 +578,6 @@ static bool showingAudioError{false};
+   std::string pid{PLUGIN_ID};
+   int pindex{PLUGIN_INDEX};
+ 
+-#if __MAC_OS_X_VERSION_MIN_REQUIRED >= 101400
+-  switch ([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeAudio])
+-  {
+-    case AVAuthorizationStatusNotDetermined:
+-    {
+-      // The app hasn't yet asked the user for camera access.
+-      [AVCaptureDevice requestAccessForMediaType:AVMediaTypeAudio
+-                               completionHandler:^(BOOL granted) {
+-                                 if (granted)
+-                                 {
+-                                 }
+-                               }];
+-      break;
+-    }
+-    default:
+-      break;
+-  }
+-#endif
+-
+   // before the plugin is created: a plugin asks supports_audio_midi_configuration_screen
+   // from init() or from its GUI's create(), and both run inside mainCreatePlugin and the
+   // block below it
+@@ -604,6 +602,10 @@ static bool showingAudioError{false};
+     return;
+   }
+ 
++  // not for a plugin that has asked, by now, for no input
++  const auto &audioRequest = freeaudio::clap_wrapper::standalone::getStandaloneHost()->pendingAudioConfig;
++  if (!audioRequest || audioRequest->useInput) [self requestMicrophoneAccess];
++
+   // the urls the standalone was opened with go to the plugin once this is done, whichever
+   // way it ends: with the gui shown, with none, or with one that could not be
+   struct BeginUrlDelivery
+diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
+index 5bba925..6c6200f 100644
+--- a/src/detail/standalone/standalone_host.h
++++ b/src/detail/standalone/standalone_host.h
+@@ -182,6 +182,10 @@ struct StandaloneHost : Clap::IHost, AudioStreamCallback
+   // opens the stream the request describes and keeps it as the settings screen keeps a
+   // choice; the stream before it again if it does not open
+   void applyAudioConfigRequest(const AudioConfigRequest &request);
++  // for a request that names no device on either side: no stream is open and nothing calls
++  // process(), but the plugin is active, at the rate it had last. For a plugin that gets
++  // its audio elsewhere. No device is opened, so macOS shows no microphone indicator
++  void runWithoutAudio();
+ 
+   // The device id for a saved or requested one, falling back to the system default
+   // when it is empty or not present. savedName, from a settings file, checks the id: one
+diff --git a/src/detail/standalone/standalone_host_audio.cpp b/src/detail/standalone/standalone_host_audio.cpp
+index a19308d..9b723cd 100644
+--- a/src/detail/standalone/standalone_host_audio.cpp
++++ b/src/detail/standalone/standalone_host_audio.cpp
+@@ -229,8 +229,38 @@ void StandaloneHost::pollAudioEvents()
+   }
+ }
+ 
++void StandaloneHost::runWithoutAudio()
++{
++  LOGINFO("Running without an audio device, as the plugin asked");
++  stopAudioThread();
++  reopenPending = false;
++  streamStoppedPending = false;
++  rateChangedPending = false;
++  lastAudioError.clear();
++  currentInputChannels = 0;
++  currentOutputChannels = 0;
++  currentStream = {};
++  audioInputUsed = false;
++  audioOutputUsed = false;
++
++  if (currentSampleRate <= 0) currentSampleRate = 48000;
++  if (currentBufferSize == 0) currentBufferSize = StandaloneSettings::defaultBufferSize;
++  activatePlugin(currentSampleRate, 1, static_cast<int32_t>(currentBufferSize * 2));
++}
++
+ void StandaloneHost::applyAudioConfigRequest(const AudioConfigRequest &request)
+ {
++  if (!request.useInput && !request.useOutput)
++  {
++    if (!request.keepApi) setAudioApi(request.api);
++    runWithoutAudio();
++    settings.audioInputUsed = false;
++    settings.audioOutputUsed = false;
++    if (!saveStandaloneSettings())
++      LOGINFO("[WARNING] Unable to save the audio settings; the next launch will not have them");
++    return;
++  }
++
+   // the stream as it is, to open again if the request's does not
+   const bool wasRunning{isAudioRunning()};
+   const auto apiBefore{audioApiName};
+@@ -403,7 +433,26 @@ void StandaloneHost::startAudioThread()
+     // Persisted configuration wins when we have some; otherwise take the system
+     // defaults. A frontend which drives the settings UI itself (Windows) applies
+     // them before it gets here and simply calls startAudioThreadOn directly.
+-    if (loadStandaloneSettings())
++    const bool loaded{loadStandaloneSettings()};
++
++    // what the plugin asked for before now, from init() or with its state, is what opens
++    // first (standalone_features.h): the defaults would open devices it does not want
++    if (pendingAudioConfig)
++    {
++      if (loaded) applyAudioSettings();
++      const auto request{*pendingAudioConfig};
++      pendingAudioConfig.reset();
++      applyAudioConfigRequest(request);
++      return;
++    }
++
++    if (loaded && !settings.audioInputUsed && !settings.audioOutputUsed)
++    {
++      runWithoutAudio();
++      return;
++    }
++
++    if (loaded)
+     {
+       applyAudioSettings();
+ 

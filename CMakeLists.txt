@@ -33,8 +33,6 @@ endif()
 set(CLAP_SDK_ROOT      "${CMAKE_SOURCE_DIR}/libs/clap"         CACHE PATH "")
 set(VST3_SDK_ROOT      "${CMAKE_SOURCE_DIR}/libs/vst3sdk"      CACHE PATH "")
 set(AUDIOUNIT_SDK_ROOT "${CMAKE_SOURCE_DIR}/libs/AudioUnitSDK" CACHE PATH "")
-set(RTAUDIO_SDK_ROOT   "${CMAKE_SOURCE_DIR}/libs/rtaudio"      CACHE PATH "")
-set(RTMIDI_SDK_ROOT    "${CMAKE_SOURCE_DIR}/libs/rtmidi"       CACHE PATH "")
 set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(libs/clap EXCLUDE_FROM_ALL)

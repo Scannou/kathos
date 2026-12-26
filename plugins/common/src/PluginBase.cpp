@@ -10,6 +10,8 @@
 #include <kathos/core/PresetStore.h>
 #include <kathos/core/StateCodec.h>
 
+#include <clapwrapper/standalone_features.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -52,53 +54,30 @@ namespace {
         std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, ec);
     }
 
-    // Plugin extension the standalone app asks which audio devices to open
-    // (patches/clap-wrapper/0003). The input only while that is the source;
-    // the output never, as it is muted there. With system audio as the
-    // source the app then opens no device, the microphone stays closed and
-    // its indicator off. A change is announced with host->request_restart().
-    constexpr const char* kExtStandaloneAudioIO = "clap-wrapper.standalone-audio-io/1";
-    struct StandaloneAudioIOExtension {
-        bool(CLAP_ABI* wants_input)(const clap_plugin* plugin);
-        bool(CLAP_ABI* wants_output)(const clap_plugin* plugin);
-    };
-
-    // The app's General settings (patches/clap-wrapper/0004): the plugin
-    // shows the app's audio devices and title bar switch in its settings
-    // window, and the app menu's Settings… opens them there.
+    // What clap-wrapper's standalone app offers beyond its standalone features
+    // (patches/clap-wrapper/0005): the app menu's Settings… opens the
+    // plugin's settings window, which shows the app's settings too, and the
+    // plugin shows or hides the title bar of the app's window.
     constexpr const char* kExtStandaloneSettings = "clap-wrapper.standalone-settings/1";
     struct StandaloneSettingsExtension {
         bool(CLAP_ABI* show)(const clap_plugin* plugin);
     };
-    constexpr const char* kExtStandaloneApp = "clap-wrapper.standalone-app/1";
-    struct StandaloneAudioDevice {
-        uint32_t id;
-        char name[256];
-        uint32_t sample_rate_count;
-        uint32_t sample_rates[32];
-        uint32_t input_channels;
-        uint32_t output_channels;
-    };
-    struct StandaloneAudioSetup {
-        uint32_t input_id;
-        bool use_input;
-        uint32_t output_id;
-        bool use_output;
-        int32_t sample_rate;
-        uint32_t input_first_channel;   // patches/clap-wrapper/0005
-    };
-    struct StandaloneAppExtension {
-        uint32_t(CLAP_ABI* audio_device_count)(const clap_host* host, bool is_input);
-        bool(CLAP_ABI* audio_device_get)(const clap_host* host, bool is_input, uint32_t index,
-                                         StandaloneAudioDevice* device);
-        void(CLAP_ABI* audio_setup_get)(const clap_host* host, StandaloneAudioSetup* setup);
-        void(CLAP_ABI* audio_setup_get_default)(const clap_host* host, StandaloneAudioSetup* setup);
-        void(CLAP_ABI* audio_setup_set)(const clap_host* host, const StandaloneAudioSetup* setup);
+    constexpr const char* kExtStandaloneWindow = "clap-wrapper.standalone-window/1";
+    struct StandaloneWindowExtension {
         void(CLAP_ABI* set_title_bar_visible)(const clap_host* host, bool visible);
     };
 
-    PluginBase::AudioSetup audioSetupFrom(const StandaloneAudioSetup& s) {
-        return {s.input_id, s.use_input, s.output_id, s.use_output, s.sample_rate, s.input_first_channel};
+    const clap_wrapper_standalone_features* featuresOf(const void* app) {
+        return static_cast<const clap_wrapper_standalone_features*>(app);
+    }
+
+    // `name` as the device calls itself, or as saved up to 0.3.2: with its
+    // manufacturer in front ("Maker: Name").
+    bool isNameOf(const std::string& name, const std::string& device) {
+        if (name == device) return true;
+        const std::string tail = ": " + device;
+        return !device.empty() && name.size() > tail.size() &&
+               name.compare(name.size() - tail.size(), tail.size(), tail) == 0;
     }
 
     // State blob: magic, format version, payload size (all little endian),
@@ -116,8 +95,10 @@ namespace {
     constexpr const char* kKeySource = "standalone.source";
     constexpr const char* kKeyTitleBar = "standalone.title_bar";
     constexpr const char* kKeyKeepOnTop = "standalone.keep_on_top";
-    // The app's input device, by name: RtAudio's IDs change between launches.
+    // The app's input device, by Core Audio's UID and by name. Up to 0.3.2
+    // only by name.
     constexpr const char* kKeyUseInput = "standalone.use_input";
+    constexpr const char* kKeyInputId = "standalone.input_id";
     constexpr const char* kKeyInputDevice = "standalone.input_device";
     constexpr const char* kKeyInputChannel = "standalone.input_channel";
     // Only a rate chosen in the settings. "standalone.sample_rate" (to 0.3.1)
@@ -208,7 +189,13 @@ bool PluginBase::init() {
     _hostParams = static_cast<const clap_host_params*>(_host->get_extension(_host, CLAP_EXT_PARAMS));
     _hostState = static_cast<const clap_host_state*>(_host->get_extension(_host, CLAP_EXT_STATE));
     _hostGui = static_cast<const clap_host_gui*>(_host->get_extension(_host, CLAP_EXT_GUI));
-    if (_standalone) _hostApp = _host->get_extension(_host, kExtStandaloneApp);
+    if (_standalone) {
+        _hostApp = _host->get_extension(_host, CLAP_WRAPPER_STANDALONE_FEATURES);
+        _hostWindow = _host->get_extension(_host, kExtStandaloneWindow);
+        // Before the app opens its audio, which it then does as asked here or
+        // by the saved state.
+        requestAudio();
+    }
     // A new instance starts from the user's saved default, if any, at the
     // size saved with it. A project's own state replaces it right after.
     const std::string defaults = defaultSettings();
@@ -288,13 +275,6 @@ const void* PluginBase::getExtension(const char* id) {
         };
         return &ext;
     }
-    if (std::strcmp(id, kExtStandaloneAudioIO) == 0) {
-        static const StandaloneAudioIOExtension ext{
-            [](const clap_plugin* p) { return self(p)->inputSource() == SourceInput; },
-            [](const clap_plugin*) { return false; },
-        };
-        return &ext;
-    }
     return extension(id);
 }
 
@@ -319,7 +299,7 @@ void PluginBase::setInputSource(int source) {
     _source.store(wanted);
     updateSystemAudio();
     settingsEdited();
-    reopenHostInput();
+    requestAudio();
 }
 
 // Start or stop the system audio stream to match the source.
@@ -329,7 +309,7 @@ void PluginBase::updateSystemAudio() {
         // Without the stream the app would show nothing: fall back to the input.
         if (!_systemAudio->start()) {
             _source.store(SourceInput);
-            reopenHostInput();
+            requestAudio();
         }
     }
     if (inputSource() != SourceSystemAudio && _systemAudio) {
@@ -338,128 +318,160 @@ void PluginBase::updateSystemAudio() {
     }
 }
 
-// The app opens its audio devices only while the input is the source. Before
-// the first activation it has not opened any yet and asks by itself.
-void PluginBase::reopenHostInput() {
-    if (_standalone && _active) _host->request_restart(_host);
-}
-
 #pragma mark - app
 
-std::vector<PluginBase::AudioDevice> PluginBase::audioDevices(bool input) const {
+// The app opens the input device only while that is the source, and never an
+// output, as it is muted there. With system audio as the source it then has
+// no device open, the microphone stays closed and its indicator off. The app
+// does it after this returns.
+void PluginBase::requestAudio() {
+    const auto* app = featuresOf(_hostApp);
+    if (!app) return;
+    clap_wrapper_standalone_audio_config config{};
+    std::string input;
+    if (inputSource() == SourceInput && _chosenInput.used) {
+        // Empty is the system's default input, also in place of a device that
+        // is not connected. That one runs at its own rate: the rate and the
+        // channels are for the device they were chosen for.
+        const std::vector<AudioDevice> inputs = listInputs();
+        if (const AudioDevice* d = chosenDevice(inputs)) {
+            input = d->id;
+            config.sample_rate = static_cast<uint32_t>(_chosenInput.sampleRate);
+            config.input_first_channel = _chosenInput.firstChannel;
+        }
+        config.input_id = input.c_str();
+    }
+    app->request_audio_config(_host, &config);
+}
+
+std::vector<PluginBase::AudioDevice> PluginBase::listInputs() const {
     std::vector<AudioDevice> out;
-    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
+    const auto* app = featuresOf(_hostApp);
     if (!app) return out;
-    const uint32_t count = app->audio_device_count(_host, input);
+    const uint32_t count = app->count_endpoints(_host, CLAP_WRAPPER_STANDALONE_AUDIO_INPUT);
     for (uint32_t i = 0; i < count; ++i) {
-        StandaloneAudioDevice d{};
-        if (!app->audio_device_get(_host, input, i, &d)) continue;
-        d.name[sizeof(d.name) - 1] = 0;
-        const uint32_t rates = std::min<uint32_t>(d.sample_rate_count, std::size(d.sample_rates));
-        out.push_back({d.id, d.name, std::vector<uint32_t>(d.sample_rates, d.sample_rates + rates),
-                       input ? d.input_channels : d.output_channels});
+        clap_wrapper_standalone_endpoint d{};
+        if (!app->get_endpoint(_host, CLAP_WRAPPER_STANDALONE_AUDIO_INPUT, i, &d)) continue;
+        out.push_back({d.id, d.name, {}, d.channel_count, (d.flags & CLAP_WRAPPER_STANDALONE_IS_BOUND) != 0,
+                       (d.flags & CLAP_WRAPPER_STANDALONE_IS_DEFAULT) != 0});
     }
     return out;
 }
 
+std::vector<PluginBase::AudioDevice> PluginBase::audioInputs() const {
+    std::vector<AudioDevice> out = listInputs();
+    const auto* app = featuresOf(_hostApp);
+    for (AudioDevice& d : out) {
+        const uint32_t rates = app->count_sample_rates(_host, nullptr, d.id.c_str());
+        for (uint32_t i = 0; i < rates; ++i) d.sampleRates.push_back(app->get_sample_rate(_host, i));
+    }
+    return out;
+}
+
+// The device chosen, among `inputs`; null when none was, or it is not connected.
+const PluginBase::AudioDevice* PluginBase::chosenDevice(const std::vector<AudioDevice>& inputs) const {
+    const auto find = [&inputs](auto matches) -> const AudioDevice* {
+        const auto it = std::find_if(inputs.begin(), inputs.end(), matches);
+        return it == inputs.end() ? nullptr : &*it;
+    };
+    if (!_chosenInput.id.empty()) {
+        if (const AudioDevice* d = find([this](const auto& i) { return i.id == _chosenInput.id; })) return d;
+    }
+    if (_chosenInput.name.empty()) return nullptr;
+    return find([this](const auto& i) { return isNameOf(_chosenInput.name, i.name); });
+}
+
 PluginBase::AudioSetup PluginBase::audioSetup() const {
-    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
-    StandaloneAudioSetup s{};
-    if (app) app->audio_setup_get(_host, &s);
-    AudioSetup setup = audioSetupFrom(s);
-    // Not on a device the app fell back to.
-    setup.sampleRate = _chosenInput.id != 0 && _chosenInput.id == setup.inputId ? _chosenInput.sampleRate : 0;
-    return setup;
-}
-
-int32_t PluginBase::audioSampleRate() const {
-    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
-    StandaloneAudioSetup s{};
-    if (app) app->audio_setup_get(_host, &s);
-    return s.sample_rate;
-}
-
-PluginBase::AudioSetup PluginBase::audioSetupOn(const AudioDevice& input) const {
-    AudioSetup s = audioSetup();
-    s.useInput = true;
-    s.inputId = input.id;
-    const bool chosen = input.name == _chosenInput.name;
-    s.inputFirstChannel = chosen && _chosenInput.firstChannel < input.channels ? _chosenInput.firstChannel : 0;
-    s.sampleRate = chosen ? _chosenInput.sampleRate : 0;
+    AudioSetup s;
+    s.useInput = _chosenInput.used;
+    const std::vector<AudioDevice> inputs = listInputs();
+    if (const AudioDevice* d = chosenDevice(inputs)) {
+        s.inputId = d->id;
+        s.sampleRate = _chosenInput.sampleRate;
+        s.inputFirstChannel = _chosenInput.firstChannel < d->channels ? _chosenInput.firstChannel : 0;
+        return s;
+    }
+    // The device in use in its place, or the default that would be. None after
+    // the device chosen went away while it was listened to: nothing is open.
+    const bool lost = inputSource() == SourceInput && !_chosenInput.name.empty();
+    for (const AudioDevice& d : inputs) {
+        if (d.inUse || (d.isDefault && s.inputId.empty() && !lost)) s.inputId = d.id;
+    }
     return s;
 }
 
-PluginBase::AudioSetup PluginBase::defaultAudioSetup() const {
-    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
-    StandaloneAudioSetup s{};
-    if (app) app->audio_setup_get_default(_host, &s);
-    return audioSetupFrom(s);
+uint32_t PluginBase::audioSampleRate() const {
+    const auto* app = featuresOf(_hostApp);
+    clap_wrapper_standalone_audio_status status{};
+    return app && app->get_audio_status(_host, &status) && status.running ? status.sample_rate : 0;
+}
+
+bool PluginBase::audioRequestPending() const {
+    const auto* app = featuresOf(_hostApp);
+    clap_wrapper_standalone_audio_status status{};
+    return app && app->get_audio_status(_host, &status) && status.request_pending;
+}
+
+PluginBase::AudioSetup PluginBase::audioSetupOn(const AudioDevice& input) const {
+    AudioSetup s;
+    s.useInput = true;
+    s.inputId = input.id;
+    const bool chosen = _chosenInput.id.empty() ? isNameOf(_chosenInput.name, input.name) : _chosenInput.id == input.id;
+    if (chosen) {
+        if (_chosenInput.firstChannel < input.channels) s.inputFirstChannel = _chosenInput.firstChannel;
+        s.sampleRate = _chosenInput.sampleRate;
+    }
+    return s;
 }
 
 void PluginBase::setAudioSetup(const AudioSetup& setup) {
-    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
-    if (!app) return;
-    _chosenInput = {};
+    if (!_hostApp) return;
+    // None keeps the device, for when an input is wanted again.
+    _chosenInput.used = setup.useInput;
     if (setup.useInput) {
-        for (const AudioDevice& d : audioDevices(true)) {
-            if (d.id == setup.inputId) _chosenInput = {d.name, setup.inputFirstChannel, setup.sampleRate, d.id};
+        _chosenInput = {};
+        for (const AudioDevice& d : listInputs()) {
+            if (d.id == setup.inputId) _chosenInput = {true, d.id, d.name, setup.inputFirstChannel, setup.sampleRate};
         }
     }
-    const StandaloneAudioSetup s{setup.inputId,   setup.useInput,   setup.outputId,
-                                 setup.useOutput, setup.sampleRate, setup.inputFirstChannel};
-    app->audio_setup_set(_host, &s);
+    settingsEdited();
+    requestAudio();
 }
 
 void PluginBase::saveAudioSetup(StateWriter& w) const {
-    const AudioSetup s = audioSetup();
-    w.put(kKeyUseInput, s.useInput ? 1 : 0);
-    if (!s.useInput) return;
-    ChosenInput input = _chosenInput;
-    if (input.name.empty()) {
-        for (const AudioDevice& d : audioDevices(true)) {
-            if (d.id == s.inputId) input = {d.name, s.inputFirstChannel, 0, d.id};
-        }
-    }
-    // Before the app has opened any device there is nothing to save yet.
-    if (input.name.empty()) return;
-    w.putString(kKeyInputDevice, input.name);
-    w.put(kKeyInputChannel, input.firstChannel);
-    if (input.sampleRate > 0) w.put(kKeyInputRate, input.sampleRate);
+    w.put(kKeyUseInput, _chosenInput.used ? 1 : 0);
+    if (_chosenInput.name.empty()) return;   // the system's default
+    if (!_chosenInput.id.empty()) w.putString(kKeyInputId, _chosenInput.id);
+    w.putString(kKeyInputDevice, _chosenInput.name);
+    w.put(kKeyInputChannel, _chosenInput.firstChannel);
+    if (_chosenInput.sampleRate > 0) w.put(kKeyInputRate, _chosenInput.sampleRate);
 }
 
-// Called while the app starts, before it opens its audio: the setup given
-// here is what it opens. A device that is not connected leaves the app's
-// default, and stays the one chosen.
+// Also while the app starts, before it opens its audio. A device that is not
+// connected leaves the system's default, and stays the one chosen.
 void PluginBase::loadAudioSetup(const StateReader& r) {
     int64_t v = 0;
-    const bool useInput = !(r.get(kKeyUseInput, v) && v == 0);
-    std::string name;
-    if (useInput && !r.getString(kKeyInputDevice, name)) return;
-    if (!useInput) {
-        AudioSetup s = audioSetup();
-        s.useInput = false;
-        setAudioSetup(s);
-        return;
-    }
     _chosenInput = {};
-    _chosenInput.name = name;
-    if (r.get(kKeyInputChannel, v) && v >= 0 && v < 1024) _chosenInput.firstChannel = static_cast<uint32_t>(v);
-    if (r.get(kKeyInputRate, v) && v > 0 && v <= 1'000'000) _chosenInput.sampleRate = static_cast<int32_t>(v);
-    const std::vector<AudioDevice> inputs = audioDevices(true);
-    const auto it = std::find_if(inputs.begin(), inputs.end(), [&name](const auto& d) { return d.name == name; });
-    if (it == inputs.end()) return;
-    // The channels as saved, also when the device has fewer just now (an
-    // interface at a high rate).
-    const uint32_t firstChannel = _chosenInput.firstChannel;
-    setAudioSetup(audioSetupOn(*it));
-    _chosenInput.firstChannel = firstChannel;
+    _chosenInput.used = !(r.get(kKeyUseInput, v) && v == 0);
+    if (r.getString(kKeyInputDevice, _chosenInput.name)) {
+        r.getString(kKeyInputId, _chosenInput.id);
+        if (r.get(kKeyInputChannel, v) && v >= 0 && v < 1024) _chosenInput.firstChannel = static_cast<uint32_t>(v);
+        if (r.get(kKeyInputRate, v) && v > 0 && v <= 1'000'000) _chosenInput.sampleRate = static_cast<int32_t>(v);
+        // From a state up to 0.3.2: by its ID from now on.
+        const std::vector<AudioDevice> inputs = listInputs();
+        if (const AudioDevice* d = chosenDevice(inputs)) {
+            _chosenInput.id = d->id;
+            _chosenInput.name = d->name;
+        }
+    }
+    requestAudio();
 }
 
 void PluginBase::setTitleBarVisible(bool visible) {
-    const auto* app = static_cast<const StandaloneAppExtension*>(_hostApp);
-    if (!app || visible == _titleBarVisible) return;
+    const auto* window = static_cast<const StandaloneWindowExtension*>(_hostWindow);
+    if (!window || visible == _titleBarVisible) return;
     _titleBarVisible = visible;
-    app->set_title_bar_visible(_host, visible);
+    window->set_title_bar_visible(_host, visible);
     settingsEdited();
 }
 

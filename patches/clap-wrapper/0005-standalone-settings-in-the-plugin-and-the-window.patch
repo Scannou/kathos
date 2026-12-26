@@ -1,0 +1,522 @@
+diff --git a/src/clap_proxy.cpp b/src/clap_proxy.cpp
+index 6fc47aa..c509911 100644
+--- a/src/clap_proxy.cpp
++++ b/src/clap_proxy.cpp
+@@ -607,6 +607,8 @@ const void *Plugin::clapExtension(const clap_host *host, const char *extension)
+   if (!strcmp(extension, CLAP_EXT_POSIX_FD_SUPPORT)) return &HostExt::hostposixfd;
+ #endif
+ 
++  auto self = static_cast<Plugin *>(host->host_data);
++  if (self && self->_parentHost) return self->_parentHost->host_get_extension(extension);
+   return nullptr;
+ }
+ 
+diff --git a/src/clap_proxy.h b/src/clap_proxy.h
+index 90891b7..5956e6c 100644
+--- a/src/clap_proxy.h
++++ b/src/clap_proxy.h
+@@ -86,6 +86,13 @@ class IHost
+     return nullptr;
+   }
+ 
++  // Host extensions only this wrapper offers (standalone_app_extension.h).
++  // [thread-safe]
++  virtual const void *host_get_extension(const char * /*extension*/)
++  {
++    return nullptr;
++  }
++
+   // clap.preset-load, host side. Defaulted rather than pure: only the formats
+   // that can show a preset list (VST3 program lists, AU factory presets) have
+   // anything to do here, and making these pure would force every other
+diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
+index 539cd04..dba9935 100644
+--- a/src/detail/standalone/macos/AppDelegate.mm
++++ b/src/detail/standalone/macos/AppDelegate.mm
+@@ -15,6 +15,58 @@
+ 
+ #include "detail/clap/fsutil.h"
+ 
++// Over the top edge of the window while its title bar is hidden: tells the
++// app delegate when the mouse is over it. Never takes a click itself.
++@interface ClapWrapperTitleStrip : NSView
++{
++  NSTrackingArea *tracking;
++}
++@property(copy) void (^onHover)(BOOL inside);
++@end
++
++@implementation ClapWrapperTitleStrip
++
++- (void)dealloc
++{
++  [_onHover release];
++  [tracking release];
++  [super dealloc];
++}
++
++- (NSView *)hitTest:(NSPoint)point
++{
++  return nil;
++}
++
++- (void)updateTrackingAreas
++{
++  [super updateTrackingAreas];
++  if (tracking)
++  {
++    [self removeTrackingArea:tracking];
++    [tracking release];
++  }
++  tracking = [[NSTrackingArea alloc]
++      initWithRect:NSZeroRect
++           options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
++             owner:self
++          userInfo:nil];
++  [self addTrackingArea:tracking];
++}
++
++- (void)mouseEntered:(NSEvent *)event
++{
++  if (self.onHover) self.onHover(YES);
++}
++
++- (void)mouseExited:(NSEvent *)event
++{
++  if (self.onHover) self.onHover(NO);
++}
++
++@end
++
++
+ @interface ClapWrapperAppDelegate ()
+ {
+   // the plugin's entry, found and prepared (mainPrepare) before the window is shown
+@@ -25,7 +77,16 @@
+   NSView *splashView;
+   // the window has a frame of its own: the last launch's, or the hinted size
+   bool windowPlaced;
+-}
++  // the title bar is as the plugin wants it. until then a resize is not passed on to the
++  // plugin, and the window's frame is not saved
++  bool windowSetUp;
++  ClapWrapperTitleStrip *titleStrip;  // while the title bar is hidden
++  id dragMonitor;
++}
++- (void)applyTitleBar;
++- (void)setTitleBarHidden:(bool)hidden;
++- (bool)restoreWindowFrame;
++- (void)saveWindowFrame;
+ - (void)bringWindowToFront;
+ - (void)findPluginEntry;
+ - (void)prepareWindow;
+@@ -129,11 +190,14 @@ void applyScreenAppearance(NSWindow *window)
+   }
+ }
+ 
+-// where the window's frame is kept from one launch to the next: in the standalone's user
+-// defaults, as NSWindow's frame autosave keeps it. not in standalone-settings.conf, which a
++// where the window's frame, and whether its title bar was hidden, are kept from one launch
++// to the next: in the standalone's user defaults. not in standalone-settings.conf, which a
+ // first run does not write: a file written for the frame alone would have the next launch
+-// take its audio defaults for a choice the user made (StandaloneHost::startAudioThread)
+-NSString *const windowFrameName{@"ClapWrapperStandaloneWindow"};
++// take its audio defaults for a choice the user made (StandaloneHost::startAudioThread).
++// not with NSWindow's frame autosave, which moves a window saved on a secondary display onto
++// the main one
++NSString *const windowFrameKey{@"ClapWrapperMainWindowFrame"};
++NSString *const titleBarHiddenKey{@"ClapWrapperMainWindowTitleBarHidden"};
+ 
+ // BACKGROUND_COLOR, or nil
+ NSColor *hintedBackground()
+@@ -435,16 +499,15 @@ static bool showingAudioError{false};
+   // from the first frame
+   applyScreenAppearance(window);
+ 
+-  // setFrameUsingName keeps a saved frame on the screens there are; isOnAScreen also turns
+-  // down one left mostly on a display unplugged since
+-  const NSRect xibFrame = [window frame];
+-  if ([window setFrameUsingName:windowFrameName] && isOnAScreen([window frame]))
++  // the window keeps its frame itself: macOS's window restoration brought it back a title
++  // bar's height shorter while the title bar is hidden
++  [window setRestorable:NO];
++  if ([self restoreWindowFrame])
+   {
+     windowPlaced = true;
+   }
+   else
+   {
+-    [window setFrame:xibFrame display:NO];
+     if (hints.hasSize())
+     {
+       [window setContentSize:NSMakeSize(hints.width, hints.height)];
+@@ -618,6 +681,11 @@ static bool showingAudioError{false};
+ 
+   [[self window] setDelegate:self];
+ 
++  // the plugin's saved state may have hidden the title bar
++  sa::getStandaloneHost()->onTitleBarChanged = [self]() { [self applyTitleBar]; };
++  [self applyTitleBar];
++  windowSetUp = true;
++
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onRequestResize =
+       [self](uint32_t w, uint32_t h)
+   {
+@@ -724,12 +792,9 @@ static bool showingAudioError{false};
+   }
+ 
+   // up now, where the gui had to say its size first, or there is no gui to wait for; and kept
+-  // from here on, the place it is in now and wherever it is moved or resized to. saved before
+-  // the autosave is named: naming it puts back a frame saved before, the last launch's, over
+-  // the size the gui has just asked for
++  // from here on, the place it is in now and wherever it is moved or resized to
+   [self showWindow];
+-  [[self window] saveFrameUsingName:windowFrameName];
+-  [[self window] setFrameAutosaveName:windowFrameName];
++  [self saveWindowFrame];
+ 
+   // shown from a turn of the run loop of its own: the host reports from inside its own
+   // calls, and from the timer that polls for a device coming back, which a modal alert run
+@@ -812,11 +877,19 @@ static bool showingAudioError{false};
+ 
+ - (void)applicationWillTerminate:(NSNotification *)aNotification
+ {
++  [self saveWindowFrame];
+   LOGDETAIL("Application terminating");
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->displayAudioError = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onAudioDevicesChanged = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onRequestResize = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onShowSettingsScreen = nullptr;
++  freeaudio::clap_wrapper::standalone::getStandaloneHost()->onTitleBarChanged = nullptr;
++  if (dragMonitor)
++  {
++    [NSEvent removeMonitor:dragMonitor];
++    [dragMonitor release];
++    dragMonitor = nil;
++  }
+ 
+   // Scoped so this shared_ptr copy is released before mainFinish, which
+   // deinit()s the entry: were it the last owner, ~Plugin would then call
+@@ -838,6 +911,12 @@ static bool showingAudioError{false};
+   freeaudio::clap_wrapper::standalone::mainFinish();
+ }
+ 
++// the plugin's own settings window, or the audio and midi settings
++- (IBAction)openSettings:(id)sender
++{
++  if (!sa::getStandaloneHost()->pluginShowsSettings()) [self openAudioSettingsWindow:sender];
++}
++
+ - (IBAction)openAudioSettingsWindow:(id)sender
+ {
+   // one window at a time, as show_audio_midi_configuration_screen promises
+@@ -868,11 +947,193 @@ static bool showingAudioError{false};
+   }
+ }
+ 
++#pragma mark - Title bar
++
++// Hidden: the content fills the window, under a transparent title bar whose
++// buttons show while the mouse is over the top edge.
++- (void)applyTitleBar
++{
++  [self setTitleBarHidden:!sa::getStandaloneHost()->titleBarVisible];
++}
++
++- (void)setTitleBarHidden:(bool)hidden
++{
++  NSWindow *w = [self window];
++  if (!w) return;
++  const bool isHidden = ([w styleMask] & NSWindowStyleMaskFullSizeContentView) != 0;
++
++  if (hidden != isHidden)
++  {
++    const NSRect oldFrame = [w frame];
++    const NSRect content = [w contentRectForFrameRect:oldFrame];
++    if (hidden)
++    {
++      [w setStyleMask:[w styleMask] | NSWindowStyleMaskFullSizeContentView];
++      [w setTitlebarAppearsTransparent:YES];
++      [w setTitleVisibility:NSWindowTitleHidden];
++    }
++    else
++    {
++      [w setStyleMask:[w styleMask] & ~NSWindowStyleMaskFullSizeContentView];
++      [w setTitlebarAppearsTransparent:NO];
++      [w setTitleVisibility:NSWindowTitleVisible];
++    }
++    // The content keeps its size and place, and the frame grows or shrinks. Not at launch:
++    // the window then has its saved frame, saved with this same setting, and keeping the
++    // content instead would shrink it by the title bar's height at every launch.
++    // (setStyleMask: has kept the content size, so the frame is the one from before it.)
++    [w setFrame:windowSetUp ? [w frameRectForContentRect:content] : oldFrame display:YES];
++  }
++
++  if (hidden)
++  {
++    if (!titleStrip)
++    {
++      titleStrip = [[ClapWrapperTitleStrip alloc] initWithFrame:NSZeroRect];
++      [titleStrip setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
++      titleStrip.onHover = ^(BOOL inside) {
++        [self showWindowButtons:inside];
++      };
++    }
++    NSView *contentView = [w contentView];
++    const NSRect b = [contentView bounds];
++    const CGFloat height = [self titleBarHeight];
++    [titleStrip setFrame:NSMakeRect(0, NSMaxY(b) - height, NSWidth(b), height)];
++    [contentView addSubview:titleStrip positioned:NSWindowAbove relativeTo:nil];
++    if (!dragMonitor)
++    {
++      dragMonitor = [[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown
++                                                           handler:^NSEvent *(NSEvent *event) {
++                                                             return [self dragWindowWith:event] ? nil
++                                                                                                : event;
++                                                           }] retain];
++    }
++    const NSPoint mouse = [w mouseLocationOutsideOfEventStream];
++    [self showWindowButtons:NSPointInRect(mouse, [titleStrip convertRect:[titleStrip bounds]
++                                                                  toView:nil])];
++  }
++  else
++  {
++    [titleStrip removeFromSuperview];
++    [self showWindowButtons:YES];
++  }
++
++  // views that keep clear of the title bar (its safe area) lay out again
++  [self markNeedsLayout:[w contentView]];
++}
++
++- (void)markNeedsLayout:(NSView *)view
++{
++  [view setNeedsLayout:YES];
++  for (NSView *v in [view subviews]) [self markNeedsLayout:v];
++}
++
++- (CGFloat)titleBarHeight
++{
++  NSWindow *w = [self window];
++  const CGFloat height = NSHeight([w frame]) - NSMaxY([w contentLayoutRect]);
++  return height > 0 ? height : 28.0;
++}
++
++- (void)showWindowButtons:(BOOL)show
++{
++  NSWindow *w = [self window];
++  const CGFloat alpha = show ? 1.0 : 0.0;
++  [NSAnimationContext runAnimationGroup:^(NSAnimationContext *context) {
++    context.duration = 0.15;
++    for (auto kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton})
++    {
++      [[[w standardWindowButton:kind] animator] setAlphaValue:alpha];
++    }
++  }];
++}
++
++// While the title bar is hidden, a drag on the window's top edge (but not
++// on a control there), or anywhere with Command held, moves the window.
++// True if it did.
++- (BOOL)dragWindowWith:(NSEvent *)event
++{
++  NSWindow *w = [self window];
++  if ([event window] != w ||
++      sa::getStandaloneHost()->titleBarVisible)
++    return NO;
++
++  const NSPoint p = [event locationInWindow];
++  const NSEventModifierFlags mods =
++      [event modifierFlags] & NSEventModifierFlagDeviceIndependentFlagsMask;
++  const BOOL command = (mods & NSEventModifierFlagCommand) != 0;
++  const BOOL onTopEdge = p.y >= NSHeight([w frame]) - [self titleBarHeight];
++  if (!command && !onTopEdge) return NO;
++
++  if (!command)
++  {
++    for (auto kind : {NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton})
++    {
++      NSButton *b = [w standardWindowButton:kind];
++      if (b && ![b isHidden] && NSPointInRect([b convertPoint:p fromView:nil], [b bounds])) return NO;
++    }
++    // the plugin's own controls up there keep their clicks
++    NSView *content = [w contentView];
++    NSView *hit = [content hitTest:[[content superview] convertPoint:p fromView:nil]];
++    for (NSView *v = hit; v && v != content; v = [v superview])
++    {
++      if ([v isKindOfClass:[NSControl class]]) return NO;
++    }
++    if ([event clickCount] == 2)
++    {
++      // what a double-click on a title bar does (System Settings > Desktop & Dock)
++      NSString *action = [[NSUserDefaults standardUserDefaults] stringForKey:@"AppleActionOnDoubleClick"];
++      if ([action isEqualToString:@"Minimize"])
++        [w performMiniaturize:nil];
++      else if (![action isEqualToString:@"None"])
++        [w performZoom:nil];
++      return YES;
++    }
++  }
++  [w performWindowDragWithEvent:event];
++  return YES;
++}
++
++
++#pragma mark - Window frame
++
++// The frame as it was saved, when its top edge, where the window is dragged, is on a display
++// there is now.
++- (bool)restoreWindowFrame
++{
++  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
++  NSString *saved = [defaults stringForKey:windowFrameKey];
++  if (!saved) return false;
++  const NSRect frame = NSRectFromString(saved);
++  if (NSWidth(frame) < 50 || NSHeight(frame) < 50) return false;
++  if (!isOnAScreen(NSMakeRect(NSMinX(frame), NSMaxY(frame) - 40, NSWidth(frame), 40))) return false;
++
++  // from the first moment as it was, rather than with a title bar that then goes
++  if ([defaults boolForKey:titleBarHiddenKey]) [self setTitleBarHidden:true];
++  [[self window] setFrame:frame display:NO];
++  return true;
++}
++
++- (void)saveWindowFrame
++{
++  if (!windowSetUp) return;
++  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
++  [defaults setObject:NSStringFromRect([[self window] frame]) forKey:windowFrameKey];
++  [defaults setBool:!sa::getStandaloneHost()->titleBarVisible forKey:titleBarHiddenKey];
++}
++
++- (void)windowDidMove:(NSNotification *)notification
++{
++  [self saveWindowFrame];
++}
++
+ - (void)windowDidResize:(NSNotification *)notification
+ {
++  [self saveWindowFrame];
++
+   auto plugin = freeaudio::clap_wrapper::standalone::getMainPlugin();
+ 
+-  if (plugin && plugin->_ext._gui)
++  if (plugin && plugin->_ext._gui && windowSetUp)
+   {
+     auto canRS = plugin->_ext._gui->can_resize(plugin->_plugin);
+     if (canRS)
+diff --git a/src/detail/standalone/macos/MainMenu.xib b/src/detail/standalone/macos/MainMenu.xib
+index 5457e9d..8e3b0e1 100644
+--- a/src/detail/standalone/macos/MainMenu.xib
++++ b/src/detail/standalone/macos/MainMenu.xib
+@@ -31,9 +31,9 @@
+                                 </connections>
+                             </menuItem>
+                             <menuItem isSeparatorItem="YES" id="VOq-y0-SEH"/>
+-                            <menuItem title="Audio/MIDI Settings" id="6kV-Vb-QxS">
++                            <menuItem title="Settings…" keyEquivalent="," id="6kV-Vb-QxS">
+                                 <connections>
+-                                    <action selector="openAudioSettingsWindow:" target="Voe-Tx-rLC" id="3a0-x6-H3R"/>
++                                    <action selector="openSettings:" target="Voe-Tx-rLC" id="3a0-x6-H3R"/>
+                                 </connections>
+                             </menuItem>
+                             <menuItem isSeparatorItem="YES" id="kCx-OF-vgT"/>
+diff --git a/src/detail/standalone/standalone_app_extension.h b/src/detail/standalone/standalone_app_extension.h
+new file mode 100644
+index 0000000..ad5eaba
+--- /dev/null
++++ b/src/detail/standalone/standalone_app_extension.h
+@@ -0,0 +1,32 @@
++#pragma once
++
++// Extensions between the standalone and the plugin it hosts, next to the standalone
++// features (clapwrapper/standalone_features.h): the plugin's own settings window in the
++// standalone's menu, and the title bar of the standalone's window.
++
++#include <clap/clap.h>
++
++namespace freeaudio::clap_wrapper::standalone
++{
++
++// Plugin extension: the plugin shows the standalone's settings in its own settings window
++// (the app menu's Settings… item). Without it, or when show() returns false, the
++// standalone opens its audio/midi settings window.
++static constexpr char kStandaloneSettingsExtension[] = "clap-wrapper.standalone-settings/1";
++struct StandaloneSettingsExtension
++{
++  // [main-thread]
++  bool(CLAP_ABI *show)(const clap_plugin_t *plugin);
++};
++
++// Host extension: the standalone's window.
++static constexpr char kStandaloneWindowExtension[] = "clap-wrapper.standalone-window/1";
++struct StandaloneWindowExtension
++{
++  // Show or hide the window's title bar. Hidden, the content fills the window, the window
++  // buttons appear while the mouse is over its top edge, and the window moves by dragging
++  // that edge, or anywhere with Command held. [main-thread]
++  void(CLAP_ABI *set_title_bar_visible)(const clap_host_t *host, bool visible);
++};
++
++}  // namespace freeaudio::clap_wrapper::standalone
+diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
+index 6c6200f..1b3b14a 100644
+--- a/src/detail/standalone/standalone_host.h
++++ b/src/detail/standalone/standalone_host.h
+@@ -10,6 +10,7 @@
+ #include <tuple>
+ 
+ #include "standalone_details.h"
++#include "standalone_app_extension.h"
+ #include "standalone_settings.h"
+ 
+ #include "detail/clap/fsutil.h"
+@@ -281,6 +282,15 @@ struct StandaloneHost : Clap::IHost, AudioStreamCallback
+   // standalone features extension, in standalone_host_features.cpp
+   const clap_wrapper_standalone_features_t *standalone_features() override;
+ 
++  // kStandaloneWindowExtension
++  const void *host_get_extension(const char *extension) override;
++  // the window shows its title bar. the platform frontend applies it with
++  // onTitleBarChanged, once the window is there
++  bool titleBarVisible{true};
++  std::function<void()> onTitleBarChanged{nullptr};
++  // the plugin shows the settings itself (kStandaloneSettingsExtension), and has now
++  bool pluginShowsSettings();
++
+   // set by the platform frontend; null means it has no settings screen to offer
+   std::function<bool()> onShowSettingsScreen{nullptr};
+ 
+diff --git a/src/detail/standalone/standalone_host_features.cpp b/src/detail/standalone/standalone_host_features.cpp
+index b72cfb9..58fbb84 100644
+--- a/src/detail/standalone/standalone_host_features.cpp
++++ b/src/detail/standalone/standalone_host_features.cpp
+@@ -303,6 +303,28 @@ const clap_wrapper_standalone_features_t *StandaloneHost::standalone_features()
+   return &features;
+ }
+ 
++const void *StandaloneHost::host_get_extension(const char *extension)
++{
++  static const StandaloneWindowExtension window{[](const clap_host_t *, bool visible)
++                                                {
++                                                  auto *sah = getStandaloneHost();
++                                                  if (sah->titleBarVisible == visible) return;
++                                                  sah->titleBarVisible = visible;
++                                                  if (sah->onTitleBarChanged) sah->onTitleBarChanged();
++                                                }};
++  if (!strcmp(extension, kStandaloneWindowExtension)) return &window;
++  return nullptr;
++}
++
++bool StandaloneHost::pluginShowsSettings()
++{
++  if (!clapPlugin || !clapPlugin->_plugin) return false;
++  auto *p = clapPlugin->_plugin;
++  auto *ext = static_cast<const StandaloneSettingsExtension *>(
++      p->get_extension(p, kStandaloneSettingsExtension));
++  return ext && ext->show && ext->show(p);
++}
++
+ uint32_t StandaloneHost::snapshotEndpoints(uint32_t kind)
+ {
+   if (kind >= numEndpointKinds) return 0;

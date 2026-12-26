@@ -87,36 +87,37 @@ public:
     // --- The standalone app ---
     //
     // Its audio devices and window, which the General settings page shows.
-    // Only in the apps, and only with clap-wrapper patched to offer them
-    // (patches/clap-wrapper/0004). Main thread.
+    // Only in the apps. Main thread.
 
     bool hasAppSettings() const { return _hostApp != nullptr; }
 
     struct AudioDevice {
-        uint32_t id = 0;
+        std::string id;     // stays the same between launches
         std::string name;
         std::vector<uint32_t> sampleRates;
-        uint32_t channels = 0;   // inputs or outputs, as listed
+        uint32_t channels = 0;
+        bool inUse = false;
+        bool isDefault = false;   // the system's default input
     };
     struct AudioSetup {
-        uint32_t inputId = 0;
-        bool useInput = false;
-        uint32_t outputId = 0;
-        bool useOutput = false;
+        std::string inputId;              // empty: the system's default input
+        bool useInput = true;
         int32_t sampleRate = 0;           // the rate chosen in the settings; 0: the device's own
         uint32_t inputFirstChannel = 0;   // the first of the two input channels read, 0-based
     };
-    // Lists the devices with inputs (`input`) or outputs afresh.
-    std::vector<AudioDevice> audioDevices(bool input) const;
-    // The devices chosen; the input stays closed while system audio is the source.
+    // The devices with inputs.
+    std::vector<AudioDevice> audioInputs() const;
+    // The device chosen, or the one in its place while it is not connected;
+    // it stays closed while system audio is the source.
     AudioSetup audioSetup() const;
-    AudioSetup defaultAudioSetup() const;
-    // The rate the app's audio runs at.
-    int32_t audioSampleRate() const;
-    // Reopens the app's audio with these devices.
+    // The rate the app's audio runs at; 0 while no device is open.
+    uint32_t audioSampleRate() const;
+    // Has the app open its audio like this, shortly after this returns: until
+    // then audioRequestPending().
     void setAudioSetup(const AudioSetup& setup);
-    // The setup now, on another input device: with the channels and rate chosen
-    // for it when it is the one remembered, else from channel 1 at its own rate.
+    bool audioRequestPending() const;
+    // The setup on an input device: with the channels and rate chosen for it
+    // when it is the one remembered, else from channel 1 at its own rate.
     AudioSetup audioSetupOn(const AudioDevice& input) const;
 
     // The app window's title bar; saved with the state.
@@ -237,10 +238,12 @@ private:
 
     // app
     bool showAppSettings();
+    void requestAudio();
+    std::vector<AudioDevice> listInputs() const;   // without their rates
+    const AudioDevice* chosenDevice(const std::vector<AudioDevice>& inputs) const;
 
     // source
     void updateSystemAudio();
-    void reopenHostInput();
     static void systemAudioSink(void* context, const float* const* channels, uint32_t channelCount, uint32_t frames,
                                 double sampleRate);
 
@@ -280,17 +283,19 @@ private:
 
     std::unique_ptr<Editor> _editor;
     std::unique_ptr<AppSettings> _appSettings;   // with the editor, in the apps and Kathos Suite
-    const void* _hostApp = nullptr;               // the app's StandaloneAppExtension
+    const void* _hostApp = nullptr;               // the app's clap_wrapper_standalone_features
+    const void* _hostWindow = nullptr;            // the app's StandaloneWindowExtension
     bool _titleBarVisible = true;
     bool _keepOnTop = false;
-    // The input device chosen in the settings, now or before the last quit, by
-    // name and with its channels and rate. Kept and saved also while it is not
-    // connected and the app runs on another. No name: none was chosen.
+    // The input device chosen in the settings, now or before the last quit,
+    // with its channels and rate. Kept and saved also while it is not
+    // connected and the app runs on another. No name: the system's default.
     struct ChosenInput {
+        bool used = true;         // false: no input at all
+        std::string id;           // empty in a state up to 0.3.2, until the device is seen
         std::string name;
         uint32_t firstChannel = 0;
         int32_t sampleRate = 0;   // 0: the device's own
-        uint32_t id = 0;          // as the app lists it; 0 while the app runs on another
     };
     ChosenInput _chosenInput;
     void saveAudioSetup(StateWriter& w) const;

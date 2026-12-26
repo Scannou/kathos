@@ -1,0 +1,96 @@
+diff --git a/src/detail/standalone/macos/AppDelegate.mm b/src/detail/standalone/macos/AppDelegate.mm
+index dba9935..2bf8ce9 100644
+--- a/src/detail/standalone/macos/AppDelegate.mm
++++ b/src/detail/standalone/macos/AppDelegate.mm
+@@ -83,6 +83,7 @@
+   ClapWrapperTitleStrip *titleStrip;  // while the title bar is hidden
+   id dragMonitor;
+ }
++- (void)showDeviceLost:(NSString *)message;
+ - (void)applyTitleBar;
+ - (void)setTitleBarHidden:(bool)hidden;
+ - (bool)restoreWindowFrame;
+@@ -819,6 +820,15 @@ static bool showingAudioError{false};
+     });
+   };
+ 
++  // from a turn of the run loop of its own, as above
++  sa::getStandaloneHost()->onAudioDeviceLost = [self](auto &message)
++  {
++    NSString *text = [NSString stringWithUTF8String:message.c_str()];
++    dispatch_async(dispatch_get_main_queue(), ^{
++      [self showDeviceLost:text];
++    });
++  };
++
+   // the settings window, while it is open, follows devices and ports coming and going
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onAudioDevicesChanged = []()
+   { [openAudioSettings devicesChanged]; };
+@@ -880,6 +890,7 @@ static bool showingAudioError{false};
+   [self saveWindowFrame];
+   LOGDETAIL("Application terminating");
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->displayAudioError = nullptr;
++  freeaudio::clap_wrapper::standalone::getStandaloneHost()->onAudioDeviceLost = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onAudioDevicesChanged = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onRequestResize = nullptr;
+   freeaudio::clap_wrapper::standalone::getStandaloneHost()->onShowSettingsScreen = nullptr;
+@@ -911,6 +922,27 @@ static bool showingAudioError{false};
+   freeaudio::clap_wrapper::standalone::mainFinish();
+ }
+ 
++// A sheet, so that the app runs on behind it. Nothing is opened again: the user chooses what
++// to listen to next.
++- (void)showDeviceLost:(NSString *)message
++{
++  if (![self window] || !sa::getStandaloneHost()->onAudioDeviceLost) return;  // quitting
++
++  NSAlert *alert = [[[NSAlert alloc] init] autorelease];
++  [alert setMessageText:[message length] ? message : @"The audio device is no longer available"];
++  [alert setInformativeText:@"The app gets no audio from it any more. To go on, choose a device or "
++                            @"another source in the audio settings."];
++  [alert addButtonWithTitle:@"OK"];
++  [alert addButtonWithTitle:@"Audio Settings\u2026"];
++  // the app can still be quit with the message open
++  [[alert window] setPreventsApplicationTerminationWhenModal:NO];
++  applyScreenAppearance([alert window]);
++  [alert beginSheetModalForWindow:[self window]
++                completionHandler:^(NSModalResponse response) {
++                  if (response == NSAlertSecondButtonReturn) [self openSettings:nil];
++                }];
++}
++
+ // the plugin's own settings window, or the audio and midi settings
+ - (IBAction)openSettings:(id)sender
+ {
+diff --git a/src/detail/standalone/standalone_host.h b/src/detail/standalone/standalone_host.h
+index 1b3b14a..9d18720 100644
+--- a/src/detail/standalone/standalone_host.h
++++ b/src/detail/standalone/standalone_host.h
+@@ -477,6 +477,10 @@ struct StandaloneHost : Clap::IHost, AudioStreamCallback
+   std::unique_ptr<AudioBackend> audioBackend;
+   // [main-thread] set by the frontend: puts an error in front of the user
+   std::function<void(const std::string &)> displayAudioError{nullptr};
++  // [main-thread] set by a frontend that leaves it to the user what to listen to once the
++  // device of the running stream has gone: told what happened, in place of
++  // displayAudioError, and nothing is opened again when the device comes back
++  std::function<void(const std::string &)> onAudioDeviceLost{nullptr};
+   // why the most recent startAudioThreadOn failed; empty if it succeeded
+   std::string lastAudioError;
+ 
+diff --git a/src/detail/standalone/standalone_host_audio.cpp b/src/detail/standalone/standalone_host_audio.cpp
+index 9b723cd..e7e89c4 100644
+--- a/src/detail/standalone/standalone_host_audio.cpp
++++ b/src/detail/standalone/standalone_host_audio.cpp
+@@ -176,6 +176,12 @@ void StandaloneHost::pollAudioEvents()
+     reopenTries = 0;
+     nextReopen = std::chrono::steady_clock::now() + 1s;
+ 
++    if (!rateChanged && wasActive && onAudioDeviceLost)
++    {
++      reopenPending = false;
++      onAudioDeviceLost(message);
++    }
++
+     if (rateChanged && wasActive)
+     {
+       // the rate the other application set, on whichever device it set it: taking the

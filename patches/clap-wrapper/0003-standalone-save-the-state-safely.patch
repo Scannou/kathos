@@ -1,8 +1,8 @@
 diff --git a/src/detail/standalone/standalone_host.cpp b/src/detail/standalone/standalone_host.cpp
-index 5f31880..893e42b 100644
+index df78dfc..bce04a2 100644
 --- a/src/detail/standalone/standalone_host.cpp
 +++ b/src/detail/standalone/standalone_host.cpp
-@@ -301,7 +301,7 @@ static int64_t clapwrite(const clap_ostream *s, const void *buffer, uint64_t siz
+@@ -455,7 +455,7 @@ static int64_t clapwrite(const clap_ostream *s, const void *buffer, uint64_t siz
  {
    auto ofs = static_cast<std::ofstream *>(s->ctx);
    ofs->write((const char *)buffer, size);
@@ -11,7 +11,7 @@ index 5f31880..893e42b 100644
  }
  
  static int64_t clapread(const struct clap_istream *s, void *buffer, uint64_t size)
-@@ -324,23 +324,32 @@ bool StandaloneHost::saveStandaloneAndPluginSettings(const fs::path &intoDir, co
+@@ -478,23 +478,32 @@ bool StandaloneHost::saveStandaloneAndPluginSettings(const fs::path &intoDir, co
    // the streamed plugin data. What we have here is just the streamed
    // plugin data with no settings space for audio port selection etc...
  
@@ -23,8 +23,8 @@ index 5f31880..893e42b 100644
      return false;
    }
 -  if (!clapPlugin || !clapPlugin->_ext._state)
-+  // Into a file of its own first: a full disk or a crash then leaves the
-+  // settings saved before.
++  // Into a file of its own first: a full disk or a crash then leaves the settings saved
++  // before.
 +  auto temporary = intoDir / withName;
 +  temporary += ".tmp";
 +  std::ofstream ofs(temporary, std::ios::out | std::ios::binary);
@@ -50,25 +50,3 @@ index 5f31880..893e42b 100644
  }
  
  bool StandaloneHost::tryLoadStandaloneAndPluginSettings(const fs::path &fromDir,
-diff --git a/src/detail/standalone/standalone_host_audio.cpp b/src/detail/standalone/standalone_host_audio.cpp
-index 83ce8ca..93e58e8 100644
---- a/src/detail/standalone/standalone_host_audio.cpp
-+++ b/src/detail/standalone/standalone_host_audio.cpp
-@@ -311,7 +311,7 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
-                          &options))
-   {
-     LOGINFO("[ERROR] Error opening rta stream '{}'", rtaDac->getErrorText());
--    rtaDac->closeStream();
-+    if (rtaDac->isStreamOpen()) rtaDac->closeStream();
-     return;
-   }
- 
-@@ -346,6 +346,8 @@ void StandaloneHost::startAudioThreadOn(unsigned int inputDeviceID, uint32_t inp
-   if (rtaDac->startStream())
-   {
-     LOGINFO("[ERROR] startStream failed : {}", rtaDac->getErrorText());
-+    // left open it would make the next openStream() fail
-+    rtaDac->closeStream();
-     return;
-   }
- }

@@ -23,7 +23,5 @@ version() { git -C "libs/$1" describe --tags 2>/dev/null || git -C "libs/$1" rev
     sed -n '1,31p' libs/clap-wrapper/libs/fmt/fmt/format.h | sed -e '1d' -e '$d' -e 's/^  //' |
         section "{fmt} (bundled with clap-wrapper)" "VST3" "" -
     section "Audio Unit SDK" "AU" "$(version AudioUnitSDK)" libs/AudioUnitSDK/LICENSE.txt
-    section "RtAudio" "standalone apps" "$(version rtaudio)" libs/rtaudio/LICENSE
-    section "RtMidi" "standalone apps" "$(version rtmidi)" libs/rtmidi/LICENSE
 } > "$out"
 echo "wrote $out ($(wc -l < "$out") lines)"

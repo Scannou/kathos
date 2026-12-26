@@ -28,7 +28,7 @@ namespace {
 
 using namespace kathos::ui;
 
-constexpr int kNoInput = -1;
+constexpr int kNoInput = -1;   // else the index in _inputs
 constexpr int kDeviceRate = 0;
 
 class AppSettingsPage final : public AppSettings {
@@ -100,7 +100,7 @@ private:
 
     Form buildForm() {
         PluginBase* p = &_plugin;
-        _inputs = p->audioDevices(true);
+        _inputs = p->audioInputs();
         const auto devicesUsed = [p] { return p->inputSource() == PluginBase::SourceInput; };
         const auto appOnly = [p] { return p->hasAppSettings(); };
 
@@ -113,19 +113,17 @@ private:
         f.back().visible = appOnly;
 
         std::vector<std::pair<std::string, int>> inputs{{"None", kNoInput}};
-        for (const auto& d : _inputs) inputs.emplace_back(d.name, static_cast<int>(d.id));
+        for (size_t i = 0; i < _inputs.size(); ++i) inputs.emplace_back(_inputs[i].name, static_cast<int>(i));
         Row in = popup(
             "Input device", std::move(inputs),
-            [p] {
-                const auto s = p->audioSetup();
-                return s.useInput ? static_cast<int>(s.inputId) : kNoInput;
+            [this] {
+                const auto* d = chosenInput(_plugin.audioSetup());
+                return d != nullptr ? static_cast<int>(d - _inputs.data()) : kNoInput;
             },
             [this](int v) {
-                auto s = _plugin.audioSetup();
-                s.useInput = false;
-                for (const auto& d : _inputs) {
-                    if (static_cast<int>(d.id) == v) s = _plugin.audioSetupOn(d);
-                }
+                PluginBase::AudioSetup s;
+                s.useInput = v >= 0 && static_cast<size_t>(v) < _inputs.size();
+                if (s.useInput) s = _plugin.audioSetupOn(_inputs[static_cast<size_t>(v)]);
                 apply(s);
             },
             "What the analyzers listen to while Source is Input device.");
@@ -175,7 +173,7 @@ private:
         rate.visible = appOnly;
         f.push_back(std::move(rate));
 
-        Row reset = button("Reset to System Default", [this] { apply(_plugin.defaultAudioSetup()); },
+        Row reset = button("Reset to System Default", [this] { apply({}); },
                            "The input device chosen in System Settings > Sound, channels 1/2.");
         reset.enabled = devicesUsed;
         reset.visible = appOnly;
@@ -228,13 +226,22 @@ private:
             s.sampleRate = kDeviceRate;
         }
         _plugin.setAudioSetup(s);
-        // After the control that called this has finished with its row.
+        showWhenApplied(20);
+    }
+
+    // The app reopens its audio a moment later, at most a few seconds. Never
+    // before the control that called this has finished with its row.
+    void showWhenApplied(int tries) {
         __weak KathosSettingsPanel* panel = _panel;
         std::weak_ptr<int> alive = _alive;
         AppSettingsPage* page = this;
-        dispatch_async(dispatch_get_main_queue(), ^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
             if (alive.expired() || panel == nil || panel.hidden) return;
-            page->prepare();
+            if (tries > 0 && page->_plugin.audioRequestPending()) {
+                page->showWhenApplied(tries - 1);
+            } else {
+                page->prepare();
+            }
         });
     }
 
