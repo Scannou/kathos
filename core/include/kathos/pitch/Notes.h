@@ -74,6 +74,16 @@ inline NoteName noteName(int note, Accidentals accidentals = Accidentals::Sharps
     return n;
 }
 
+// "C♯4" / "D♭4", UTF-8; without the octave, "C♯".
+inline std::string noteSymbolText(int note, Accidentals accidentals = Accidentals::Sharps, bool octave = true) {
+    const NoteName n = noteName(note, accidentals);
+    std::string s(1, n.letter);
+    if (n.accidental > 0) s += "♯";
+    if (n.accidental < 0) s += "♭";
+    if (octave) s += std::to_string(n.octave);
+    return s;
+}
+
 // "C#4" / "Db4" in plain ASCII; without the octave, "C#".
 inline std::string noteNameText(int note, Accidentals accidentals = Accidentals::Sharps, bool octave = true) {
     const NoteName n = noteName(note, accidentals);

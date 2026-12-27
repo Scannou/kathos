@@ -2,10 +2,8 @@
 //  CompassView.h
 //  kathos-render
 //
-//  Kathos Compass's picture: the twelve notes round a wheel, each a spoke
-//  from the middle as long as the note is loud, tilted inside its slot by
-//  how many cents it is off the tempered note. Draws what a CompassEngine
-//  holds; the editor runs the engine. Objective-C++ only.
+//  Kathos Compass's picture (CompassPicture.h) in a view: draws what a
+//  CompassEngine holds; the editor runs the engine. Objective-C++ only.
 //
 
 #pragma once

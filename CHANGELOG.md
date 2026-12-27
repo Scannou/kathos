@@ -7,6 +7,11 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Fixed
+
+- Kathos Tuner: with only the history shown, a click in the top-left corner no
+  longer switches the hidden needle between LINEAR and FINE.
+
 ## [0.3.3] - 2026-12-27
 
 The Tuner and the Compass are easier to find in Kathos Suite, and the apps no

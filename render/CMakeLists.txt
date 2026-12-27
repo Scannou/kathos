@@ -1,4 +1,5 @@
-# AppKit rendering. INTERFACE libraries carrying their sources: each plugin
+# AppKit rendering, and the pictures drawn through Canvas.h, which are plain
+# C++ (.cpp). INTERFACE libraries carrying their sources: each plugin
 # compiles them itself, with its own KATHOS_OBJC_SUFFIX, so the Objective-C class
 # names never clash between plugins loaded into one host (see ObjCNames.h).
 
@@ -12,6 +13,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 
 add_library(kathos-render-common INTERFACE)
 target_sources(kathos-render-common INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/Canvas.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/AnimatedView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/EditorRootView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/Logo.mm
@@ -25,6 +27,7 @@ target_link_libraries(kathos-render-common INTERFACE kathos-core "-framework Coc
 
 add_library(kathos-render-scope INTERFACE)
 target_sources(kathos-render-scope INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/ScopePicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/ScopeView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/PhosphorGpu.mm
 )
@@ -33,6 +36,8 @@ target_link_libraries(kathos-render-scope INTERFACE kathos-render-common kathos-
 
 add_library(kathos-render-spectrum INTERFACE)
 target_sources(kathos-render-spectrum INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumLevels.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumGpu.mm
 )
@@ -41,7 +46,7 @@ target_link_libraries(kathos-render-spectrum INTERFACE kathos-render-common kath
 
 add_library(kathos-render-meter INTERFACE)
 target_sources(kathos-render-meter INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterRenderer.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterView.mm
 )
 target_include_directories(kathos-render-meter INTERFACE meter/include)
@@ -56,6 +61,8 @@ target_link_libraries(kathos-render-suite INTERFACE kathos-render-common kathos-
 
 add_library(kathos-render-spectrogram INTERFACE)
 target_sources(kathos-render-spectrogram INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrogram/src/SpectrogramPicture.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrogram/src/SpectrogramStrip.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/spectrogram/src/SpectrogramView.mm
 )
 target_include_directories(kathos-render-spectrogram INTERFACE spectrogram/include)
@@ -63,6 +70,7 @@ target_link_libraries(kathos-render-spectrogram INTERFACE kathos-render-common k
 
 add_library(kathos-render-tuner INTERFACE)
 target_sources(kathos-render-tuner INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/tuner/src/TunerPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tuner/src/TunerView.mm
 )
 target_include_directories(kathos-render-tuner INTERFACE tuner/include)
@@ -70,6 +78,7 @@ target_link_libraries(kathos-render-tuner INTERFACE kathos-render-common kathos-
 
 add_library(kathos-render-compass INTERFACE)
 target_sources(kathos-render-compass INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/compass/src/CompassPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/compass/src/CompassView.mm
 )
 target_include_directories(kathos-render-compass INTERFACE compass/include)

@@ -439,6 +439,18 @@ For Kathos Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram`, `Meter`, 
 | `KATHOS_HIDE=<panel>` | click the panel's hide button |
 | `KATHOS_PANELS=<item>` | pick that item in right-click → Panels |
 
+## Compare pictures before and after a change
+
+```sh
+build/dev/dev/kathos-pictures before   # then change the drawing code and build
+build/dev/dev/kathos-pictures after
+diff -rq before after                  # no output: every pixel is the same
+```
+
+Draws the analyzers' views off screen from fixed input, so two runs of
+one build give the same files. `kathos-pictures bench [name]` prints the CPU instructions
+each picture takes per frame instead.
+
 ## Validate
 
 ```sh
@@ -512,7 +524,8 @@ need a paid Apple Developer account) it is signed and notarized instead:
 
 ```
 core/            C++20 DSP; only platform code is the vDSP FFT backend (tests in core/tests)
-render/          AppKit views, compiled into each plugin (unique ObjC class names)
+render/          the editors' views, compiled into each plugin (unique ObjC class names):
+                 AppKit, and pictures in plain C++ drawn through Canvas.h
 plugins/common/  shared CLAP shell (ports, state, pass-through, editor hosting)
 plugins/spectrum/  Kathos Analyzer
 plugins/scope/     Kathos Vectorscope
@@ -521,7 +534,7 @@ plugins/meter/
 plugins/tuner/
 plugins/compass/
 plugins/suite/   the other plugins' editors as panels of one window
-dev/             developer tools (kathos-snapshot)
+dev/             developer tools (kathos-snapshot, kathos-pictures)
 cmake/ scripts/  build helpers; bootstrap, validate, package, notices, icons
 patches/         fixes to submodules, applied by scripts/bootstrap.sh (see patches/README.md)
 .github/         CI
