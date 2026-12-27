@@ -113,3 +113,12 @@ from its own threads while it renders got a hole in the audio now and then. The
 render now waits, for half a block at most, or a second in an offline bounce.
 
 Upstream: free-audio/clap-wrapper, affects v0.18.0.
+
+### 0009-auv2-keep-the-editor-when-uninitialized
+
+Uninitializing the AU on the main thread destroyed an open editor. A host does that
+to change the audio device or the sample rate, and initializes the AU again with the
+window still up: it stayed empty until it was closed and opened again (seen in Live).
+The editor now stays until its view or the instance goes.
+
+Upstream: free-audio/clap-wrapper, affects v0.18.0.

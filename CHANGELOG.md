@@ -26,6 +26,12 @@ page on GitHub carries its section from here plus the list of its commits.
   (clap-wrapper) is updated from 0.16 to 0.18. The apps use Core Audio directly
   now, without RtAudio and RtMidi.
 
+### Fixed
+
+- Audio Unit: an open plugin window went blank when the host changed its audio
+  device or sample rate, until it was closed and opened again. It now stays as
+  it is.
+
 ## [0.3.2] - 2026-12-25
 
 Fixes only, from an audit of every plugin (AUDIT.md in the repository): wrong
