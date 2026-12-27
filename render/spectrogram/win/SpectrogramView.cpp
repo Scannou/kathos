@@ -167,6 +167,9 @@ struct SpectrogramView::Native final : ui::WindowContent {
             // The not-yet-filled part of the plot reads as silence.
             context->Clear(srgb(ui::Colour(lut[0])));
             const bool horizontal = picture.horizontal();
+            // Hard edges: two soft ones between two pixels would let the
+            // background through as a line where tiles meet.
+            context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
             for (size_t i = 0; i < images.size(); ++i) {
                 if (!images[i]) continue;
                 const SpectrogramStrip::Place at =
@@ -177,6 +180,7 @@ struct SpectrogramView::Native final : ui::WindowContent {
                                                    : D2D1_RECT_F{f(plot.x + from), f(top), f(plot.x + from + length), f(top + plot.h)};
                 context->DrawBitmap(images[i].Get(), &box, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR);
             }
+            context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             context->PopAxisAlignedClip();
         }
         overlay.show(surface);
