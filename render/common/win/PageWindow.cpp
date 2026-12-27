@@ -38,6 +38,12 @@ double scaleOf(HWND window) {
     return dpi > 0 ? dpi / 96.0 : 1.0;
 }
 
+std::string textOf(HWND field) {
+    std::wstring text(static_cast<size_t>(GetWindowTextLengthW(field)) + 1, L'\0');
+    text.resize(static_cast<size_t>(GetWindowTextW(field, text.data(), static_cast<int>(text.size()))));
+    return utf8(text);
+}
+
 COLORREF colourRef(const Colour& p3) {
     const Colour c = srgbFromP3(p3);
     const auto byte = [](double v) { return static_cast<BYTE>(std::lround(v * 255.0)); };
@@ -242,12 +248,6 @@ void PageWindow::editText(const Rect& box, const std::string& text, bool number,
     SetFocus(_field.window);
 }
 
-std::string PageWindow::typed() const {
-    std::wstring text(static_cast<size_t>(GetWindowTextLengthW(_field.window)) + 1, L'\0');
-    text.resize(static_cast<size_t>(GetWindowTextW(_field.window, text.data(), static_cast<int>(text.size()))));
-    return utf8(text);
-}
-
 // The field goes; with `keep` what was typed counts.
 void PageWindow::endEdit(bool keep, Edit edit) {
     if (!_field.window && !_field.font) return;
@@ -255,10 +255,8 @@ void PageWindow::endEdit(bool keep, Edit edit) {
     const Field ended = std::exchange(_field, {});
     std::string text;
     if (ended.window) {
-        _field.window = ended.window;
-        text = typed();
-        _field.window = nullptr;
         SetWindowLongPtrW(ended.window, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(ended.procedure));
+        text = textOf(ended.window);
         DestroyWindow(ended.window);
     }
     if (ended.font) DeleteObject(ended.font);
@@ -388,7 +386,7 @@ bool PageWindow::receive(UINT message, WPARAM wParam, LPARAM lParam, LRESULT& re
             return true;
         case WM_COMMAND:
             if (reinterpret_cast<HWND>(lParam) != _field.window || HIWORD(wParam) != EN_CHANGE || !_field.edited) return false;
-            _field.edited(typed(), Edit::Changed);
+            _field.edited(textOf(_field.window), Edit::Changed);
             return true;
         case WM_CTLCOLOREDIT: {
             const PageColours colours(_dark, kWhite);

@@ -392,8 +392,8 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
         // What was there instead.
         try {
             if (pageWindow()) saveWindow(pageWindow(), folder / (path.stem().string() + "-failed.png"));
-            for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
-                std::printf("  %s\n", reinterpret_cast<const char*>(entry.path().u8string().c_str()));
+            for (const auto& file : std::filesystem::recursive_directory_iterator(folder)) {
+                std::printf("  %s\n", reinterpret_cast<const char*>(file.path().u8string().c_str()));
             }
         } catch (const std::exception& e2) {
             std::printf("%s\n", e2.what());
