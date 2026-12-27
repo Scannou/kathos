@@ -53,12 +53,11 @@ void compass(const Take& take) {
             if (!notes.empty()) play(engine, notes, 1.5);
 
             CompassView view({look.size.width, look.size.height});
-            NSView* shown = (__bridge NSView*)view.native();
-            setDark(shown, look.dark);
+            setDark(shown(view), look.dark);
             view.applySettings(settings);
             view.setEngine(&engine);
             view.refresh();
-            take(std::string("compass-") + sound + "-" + look.name, shown);
+            take(std::string("compass-") + sound + "-" + look.name, shown(view));
         }
     }
 }

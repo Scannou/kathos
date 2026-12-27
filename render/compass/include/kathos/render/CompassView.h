@@ -19,7 +19,7 @@ namespace kathos::compass {
 
 class CompassView final : private ui::LayeredPicture {
 public:
-    explicit CompassView(ui::Size size) : _view(*this, size) {}
+    explicit CompassView(ui::Size size) : _view(*this, size, {}) {}
 
     // Apply display settings (the colors follow the appearance).
     void applySettings(const CompassSettings& settings);

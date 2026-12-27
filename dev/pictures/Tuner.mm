@@ -6,7 +6,8 @@
 #include "Data.h"
 #include "Pictures.h"
 
-#import <kathos/render/TunerView.h>
+#import <kathos/render/AnimatedView.h>
+#include <kathos/render/TunerView.h>
 
 #include <memory>
 #include <vector>
@@ -94,35 +95,36 @@ const std::vector<Look>& looks() {
 
 // The view as it is after a few frames, and what must live as long.
 struct Shown {
-    KathosTunerView* view;
+    std::unique_ptr<TunerView> view;
     PicturesTimeAxis* axis;
     NSWindow* window;
 };
 
 Shown show(const Look& look, const TunerEngine& engine) {
     const NSRect frame = NSMakeRect(0, 0, look.size.width, look.size.height);
-    Shown s{[[KathosTunerView alloc] initWithFrame:frame], nil, nil};
-    setDark(s.view, look.dark);
+    Shown s{std::make_unique<TunerView>(kathos::ui::Size{look.size.width, look.size.height}), nil, nil};
+    KathosAnimatedView* view = (__bridge KathosAnimatedView*)s.view->native();
+    setDark(view, look.dark);
     TunerSettings settings;
     look.change(settings);
-    [s.view applySettings:settings];
-    s.view.toolbarRect = look.toolbar;
-    s.view.engine = &engine;
+    s.view->applySettings(settings);
+    view.toolbarRect = look.toolbar;
+    s.view->setEngine(&engine);
     if (look.linkLeft >= 0) {
         s.window = [[NSWindow alloc] initWithContentRect:frame
                                                styleMask:NSWindowStyleMaskBorderless
                                                  backing:NSBackingStoreBuffered
                                                    defer:YES];
         s.window.releasedWhenClosed = NO;
-        [s.window.contentView addSubview:s.view];
+        [s.window.contentView addSubview:view];
         s.axis = [[PicturesTimeAxis alloc] init];
         s.axis.plot = NSMakeRect(look.linkLeft, 10, look.size.width - look.linkLeft - look.linkRight, 50);
-        s.view.timeAxisSource = s.axis;
+        view.timeAxisSource = s.axis;
     }
     // The history's range follows what the frame before showed.
     for (int i = 0; i < 2; ++i) {
-        [s.view refresh];
-        draw(s.view);
+        s.view->refresh();
+        draw(view);
     }
     return s;
 }
@@ -142,9 +144,8 @@ void tuner(const Take& take) {
     for (const auto& [sound, tones] : sounds) {
         const std::unique_ptr<TunerEngine> engine = play(tones);
         for (const Look& look : looks()) {
-            const Shown shown = show(look, *engine);
-            take(std::string("tuner-") + sound + "-" + look.name, shown.view);
-            shown.view.engine = nullptr;
+            const Shown s = show(look, *engine);
+            take(std::string("tuner-") + sound + "-" + look.name, shown(*s.view));
         }
     }
 }
@@ -153,17 +154,17 @@ std::string tunerClicks() {
     const std::unique_ptr<TunerEngine> engine = play({{45, 0.6, 2, 2}});
     std::string out;
     for (const Look& look : looks()) {
-        const Shown shown = show(look, *engine);
+        const Shown s = show(look, *engine);
         __block bool toggled = false;
-        shown.view.onToggleScale = ^{ toggled = true; };
-        out += std::string(look.name) + "\n" + clickMap(shown.view, ^{
+        bool* hit = &toggled;
+        s.view->onToggleScale = [hit] { *hit = true; };
+        out += std::string(look.name) + "\n" + clickMap(shown(*s.view), ^{
                    const char c = toggled ? 'S' : '.';
                    toggled = false;
                    return c;
                });
         // What the editor asks the view for.
-        out += "history: " + std::to_string([shown.view historySpanSeconds]) + " s\n";
-        shown.view.engine = nullptr;
+        out += "history: " + std::to_string(s.view->historySeconds()) + " s\n";
     }
     return out;
 }

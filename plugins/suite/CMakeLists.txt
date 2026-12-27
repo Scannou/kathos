@@ -13,9 +13,9 @@ kathos_add_plugin(
         ../spectrum/src/SpectrumEditor.mm
         ../scope/src/ScopeEditor.mm
         ../spectrogram/src/SpectrogramEditor.mm
-        ../meter/src/MeterEditor.mm
+        ../meter/src/MeterEditor.cpp
         ../meter/src/MeterMeasurement.cpp
-        ../tuner/src/TunerEditor.mm
+        ../tuner/src/TunerEditor.cpp
         ../compass/src/CompassEditor.cpp
     LINK kathos-render-suite kathos-render-spectrum kathos-render-scope kathos-render-spectrogram kathos-render-meter
          kathos-render-tuner kathos-render-compass

@@ -8,12 +8,14 @@ if (NOT KATHOS_BUILD_PLUGINS)
         compass/src/CompassPicture.cpp
         compass/src/CompassView.cpp
         meter/src/MeterPicture.cpp
+        meter/src/MeterView.cpp
         scope/src/ScopePicture.cpp
         spectrogram/src/SpectrogramPicture.cpp
         spectrogram/src/SpectrogramStrip.cpp
         spectrum/src/SpectrumLevels.cpp
         spectrum/src/SpectrumPicture.cpp
         tuner/src/TunerPicture.cpp
+        tuner/src/TunerView.cpp
     )
     target_include_directories(kathos-pictures-portable PUBLIC common/include compass/include meter/include
                                scope/include spectrogram/include spectrum/include tuner/include)
@@ -77,7 +79,7 @@ target_link_libraries(kathos-render-spectrum INTERFACE kathos-render-common kath
 add_library(kathos-render-meter INTERFACE)
 target_sources(kathos-render-meter INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterPicture.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterView.cpp
 )
 target_include_directories(kathos-render-meter INTERFACE meter/include)
 target_link_libraries(kathos-render-meter INTERFACE kathos-render-common kathos-core)
@@ -101,7 +103,7 @@ target_link_libraries(kathos-render-spectrogram INTERFACE kathos-render-common k
 add_library(kathos-render-tuner INTERFACE)
 target_sources(kathos-render-tuner INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/tuner/src/TunerPicture.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/tuner/src/TunerView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/tuner/src/TunerView.cpp
 )
 target_include_directories(kathos-render-tuner INTERFACE tuner/include)
 target_link_libraries(kathos-render-tuner INTERFACE kathos-render-common kathos-core)

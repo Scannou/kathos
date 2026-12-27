@@ -10,6 +10,7 @@
 #pragma once
 
 #include "kathos/render/Canvas.h"
+#include "kathos/render/TimeAxis.h"
 
 #include <kathos/tuner/TunerEngine.h>
 #include <kathos/tuner/TunerScale.h>
@@ -20,26 +21,17 @@
 
 namespace kathos::tuner {
 
-// A Spectrogram's time axis to line the history up with: the plot's left and
-// right edges in this picture's coordinates, and its speed.
-struct TimeAxis {
-    double left = 0, right = 0;
-    double pointsPerSecond = 0;
-
-    bool operator==(const TimeAxis&) const = default;
-};
-
 struct TunerLayout;   // where everything goes (TunerPicture.cpp)
 
 class TunerPicture {
 public:
     // What the picture is of. `colours`: the settings' light or dark ones
-    // (kColorCount).
+    // (kColorCount). `axis`: a Spectrogram's, to line the history up with.
     struct Frame {
         ui::Size size;
         const TunerSettings& settings;
         const uint32_t* colours;
-        std::optional<TimeAxis> axis;
+        std::optional<ui::TimeAxis> axis;
     };
 
     // Before a frame is drawn. Returns whether the still part changed, as the

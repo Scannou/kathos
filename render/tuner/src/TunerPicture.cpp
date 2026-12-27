@@ -199,7 +199,7 @@ struct TunerLayout {
 private:
     friend class TunerPicture;
     void split(const Rect& b, View view, HistorySide side, Size size);
-    void link(const Rect& b, HistorySide side, Size size, const TimeAxis& axis);
+    void link(const Rect& b, HistorySide side, Size size, const ui::TimeAxis& axis);
     void placeNeedle();
     void placePlot();
 };
@@ -238,7 +238,7 @@ void TunerLayout::split(const Rect& b, View view, HistorySide side, Size size) {
 // Lined up with a Spectrogram above or below: the plot takes its edges,
 // the cents labels go right of it, and beside the needle the needle takes
 // what is left on its side. Only where that all fits.
-void TunerLayout::link(const Rect& b, HistorySide side, Size size, const TimeAxis& axis) {
+void TunerLayout::link(const Rect& b, HistorySide side, Size size, const ui::TimeAxis& axis) {
     const double labels = historyLeft;
     // The picture's own edges, not the inset ones: the Spectrogram's plot
     // runs right to its panel's edge.

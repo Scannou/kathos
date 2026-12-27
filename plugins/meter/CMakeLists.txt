@@ -4,6 +4,6 @@ kathos_add_plugin(
     DISPLAY_NAME "Kathos Meter"
     AU_SUBTYPE "KthM"
     ENTRY "${CMAKE_CURRENT_SOURCE_DIR}/src/Entry.cpp"
-    SOURCES src/MeterPlugin.cpp src/MeterMeasurement.cpp src/MeterEditor.mm
+    SOURCES src/MeterPlugin.cpp src/MeterMeasurement.cpp src/MeterEditor.cpp
     LINK kathos-render-meter
 )

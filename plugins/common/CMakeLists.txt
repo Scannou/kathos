@@ -1,7 +1,11 @@
 # Without the plugins: the editors that are plain C++, compiled alone, so that
 # they stay portable. They need a system's EditorShell and PictureView to run.
 if (NOT KATHOS_BUILD_PLUGINS)
-    add_library(kathos-editors-portable STATIC ../compass/src/CompassEditor.cpp)
+    add_library(kathos-editors-portable STATIC
+        ../compass/src/CompassEditor.cpp
+        ../meter/src/MeterEditor.cpp
+        ../tuner/src/TunerEditor.cpp
+    )
     target_include_directories(kathos-editors-portable PRIVATE include "${PROJECT_SOURCE_DIR}/libs/clap/include")
     target_link_libraries(kathos-editors-portable PRIVATE kathos-pictures-portable kathos-core kathos-warnings)
     target_compile_definitions(kathos-editors-portable PRIVATE

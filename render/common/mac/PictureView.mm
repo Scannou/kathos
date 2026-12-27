@@ -7,49 +7,64 @@
 
 #import "kathos/render/AnimatedView.h"
 
+#include <cmath>
+
 using namespace kathos::ui;
 
-@interface KathosPictureLiveView : NSView
+// A transparent layer over the still one: the live layer or the overlay.
+@interface KathosPictureLayerView : NSView
 @property (nonatomic, copy, nullable) void (^drawHandler)(void);
 @end
 
-@implementation KathosPictureLiveView
+@implementation KathosPictureLayerView
 - (BOOL)isFlipped { return YES; }
 - (BOOL)isOpaque { return NO; }
-- (NSView *)hitTest:(NSPoint)point { return nil; }
+- (NSView *)hitTest:(NSPoint)point { return nil; }   // the mouse is the picture view's
 - (void)drawRect:(NSRect)dirtyRect {
     if (self.drawHandler) self.drawHandler();
 }
 @end
 
-// The view draws the still layer, the live view above it the live one.
+// The view draws the still layer, the views above it the others.
 @interface KathosPictureView : KathosAnimatedView
+- (instancetype)initWithFrame:(NSRect)frameRect options:(PictureView::Options)options;
 // Cleared before the picture goes: the view can outlive it.
 @property (nonatomic, nullable) LayeredPicture *picture;
 - (void)redraw;
+- (void)redrawStill;
 - (void)redrawLive;
+- (std::optional<TimeAxis>)timeAxis;
 @end
 
 @implementation KathosPictureView {
+    PictureView::Mouse _mouse;
     BOOL _dark;
-    KathosPictureLiveView *_liveView;
+    KathosPictureLayerView *_liveView;
+    KathosPictureLayerView *_overlayView;   // nil without an overlay
 }
 
-- (instancetype)initWithFrame:(NSRect)frameRect {
+- (instancetype)initWithFrame:(NSRect)frameRect options:(PictureView::Options)options {
     self = [super initWithFrame:frameRect];
     if (self) {
+        _mouse = options.mouse;
         self.wantsLayer = YES;
         self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
-        _liveView = [[KathosPictureLiveView alloc] initWithFrame:self.bounds];
-        _liveView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-        _liveView.wantsLayer = YES;
-        _liveView.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
         __weak KathosPictureView *weakSelf = self;
-        _liveView.drawHandler = ^{ [weakSelf drawLive]; };
-        [self addSubview:_liveView];
+        _liveView = [self addLayerView:^{ [weakSelf drawLive]; }];
+        if (options.overlay) _overlayView = [self addLayerView:^{ [weakSelf drawOverlay]; }];
         [self redraw];
     }
     return self;
+}
+
+- (KathosPictureLayerView *)addLayerView:(void (^)(void))draw {
+    KathosPictureLayerView *view = [[KathosPictureLayerView alloc] initWithFrame:self.bounds];
+    view.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    view.wantsLayer = YES;
+    view.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
+    view.drawHandler = draw;
+    [self addSubview:view];
+    return view;
 }
 
 - (BOOL)isFlipped { return YES; }
@@ -57,8 +72,13 @@ using namespace kathos::ui;
 
 - (void)redraw {
     _dark = [self isDarkAppearance];
-    [self setNeedsDisplay:YES];
+    [self redrawStill];
     [self redrawLive];
+}
+
+- (void)redrawStill {
+    [self setNeedsDisplay:YES];
+    [_overlayView setNeedsDisplay:YES];
 }
 
 - (void)redrawLive {
@@ -67,7 +87,7 @@ using namespace kathos::ui;
 
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
-    [self setNeedsDisplay:YES];
+    [self redrawStill];
     [self redrawLive];
 }
 
@@ -92,6 +112,38 @@ using namespace kathos::ui;
     _picture->drawLive(canvas, [self pictureSize], _dark);
 }
 
+- (void)drawOverlay {
+    if (!_picture) return;
+    Canvas canvas([[NSGraphicsContext currentContext] CGContext]);
+    _picture->drawOverlay(canvas, [self pictureSize], _dark);
+}
+
+- (std::optional<TimeAxis>)timeAxis {
+    id<KathosTimeAxisSource> source = self.timeAxisSource;
+    if (!source || !self.window) return std::nullopt;
+    const NSRect plot = [source timeAxisPlotInWindow];
+    if (NSIsEmptyRect(plot)) return std::nullopt;
+    const NSRect mine = [self convertRect:plot fromView:nil];
+    return TimeAxis{std::round(NSMinX(mine)), std::round(NSMaxX(mine)), [source timeAxisPointsPerSecond]};
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return _mouse != PictureView::Mouse::Unused; }
+
+- (BOOL)mouseDownCanMoveWindow {
+    return _mouse == PictureView::Mouse::Owned ? NO : [super mouseDownCanMoveWindow];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    const bool control = (event.modifierFlags & NSEventModifierFlagControl) != 0;
+    if (control && _mouse == PictureView::Mouse::Owned) {
+        [self rightMouseDown:event];   // ctrl-click opens the editor's menu
+        return;
+    }
+    const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    if (!control && _picture && _picture->press({p.x, p.y})) return;
+    [super mouseDown:event];
+}
+
 @end
 
 namespace kathos::ui {
@@ -100,9 +152,9 @@ struct PictureView::Native {
     KathosPictureView* view;
 };
 
-PictureView::PictureView(LayeredPicture& picture, Size size)
+PictureView::PictureView(LayeredPicture& picture, Size size, Options options)
     : _native(std::make_unique<Native>(
-          Native{[[KathosPictureView alloc] initWithFrame:NSMakeRect(0, 0, size.w, size.h)]})) {
+          Native{[[KathosPictureView alloc] initWithFrame:NSMakeRect(0, 0, size.w, size.h) options:options]})) {
     _native->view.picture = &picture;
 }
 
@@ -111,7 +163,20 @@ PictureView::~PictureView() {
 }
 
 void PictureView::redraw() { [_native->view redraw]; }
+void PictureView::redrawStill() { [_native->view redrawStill]; }
 void PictureView::redrawLive() { [_native->view redrawLive]; }
+
+Size PictureView::size() const {
+    const NSSize size = _native->view.bounds.size;
+    return {size.width, size.height};
+}
+
+Rect PictureView::toolbar() const {
+    const NSRect t = _native->view.toolbarRect;
+    return {t.origin.x, t.origin.y, t.size.width, t.size.height};
+}
+
+std::optional<TimeAxis> PictureView::timeAxis() const { return [_native->view timeAxis]; }
 void* PictureView::native() const { return (__bridge void*)_native->view; }
 
 } // namespace kathos::ui
