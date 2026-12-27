@@ -47,6 +47,7 @@ endif()
 set(CLAP_SDK_ROOT      "${CMAKE_SOURCE_DIR}/libs/clap"         CACHE PATH "")
 set(VST3_SDK_ROOT      "${CMAKE_SOURCE_DIR}/libs/vst3sdk"      CACHE PATH "")
 set(AUDIOUNIT_SDK_ROOT "${CMAKE_SOURCE_DIR}/libs/AudioUnitSDK" CACHE PATH "")
+set(WIL_SDK_ROOT       "${CMAKE_SOURCE_DIR}/libs/wil"          CACHE PATH "")   # the Windows apps'
 set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES OFF CACHE BOOL "" FORCE)
 
 if (KATHOS_BUILD_PLUGINS)

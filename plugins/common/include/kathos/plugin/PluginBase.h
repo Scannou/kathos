@@ -8,7 +8,7 @@
 //  the settings, and a resizable editor. Subclasses add analysis, their
 //  settings and the editor's contents.
 //
-//  In the standalone apps the analysis can take what the Mac is playing
+//  In the standalone apps the analysis can take what the computer is playing
 //  (SystemAudio.h) instead of the input device the app opened.
 //
 
@@ -69,11 +69,11 @@ public:
     // What analyze() receives.
     enum InputSource {
         SourceInput = 0,         // the plugin's audio input (in the apps: an input device)
-        SourceSystemAudio = 1,   // everything this Mac plays
+        SourceSystemAudio = 1,   // everything the computer plays
     };
 
-    // The standalone app hosts the plugin, on a macOS that can record
-    // system audio.
+    // The standalone app hosts the plugin, on a system that lets it record what
+    // is played.
     bool systemAudioAvailable() const { return _standalone && SystemAudioCapture::available(); }
     // Any thread.
     int inputSource() const { return _source.load(std::memory_order_relaxed); }
@@ -125,7 +125,8 @@ public:
     // when it is the one remembered, else from channel 1 at its own rate.
     AudioSetup audioSetupOn(const AudioDevice& input) const;
 
-    // The app window's title bar; saved with the state.
+    // The app window's title bar, where the app can hide it; saved with the state.
+    bool canHideTitleBar() const { return _hostWindow != nullptr; }
     bool titleBarVisible() const { return _titleBarVisible; }
     void setTitleBarVisible(bool visible);
     // The app's window above other apps' windows.

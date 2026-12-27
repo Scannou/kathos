@@ -11,6 +11,7 @@
 
 #include "kathos/plugin/Editor.h"
 #include "kathos/plugin/Module.h"
+#include "kathos/plugin/Platform.h"
 #include "kathos/plugin/PluginBase.h"
 
 #include <kathos/core/Appearance.h>
@@ -106,7 +107,8 @@ inline ui::Row inputSourceRow(PluginBase& plugin) {
     ui::Row r = ui::popup(
         "Source", {{"System audio", PluginBase::SourceSystemAudio}, {"Input device", PluginBase::SourceInput}},
         [p] { return p->inputSource(); }, [p](int v) { p->setInputSource(v); },
-        "System audio: everything this Mac plays. Input device: the device chosen under Input device.");
+        std::string("System audio: everything ") + platform::thisComputer() +
+            " plays. Input device: the device chosen under Input device.");
     r.visible = [p] { return p->systemAudioAvailable(); };
     return r;
 }

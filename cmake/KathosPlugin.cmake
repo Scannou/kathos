@@ -25,17 +25,18 @@ endfunction()
 # kathos_add_plugin(NAME <name> ID <clap id> DISPLAY_NAME <name> AU_SUBTYPE <4cc>
 #                ENTRY <entry.cpp> SOURCES <impl sources...> [LINK <libs...>])
 #
-# The standalone app takes its icon from assets/brand/app-icons/<NAME>.icns
-# (scripts/icons.sh renders it from the SVG beside it).
+# The standalone app takes its icon from assets/brand/app-icons/<NAME>.icns, on
+# Windows .ico (scripts/icons.sh renders them from the SVG beside them).
 #
 # Builds <NAME>-impl (static lib holding the whole plugin) and, through
 # clap-wrapper's make_clapfirst_plugins, <NAME>_clap/_vst3/_auv2/_standalone
-# plus the umbrella <NAME>_all target. On Windows only the CLAP and the VST3.
+# plus the umbrella <NAME>_all target. There is no AU on Windows, and no app
+# with MinGW, which clap-wrapper's does not build with.
 function(kathos_add_plugin)
     cmake_parse_arguments(P "" "NAME;ID;DISPLAY_NAME;AU_SUBTYPE;ENTRY" "SOURCES;LINK" ${ARGN})
 
     set(impl ${P_NAME}-impl)
-    add_library(${impl} STATIC ${P_SOURCES})
+    add_library(${impl} STATIC ${P_SOURCES} "${PROJECT_SOURCE_DIR}/plugins/common/src/GeneralForm.cpp")
     if (APPLE)
         # It uses the render library's classes, named per plugin.
         target_sources(${impl} PRIVATE "${PROJECT_SOURCE_DIR}/plugins/common/mac/AppSettings.mm")
@@ -59,8 +60,9 @@ function(kathos_add_plugin)
     )
 
     set(standalone "")
-    if (APPLE)
-        set(standalone STANDALONE_CONFIGURATIONS standalone "${P_DISPLAY_NAME}" "${P_ID}")
+    if (APPLE OR MSVC)
+        set(standalone STANDALONE_CONFIGURATIONS standalone "${P_DISPLAY_NAME}" "${P_ID}"
+                       STANDALONE_WINDOWS_ICON "${PROJECT_SOURCE_DIR}/assets/brand/app-icons/${P_NAME}.ico")
     endif()
     make_clapfirst_plugins(
         TARGET_NAME ${P_NAME}

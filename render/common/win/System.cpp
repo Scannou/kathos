@@ -8,6 +8,9 @@
 #include <shellapi.h>
 
 #include <cstdio>
+#include <iterator>
+#include <map>
+#include <utility>
 
 namespace kathos::ui {
 
@@ -54,6 +57,23 @@ bool systemIsDark() {
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
                  L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
     return light == 0;
+}
+
+namespace {
+
+std::map<UINT_PTR, std::function<void()>> waiting;
+
+void CALLBACK runWaiting(HWND, UINT, UINT_PTR timer, DWORD) {
+    KillTimer(nullptr, timer);
+    const auto node = waiting.extract(timer);
+    if (!node.empty()) node.mapped()();
+}
+
+} // namespace
+
+void callLater(double seconds, std::function<void()> work) {
+    const UINT_PTR timer = SetTimer(nullptr, 0, static_cast<UINT>(seconds * 1000.0), &runWaiting);
+    if (timer) waiting[timer] = std::move(work);
 }
 
 void openInSystem(const std::wstring& target) {

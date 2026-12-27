@@ -21,6 +21,10 @@ const char* windowApi() { return CLAP_WINDOW_API_COCOA; }
 bool editorsSizedInPixels() { return false; }
 double systemScale() { return 1.0; }
 
+bool appsHideTitleBar() { return true; }
+const char* thisComputer() { return "this Mac"; }
+const char* soundSettings() { return "System Settings > Sound"; }
+
 // clap-wrapper saves an app's settings (audio device, input channels, sample
 // rate, the plugin's state) in a folder named after the plugin ID. Before the
 // rename (0.2.3) the IDs were com.scannou.p31.<plugin>: the old folder is copied

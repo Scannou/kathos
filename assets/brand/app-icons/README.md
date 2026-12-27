@@ -15,8 +15,9 @@ on a dark tile, showing what the app shows, in one phosphor colour:
 
 The `.svg` is the source (1024 × 1024; the tile is 824 × 824 at 100,100, as
 macOS lays app icons out). The `.icns` is what the app bundle carries: CMake
-copies `<target name>.icns` into each standalone app. After editing an SVG,
-run `scripts/icons.sh` (needs Inkscape) and commit both files.
+copies `<target name>.icns` into each standalone app. The `.ico` is the same for
+Windows. After editing an SVG, run `scripts/icons.sh` (needs Inkscape and
+ImageMagick) and commit all three files.
 
 The ring and the figure come from `../kathos-logo/stroke/kathos-mark.svg`: its
 100 × 100 box is scaled by 6.4 into the middle of the tile. The icons keep

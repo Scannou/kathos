@@ -18,6 +18,12 @@ const char* windowApi();
 bool editorsSizedInPixels();
 double systemScale();
 
+// In texts: "this Mac", and where the user finds the system's sound settings.
+const char* thisComputer();
+const char* soundSettings();
+
+// The apps can hide their window's title bar.
+bool appsHideTitleBar();
 // The standalone app of the plugin `id` starts, before it loads its settings.
 void appStarts(const char* id);
 
