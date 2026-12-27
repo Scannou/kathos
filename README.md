@@ -545,7 +545,8 @@ need a paid Apple Developer account) it is signed and notarized instead:
 ## Layout
 
 ```
-core/            C++20 DSP; only platform code is the vDSP FFT backend (tests in core/tests)
+core/            C++20 DSP; only platform code is the vDSP FFT backend and where presets go
+                 (tests in core/tests)
 render/          the editors' views, compiled into each plugin (unique ObjC class names):
                  pictures in plain C++ drawn through Canvas.h, and per system (mac/, win/)
                  what shows them

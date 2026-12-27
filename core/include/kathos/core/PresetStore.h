@@ -8,6 +8,11 @@
 //    ~/Library/Audio/Presets/Kathos/<plugin>/<name>.kathospreset
 //    ~/Library/Application Support/Kathos/<plugin>/default.kathospreset
 //
+//  and on Windows
+//
+//    %APPDATA%\Kathos\<plugin>\Presets\<name>.kathospreset
+//    %APPDATA%\Kathos\<plugin>\default.kathospreset
+//
 //  Main thread only. Every call fails softly: a missing or unreadable folder
 //  reads as no presets.
 //
@@ -31,7 +36,7 @@ public:
     static constexpr const char* kExtension = ".kathospreset";
 
     PresetStore(std::filesystem::path presetDir, std::filesystem::path defaultFile);
-    // The standard locations for `pluginName` under the user's home folder.
+    // The standard locations for `pluginName`, as above.
     static PresetStore forPlugin(std::string_view pluginName);
     // The same under `library` (~/Library for forPlugin), with the P31
     // presets copied over if the Kathos folders do not exist yet.
@@ -46,8 +51,9 @@ public:
     bool remove(std::string_view name) const;
     bool exists(std::string_view name) const;
 
-    // A name usable as a file name: path separators and leading dots
-    // replaced, trimmed, at most 100 characters. Empty when nothing is left.
+    // A name usable as a file name: path separators, leading dots and what
+    // else the system refuses replaced, trimmed, at most 100 characters. Empty
+    // when nothing is left.
     static std::string cleanName(std::string_view name);
 
     // Settings for new instances.
