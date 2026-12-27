@@ -5,11 +5,12 @@
 
 #include "Pictures.h"
 
-#import <kathos/render/ScopeView.h>
+#include <kathos/render/ScopeView.h>
 
 #include <kathos/scope/StereoAnalysis.h>
 
 #include <cmath>
+#include <memory>
 #include <vector>
 
 using namespace kathos::scope;
@@ -85,25 +86,21 @@ std::vector<float> points(int band, int frame) {
     return xy;
 }
 
-KathosScopeView* viewFor(const Look& look, const std::vector<Step>& steps) {
-    KathosScopeView* view = [[KathosScopeView alloc] initWithFrame:NSMakeRect(0, 0, look.size.width, look.size.height)];
-    setDark(view, look.dark);
+std::unique_ptr<ScopeView> viewFor(const Look& look, const std::vector<Step>& steps) {
+    auto view = std::make_unique<ScopeView>(kathos::ui::Size{look.size.width, look.size.height});
+    setDark(shown(*view), look.dark);
     ScopeSettings settings;
     look.change(settings);
-    [view applySettings:settings];
+    view->applySettings(settings);
     int frame = 0;
     for (const Step& step : steps) {
-        const BOOL silent[3] = {step.silent[0], step.silent[1], step.silent[2]};
         const bool sounds = !step.silent[0] || !step.silent[1] || !step.silent[2];
         for (int i = 0; i < step.frames; ++i, ++frame) {
             const std::vector<float> low = points(0, frame), mid = points(1, frame), high = points(2, frame);
             const float* bands[3] = {low.data(), mid.data(), high.data()};
-            [view setCorrelation:step.wide silent:!sounds bands:step.bands bandsSilent:silent];
-            [view advanceTrace:sounds ? mid.data() : nullptr
-                         bands:sounds ? bands : nullptr
-                         count:sounds ? static_cast<NSInteger>(mid.size() / 2) : 0
-                    sampleRate:48000.0
-                     deltaTime:1.0 / 60.0];
+            view->setCorrelation(step.wide, !sounds, step.bands, step.silent);
+            view->advanceTrace(sounds ? mid.data() : nullptr, sounds ? bands : nullptr, sounds ? mid.size() / 2 : 0,
+                               48000.0, 1.0 / 60.0);
         }
     }
     return view;
@@ -120,7 +117,8 @@ void scope(const Take& take) {
     };
     for (const auto& [sound, steps] : sounds) {
         for (const Look& look : looks()) {
-            take(std::string("scope-") + sound + "-" + look.name, viewFor(look, steps));
+            const std::unique_ptr<ScopeView> view = viewFor(look, steps);
+            take(std::string("scope-") + sound + "-" + look.name, shown(*view));
         }
     }
 }

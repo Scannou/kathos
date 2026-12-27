@@ -4,6 +4,6 @@ kathos_add_plugin(
     DISPLAY_NAME "Kathos Tuner"
     AU_SUBTYPE "KthT"
     ENTRY "${CMAKE_CURRENT_SOURCE_DIR}/src/Entry.cpp"
-    SOURCES src/TunerPlugin.cpp src/TunerEditor.mm
+    SOURCES src/TunerPlugin.cpp src/TunerEditor.cpp
     LINK kathos-render-tuner
 )

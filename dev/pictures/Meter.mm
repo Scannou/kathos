@@ -6,8 +6,9 @@
 #include "Data.h"
 #include "Pictures.h"
 
-#import <kathos/render/MeterView.h>
+#include <kathos/render/MeterView.h>
 
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -69,13 +70,13 @@ const std::vector<Look>& looks() {
     return all;
 }
 
-KathosMeterView* viewFor(const Look& look, const Snapshot& snapshot) {
-    KathosMeterView* view = [[KathosMeterView alloc] initWithFrame:NSMakeRect(0, 0, look.size.width, look.size.height)];
-    setDark(view, look.dark);
+std::unique_ptr<MeterView> viewFor(const Look& look, const Snapshot& snapshot) {
+    auto view = std::make_unique<MeterView>(kathos::ui::Size{look.size.width, look.size.height});
+    setDark(shown(*view), look.dark);
     MeterSettings settings;
     look.change(settings);
-    [view applySettings:settings];
-    [view showSnapshot:snapshot];
+    view->applySettings(settings);
+    view->showSnapshot(snapshot);
     return view;
 }
 
@@ -86,19 +87,23 @@ void meter(const Take& take) {
         {"rest", Snapshot()}, {"music", musicReadings()}, {"over", overReadings()}, {"quiet", quietReadings()}, {"mono", monoReadings()},
     };
     for (const auto& [sound, snapshot] : readings) {
-        for (const Look& look : looks()) take(std::string("meter-") + sound + "-" + look.name, viewFor(look, snapshot));
+        for (const Look& look : looks()) {
+            const std::unique_ptr<MeterView> view = viewFor(look, snapshot);
+            take(std::string("meter-") + sound + "-" + look.name, shown(*view));
+        }
     }
 }
 
 std::string meterClicks() {
     std::string out;
     for (const Look& look : looks()) {
-        KathosMeterView* view = viewFor(look, musicReadings());
-        draw(view);   // the view finds out where things are when it draws
+        const std::unique_ptr<MeterView> view = viewFor(look, musicReadings());
+        draw(shown(*view));   // the view finds out where things are when it draws
         __block int hit = 0;   // 1: the peaks, 2: the loudness, 3: both
-        view.onResetPeaks = ^{ hit |= 1; };
-        view.onResetLoudness = ^{ hit |= 2; };
-        out += std::string(look.name) + "\n" + clickMap(view, ^{
+        int* hits = &hit;
+        view->onResetPeaks = [hits] { *hits |= 1; };
+        view->onResetLoudness = [hits] { *hits |= 2; };
+        out += std::string(look.name) + "\n" + clickMap(shown(*view), ^{
                    const char c = ".PLB"[hit];
                    hit = 0;
                    return c;

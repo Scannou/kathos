@@ -3,8 +3,9 @@
 //  kathos-render (ported from foo_jl_vectorscope_mac VectorscopeView.mm)
 //
 
-#import "kathos/render/ScopeView.h"
+#include "kathos/render/ScopeView.h"
 
+#import "kathos/render/AnimatedView.h"
 #import "kathos/render/ThemeColor.h"
 
 #include "kathos/render/ScopePicture.h"
@@ -36,6 +37,22 @@ namespace {
     // resize), so the view is redrawn this often anyway.
     const double kFullRedrawInterval = 1.0;
 }
+
+// The grid and correlation bars drawn through the canvas, the afterglow trace
+// on top in a layer of its own, drawn with Metal (PhosphorGpu) or, without it,
+// as an image the CPU builds.
+@interface KathosScopeView : KathosAnimatedView
+- (void)applySettings:(const ScopeSettings &)settings;
+- (void)advanceTrace:(const float *)xy
+               bands:(const float * const *)bands
+               count:(NSInteger)count
+          sampleRate:(double)sampleRate
+           deltaTime:(double)dt;
+- (void)setCorrelation:(float)wide
+                silent:(bool)wideSilent
+                 bands:(const float *)bands
+           bandsSilent:(const bool *)bandsSilent;
+@end
 
 // The moving part of the correlation meter: the bars and their readouts, in
 // a view just large enough for them. Redrawn every frame, they would
@@ -263,7 +280,7 @@ namespace {
 
 #pragma mark - Trace
 
-- (BOOL)advanceTrace:(const float *)xy
+- (void)advanceTrace:(const float *)xy
                bands:(const float * const *)bands
                count:(NSInteger)count
           sampleRate:(double)sampleRate
@@ -276,7 +293,7 @@ namespace {
     }
     if (_bars.advance(dt) && !_layout.meter.empty()) [_barsView setNeedsDisplay:YES];
 
-    if (NSIsEmptyRect(_plotRect) || _traceSide < kTraceMinSide) return NO;
+    if (NSIsEmptyRect(_plotRect) || _traceSide < kTraceMinSide) return;
     const int layers = [self layerCount];
     const float *points[kPhosphorBands] = { xy, NULL, NULL };
     if ([self bandTrace]) {
@@ -284,7 +301,7 @@ namespace {
     }
     for (int i = 0; i < layers; ++i) if (!points[i]) count = 0;
     if (sampleRate <= 0) count = 0;
-    if (count <= 0 && _traceEmpty) return NO;
+    if (count <= 0 && _traceEmpty) return;
 
     const float keep = (float)std::exp(-std::max(dt, 0.0) / _persistence);
     // Energy per sample, normalised so brightness does not depend on the
@@ -297,7 +314,7 @@ namespace {
         [self refreshTraceColours];
         _traceEmpty = !_gpu->frame(points, layers, count > 0 ? (size_t)count : 0, energy, keep,
                                    connect, dt, _persistence);
-        return !_traceEmpty;
+        return;
     }
     float remaining = 0.0f;
     for (int i = 0; i < layers; ++i) {
@@ -308,7 +325,6 @@ namespace {
     _traceEmpty = (count <= 0 && remaining <= 0.0f);
 
     [self presentTrace];
-    return !_traceEmpty;
 }
 
 // The trace's colour table and band colours, rebuilt after a settings,
@@ -352,21 +368,12 @@ namespace {
     CGImageRelease(image);
 }
 
-- (void)clearTrace {
-    for (PhosphorBuffer &layer : _phosphor) layer.clear();
-    _traceEmpty = true;
-    if (_gpu) _gpu->clear();
-    else _traceLayer.contents = nil;
-    _bars.reset();
-    [_barsView setNeedsDisplay:YES];
-}
-
 #pragma mark - Correlation
 
 - (void)setCorrelation:(float)wide
-                silent:(BOOL)wideSilent
+                silent:(bool)wideSilent
                  bands:(const float *)bands
-           bandsSilent:(const BOOL *)bandsSilent {
+           bandsSilent:(const bool *)bandsSilent {
     const bool inBands = _settings.correlationMode == CorrelationBands;
     for (int i = 0; i < CorrelationBars::kRows; ++i) {
         if (inBands) _bars.setTarget(i, bands[i], bandsSilent[i]);
@@ -411,3 +418,33 @@ namespace {
 - (BOOL)mouseDownCanMoveWindow { return NO; }
 
 @end
+
+namespace kathos::scope {
+
+struct ScopeView::Native {
+    KathosScopeView* view;
+};
+
+ScopeView::ScopeView(ui::Size size)
+    : _native(std::make_unique<Native>(
+          Native{[[KathosScopeView alloc] initWithFrame:NSMakeRect(0, 0, size.w, size.h)]})) {}
+
+ScopeView::~ScopeView() = default;
+
+void ScopeView::applySettings(const ScopeSettings& settings) { [_native->view applySettings:settings]; }
+
+void ScopeView::advanceTrace(const float* xy, const float* const* bands, size_t count, double sampleRate, double dt) {
+    [_native->view advanceTrace:xy
+                          bands:bands
+                          count:static_cast<NSInteger>(count)
+                     sampleRate:sampleRate
+                      deltaTime:dt];
+}
+
+void ScopeView::setCorrelation(float wide, bool wideSilent, const float* bands, const bool* bandsSilent) {
+    [_native->view setCorrelation:wide silent:wideSilent bands:bands bandsSilent:bandsSilent];
+}
+
+void* ScopeView::native() const { return (__bridge void*)_native->view; }
+
+} // namespace kathos::scope

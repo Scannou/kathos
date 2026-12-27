@@ -1,5 +1,5 @@
 //
-//  MeterEditor.mm
+//  MeterEditor.cpp
 //  kathos-meter (ported from foo_jl_levelmeter_mac LevelMeterController.mm / LevelMeterPreferences.mm)
 //
 //  Owns the meter view and, on every display frame, has the measurement take
@@ -10,9 +10,8 @@
 
 #include "MeterEditor.h"
 
-#import <kathos/render/MeterView.h>
-
 #include <kathos/plugin/AnalyzerEditor.h>
+#include <kathos/render/MeterView.h>
 
 #include <vector>
 
@@ -52,14 +51,13 @@ std::vector<std::pair<std::string, MeterSettings>> factoryPresets() {
     return out;
 }
 
-class MeterEditor final : public kathos::editor::AnalyzerEditor<MeterSettings, KathosMeterView> {
+class MeterEditor final : public kathos::editor::AnalyzerEditor<MeterSettings, MeterView> {
 public:
     MeterEditor(MeterModule& module, MeterMeasurement& measurement, uint32_t width, uint32_t height)
-        : AnalyzerEditor(module, width, height, @"Meter", @"Peak, RMS and loudness meter with an analog VU look"),
+        : AnalyzerEditor(module, width, height, "Meter", "Peak, RMS and loudness meter with an analog VU look"),
           _measurement(measurement) {
-        MeterEditor* editor = this;
-        _view.onResetPeaks = ^{ editor->resetPeaks(); };
-        _view.onResetLoudness = ^{ editor->resetLoudness(); };
+        _view.onResetPeaks = [this] { resetPeaks(); };
+        _view.onResetLoudness = [this] { resetLoudness(); };
         apply();
     }
     ~MeterEditor() override { close(); }
@@ -69,13 +67,13 @@ private:
 
     void apply() override {
         applyLook(_settings.light[ColorLevel], _settings.dark[ColorLevel]);
-        [_view applySettings:_settings];
+        _view.applySettings(_settings);
         _measurement.settingsChanged();
         show();
     }
 
     // The readings as they are now, whether or not anything moves.
-    void show() { [_view showSnapshot:_measurement.snapshot()]; }
+    void show() { _view.showSnapshot(_measurement.snapshot()); }
     void resume() override { show(); }
 
     void resetPeaks() {
@@ -88,14 +86,15 @@ private:
         show();
     }
 
-    void addMenuItems(NSMenu* menu) override {
-        MeterEditor* editor = this;
-        [menu addItem:[NSMenuItem separatorItem]];
-        [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
-        [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Loudness" handler:^{ editor->resetLoudness(); }]];
-        [menu addItem:[NSMenuItem separatorItem]];
-        addChoice(menu, @"Digital", &MeterSettings::style, static_cast<int>(MeterStyle::Digital));
-        addChoice(menu, @"Analog VU", &MeterSettings::style, static_cast<int>(MeterStyle::Analog));
+    kathos::ui::Menu menuItems() override {
+        return {
+            kathos::ui::menuLine(),
+            {"Reset Peaks", [this] { resetPeaks(); }},
+            {"Reset Loudness", [this] { resetLoudness(); }},
+            kathos::ui::menuLine(),
+            choice("Digital", &MeterSettings::style, static_cast<int>(MeterStyle::Digital)),
+            choice("Analog VU", &MeterSettings::style, static_cast<int>(MeterStyle::Analog)),
+        };
     }
 
     Form buildForm() override;

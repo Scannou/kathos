@@ -231,6 +231,20 @@ void showAbout(const AboutInfo& info, NSView* anchor) {
     });
 }
 
+void addItems(NSMenu* menu, const Menu& items) {
+    for (const MenuItem& item : items) {
+        if (item.title.empty()) {
+            [menu addItem:[NSMenuItem separatorItem]];
+            continue;
+        }
+        // Blocks capture C++ references as references: take a copy.
+        const std::function<void()> run = item.run;
+        KathosMenuItem* shown = [KathosMenuItem itemWithTitle:str(item.title) handler:^{ run(); }];
+        shown.state = item.ticked ? NSControlStateValueOn : NSControlStateValueOff;
+        [menu addItem:shown];
+    }
+}
+
 NSMenu* makePresetMenu(const PresetSource& sourceRef, NSView* anchor) {
     auto source = std::make_shared<const PresetSource>(sourceRef);
     __weak NSView* weakAnchor = anchor;

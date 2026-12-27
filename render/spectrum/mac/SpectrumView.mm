@@ -3,8 +3,9 @@
 //  kathos-render (ported from foo_jl_spectrum_mac SpectrumView.mm)
 //
 
-#import "kathos/render/SpectrumView.h"
+#include "kathos/render/SpectrumView.h"
 
+#import "kathos/render/AnimatedView.h"
 #import "kathos/render/ThemeColor.h"
 
 #include "kathos/render/SpectrumPicture.h"
@@ -18,6 +19,23 @@
 
 using namespace kathos::spectrum;
 using kathos::ui::SpectrumGpu;
+
+// The curves and bars go to the GPU (SpectrumGpu), the rest is drawn through the
+// canvas and only when it changes; without Metal everything is.
+@interface KathosSpectrumView : KathosAnimatedView
+- (void)applySettings:(const SpectrumSettings &)settings;
+- (void)setTopDb:(double)topDb;
+- (void)setSampleRate:(double)rate;
+- (void)setBars:(const float *)bars
+         shadow:(const float *)shadow
+          peaks:(const float *)peaks
+           side:(const float *)side
+          count:(NSInteger)count;
+- (CGFloat)plotInsetRight;
+- (NSInteger)autoBarCount;
+- (BOOL)isGlowing;
+@property (nonatomic, copy, nullable) void (^onClick)(void);
+@end
 
 // Hosts the GPU's layer. `drawHandler` runs once per screen update in which
 // the view needs display, whoever asked for it and however often.
@@ -332,3 +350,33 @@ using kathos::ui::SpectrumGpu;
 }
 
 @end
+
+namespace kathos::spectrum {
+
+struct SpectrumView::Native {
+    KathosSpectrumView* view;
+};
+
+SpectrumView::SpectrumView(ui::Size size)
+    : _native(std::make_unique<Native>(
+          Native{[[KathosSpectrumView alloc] initWithFrame:NSMakeRect(0, 0, size.w, size.h)]})) {}
+
+// The system's view can outlive this one.
+SpectrumView::~SpectrumView() { _native->view.onClick = nil; }
+
+void SpectrumView::applySettings(const SpectrumSettings& settings) { [_native->view applySettings:settings]; }
+void SpectrumView::setTopDb(double topDb) { [_native->view setTopDb:topDb]; }
+void SpectrumView::setSampleRate(double rate) { [_native->view setSampleRate:rate]; }
+
+void SpectrumView::setBars(const float* bars, const float* shadow, const float* peaks, const float* side,
+                           size_t count) {
+    [_native->view setBars:bars shadow:shadow peaks:peaks side:side count:static_cast<NSInteger>(count)];
+}
+
+double SpectrumView::plotInsetRight() const { return [_native->view plotInsetRight]; }
+int SpectrumView::autoBarCount() const { return static_cast<int>([_native->view autoBarCount]); }
+bool SpectrumView::glowing() const { return [_native->view isGlowing]; }
+void SpectrumView::setOnClick(std::function<void()> run) { _native->view.onClick = ^{ run(); }; }
+void* SpectrumView::native() const { return (__bridge void*)_native->view; }
+
+} // namespace kathos::spectrum

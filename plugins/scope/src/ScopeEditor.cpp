@@ -1,5 +1,5 @@
 //
-//  ScopeEditor.mm
+//  ScopeEditor.cpp
 //  kathos-scope (ported from foo_jl_vectorscope_mac VectorscopeController.mm / VectorscopePreferences.mm)
 //
 //  Owns the scope view and, on every display frame, pulls the audio played
@@ -10,9 +10,8 @@
 
 #include "ScopeEditor.h"
 
-#import <kathos/render/ScopeView.h>
-
 #include <kathos/plugin/AnalyzerEditor.h>
+#include <kathos/render/ScopeView.h>
 #include <kathos/scope/StereoAnalysis.h>
 
 #include <algorithm>
@@ -65,10 +64,10 @@ std::vector<std::pair<std::string, ScopeSettings>> factoryPresets() {
     return out;
 }
 
-class ScopeEditor final : public kathos::editor::StreamEditor<ScopeSettings, KathosScopeView> {
+class ScopeEditor final : public kathos::editor::StreamEditor<ScopeSettings, ScopeView> {
 public:
     ScopeEditor(ScopeModule& module, uint32_t width, uint32_t height)
-        : StreamEditor(module, width, height, @"Vectorscope", @"Vectorscope with tri-band phase correlation",
+        : StreamEditor(module, width, height, "Vectorscope", "Vectorscope with tri-band phase correlation",
                        kMaxFramesPerTick),
           _xy(kMaxFramesPerTick * 2) {
         apply();
@@ -81,7 +80,7 @@ private:
     void apply() override {
         const ScopeSettings& s = _settings;
         applyLook(s.light.trace, s.dark.trace);
-        [_view applySettings:s];
+        _view.applySettings(s);
 
         StereoAnalyzer::Settings a;
         a.integrationSeconds = s.integrationMs / 1000.0;
@@ -114,22 +113,15 @@ private:
         }
 
         float bands[StereoAnalyzer::BandCount];
-        BOOL bandsSilent[StereoAnalyzer::BandCount];
+        bool bandsSilent[StereoAnalyzer::BandCount];
         const float* bandXY[StereoAnalyzer::BandCount];
         for (int b = 0; b < StereoAnalyzer::BandCount; ++b) {
             bands[b] = _analyzer.bandCorrelation(b);
             bandsSilent[b] = _analyzer.bandSilent(b);
             bandXY[b] = frames > 0 ? _analyzer.bandPoints(b) : nullptr;
         }
-        [_view setCorrelation:_analyzer.correlation()
-                       silent:_analyzer.silent()
-                        bands:bands
-                  bandsSilent:bandsSilent];
-        [_view advanceTrace:(frames > 0 ? _xy.data() : nullptr)
-                      bands:bandXY
-                      count:static_cast<NSInteger>(frames)
-                 sampleRate:sampleRate
-                  deltaTime:dt];
+        _view.setCorrelation(_analyzer.correlation(), _analyzer.silent(), bands, bandsSilent);
+        _view.advanceTrace(frames > 0 ? _xy.data() : nullptr, bandXY, frames, sampleRate, dt);
     }
 
     StereoAnalyzer _analyzer;

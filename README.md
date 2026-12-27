@@ -385,8 +385,9 @@ cmake --preset tsan && cmake --build --preset tsan && ctest --preset tsan
 cmake --preset asan && cmake --build --preset asan && ctest --preset asan
 ```
 
-The core with its tests and the pictures are plain C++ and build on Linux and
-Windows too, without the plugins; only the `doctest` and `pffft` submodules are needed:
+The core with its tests, the pictures and the analyzers' editors are plain C++ and
+build on Linux and Windows too, without the plugins; only the `clap`, `doctest` and
+`pffft` submodules are needed:
 
 ```sh
 cmake -B build/core -DCMAKE_BUILD_TYPE=Release -DKATHOS_BUILD_PLUGINS=OFF
@@ -529,7 +530,8 @@ need a paid Apple Developer account) it is signed and notarized instead:
 ```
 core/            C++20 DSP; only platform code is the vDSP FFT backend (tests in core/tests)
 render/          the editors' views, compiled into each plugin (unique ObjC class names):
-                 AppKit, and pictures in plain C++ drawn through Canvas.h
+                 pictures in plain C++ drawn through Canvas.h, and per system (mac/, win/)
+                 what shows them
 plugins/common/  shared CLAP shell (ports, state, pass-through, editor hosting)
 plugins/spectrum/  Kathos Analyzer
 plugins/scope/     Kathos Vectorscope

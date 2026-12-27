@@ -11,14 +11,11 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include "kathos/render/Menu.h"
 #include "kathos/render/ObjCNames.h"
+#include "kathos/render/PresetSource.h"
 
-#include <kathos/core/PresetStore.h>
-
-#include <functional>
 #include <string>
-#include <utility>
-#include <vector>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -28,12 +25,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 namespace kathos::ui {
 
-struct PresetSource {
-    std::vector<std::pair<std::string, std::string>> factory;   // name, settings text
-    PresetStore store;
-    std::function<std::string()> currentText;                  // what Save writes
-    std::function<void(const std::string&)> apply;             // load settings text
-};
+// Add an editor's own items at the end of `menu`.
+void addItems(NSMenu* menu, const Menu& items);
 
 // Dialogs run as sheets on `anchor`'s window (or modally without one).
 NSMenu* makePresetMenu(const PresetSource& source, NSView* anchor);

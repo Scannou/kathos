@@ -1,5 +1,5 @@
 //
-//  SpectrogramEditor.mm
+//  SpectrogramEditor.cpp
 //  kathos-spectrogram (ported from foo_jl_spectrogram_mac SpectrogramController.mm / SpectrogramPreferences.mm)
 //
 //  Owns the spectrogram view and, on every display frame, renders the columns
@@ -10,12 +10,11 @@
 
 #include "SpectrogramEditor.h"
 
-#import <kathos/render/SpectrogramView.h>
-
 #include <kathos/core/AudioRing.h>
 #include <kathos/core/AutoTop.h>
 #include <kathos/core/CleanSample.h>
 #include <kathos/plugin/AnalyzerEditor.h>
+#include <kathos/render/SpectrogramView.h>
 #include <kathos/spectrogram/SpectrogramClock.h>
 #include <kathos/spectrogram/SpectrogramEngine.h>
 
@@ -74,10 +73,10 @@ std::vector<std::pair<std::string, SpectrogramSettings>> factoryPresets() {
     return out;
 }
 
-class SpectrogramEditor final : public kathos::editor::AnalyzerEditor<SpectrogramSettings, KathosSpectrogramView> {
+class SpectrogramEditor final : public kathos::editor::AnalyzerEditor<SpectrogramSettings, SpectrogramView> {
 public:
     SpectrogramEditor(SpectrogramModule& module, uint32_t width, uint32_t height)
-        : AnalyzerEditor(module, width, height, @"Spectrogram", @"Scrolling spectrogram"),
+        : AnalyzerEditor(module, width, height, "Spectrogram", "Scrolling spectrogram"),
           _written(module.ring().writePosition()) {
         apply();
     }
@@ -95,14 +94,14 @@ private:
         uint32_t accent = accentColor(lut);
         if (!isDisplayP3Map(s.colormap)) accent = srgbToDisplayP3(accent);
         applyLook(darkened(accent), accent);
-        [_view applySettings:s];
+        _view.applySettings(s);
         // Auto gain starts from the Top level setting when it is switched on.
         SpectrogramEngine::Settings e = engineSettings(s);
         if (s.autoGain) {
             _autoTop.configure(kathos::AutoTop::Settings::forDisplay(static_cast<float>(s.rangeDb)));
             if (!_autoTopOn) _autoTop.reset(static_cast<float>(s.topDb));
             e.topDb = _autoTop.topDb();
-            [_view setTopDb:e.topDb];
+            _view.setTopDb(e.topDb);
         }
         _autoTopOn = s.autoGain;
         _drawnTop = e.topDb;
@@ -120,7 +119,7 @@ private:
     }
 
     void resume() override { _clock.reset(); }
-    void placeToolbar() override { keepToolbarLeftOf([_view plotInsetRight]); }
+    void placeToolbar() override { keepToolbarLeftOf(_view.plotInsetRight()); }
 
     Form buildForm() override;
 
@@ -174,22 +173,22 @@ private:
             _lastAudio = now;
         }
 
-        const NSInteger rows = [_view plotRows];
+        const int rows = _view.plotRows();
         // Frozen, or the host stopped processing: the picture holds, and
         // continues from "now" afterwards.
         if (_plugin.frozen() || rows <= 0 || sampleRate <= 0 || now - _lastAudio > kStallSeconds) {
             _clock.reset();
             // At rest the picture sits on whole pixels, not between two.
-            if (!_holding) [_view flushWithPhase:0.0];
+            if (!_holding) _view.flush(0.0);
             _holding = true;
             return;
         }
         _holding = false;
 
-        const double hop = 1.0 / (_scrollSpeed * [_view columnsPerPoint]);
+        const double hop = 1.0 / (_scrollSpeed * _view.columnsPerPoint());
         const int due = _clock.due(now, true, static_cast<double>(written) / sampleRate, hop);
 
-        _engine.setRows(static_cast<int>(rows));
+        _engine.setRows(rows);
         _engine.setSampleRate(sampleRate);
         _levels.resize(static_cast<size_t>(rows));
         const auto window = static_cast<size_t>(_engine.windowLength());
@@ -216,14 +215,14 @@ private:
                         _drawnTop = top;
                     }
                 }
-                [_view appendColumn:_levels.data() rows:rows];
+                _view.appendColumn(_levels.data(), rows);
                 _renderedEnd = end;
             }
             _clock.advance(hop);
         }
-        if (_autoTopOn) [_view setTopDb:_drawnTop];
+        if (_autoTopOn) _view.setTopDb(_drawnTop);
         // Every frame, so the sub-column phase keeps the picture moving evenly.
-        [_view flushWithPhase:_clock.phase(hop)];
+        _view.flush(_clock.phase(hop));
     }
 
     SpectrogramEngine _engine;

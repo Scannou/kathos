@@ -2,40 +2,55 @@
 //  TunerView.h
 //  kathos-render
 //
-//  Kathos Tuner's picture: a needle on a +-50 cent arc with the note's name
-//  inside it, a pitch history below (cents against time, with each note's
-//  settled value), or either one alone. Draws what a TunerEngine holds; the
-//  editor runs the engine. Objective-C++ only.
+//  Kathos Tuner's picture (TunerPicture.h) in a view: draws what a TunerEngine
+//  holds; the editor runs the engine. Plain C++.
 //
 
 #pragma once
 
-#import "kathos/render/AnimatedView.h"
+#include "kathos/render/PictureView.h"
+#include "kathos/render/TunerPicture.h"
 
 #include <kathos/tuner/TunerEngine.h>
 #include <kathos/tuner/TunerSettings.h>
 
-NS_ASSUME_NONNULL_BEGIN
+#include <functional>
+#include <optional>
 
-@interface KathosTunerView : KathosAnimatedView
+namespace kathos::tuner {
 
-// Apply display settings (the colors follow the appearance).
-- (void)applySettings:(const kathos::tuner::TunerSettings &)settings;
+class TunerView final : private ui::LayeredPicture {
+public:
+    explicit TunerView(ui::Size size) : _view(*this, size, {.mouse = ui::PictureView::Mouse::Clicks}) {}
 
-// The engine whose readings are drawn. Owned by the caller, which clears it
-// before the engine goes.
-@property (nonatomic, nullable) const kathos::tuner::TunerEngine *engine;
+    // Apply display settings (the colors follow the appearance).
+    void applySettings(const TunerSettings& settings);
+    // The engine whose readings are drawn. Owned by the caller, which clears
+    // it before the engine goes.
+    void setEngine(const TunerEngine* engine) { _engine = engine; }
+    // The engine has new readings: redraw them.
+    void refresh();
+    // Seconds the history shows across its width: the History length setting,
+    // or what a Spectrogram it lines up with shows.
+    double historySeconds() const;
 
-// The engine has new readings: redraw them.
-- (void)refresh;
+    // The LINEAR / FINE tag on the needle was clicked.
+    std::function<void()> onToggleScale;
 
-// Seconds the history shows across its width: the History length setting,
-// or what a Spectrogram it lines up with shows (timeAxisSource).
-- (double)historySpanSeconds;
+    void* native() const { return _view.native(); }
 
-// The LINEAR / FINE tag on the needle was clicked.
-@property (nonatomic, copy, nullable) void (^onToggleScale)(void);
+private:
+    // The scales, grid and labels; the needle, the note and the line.
+    void drawStill(ui::Canvas& canvas, ui::Size size, bool dark) override;
+    void drawLive(ui::Canvas& canvas, ui::Size size, bool dark) override;
+    bool press(ui::Point at) override;
+    TunerPicture::Frame frame(ui::Size size, bool dark) const;
 
-@end
+    TunerSettings _settings;
+    TunerPicture _picture;
+    const TunerEngine* _engine = nullptr;
+    std::optional<ui::TimeAxis> _lastAxis;   // the lined-up Spectrogram's, as last drawn
+    ui::PictureView _view;
+};
 
-NS_ASSUME_NONNULL_END
+} // namespace kathos::tuner

@@ -3,8 +3,7 @@
 //  kathos-plugin-common
 //
 //  The plugin's GUI as PluginBase sees it: a platform view that exists while
-//  the host shows the editor. Implemented per plugin in Objective-C++; every
-//  call arrives on the main thread.
+//  the host shows the editor. Every call arrives on the main thread.
 //
 
 #pragma once

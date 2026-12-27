@@ -45,7 +45,6 @@ public:
     void setTarget(int row, float value, bool silent);
     // `dt` seconds pass. Returns whether the picture changed.
     bool advance(double dt);
-    void reset();
 
     // `negative`: the colour of readings below zero.
     void draw(ui::Canvas& canvas, const ScopePicture& picture, ui::Colour negative);

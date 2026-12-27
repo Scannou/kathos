@@ -10,13 +10,13 @@ kathos_add_plugin(
         src/SuitePlugin.cpp
         src/FactoryPresets.cpp
         src/SuiteEditor.mm
-        ../spectrum/src/SpectrumEditor.mm
-        ../scope/src/ScopeEditor.mm
-        ../spectrogram/src/SpectrogramEditor.mm
-        ../meter/src/MeterEditor.mm
+        ../spectrum/src/SpectrumEditor.cpp
+        ../scope/src/ScopeEditor.cpp
+        ../spectrogram/src/SpectrogramEditor.cpp
+        ../meter/src/MeterEditor.cpp
         ../meter/src/MeterMeasurement.cpp
-        ../tuner/src/TunerEditor.mm
-        ../compass/src/CompassEditor.mm
+        ../tuner/src/TunerEditor.cpp
+        ../compass/src/CompassEditor.cpp
     LINK kathos-render-suite kathos-render-spectrum kathos-render-scope kathos-render-spectrogram kathos-render-meter
          kathos-render-tuner kathos-render-compass
 )

@@ -1,5 +1,5 @@
 //
-//  SpectrumEditor.mm
+//  SpectrumEditor.cpp
 //  kathos-spectrum (ported from foo_jl_spectrum_mac SpectrumController.mm / SpectrumPreferences.mm)
 //
 //  Owns the spectrum view and, on every display frame, pulls the audio played
@@ -10,10 +10,9 @@
 
 #include "SpectrumEditor.h"
 
-#import <kathos/render/SpectrumView.h>
-
 #include <kathos/core/AutoTop.h>
 #include <kathos/plugin/AnalyzerEditor.h>
+#include <kathos/render/SpectrumView.h>
 #include <kathos/spectrum/SpectrumAnalyzer.h>
 
 #include <algorithm>
@@ -93,12 +92,11 @@ std::vector<std::pair<std::string, SpectrumSettings>> factoryPresets() {
     return out;
 }
 
-class SpectrumEditor final : public kathos::editor::StreamEditor<SpectrumSettings, KathosSpectrumView> {
+class SpectrumEditor final : public kathos::editor::StreamEditor<SpectrumSettings, SpectrumView> {
 public:
     SpectrumEditor(SpectrumModule& module, uint32_t width, uint32_t height)
-        : StreamEditor(module, width, height, @"Analyzer", @"Real-time spectrum analyzer", kMaxFramesPerTick) {
-        SpectrumEditor* editor = this;
-        _view.onClick = ^{ editor->resetPeaks(); };
+        : StreamEditor(module, width, height, "Analyzer", "Real-time spectrum analyzer", kMaxFramesPerTick) {
+        _view.setOnClick([this] { resetPeaks(); });
         apply();
     }
     ~SpectrumEditor() override { close(); }
@@ -108,16 +106,16 @@ private:
 
     void apply() override {
         applyLook(_settings.light.bar, _settings.dark.bar);
-        [_view applySettings:_settings];
+        _view.applySettings(_settings);
         // Auto gain starts from the Top setting when it is switched on.
         if (_settings.autoGain) {
             _autoTop.configure(kathos::AutoTop::Settings::forDisplay(static_cast<float>(_settings.rangeDb)));
             if (!_autoTopOn) _autoTop.reset(static_cast<float>(_settings.topDb));
             _shownTop = _autoTop.topDb();
-            [_view setTopDb:_shownTop];
+            _view.setTopDb(_shownTop);
         }
         _autoTopOn = _settings.autoGain;
-        _analyzer.configure(currentAnalyzerSettings(static_cast<int>([_view autoBarCount])));
+        _analyzer.configure(currentAnalyzerSettings(_view.autoBarCount()));
         pushToView();
     }
 
@@ -133,13 +131,11 @@ private:
         pushToView();
     }
 
-    void addMenuItems(NSMenu* menu) override {
-        SpectrumEditor* editor = this;
-        [menu addItem:[NSMenuItem separatorItem]];
-        [menu addItem:[KathosMenuItem itemWithTitle:@"Reset Peaks" handler:^{ editor->resetPeaks(); }]];
+    kathos::ui::Menu menuItems() override {
+        return {kathos::ui::menuLine(), {"Reset Peaks", [this] { resetPeaks(); }}};
     }
 
-    void placeToolbar() override { keepToolbarLeftOf([_view plotInsetRight]); }
+    void placeToolbar() override { keepToolbarLeftOf(_view.plotInsetRight()); }
 
     Form buildForm() override;
 
@@ -153,7 +149,7 @@ private:
     // In Curve mode and with "Auto" bars the bar count follows the view.
     void syncBarCount() {
         if (!_settings.viewSizedBars()) return;
-        const int count = static_cast<int>([_view autoBarCount]);
+        const int count = _view.autoBarCount();
         if (count != _analyzer.settings().barCount) _analyzer.configure(currentAnalyzerSettings(count));
     }
 
@@ -163,7 +159,7 @@ private:
         const double sampleRate = _module.sampleRate();
         if (sampleRate > 0) {
             _analyzer.setSampleRate(sampleRate);
-            [_view setSampleRate:sampleRate];
+            _view.setSampleRate(sampleRate);
             const size_t frames = readAudio(static_cast<size_t>(std::ceil(sampleRate * kMaxWindowSeconds)));
             _analyzer.process(_lr.data(), frames);
             // Before the tick reads the spectrum, so a louder one already fits.
@@ -173,7 +169,7 @@ private:
                 if (top != _shownTop) {
                     _shownTop = top;
                     _analyzer.setTopDb(top);
-                    [_view setTopDb:top];
+                    _view.setTopDb(top);
                 }
             }
         }
@@ -181,18 +177,15 @@ private:
 
         const bool live = _analyzer.tick(elapsed);
         // Redraw while there is audio or levels are still settling.
-        if (live || _analyzer.isActive() || _wasActive || [_view isGlowing]) pushToView();
+        if (live || _analyzer.isActive() || _wasActive || _view.glowing()) pushToView();
         _wasActive = _analyzer.isActive();
     }
 
     void pushToView() {
         const auto& bars = _analyzer.bars();
         const auto& side = _analyzer.side();
-        [_view setBars:bars.data()
-                shadow:_analyzer.shadow().data()
-                 peaks:_analyzer.peaks().data()
-                  side:(side.size() == bars.size() ? side.data() : nullptr)
-                 count:static_cast<NSInteger>(bars.size())];
+        _view.setBars(bars.data(), _analyzer.shadow().data(), _analyzer.peaks().data(),
+                      side.size() == bars.size() ? side.data() : nullptr, bars.size());
     }
 
     SpectrumAnalyzer _analyzer;

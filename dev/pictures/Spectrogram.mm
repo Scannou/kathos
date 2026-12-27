@@ -5,7 +5,8 @@
 
 #include "Pictures.h"
 
-#import <kathos/render/SpectrogramView.h>
+#import <kathos/render/AnimatedView.h>
+#include <kathos/render/SpectrogramView.h>
 
 #include <algorithm>
 #include <cmath>
@@ -72,13 +73,14 @@ void spectrogram(const Take& take) {
     for (const auto& [length, columns] : lengths) {
         for (const Look& look : looks()) {
             const NSRect frame = NSMakeRect(0, 0, look.size.width, look.size.height);
-            KathosSpectrogramView* view = [[KathosSpectrogramView alloc] initWithFrame:frame];
+            SpectrogramView spectrogram({look.size.width, look.size.height});
+            KathosAnimatedView* view = (__bridge KathosAnimatedView*)spectrogram.native();
             setDark(view, look.dark);
             SpectrogramSettings settings;
             look.change(settings);
-            [view applySettings:settings];
+            spectrogram.applySettings(settings);
             view.toolbarRect = look.toolbar;
-            if (look.topDb <= 0) [view setTopDb:look.topDb];
+            if (look.topDb <= 0) spectrogram.setTopDb(look.topDb);
             NSWindow* window = nil;
             if (look.holdX >= 0) {
                 window = [[NSWindow alloc] initWithContentRect:frame
@@ -88,18 +90,18 @@ void spectrogram(const Take& take) {
                 window.releasedWhenClosed = NO;
                 [window.contentView addSubview:view];
             }
-            const NSInteger rows = [view plotRows];
-            std::vector<float> levels(static_cast<size_t>(std::max<NSInteger>(rows, 1)));
+            const int rows = spectrogram.plotRows();
+            std::vector<float> levels(static_cast<size_t>(std::max(rows, 1)));
             for (int c = 0; c < columns; ++c) {
                 for (size_t r = 0; r < levels.size(); ++r) {
                     const double y = static_cast<double>(r) / static_cast<double>(levels.size());
                     const double tone = std::exp(-std::pow((y - 0.5 - 0.2 * std::sin(c * 0.013)) * 40, 2));
                     levels[r] = static_cast<float>(std::clamp(tone + 0.4 * y * (0.5 + 0.5 * std::sin(c * 0.4)), 0.0, 1.0));
                 }
-                [view appendColumn:levels.data() rows:rows];
-                if (c % 3 == 0) [view flushWithPhase:0.2];
+                spectrogram.appendColumn(levels.data(), rows);
+                if (c % 3 == 0) spectrogram.flush(0.2);
             }
-            [view flushWithPhase:columns ? 0.4 : 0.0];
+            spectrogram.flush(columns ? 0.4 : 0.0);
             if (look.holdX >= 0) {
                 [view mouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
                                                    location:NSMakePoint(look.holdX * look.size.width, look.holdY * look.size.height)

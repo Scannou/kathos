@@ -34,6 +34,12 @@ void draw(NSView* view);
 // click there. The view must be drawn before.
 std::string clickMap(NSView* view, char (^hit)(void));
 
+// The system's view of an analyzer's.
+template <class View>
+NSView* shown(const View& view) {
+    return (__bridge NSView*)view.native();
+}
+
 inline void setDark(NSView* view, bool dark) {
     view.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
 }

@@ -3,8 +3,9 @@
 //  kathos-render (ported from foo_jl_spectrogram_mac SpectrogramView.mm)
 //
 
-#import "kathos/render/SpectrogramView.h"
+#include "kathos/render/SpectrogramView.h"
 
+#import "kathos/render/AnimatedView.h"
 #import "kathos/render/ThemeColor.h"
 
 #include "kathos/render/SpectrogramPicture.h"
@@ -28,6 +29,19 @@ namespace {
         free((void *)data);
     }
 }
+
+// The columns move across the plot as Core Animation tile layers. A time-axis
+// source while it scrolls sideways towards the right (vertical orientation, not
+// reversed): a Kathos Tuner history can line up with it.
+@interface KathosSpectrogramView : KathosAnimatedView <KathosTimeAxisSource>
+- (void)applySettings:(const SpectrogramSettings &)settings;
+- (void)setTopDb:(double)topDb;
+- (NSInteger)plotRows;
+- (CGFloat)columnsPerPoint;
+- (CGFloat)plotInsetRight;
+- (void)appendColumn:(const float *)levels rows:(NSInteger)rows;
+- (void)flushWithPhase:(CGFloat)phase;
+@end
 
 // Layer-hosting view holding the tile layers.
 @interface KathosSpectrogramPlotView : NSView
@@ -382,3 +396,26 @@ namespace {
 }
 
 @end
+
+namespace kathos::spectrogram {
+
+struct SpectrogramView::Native {
+    KathosSpectrogramView* view;
+};
+
+SpectrogramView::SpectrogramView(ui::Size size)
+    : _native(std::make_unique<Native>(
+          Native{[[KathosSpectrogramView alloc] initWithFrame:NSMakeRect(0, 0, size.w, size.h)]})) {}
+
+SpectrogramView::~SpectrogramView() = default;
+
+void SpectrogramView::applySettings(const SpectrogramSettings& settings) { [_native->view applySettings:settings]; }
+void SpectrogramView::setTopDb(double topDb) { [_native->view setTopDb:topDb]; }
+int SpectrogramView::plotRows() { return static_cast<int>([_native->view plotRows]); }
+double SpectrogramView::columnsPerPoint() const { return [_native->view columnsPerPoint]; }
+double SpectrogramView::plotInsetRight() const { return [_native->view plotInsetRight]; }
+void SpectrogramView::appendColumn(const float* levels, int rows) { [_native->view appendColumn:levels rows:rows]; }
+void SpectrogramView::flush(double phase) { [_native->view flushWithPhase:phase]; }
+void* SpectrogramView::native() const { return (__bridge void*)_native->view; }
+
+} // namespace kathos::spectrogram

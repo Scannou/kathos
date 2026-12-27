@@ -2,32 +2,57 @@
 //  MeterView.h
 //  kathos-render (ported from foo_jl_levelmeter_mac LevelMeterView.h)
 //
-//  Flipped view that draws the latest snapshot through MeterPicture and
-//  reports clicks on the bars and figures (reset). Objective-C++ only.
+//  Kathos Meter's picture (MeterPicture.h) in a view: shows a Snapshot; the
+//  editor runs the measurement. Plain C++.
 //
 
 #pragma once
 
-#import "kathos/render/AnimatedView.h"
+#include "kathos/render/MeterPicture.h"
+#include "kathos/render/PictureView.h"
 
+#include <kathos/meter/DisplaySettings.h>
 #include <kathos/meter/MeterEngine.h>
 #include <kathos/meter/MeterSettings.h>
 
-NS_ASSUME_NONNULL_BEGIN
+#include <functional>
 
-@interface KathosMeterView : KathosAnimatedView
+namespace kathos::meter {
 
-// Apply display settings (the colors follow the appearance).
-- (void)applySettings:(const kathos::meter::MeterSettings &)settings;
+class MeterView final : private ui::LayeredPicture {
+public:
+    explicit MeterView(ui::Size size)
+        : _view(*this, size, {.overlay = true, .mouse = ui::PictureView::Mouse::Owned}) {}
 
-// Show a new set of readings.
-- (void)showSnapshot:(const kathos::meter::Snapshot &)snapshot;
+    // Apply display settings (the colors follow the appearance).
+    void applySettings(const MeterSettings& settings);
+    // Show a new set of readings.
+    void showSnapshot(const Snapshot& snapshot);
 
-// A click on the level bars, readouts, clip lights or an analog face.
-@property (nonatomic, copy, nullable) void (^onResetPeaks)(void);
-// A click on the loudness bars or figures.
-@property (nonatomic, copy, nullable) void (^onResetLoudness)(void);
+    // A click on the level bars, readouts, clip lights or an analog face.
+    std::function<void()> onResetPeaks;
+    // A click on the loudness bars or figures.
+    std::function<void()> onResetLoudness;
 
-@end
+    void* native() const { return _view.native(); }
 
-NS_ASSUME_NONNULL_END
+private:
+    // The background, scales and names; the readings; and over the needles
+    // what the analog faces draw there (pivot, glass, window shadow).
+    // Redrawing the scale text every frame cost more main-thread time than
+    // the readings themselves.
+    void drawStill(ui::Canvas& canvas, ui::Size size, bool dark) override;
+    void drawLive(ui::Canvas& canvas, ui::Size size, bool dark) override;
+    void drawOverlay(ui::Canvas& canvas, ui::Size size, bool dark) override;
+    bool press(ui::Point at) override;
+
+    const DisplaySettings& displayFor(bool dark) const { return dark ? _dark : _light; }
+    bool mono() const { return _snapshot.channels == 1; }
+
+    MeterPicture _picture;
+    DisplaySettings _light = displaySettings({}, false), _dark = displaySettings({}, true);
+    Snapshot _snapshot;
+    ui::PictureView _view;
+};
+
+} // namespace kathos::meter
