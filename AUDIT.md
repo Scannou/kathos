@@ -302,4 +302,4 @@ Audited: what changed after 0.3.2, `main` at `937399a` (0.3.3, not released): cl
 
 The shared editor base and the six editors on it were read in full: no finding.
 
-**Not covered:** a real DAW, a real Intel Mac, a real unplug with the new audio backend, the first request for microphone access.
+**Not covered:** a real DAW, a real Intel Mac, the first request for microphone access. A real USB interface was unplugged from the Suite app on 2026-12-27, after the fixes: the message appears and the app quits cleanly.
