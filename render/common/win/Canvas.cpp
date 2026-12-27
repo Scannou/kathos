@@ -28,6 +28,14 @@ constexpr double kFar = 1e5;
 // picture's: when there are too many, all are dropped and made again.
 constexpr size_t kMaxKept = 128;
 
+// Consolas is drawn this much larger, which makes its letters as wide and as
+// tall as those of the Mac's font for code.
+constexpr double kMonospacedScale = 1.12;
+// A line reaches this far above and below its baseline, in font sizes: the
+// Mac's fonts, which the pictures' spacing was made for. Segoe UI alone would
+// leave more room above its letters and sit lower.
+constexpr double kAscent = 0.967, kDescent = 0.211;
+
 float f(double v) { return static_cast<float>(v); }
 
 // Theme colours are Display P3; Direct2D's are taken for sRGB, where the most
@@ -74,7 +82,8 @@ IDWriteTextFormat* textFormat(const Font& font) {
     ComPtr<IDWriteTextFormat> made;
     if (FAILED(writeFactory()->CreateTextFormat(font.monospaced ? L"Consolas" : L"Segoe UI", nullptr,
                                                 dwriteWeight(font.weight), DWRITE_FONT_STYLE_NORMAL,
-                                                DWRITE_FONT_STRETCH_NORMAL, f(font.size), L"", &made))) {
+                                                DWRITE_FONT_STRETCH_NORMAL,
+                                                f(font.monospaced ? font.size * kMonospacedScale : font.size), L"", &made))) {
         return nullptr;
     }
     made->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -84,11 +93,15 @@ IDWriteTextFormat* textFormat(const Font& font) {
 // A piece of text ready to be drawn, and its size round its baseline.
 struct TextPiece {
     ComPtr<IDWriteTextLayout> layout;
+    double baseline = 0.0;   // from the layout's top
     double width = 0.0, ascent = 0.0, descent = 0.0;
 };
 
 TextPiece pieceOf(const std::string& text, const Font& font) {
     TextPiece piece;
+    // Whole points, as the Mac measures text.
+    piece.ascent = std::ceil(kAscent * font.size);
+    piece.descent = std::ceil(kDescent * font.size);
     IDWriteTextFormat* format = textFormat(font);
     const std::wstring s = wide(text);
     const UINT32 length = static_cast<UINT32>(s.size());
@@ -113,8 +126,7 @@ TextPiece pieceOf(const std::string& text, const Font& font) {
     UINT32 lines = 0;
     piece.layout->GetLineMetrics(&line, 1, &lines);
     piece.width = metrics.widthIncludingTrailingWhitespace;
-    piece.ascent = line.baseline;
-    piece.descent = line.height - line.baseline;
+    piece.baseline = line.baseline;
     return piece;
 }
 
@@ -504,8 +516,7 @@ void Canvas::radialGradient(Point centre, double radius, Colour inner, Colour ou
 }
 
 FontHeight Canvas::fontHeight(const Font& font) {
-    const TextPiece piece = pieceOf("0", font);
-    return {piece.ascent, piece.descent};
+    return {kAscent * font.size, kDescent * font.size};
 }
 
 Size Canvas::textSize(const std::string& text, const Font& font) {
@@ -530,7 +541,7 @@ void Canvas::drawText(const std::vector<TextRun>& runs, Point corner) {
     for (size_t i = 0; i < runs.size(); ++i) {
         const TextPiece& piece = line.pieces[i];
         if (!piece.layout) continue;
-        const double top = line.ascent - runs[i].raise - piece.ascent;
+        const double top = line.ascent - runs[i].raise - piece.baseline;
         ID2D1SolidColorBrush* brush = t.brush(runs[i].colour);
         t.paint([&](ID2D1DeviceContext* context) {
             context->DrawTextLayout({f(origin.x + x), f(origin.y + top)}, piece.layout.Get(), brush);
