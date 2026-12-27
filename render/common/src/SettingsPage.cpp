@@ -141,13 +141,13 @@ SettingsPage::PlacedCard SettingsPage::placeCard(size_t& i, double inner) const 
     if (rowOf(i).kind == Row::Kind::Section) {
         card.heading = upper(rowOf(i).label);
         card.lastColumn = rowOf(i).lastColumn;
-        cardShown = shown(i);
+        cardShown = rowShown(i);
         y += lineHeight(kHeadingFont) + kRowSpacing - 2.0;
         ++i;
     }
     const Row* previous = nullptr;
     for (; i < _form.size() && rowOf(i).kind != Row::Kind::Section; ++i) {
-        if (!cardShown || !shown(i)) continue;
+        if (!cardShown || !rowShown(i)) continue;
         // Color rows sit close together, like a table.
         if (previous) y += isColour(*previous) && isColour(rowOf(i)) ? kColourSpacing : kRowSpacing;
         PlacedRow placed;
@@ -167,8 +167,8 @@ SettingsPage::Document SettingsPage::placeDocument(double width) const {
     for (size_t i = 0; i < _form.size(); ++i) {
         if (rowOf(i).kind == Row::Kind::Section) {
             counted = false;
-            sectionShown = shown(i);
-        } else if (!counted && sectionShown && shown(i)) {
+            sectionShown = rowShown(i);
+        } else if (!counted && sectionShown && rowShown(i)) {
             counted = true;
             ++sections;
         }
@@ -244,7 +244,7 @@ SettingsPage::Target SettingsPage::at(Point p) const {
     for (const PlacedCard& card : _document.cards) {
         const Point in{p.x - card.box.x, p.y - kHeaderHeight + _scroll - card.box.y};
         for (const PlacedRow& r : card.rows) {
-            if (!enabled(r.row)) continue;
+            if (!rowEnabled(r.row)) continue;
             if (r.hit.contains(in)) return {Kind::Row, r.row};
             if (r.light.contains(in)) return {Kind::LightWell, r.row};
             if (r.dark.contains(in)) return {Kind::DarkWell, r.row};
@@ -474,7 +474,7 @@ void SettingsPage::drawCard(Canvas& canvas, const PlacedCard& card, const PageCo
 
 void SettingsPage::drawRow(Canvas& canvas, const PlacedRow& p, const PageColours& colours) const {
     const Row& row = rowOf(p.row);
-    const bool on = enabled(p.row);
+    const bool on = rowEnabled(p.row);
     const ControlState state = stateOf({Target::Kind::Row, p.row}, on);
     const Colour ink = on ? colours.text : colours.faint, soft = on ? colours.secondary : colours.faint;
     if (row.kind != Row::Kind::Button) {

@@ -47,11 +47,14 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
             common/win/EditorShell.cpp
             common/win/FrameClock.cpp
             common/win/GraphicsDevice.cpp
+            common/win/PageWindow.cpp
             common/win/PictureView.cpp
+            common/win/PopupMenu.cpp
+            common/win/System.cpp
             common/win/WindowSurface.cpp
         )
         target_include_directories(kathos-pictures-portable PUBLIC common/win)
-        target_link_libraries(kathos-pictures-portable PUBLIC d2d1 d3d11 dwmapi dwrite dxgi dxguid)
+        target_link_libraries(kathos-pictures-portable PUBLIC comdlg32 d2d1 d3d11 dwmapi dwrite dxgi dxguid shell32)
         # What a plugin links (kathos_add_plugin), as on the Mac.
         add_library(kathos-render-compass ALIAS kathos-pictures-portable)
     endif()

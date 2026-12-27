@@ -52,6 +52,8 @@ public:
     virtual ~Page() = default;
 
     virtual void setSize(Size size) = 0;
+    // The window is up, with this size: typing can start.
+    virtual void shown() {}
     virtual void draw(Canvas& canvas, bool dark) = 0;
 
     // The left button goes down, moves while down, and comes up.

@@ -91,8 +91,8 @@ private:
     };
 
     const Row& rowOf(size_t i) const { return _form[i]; }
-    bool enabled(size_t i) const { return !_form[i].enabled || _form[i].enabled(); }
-    bool shown(size_t i) const { return !_form[i].visible || _form[i].visible(); }
+    bool rowEnabled(size_t i) const { return !_form[i].enabled || _form[i].enabled(); }
+    bool rowShown(size_t i) const { return !_form[i].visible || _form[i].visible(); }
 
     // The rows of the section that starts at `i`, `inner` wide; moves `i` on to
     // the next one.

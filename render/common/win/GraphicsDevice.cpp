@@ -45,7 +45,7 @@ ComPtr<ID2D1DeviceContext> GraphicsDevice::makeContext() const {
     return context;
 }
 
-ComPtr<IDXGISwapChain1> GraphicsDevice::makeSwapChain(HWND window, UINT width, UINT height) const {
+ComPtr<IDXGISwapChain1> GraphicsDevice::makeSwapChain(HWND window, UINT width, UINT height, bool copied) const {
     DXGI_SWAP_CHAIN_DESC1 wanted{};
     wanted.Width = width;
     wanted.Height = height;
@@ -53,8 +53,8 @@ ComPtr<IDXGISwapChain1> GraphicsDevice::makeSwapChain(HWND window, UINT width, U
     wanted.SampleDesc.Count = 1;
     wanted.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     wanted.BufferCount = 2;
-    wanted.Scaling = DXGI_SCALING_NONE;
-    wanted.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
+    wanted.Scaling = copied ? DXGI_SCALING_STRETCH : DXGI_SCALING_NONE;
+    wanted.SwapEffect = copied ? DXGI_SWAP_EFFECT_SEQUENTIAL : DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
     wanted.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
     ComPtr<IDXGISwapChain1> made;
     if (FAILED(_dxgi->CreateSwapChainForHwnd(_d3d.Get(), window, &wanted, nullptr, nullptr, &made))) return nullptr;

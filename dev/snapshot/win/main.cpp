@@ -4,8 +4,11 @@
 //
 //  Loads a .clap, opens its editor in a window and plays a chord into it, as a
 //  host does, and saves pictures of the window: as it opens, resized by the
-//  host, at one and a half times the scale, and opened again. Fails when an
-//  editor's size or its picture is not what it should be.
+//  host, at one and a half times the scale, and opened again. Then it uses the
+//  editor as one does with mouse and keyboard, and saves pictures of its menu,
+//  settings and dialogs. Fails when a size, a picture or what came of a click is
+//  not what it should be. The user's presets are left alone: they go to
+//  <folder>/AppData.
 //
 //  kathos-snapshot <plugin.clap> <folder>
 //
@@ -107,12 +110,12 @@ void play(const clap_plugin* plugin, const std::atomic<bool>& stop) {
     plugin->stop_processing(plugin);
 }
 
-// The window's contents as the screen has them. Throws when they are blank.
-void save(uint32_t width, uint32_t height, const std::filesystem::path& path) {
+// A window's contents as the screen has them. Throws when they are blank.
+void saveWindow(HWND window, const std::filesystem::path& path) {
     RECT area{};
-    GetClientRect(g_window, &area);
-    require(area.right == static_cast<LONG>(width) && area.bottom == static_cast<LONG>(height),
-            path.filename().string() + ": the window is " + std::to_string(area.right) + " x " + std::to_string(area.bottom));
+    GetClientRect(window, &area);
+    const auto width = static_cast<uint32_t>(area.right), height = static_cast<uint32_t>(area.bottom);
+    require(width > 0 && height > 0, path.filename().string() + ": there is no window");
     BITMAPINFO info{};
     info.bmiHeader = {sizeof info.bmiHeader, area.right, -area.bottom, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
     void* bits = nullptr;
@@ -120,7 +123,7 @@ void save(uint32_t width, uint32_t height, const std::filesystem::path& path) {
     const HDC memory = CreateCompatibleDC(screen);
     const HBITMAP bitmap = CreateDIBSection(memory, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
     const HGDIOBJ old = SelectObject(memory, bitmap);
-    const BOOL printed = PrintWindow(g_window, memory, PW_CLIENTONLY | PW_RENDERFULLCONTENT);
+    const BOOL printed = PrintWindow(window, memory, PW_CLIENTONLY | PW_RENDERFULLCONTENT);
     GdiFlush();
     auto* pixels = static_cast<uint32_t*>(bits);
     std::set<uint32_t> colours;
@@ -134,7 +137,174 @@ void save(uint32_t width, uint32_t height, const std::filesystem::path& path) {
     DeleteObject(bitmap);
     DeleteDC(memory);
     ReleaseDC(nullptr, screen);
-    require(printed && colours.size() > 50, path.filename().string() + ": there is no picture");
+    require(printed && colours.size() > 20, path.filename().string() + ": there is no picture");
+}
+
+void save(uint32_t width, uint32_t height, const std::filesystem::path& path) {
+    RECT area{};
+    GetClientRect(g_window, &area);
+    require(area.right == static_cast<LONG>(width) && area.bottom == static_cast<LONG>(height),
+            path.filename().string() + ": the window is " + std::to_string(area.right) + " x " + std::to_string(area.bottom));
+    saveWindow(g_window, path);
+}
+
+// --- Mouse and keyboard ---
+
+HWND editorWindow() { return GetWindow(g_window, GW_CHILD); }
+
+// The plugin's window over the host's: its settings or a dialog.
+HWND pageWindow() {
+    HWND found = nullptr;
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM out) -> BOOL {
+        wchar_t name[64] = {};
+        GetClassNameW(w, name, 64);
+        if (!IsWindowVisible(w) || std::wstring(name).rfind(L"KathosPage", 0) != 0) return TRUE;
+        *reinterpret_cast<HWND*>(out) = w;   // the topmost comes first
+        return FALSE;
+    }, reinterpret_cast<LPARAM>(&found));
+    return found;
+}
+
+void click(HWND window, int x, int y) {
+    const LPARAM at = MAKELPARAM(x, y);
+    SendMessageW(window, WM_MOUSEMOVE, 0, at);
+    SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, at);
+    SendMessageW(window, WM_LBUTTONUP, 0, at);
+    pump(0.4);
+}
+
+// Right-click the editor, take a picture of the menu if there is a path for it,
+// and type `keys`: a letter goes to the item it begins, '\r' chooses it.
+void useMenu(const std::string& keys, const std::filesystem::path& picture = {}) {
+    std::string failure;
+    std::thread user([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(700));
+        const HWND menu = FindWindowW(L"#32768", nullptr);
+        if (!menu) failure = "no menu";
+        try {
+            CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            if (menu && !picture.empty()) saveWindow(menu, picture);
+        } catch (const std::exception& e) {
+            failure = e.what();
+        }
+        for (const char key : keys) {
+            if (key == '\r') PostMessageW(editorWindow(), WM_KEYDOWN, VK_RETURN, 0);
+            else PostMessageW(editorWindow(), WM_CHAR, static_cast<WPARAM>(key), 0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        }
+        // Whatever is still open goes.
+        for (int i = 0; i < 3; ++i) {
+            if (FindWindowW(L"#32768", nullptr)) PostMessageW(editorWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+    });
+    SendMessageW(editorWindow(), WM_RBUTTONUP, 0, MAKELPARAM(150, 150));
+    user.join();
+    require(failure.empty(), "menu: " + failure);
+    pump(0.6);
+}
+
+void type(const std::wstring& text) {
+    const HWND field = GetFocus();
+    wchar_t name[16] = {};
+    GetClassNameW(field, name, 16);
+    require(std::wstring(name) == L"Edit", "nothing to type in");
+    for (const wchar_t c : text) SendMessageW(field, WM_CHAR, c, 0);
+    pump(0.3);
+}
+
+std::string stateOf(const clap_plugin* plugin) {
+    std::string out;
+    const auto* state = static_cast<const clap_plugin_state*>(plugin->get_extension(plugin, CLAP_EXT_STATE));
+    const clap_ostream stream{&out, [](const clap_ostream* s, const void* data, uint64_t size) -> int64_t {
+        static_cast<std::string*>(s->ctx)->append(static_cast<const char*>(data), static_cast<size_t>(size));
+        return static_cast<int64_t>(size);
+    }};
+    require(state && state->save(plugin, &stream), "no state");
+    return out;
+}
+
+void loadState(const clap_plugin* plugin, const std::string& text) {
+    std::string bytes = "P31S";
+    for (const uint32_t v : {uint32_t{2}, static_cast<uint32_t>(text.size())}) {
+        for (int i = 0; i < 4; ++i) bytes += static_cast<char>(v >> (8 * i));
+    }
+    bytes += text;
+    struct Input {
+        const std::string& bytes;
+        size_t at;
+    } input{bytes, 0};
+    const clap_istream stream{&input, [](const clap_istream* s, void* data, uint64_t size) -> int64_t {
+        auto& in = *static_cast<Input*>(s->ctx);
+        const size_t n = std::min(static_cast<size_t>(size), in.bytes.size() - in.at);
+        std::memcpy(data, in.bytes.data() + in.at, n);
+        in.at += n;
+        return static_cast<int64_t>(n);
+    }};
+    const auto* state = static_cast<const clap_plugin_state*>(plugin->get_extension(plugin, CLAP_EXT_STATE));
+    require(state && state->load(plugin, &stream), "the state does not load");
+}
+
+bool frozen(const clap_plugin* plugin) { return stateOf(plugin).find("param.freeze=1") != std::string::npos; }
+
+// The toolbar, the menu, the settings and the presets of an editor that is open.
+void use(const clap_plugin* plugin, const std::filesystem::path& folder, const std::string& name) {
+    RECT editor{};
+    GetClientRect(editorWindow(), &editor);
+    const int settingsX = editor.right - 8 - 15, freezeX = settingsX - 36, buttonY = 8 + 15;
+
+    useMenu("f", folder / (name + "-5-menu.png"));
+    require(frozen(plugin), "Freeze in the menu does nothing");
+    SendMessageW(editorWindow(), WM_MOUSEMOVE, 0, MAKELPARAM(settingsX, buttonY));
+    pump(0.3);
+    saveWindow(g_window, folder / (name + "-6-toolbar.png"));
+    click(editorWindow(), freezeX, buttonY);
+    require(!frozen(plugin), "Freeze in the toolbar does nothing");
+
+    click(editorWindow(), settingsX, buttonY);
+    require(pageWindow() != nullptr, "the settings do not open");
+    saveWindow(pageWindow(), folder / (name + "-7-settings.png"));
+    const std::string before = stateOf(plugin);
+    PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
+    pump(0.4);
+    require(pageWindow() == nullptr, "Escape does not close the settings");
+    require(stateOf(plugin) == before, "looking at the settings changes them");
+
+    // Presets > Save Preset…: the second of the items with an S.
+    useMenu("pss\r");
+    require(pageWindow() != nullptr, "Save Preset does not ask for a name");
+    type(L"P\u0159\u00EDklad 1?");
+    saveWindow(pageWindow(), folder / (name + "-8-save.png"));
+    SendMessageW(GetFocus(), WM_KEYDOWN, VK_RETURN, 0);
+    pump(0.5);
+    const std::filesystem::path presets = folder / "AppData" / "Kathos" / name / "Presets";
+    require(std::filesystem::exists(presets / L"P\u0159\u00EDklad 1-.kathospreset"), "the preset is not saved");
+    require(pageWindow() == nullptr, "the dialog stays");
+
+    // The same name again asks first; Escape leaves it.
+    useMenu("pss\r");
+    type(L"P\u0159\u00EDklad 1-");
+    SendMessageW(GetFocus(), WM_KEYDOWN, VK_RETURN, 0);
+    pump(0.5);
+    require(pageWindow() != nullptr, "a preset is replaced without a word");
+    saveWindow(pageWindow(), folder / (name + "-9-replace.png"));
+    PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
+    pump(0.4);
+
+    useMenu("a");
+    require(pageWindow() != nullptr, "About does not open");
+    saveWindow(pageWindow(), folder / (name + "-10-about.png"));
+    PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
+    pump(0.4);
+    require(pageWindow() == nullptr, "Escape does not close About");
+
+    // Dark, with the settings open while the project's state comes in.
+    useMenu("s");
+    loadState(plugin, "appearance=2\n");
+    pump(0.5);
+    saveWindow(pageWindow(), folder / (name + "-11-settings-dark.png"));
+    saveWindow(g_window, folder / (name + "-12-dark.png"));
+    // It stays open: the editor may go with it.
 }
 
 struct Editor {
@@ -207,6 +377,12 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
         editor.expect(600, 450, "opened again");
         save(600, 450, folder / (name + "-4-again.png"));
 
+        use(plugin, folder, name);
+        editor.gui->destroy(plugin);
+        pump(0.2);
+        require(pageWindow() == nullptr, "the settings outlive the editor");
+        editor.open(1.0);
+
         // The host's window can go first.
         DestroyWindow(g_window);
         pump(0.2);
@@ -243,7 +419,11 @@ int main(int argc, char* argv[]) {
     ShowWindow(g_window, SW_SHOWNORMAL);
     try {
         const std::filesystem::path folder(argv[2]);
-        std::filesystem::create_directories(folder);
+        const std::filesystem::path data = std::filesystem::absolute(folder) / "AppData";
+        std::filesystem::remove_all(data);
+        std::filesystem::create_directories(data);
+        // Before the plugin is loaded: its C runtime takes the environment then.
+        SetEnvironmentVariableW(L"APPDATA", data.wstring().c_str());
         snapshot(argv[1], folder);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "%s\n", e.what());

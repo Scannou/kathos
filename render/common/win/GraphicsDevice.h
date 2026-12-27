@@ -29,7 +29,9 @@ public:
     bool isLost() const { return _lost; }
 
     ComPtr<ID2D1DeviceContext> makeContext() const;
-    ComPtr<IDXGISwapChain1> makeSwapChain(HWND window, UINT width, UINT height) const;
+    // `copied`: a new picture is copied into the window, round its child
+    // windows, instead of taking its place, which would cover them.
+    ComPtr<IDXGISwapChain1> makeSwapChain(HWND window, UINT width, UINT height, bool copied) const;
     // What was drawn is still on its way to the card, and holds on to a swap
     // chain's images: let go of them.
     void flush() const;

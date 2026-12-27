@@ -37,10 +37,9 @@ public:
 
     // The size that shows all of it.
     static Size fittingSize(const Dialog& dialog);
-    // The window is up: typing can start.
-    void shown();
 
     void setSize(Size size) override;
+    void shown() override;
     void draw(Canvas& canvas, bool dark) override;
     void press(Point at) override;
     void release(Point at) override;

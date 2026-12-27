@@ -397,8 +397,8 @@ ctest --test-dir build/core -C Release
 
 ### On Windows
 
-Being ported: so far Kathos Compass as a VST3 and a CLAP, without its settings, menu
-and presets. With Visual Studio 2022 and CMake, from Git Bash:
+Being ported: so far Kathos Compass as a VST3 and a CLAP. Its presets go to
+`%APPDATA%\Kathos`. With Visual Studio 2022 and CMake, from Git Bash:
 
 ```sh
 git config --global core.autocrlf false     # before cloning: the patches need it
@@ -409,7 +409,7 @@ build/windows/dev/Release/kathos-snapshot.exe "<the .clap>" pictures
 ```
 
 `kathos-snapshot` opens the editor in a window, plays a chord into it, resizes and
-scales it and saves a picture of each. CI does all this and keeps the plugin
+scales it, uses its menu, settings and presets and saves a picture of each. CI does all this and keeps the plugin
 (`Kathos-Windows-test`) and the pictures (`Windows-editor`).
 
 ## Look at an editor without a DAW
