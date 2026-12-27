@@ -1,0 +1,47 @@
+//
+//  GraphicsDevice.h
+//  kathos-render
+//
+//  The graphics card as Direct3D and Direct2D see it, shared by every editor of
+//  the plugin that is open. Main thread only.
+//
+
+#pragma once
+
+#include "CanvasTarget.h"
+
+#include <d3d11.h>
+#include <dxgi1_2.h>
+
+#include <memory>
+
+namespace kathos::ui {
+
+class GraphicsDevice {
+public:
+    // The one in use, or a new one: on the graphics card, else in software.
+    // Null when Windows gives neither.
+    static std::shared_ptr<GraphicsDevice> shared();
+
+    // The card went away (a driver update, a laptop changing cards). Everything
+    // made from this device is of no use any more; shared() makes a new one.
+    void lost();
+    bool isLost() const { return _lost; }
+
+    ComPtr<ID2D1DeviceContext> makeContext() const;
+    ComPtr<IDXGISwapChain1> makeSwapChain(HWND window, UINT width, UINT height) const;
+    // What was drawn is still on its way to the card, and holds on to a swap
+    // chain's images: let go of them.
+    void flush() const;
+
+private:
+    GraphicsDevice() = default;
+    static std::shared_ptr<GraphicsDevice> make();
+
+    ComPtr<ID3D11Device> _d3d;
+    ComPtr<ID2D1Device> _d2d;
+    ComPtr<IDXGIFactory2> _dxgi;
+    bool _lost = false;
+};
+
+} // namespace kathos::ui

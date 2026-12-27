@@ -1,9 +1,9 @@
 # The pictures, which are plain C++ drawn through Canvas.h, and on the Mac the
 # AppKit views round them.
 
-# Without the plugins: the pictures alone, with the canvas of the system that
-# has one, so that they stay portable.
-if (NOT KATHOS_BUILD_PLUGINS)
+# Everywhere but in the Mac's plugins: the pictures, with the canvas and the
+# editor window of the system that has them.
+if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
     add_library(kathos-pictures-portable STATIC
         compass/src/CompassPicture.cpp
         compass/src/CompassView.cpp
@@ -22,9 +22,18 @@ if (NOT KATHOS_BUILD_PLUGINS)
     target_link_libraries(kathos-pictures-portable PUBLIC kathos-core PRIVATE kathos-warnings)
     kathos_cxx20(kathos-pictures-portable)
     if (WIN32)
-        target_sources(kathos-pictures-portable PRIVATE common/win/Canvas.cpp)
+        target_sources(kathos-pictures-portable PRIVATE
+            common/win/Canvas.cpp
+            common/win/EditorShell.cpp
+            common/win/FrameClock.cpp
+            common/win/GraphicsDevice.cpp
+            common/win/PictureView.cpp
+            common/win/WindowSurface.cpp
+        )
         target_include_directories(kathos-pictures-portable PUBLIC common/win)
-        target_link_libraries(kathos-pictures-portable PUBLIC d2d1 d3d11 dwrite dxguid)
+        target_link_libraries(kathos-pictures-portable PUBLIC d2d1 d3d11 dwmapi dwrite dxgi dxguid)
+        # What a plugin links (kathos_add_plugin), as on the Mac.
+        add_library(kathos-render-compass ALIAS kathos-pictures-portable)
     endif()
     return()
 endif()

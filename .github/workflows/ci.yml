@@ -73,6 +73,64 @@ jobs:
           path: build/samples/*.png
           if-no-files-found: error
 
+  # What there is for Windows so far: Kathos Compass, as a VST3 and a CLAP. A
+  # release does not wait for it, nor carry it.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The patches in patches/ apply to files as they are in the repositories.
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Submodules
+        run: scripts/bootstrap.sh
+
+      - name: Build (Release)
+        run: |
+          cmake -B build/windows -DKATHOS_BUILD_PLUGINS=ON -DKATHOS_BUILD_TESTS=OFF -DKATHOS_COPY_AFTER_BUILD=OFF
+          cmake --build build/windows --config Release --parallel
+          mkdir -p dist/windows
+          find build/windows/plugins \( -name 'Kathos*.vst3' -o -name 'Kathos*.clap' \) -type f -exec cp {} dist/windows/ \;
+          ls -l dist/windows
+          test -f 'dist/windows/Kathos Compass.vst3' && test -f 'dist/windows/Kathos Compass.clap'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kathos-Windows-test
+          path: dist/windows/*
+          if-no-files-found: error
+
+      # Opens the editor in a window of its own, plays a chord into it and
+      # takes pictures.
+      - name: Open the editor
+        run: build/windows/dev/Release/kathos-snapshot.exe 'dist/windows/Kathos Compass.clap' build/windows-editor
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-editor
+          path: build/windows-editor/*.png
+          if-no-files-found: ignore
+
+      - name: Validate (clap-validator, pluginval)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/cv.zip" \
+            "https://github.com/free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-windows.zip"
+          curl -fsSL -o "$RUNNER_TEMP/pluginval.zip" \
+            "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip"
+          unzip -q "$RUNNER_TEMP/cv.zip" -d "$RUNNER_TEMP/cv"
+          unzip -q "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP/pluginval"
+          "$(find "$RUNNER_TEMP/cv" -name 'clap-validator.exe' | head -1)" validate 'dist/windows/Kathos Compass.clap'
+          "$(find "$RUNNER_TEMP/pluginval" -name 'pluginval.exe' | head -1)" --strictness-level 10 \
+            --validate-in-process --validate 'dist/windows/Kathos Compass.vst3'
+
   build:
     runs-on: macos-15
     timeout-minutes: 60

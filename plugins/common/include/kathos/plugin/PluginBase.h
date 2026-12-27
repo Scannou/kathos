@@ -238,8 +238,15 @@ private:
     // gui
     bool guiCreate(const char* api, bool isFloating);
     void guiDestroy();
+    // Sizes as the host counts them: pixels or points (Platform.h).
     bool guiSetSize(uint32_t width, uint32_t height);
     void guiClampSize(uint32_t& width, uint32_t& height) const;
+    bool guiSetScale(double scale);
+    bool requestHostSize(uint32_t width, uint32_t height);
+    uint32_t hostLength(double points) const;
+    // In points.
+    void clampEditorSize(uint32_t& width, uint32_t& height) const;
+    static uint32_t wholePoints(double length);
 
     // app
     bool showAppSettings();
@@ -307,8 +314,11 @@ private:
     ChosenInput _chosenInput;
     void saveAudioSetup(StateWriter& w) const;
     void loadAudioSetup(const StateReader& r);
-    uint32_t _editorWidth = 0;    // 0 until the first editor or a loaded state
-    uint32_t _editorHeight = 0;
+    double _editorWidth = 0.0;    // points; 0 until the first editor or a loaded state
+    double _editorHeight = 0.0;
+    double _scale = 1.0;          // what the host counts in, per point
+    bool _hostSetScale = false;
+    bool _editorAttached = false;
 
     static const clap_plugin_audio_ports s_audioPorts;
     static const clap_plugin_configurable_audio_ports s_configurablePorts;

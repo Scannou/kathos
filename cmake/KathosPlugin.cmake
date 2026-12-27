@@ -30,18 +30,21 @@ endfunction()
 #
 # Builds <NAME>-impl (static lib holding the whole plugin) and, through
 # clap-wrapper's make_clapfirst_plugins, <NAME>_clap/_vst3/_auv2/_standalone
-# plus the umbrella <NAME>_all target.
+# plus the umbrella <NAME>_all target. On Windows only the CLAP and the VST3.
 function(kathos_add_plugin)
     cmake_parse_arguments(P "" "NAME;ID;DISPLAY_NAME;AU_SUBTYPE;ENTRY" "SOURCES;LINK" ${ARGN})
 
     set(impl ${P_NAME}-impl)
-    # AppSettings.mm uses the render library's classes, named per plugin.
-    add_library(${impl} STATIC ${P_SOURCES} "${PROJECT_SOURCE_DIR}/plugins/common/src/AppSettings.mm")
+    add_library(${impl} STATIC ${P_SOURCES})
+    if (APPLE)
+        # It uses the render library's classes, named per plugin.
+        target_sources(${impl} PRIVATE "${PROJECT_SOURCE_DIR}/plugins/common/mac/AppSettings.mm")
+        target_compile_options(${impl} PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    endif()
     # LINK libraries go in PRIVATE: the render libraries carry sources, which
     # must compile into this impl only, not again into every format target.
     target_link_libraries(${impl} PUBLIC kathos-plugin-common PRIVATE ${P_LINK} kathos-warnings)
     kathos_cxx20(${impl})
-    target_compile_options(${impl} PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
     # Per-plugin, per-version suffix for Objective-C class names (ObjCNames.h).
     string(MAKE_C_IDENTIFIER "${P_DISPLAY_NAME}_${PROJECT_VERSION}" objc_suffix)
     target_compile_definitions(${impl} PRIVATE
@@ -53,6 +56,10 @@ function(kathos_add_plugin)
         KATHOS_PROJECT_URL="${KATHOS_PROJECT_URL}"
     )
 
+    set(standalone "")
+    if (APPLE)
+        set(standalone STANDALONE_CONFIGURATIONS standalone "${P_DISPLAY_NAME}" "${P_ID}")
+    endif()
     make_clapfirst_plugins(
         TARGET_NAME ${P_NAME}
         IMPL_TARGET ${impl}
@@ -72,9 +79,11 @@ function(kathos_add_plugin)
         AUV2_SUBTYPE_CODE "${P_AU_SUBTYPE}"
         AUV2_INSTRUMENT_TYPE "aufx"
 
-        STANDALONE_CONFIGURATIONS
-            standalone "${P_DISPLAY_NAME}" "${P_ID}"
+        ${standalone}
     )
+    if (NOT APPLE)
+        return()
+    endif()
 
     # Bundle metadata clap-wrapper leaves empty or derives from the name.
     set(copyright "Copyright (c) 2026 Scannou. MIT License.")

@@ -1,9 +1,14 @@
 # Developer tools, not shipped.
-if (NOT KATHOS_BUILD_PLUGINS)
+if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
     if (WIN32)
-        add_executable(kathos-samples pictures/win/main.cpp pictures/Samples.cpp pictures/Data.cpp)
+        add_executable(kathos-samples pictures/win/main.cpp pictures/Samples.cpp pictures/Data.cpp win/Png.cpp)
         target_link_libraries(kathos-samples PRIVATE kathos-pictures-portable kathos-warnings ole32 windowscodecs)
         kathos_cxx20(kathos-samples)
+
+        add_executable(kathos-snapshot snapshot/win/main.cpp win/Png.cpp)
+        target_include_directories(kathos-snapshot PRIVATE "${PROJECT_SOURCE_DIR}/libs/clap/include")
+        target_link_libraries(kathos-snapshot PRIVATE kathos-warnings ole32 windowscodecs)
+        kathos_cxx20(kathos-snapshot)
     endif()
     return()
 endif()

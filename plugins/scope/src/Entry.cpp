@@ -15,7 +15,7 @@ void kathos_scope_deinit();
 const void* kathos_scope_get_factory(const char* factoryId);
 
 extern "C" {
-CLAP_EXPORT const clap_plugin_entry clap_entry{
+const clap_plugin_entry clap_entry{   // exported by its declaration in clap/entry.h
     CLAP_VERSION_INIT,
     kathos_scope_init,
     kathos_scope_deinit,

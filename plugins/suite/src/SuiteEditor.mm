@@ -102,7 +102,7 @@ public:
         return true;
     }
 
-    void setSize(uint32_t width, uint32_t height) override {
+    void setSize(double width, double height) override {
         [_view setFrameSize:NSMakeSize(width, height)];
     }
 

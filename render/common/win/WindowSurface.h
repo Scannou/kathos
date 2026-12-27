@@ -1,0 +1,56 @@
+//
+//  WindowSurface.h
+//  kathos-render
+//
+//  What a window shows, drawn with Direct2D on the graphics card.
+//
+
+#pragma once
+
+#include "GraphicsDevice.h"
+
+#include <memory>
+#include <optional>
+
+namespace kathos::ui {
+
+class WindowSurface {
+public:
+    explicit WindowSurface(HWND window) : _window(window) {}
+    ~WindowSurface() { drop(); }
+    WindowSurface(const WindowSurface&) = delete;
+    WindowSurface& operator=(const WindowSurface&) = delete;
+
+    // Ready to be drawn into at this size in pixels. False when it cannot be, for
+    // now or for good.
+    bool prepare(UINT width, UINT height);
+
+    // While prepared: the context to draw with, and the canvas on it.
+    ID2D1DeviceContext* context() const { return _context.Get(); }
+    CanvasTarget& canvas() { return *_canvas; }
+    // Changes when all that was made with context() has to be made again.
+    int generation() const { return _generation; }
+
+    // Have what is drawn from here on go to the window, and show it. Between the
+    // two: canvas().begin() and end(), whose result show() takes.
+    void drawToWindow() { _context->SetTarget(_image.Get()); }
+    // False when it was lost on the way and has to be drawn again.
+    bool show(HRESULT drawn);
+    // A drawing pass somewhere else ended with `result`.
+    void check(HRESULT result);
+
+private:
+    void drop();
+    bool makeImage();
+
+    HWND _window;
+    std::shared_ptr<GraphicsDevice> _device;
+    ComPtr<ID2D1DeviceContext> _context;
+    std::optional<CanvasTarget> _canvas;
+    ComPtr<IDXGISwapChain1> _chain;
+    ComPtr<ID2D1Bitmap1> _image;   // the swap chain's, as a target
+    UINT _width = 0, _height = 0;
+    int _generation = 0;
+};
+
+} // namespace kathos::ui

@@ -33,6 +33,9 @@ for dir in patches/*/; do
     done
 done
 
+# The validator below is the Mac's.
+[[ "$(uname)" == Darwin ]] || exit 0
+
 CLAP_VALIDATOR_VERSION=0.4.1
 CLAP_VALIDATOR_ASSET=clap-validator-0.4.1-127-g152b982-macos-universal.zip
 if [[ ! -x tools/clap-validator ]]; then

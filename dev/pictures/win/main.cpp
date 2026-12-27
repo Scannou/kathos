@@ -9,12 +9,12 @@
 //  kathos-samples <folder>
 //
 
+#include "../../win/Png.h"
 #include "../Samples.h"
 
 #include <CanvasTarget.h>
 
 #include <d3d11.h>
-#include <wincodec.h>
 
 #include <cmath>
 #include <cstdio>
@@ -25,15 +25,10 @@
 using kathos::ui::Canvas;
 using kathos::ui::CanvasTarget;
 using kathos::ui::ComPtr;
+using pictures::check;
+using pictures::savePng;
 
 namespace {
-
-void check(HRESULT result, const char* what) {
-    if (SUCCEEDED(result)) return;
-    char text[160];
-    std::snprintf(text, sizeof text, "%s: 0x%08lx", what, static_cast<unsigned long>(result));
-    throw std::runtime_error(text);
-}
 
 ComPtr<ID2D1DeviceContext> makeContext() {
     ComPtr<ID3D11Device> d3d;
@@ -59,40 +54,18 @@ ComPtr<ID2D1Bitmap1> makeBitmap(ID2D1DeviceContext* context, D2D1_SIZE_U size, D
     return bitmap;
 }
 
-void savePng(IWICImagingFactory* wic, ID2D1DeviceContext* context, ID2D1Bitmap1* drawn, const std::filesystem::path& path) {
+void savePicture(ID2D1DeviceContext* context, ID2D1Bitmap1* drawn, const std::filesystem::path& path) {
     const D2D1_SIZE_U size = drawn->GetPixelSize();
     const ComPtr<ID2D1Bitmap1> copy =
         makeBitmap(context, size, D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW);
     check(copy->CopyFromBitmap(nullptr, drawn, nullptr), "CopyFromBitmap");
     D2D1_MAPPED_RECT pixels{};
     check(copy->Map(D2D1_MAP_OPTIONS_READ, &pixels), "Map");
-    ComPtr<IWICBitmap> bitmap;
-    const HRESULT read = wic->CreateBitmapFromMemory(size.width, size.height, GUID_WICPixelFormat32bppPBGRA, pixels.pitch,
-                                                     pixels.pitch * size.height, pixels.bits, &bitmap);
+    savePng({size.width, size.height, pixels.pitch, pixels.bits}, path);
     copy->Unmap();
-    check(read, "CreateBitmapFromMemory");
-
-    ComPtr<IWICStream> stream;
-    ComPtr<IWICBitmapEncoder> encoder;
-    ComPtr<IWICBitmapFrameEncode> frame;
-    check(wic->CreateStream(&stream), "CreateStream");
-    check(stream->InitializeFromFilename(path.wstring().c_str(), GENERIC_WRITE), "InitializeFromFilename");
-    check(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder), "CreateEncoder");
-    check(encoder->Initialize(stream.Get(), WICBitmapEncoderNoCache), "Initialize");
-    check(encoder->CreateNewFrame(&frame, nullptr), "CreateNewFrame");
-    check(frame->Initialize(nullptr), "Initialize frame");
-    check(frame->SetSize(size.width, size.height), "SetSize");
-    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
-    check(frame->SetPixelFormat(&format), "SetPixelFormat");
-    // Converts to what the frame takes, not premultiplied.
-    check(frame->WriteSource(bitmap.Get(), nullptr), "WriteSource");
-    check(frame->Commit(), "Commit frame");
-    check(encoder->Commit(), "Commit");
 }
 
 void drawAll(const std::filesystem::path& folder) {
-    ComPtr<IWICImagingFactory> wic;
-    check(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)), "WICImagingFactory");
     const ComPtr<ID2D1DeviceContext> context = makeContext();
     CanvasTarget target(context);
     int count = 0;
@@ -110,7 +83,7 @@ void drawAll(const std::filesystem::path& folder) {
             }
             check(target.end(), sample.name.c_str());
             context->SetTarget(nullptr);
-            savePng(wic.Get(), context.Get(), bitmap.Get(), folder / (sample.name + "@" + std::to_string(scale) + "x.png"));
+            savePicture(context.Get(), bitmap.Get(), folder / (sample.name + "@" + std::to_string(scale) + "x.png"));
             ++count;
         }
     });
