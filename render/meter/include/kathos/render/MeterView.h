@@ -2,7 +2,7 @@
 //  MeterView.h
 //  kathos-render (ported from foo_jl_levelmeter_mac LevelMeterView.h)
 //
-//  Flipped view that draws the latest snapshot through MeterRenderer and
+//  Flipped view that draws the latest snapshot through MeterPicture and
 //  reports clicks on the bars and figures (reset). Objective-C++ only.
 //
 

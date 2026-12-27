@@ -5,7 +5,7 @@
 
 #import "kathos/render/MeterView.h"
 
-#import "kathos/render/MeterRenderer.h"
+#include "kathos/render/MeterPicture.h"
 
 // Transparent view over the meter for the parts that change every frame.
 // The overlay view above it uses the same class.
@@ -29,7 +29,7 @@
 // draw over their needles (pivot, glass, window shadow); it changes when the
 // view does, not every frame.
 @implementation KathosMeterView {
-    kathos::meter::MeterRenderer _renderer;
+    kathos::meter::MeterPicture _picture;
     kathos::meter::MeterSettings _settings;
     kathos::meter::DisplaySettings _display;
     kathos::meter::Snapshot _snapshot;
@@ -66,7 +66,7 @@
     return self;
 }
 
-- (BOOL)isFlipped { return YES; }   // the renderer works top-down
+- (BOOL)isFlipped { return YES; }   // the picture is drawn top-down
 - (BOOL)isOpaque { return NO; }
 
 - (void)applySettings:(const kathos::meter::MeterSettings &)settings {
@@ -106,8 +106,8 @@
 }
 
 - (void)drawPass:(kathos::meter::Pass)pass {
-    CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
-    _renderer.draw(ctx, self.bounds, _display, _snapshot, pass);
+    kathos::ui::Canvas canvas([[NSGraphicsContext currentContext] CGContext]);
+    _picture.draw(canvas, {self.bounds.size.width, self.bounds.size.height}, _display, _snapshot, pass);
 }
 
 - (void)viewDidChangeEffectiveAppearance {
@@ -126,7 +126,7 @@
         return;
     }
     const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
-    switch (_renderer.hitTest(p)) {
+    switch (_picture.hitTest({p.x, p.y})) {
         case kathos::meter::HitArea::Peaks:
             if (self.onResetPeaks) self.onResetPeaks();
             break;

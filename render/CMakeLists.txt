@@ -43,7 +43,7 @@ target_link_libraries(kathos-render-spectrum INTERFACE kathos-render-common kath
 
 add_library(kathos-render-meter INTERFACE)
 target_sources(kathos-render-meter INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterRenderer.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/meter/src/MeterView.mm
 )
 target_include_directories(kathos-render-meter INTERFACE meter/include)

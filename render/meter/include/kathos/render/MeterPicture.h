@@ -1,15 +1,15 @@
 //
-//  MeterRenderer.h
+//  MeterPicture.h
 //  kathos-render (ported from foo_jl_levelmeter_mac MeterRenderer.h)
 //
-//  Draws the meter into the current NSGraphicsContext. Coordinates are
-//  top-left origin: call it from a flipped view (or a flipped context).
-//  Objective-C++ only.
+//  Kathos Meter's picture: bars and figures, or needles on analog faces. In
+//  parts, for a view to keep the still ones while the live one moves. Plain
+//  C++, the same on every system.
 //
 
 #pragma once
 
-#import <Cocoa/Cocoa.h>
+#include "kathos/render/Canvas.h"
 
 #include <kathos/meter/DisplaySettings.h>
 #include <kathos/meter/MeterEngine.h>
@@ -29,30 +29,27 @@ enum class HitArea {
 // the size (background, scales, names); Live is the rest, drawn over it.
 // Overlay is drawn over Live and also only changes with the settings or the
 // size: the analog pivot housing, glass glare and window shadow sit above
-// the needles. All draws the three in that order.
+// the needles.
 enum class Pass {
-    All,
     Static,
     Live,
     Overlay,
 };
 
-class MeterRenderer {
+class MeterPicture {
 public:
-    // Draw `pass` inside `bounds`.
-    void draw(CGContextRef ctx, CGRect bounds, const DisplaySettings &s, const Snapshot &snap,
-              Pass pass = Pass::All);
+    void draw(ui::Canvas &canvas, ui::Size size, const DisplaySettings &s, const Snapshot &snap, Pass pass);
 
     // What a click at `p` would reset (uses the last layout drawn).
-    HitArea hitTest(CGPoint p) const;
+    HitArea hitTest(ui::Point p) const;
 
 private:
-    void drawDigital(CGContextRef ctx, CGRect bounds, const DisplaySettings &s, const Snapshot &snap, Pass pass);
-    void drawAnalog(CGContextRef ctx, CGRect bounds, const DisplaySettings &s, const Snapshot &snap, Pass pass);
+    void drawDigital(ui::Canvas &canvas, const DisplaySettings &s, const Snapshot &snap, Pass pass);
+    void drawAnalog(ui::Canvas &canvas, const DisplaySettings &s, const Snapshot &snap, Pass pass);
 
     meter_layout::Result _layout;
     bool _analog = false;
-    CGRect _bounds = CGRectZero;
+    ui::Size _size;
 };
 
 } // namespace kathos::meter

@@ -14,8 +14,10 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace kathos::ui {
 
@@ -29,6 +31,17 @@ struct Size {
 
 struct Rect {
     double x = 0.0, y = 0.0, w = 0.0, h = 0.0;
+
+    bool empty() const { return w <= 0.0 || h <= 0.0; }
+    double maxX() const { return x + w; }
+    double maxY() const { return y + h; }
+    double midX() const { return x + w / 2; }
+    double midY() const { return y + h / 2; }
+    bool contains(Point p) const { return p.x >= x && p.x < maxX() && p.y >= y && p.y < maxY(); }
+    bool intersects(const Rect& r) const { return x < r.maxX() && r.x < maxX() && y < r.maxY() && r.y < maxY(); }
+    // Smaller by this much on each side; larger when negative.
+    Rect inset(double dx, double dy) const { return {x + dx, y + dy, w - 2 * dx, h - 2 * dy}; }
+    Rect offset(double dx, double dy) const { return {x + dx, y + dy, w, h}; }
 };
 
 // A theme colour (0xAARRGGBB in Display P3, see ThemeColor.h), its alpha
@@ -48,13 +61,29 @@ struct Stroke {
     Join join = Join::Miter;
 };
 
-enum class Weight { Regular, Semibold };
+// Thrown by everything drawn while it is set: `right` and `up` points away,
+// its edge softened over `blur` points.
+struct Shadow {
+    double right = 0.0, up = 0.0;
+    double blur = 0.0;
+    Colour colour;
+};
+
+enum class Weight { Regular, Medium, Semibold, Bold };
 
 // The system's user interface font.
 struct Font {
     double size = 11.0;
     Weight weight = Weight::Regular;
     bool tabularDigits = false;   // digits of one width, so that numbers do not jitter
+    double tracking = 0.0;        // points between letters, on top of the font's own
+};
+
+// A piece of a line of text.
+struct TextRun {
+    std::string text;   // UTF-8
+    Font font;
+    Colour colour;
 };
 
 class Canvas {
@@ -65,23 +94,60 @@ public:
     Canvas(const Canvas&) = delete;
     Canvas& operator=(const Canvas&) = delete;
 
+    // While it lives the clip and the shadow can be changed; then they are as
+    // before.
+    class Scope {
+    public:
+        explicit Scope(Canvas& canvas) : _canvas(canvas) { _canvas.save(); }
+        ~Scope() { _canvas.restore(); }
+        Scope(const Scope&) = delete;
+        Scope& operator=(const Scope&) = delete;
+
+    private:
+        Canvas& _canvas;
+    };
+    void setShadow(const Shadow& shadow);
+
     // Replace what is there with the colour, its alpha too.
     void clear(const Rect& rect, Colour colour);
+    void fillRect(const Rect& rect, Colour colour) { fillRects(&rect, 1, colour); }
+    // Rectangles that do not overlap; empty ones draw nothing.
+    void fillRects(const Rect* rects, size_t count, Colour colour);
+    void fillEllipse(const Rect& bounds, Colour colour);
 
     // Build the current path; the calls below draw it and start a new one.
     void moveTo(Point p);
     void lineTo(Point p);
     void closePath();
+    void addRoundedRect(const Rect& rect, double radius);
+    // Clockwise, angles in radians from the right.
+    void addArc(Point centre, double radius, double from, double to);
+    void fill(Colour colour);
     void stroke(const Stroke& stroke);
     void fillAndStroke(Colour fill, const Stroke& stroke);
 
+    // Draw only inside the current path from here on (see Scope).
+    void clip();
+
     void strokeCircle(Point centre, double radius, const Stroke& stroke);
+
+    // From one colour to the other, over the whole clip: across the band
+    // between two points, nothing outside it; or from a centre outwards, the
+    // outer colour going on past the radius.
+    void linearGradient(Point from, Point to, Colour first, Colour second);
+    void radialGradient(Point centre, double radius, Colour inner, Colour outer);
 
     // One line of UTF-8 text, from its top left corner.
     static Size textSize(const std::string& text, const Font& font);
     void drawText(const std::string& text, Point topLeft, const Font& font, Colour colour);
+    // Several pieces on one baseline.
+    static Size textSize(const std::vector<TextRun>& runs);
+    void drawText(const std::vector<TextRun>& runs, Point topLeft);
 
 private:
+    void save();
+    void restore();
+
     void* _context;
 };
 
