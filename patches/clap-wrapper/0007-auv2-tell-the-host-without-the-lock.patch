@@ -1,0 +1,296 @@
+diff --git a/src/detail/auv2/auv2_base_classes.h b/src/detail/auv2/auv2_base_classes.h
+index 100dd72..4bc4828 100644
+--- a/src/detail/auv2/auv2_base_classes.h
++++ b/src/detail/auv2/auv2_base_classes.h
+@@ -659,6 +659,8 @@ class WrapAsAUV2 : public ausdk::AUBase,
+   void setupParameters(const clap_plugin_t *plugin, const clap_plugin_params_t *params) override final;
+ 
+   void param_rescan(clap_param_rescan_flags flags) override;
++  // what the host is to hear of it, through tellHost(). Main thread, from onIdle()
++  void announceRescan(clap_param_rescan_flags flags);
+ 
+   // ext_host_params
+   void param_clear(clap_id param, clap_param_clear_flags flags) override
+@@ -1082,6 +1084,21 @@ class WrapAsAUV2 : public ausdk::AUBase,
+   // main thread: when onIdle() first held the pending mark_dirty() back
+   std::optional<std::chrono::steady_clock::time_point> _markDirtyHeldSince;
+   std::atomic_bool _requestRestart = false;
++  // the flags of the param_rescan()s since the last idle tick, serviced in onIdle()
++  std::atomic<clap_param_rescan_flags> _rescanToAnnounce = 0;
++
++  // What the host is to be told, collected while this instance is locked and delivered
++  // by onIdle() once it no longer is. Telling the host takes AudioToolbox's lock on its
++  // listeners. Another thread may hold that one while it delivers a change and reads the
++  // value from this AU, which takes the AU's entry mutex: with the mutex held here, each
++  // would wait for the other for good.
++  std::mutex _newsMutex;  // the innermost lock: nothing is called with it held
++  std::vector<AudioUnitEvent> _news;
++  void tellHost(const AudioUnitEvent &event);
++  void tellHostPropertyChanged(AudioUnitPropertyID id);
++  // The plugin is in a flush(), not in a render: its edits go through tellHost().
++  // Guarded by _processLock.
++  bool _flushing = false;
+   // set by request_process(), serviced in onIdle()
+   std::atomic_bool _requestProcess = false;
+   // "there are parameter events to move": set by param_request_flush() for the
+diff --git a/src/wrapasauv2.cpp b/src/wrapasauv2.cpp
+index 1d46cac..d351234 100644
+--- a/src/wrapasauv2.cpp
++++ b/src/wrapasauv2.cpp
+@@ -689,6 +689,34 @@ void WrapAsAUV2::param_rescan(clap_param_rescan_flags flags)
+   // Re-call setup parameters which will just reset info if the param exists
+   setupParameters(_plugin->_plugin, _plugin->_ext._params);
+ 
++  // A plugin rescans while the host loads a state, that is with the AU's entry mutex held.
++  // The next idle tick tells the host. See tellHost().
++  if (_isBypassed != wasBypassed) _bypassChanged = true;
++  _rescanToAnnounce.fetch_or(flags);
++}
++
++void WrapAsAUV2::tellHost(const AudioUnitEvent &event)
++{
++  std::lock_guard<std::mutex> guard(_newsMutex);
++  _news.push_back(event);
++}
++
++void WrapAsAUV2::tellHostPropertyChanged(AudioUnitPropertyID id)
++{
++  AudioUnitEvent event{};
++  event.mEventType = kAudioUnitEvent_PropertyChange;
++  event.mArgument.mProperty = {GetComponentInstance(), id, kAudioUnitScope_Global, 0};
++  std::lock_guard<std::mutex> guard(_newsMutex);
++  // once is enough: the host reads the property as it is by then
++  for (const auto &e : _news)
++  {
++    if (e.mEventType == kAudioUnitEvent_PropertyChange && e.mArgument.mProperty.mPropertyID == id) return;
++  }
++  _news.push_back(event);
++}
++
++void WrapAsAUV2::announceRescan(clap_param_rescan_flags flags)
++{
+   // Only the values changed (a preset the plugin loaded itself, say): the list
+   // and the infos are the ones the host has, so a new ParameterList, ParameterInfo
+   // and ClassInfo are the wrong news. Logic Pro takes its time over each of them:
+@@ -711,24 +739,15 @@ void WrapAsAUV2::param_rescan(clap_param_rescan_flags flags)
+       myEvent.mArgument.mParameter.mParameterID = id;
+       myEvent.mArgument.mParameter.mScope = kAudioUnitScope_Global;
+       myEvent.mArgument.mParameter.mElement = 0;
+-      AUEventListenerNotify(NULL, NULL, &myEvent);
++      tellHost(myEvent);
+     }
+-    if (_isBypassed != wasBypassed)
+-      PropertyChanged(kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0);
+     return;
+   }
+ 
+   {
+-    PropertyChanged(kAudioUnitProperty_ParameterList, kAudioUnitScope_Global, 0);
+-    PropertyChanged(kAudioUnitProperty_ParameterInfo, kAudioUnitScope_Global, 0);
+-    PropertyChanged(kAudioUnitProperty_ClassInfo, kAudioUnitScope_Global, 0);
+-
+-    // setupParameters() re-reads the bypass parameter's value and may have
+-    // flipped _isBypassed with it (a plugin that restored a bypassed state and
+-    // rescanned, say). Announced here rather than through _bypassChanged:
+-    // param_rescan is [main-thread], which is where a property change belongs.
+-    if (_isBypassed != wasBypassed)
+-      PropertyChanged(kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0);
++    tellHostPropertyChanged(kAudioUnitProperty_ParameterList);
++    tellHostPropertyChanged(kAudioUnitProperty_ParameterInfo);
++    tellHostPropertyChanged(kAudioUnitProperty_ClassInfo);
+     return;
+   }
+ 
+@@ -1749,7 +1768,9 @@ bool WrapAsAUV2::activateCLAP()
+       if (_flushAdapter)
+       {
+         auto guarantee_mainthread = _plugin->AlwaysMainThread();
++        _flushing = true;
+         _flushAdapter->flush();
++        _flushing = false;
+         _parametersWaiting = false;
+       }
+ 
+@@ -2017,7 +2038,10 @@ void WrapAsAUV2::onBeginEdit(clap_id id)
+   myEvent.mArgument.mParameter.mParameterID = (AudioUnitParameterID)id;
+   myEvent.mArgument.mParameter.mScope = kAudioUnitScope_Global;
+   myEvent.mArgument.mParameter.mElement = 0;
+-  AUEventListenerNotify(NULL, NULL, &myEvent);
++  if (_flushing)
++    tellHost(myEvent);
++  else
++    AUEventListenerNotify(NULL, NULL, &myEvent);
+ 
+ #else
+   _queueToUI.push(BeginEvent(id));
+@@ -2041,7 +2065,10 @@ void WrapAsAUV2::onPerformEdit(const clap_event_param_value_t *value)
+   myEvent.mArgument.mParameter.mParameterID = (AudioUnitParameterID)value->param_id;
+   myEvent.mArgument.mParameter.mScope = kAudioUnitScope_Global;
+   myEvent.mArgument.mParameter.mElement = 0;
+-  AUEventListenerNotify(NULL, NULL, &myEvent);
++  if (_flushing)
++    tellHost(myEvent);
++  else
++    AUEventListenerNotify(NULL, NULL, &myEvent);
+ #else
+ 
+   _queueToUI.push(ValueEvent(value));
+@@ -2064,7 +2091,10 @@ void WrapAsAUV2::onEndEdit(clap_id id)
+   myEvent.mArgument.mParameter.mParameterID = (AudioUnitParameterID)id;
+   myEvent.mArgument.mParameter.mScope = kAudioUnitScope_Global;
+   myEvent.mArgument.mParameter.mElement = 0;
+-  AUEventListenerNotify(NULL, NULL, &myEvent);
++  if (_flushing)
++    tellHost(myEvent);
++  else
++    AUEventListenerNotify(NULL, NULL, &myEvent);
+ #else
+   _queueToUI.push(EndEvent(id));
+ #endif
+@@ -2085,7 +2115,7 @@ void WrapAsAUV2::pushQueuedEventsToHost()
+         myEvent.mArgument.mParameter.mParameterID = (AudioUnitParameterID)e._data._id;
+         myEvent.mArgument.mParameter.mScope = kAudioUnitScope_Global;
+         myEvent.mArgument.mParameter.mElement = 0;
+-        AUEventListenerNotify(NULL, NULL, &myEvent);
++        tellHost(myEvent);
+       }
+       break;
+       case queueEvent::type::editend:
+@@ -2096,7 +2126,7 @@ void WrapAsAUV2::pushQueuedEventsToHost()
+         myEvent.mArgument.mParameter.mParameterID = (AudioUnitParameterID)e._data._id;
+         myEvent.mArgument.mParameter.mScope = kAudioUnitScope_Global;
+         myEvent.mArgument.mParameter.mElement = 0;
+-        AUEventListenerNotify(NULL, NULL, &myEvent);
++        tellHost(myEvent);
+       }
+       break;
+       case queueEvent::type::editvalue:
+@@ -2116,7 +2146,7 @@ void WrapAsAUV2::pushQueuedEventsToHost()
+         myEvent.mArgument.mParameter.mParameterID = paramId;
+         myEvent.mArgument.mParameter.mScope = kAudioUnitScope_Global;
+         myEvent.mArgument.mParameter.mElement = 0;
+-        AUEventListenerNotify(NULL, NULL, &myEvent);
++        tellHost(myEvent);
+       }
+       break;
+     }
+@@ -2127,7 +2157,7 @@ void WrapAsAUV2::onIdle()
+ {
+   // Preserve pending work when a host lifecycle call owns the CLAP main-thread state.
+   // Waiting here could block the real UI thread while host initialization waits for it.
+-  const std::unique_lock<ausdk::AUMutex> mainThreadGuard(*_mainThreadMutex, std::try_to_lock);
++  std::unique_lock<ausdk::AUMutex> mainThreadGuard(*_mainThreadMutex, std::try_to_lock);
+   if (!mainThreadGuard.owns_lock()) return;
+   if (!_plugin) return;
+ 
+@@ -2143,9 +2173,11 @@ void WrapAsAUV2::onIdle()
+       _presetCacheBuilt = false;
+     }
+     rebuildPresetCache();
+-    PropertyChanged(kAudioUnitProperty_FactoryPresets, kAudioUnitScope_Global, 0);
++    tellHostPropertyChanged(kAudioUnitProperty_FactoryPresets);
+   }
+ 
++  if (const auto flags = _rescanToAnnounce.exchange(0)) announceRescan(flags);
++
+   if (_bypassChanged.exchange(false))
+   {
+     // The bypass moved from the plugin's side (see noteBypassParameterValue).
+@@ -2154,7 +2186,7 @@ void WrapAsAUV2::onIdle()
+     // happens to refresh it.
+     LOGINFO("[clap-wrapper] auv2: bypass now {} (announced from the plugin side)",
+             _isBypassed ? "on" : "off");
+-    PropertyChanged(kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0);
++    tellHostPropertyChanged(kAudioUnitProperty_BypassEffect);
+   }
+ 
+   // Not while the plugin is in a parameter gesture. Logic records none of the
+@@ -2180,13 +2212,13 @@ void WrapAsAUV2::onIdle()
+     // The plugin's state no longer matches what the host last read. Apple's
+     // v2->v3 bridge turns this into a KVO notification on the AUAudioUnit's
+     // fullState, so v3 hosts hear it too.
+-    PropertyChanged(kAudioUnitProperty_ClassInfo, kAudioUnitScope_Global, 0);
++    tellHostPropertyChanged(kAudioUnitProperty_ClassInfo);
+     // Logic Pro does not listen to ClassInfo: a plugin whose state is not
+     // (only) its parameters changed, called mark_dirty, and Logic's Compare
+     // button stayed dark. What Logic does hear is the preset changing, so that
+     // is announced as well. The preset itself is unchanged, and a host that
+     // reads it gets the same answer as before.
+-    PropertyChanged(kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0);
++    tellHostPropertyChanged(kAudioUnitProperty_PresentPreset);
+   }
+ 
+   if (_requestUICallback)
+@@ -2318,6 +2350,7 @@ void WrapAsAUV2::onIdle()
+     // has to survive into the next tick.
+     _requestedFlush = false;
+     _parametersWaiting = false;
++    _flushing = true;
+ 
+     if (_initialized && _processAdapter)
+     {
+@@ -2333,10 +2366,39 @@ void WrapAsAUV2::onIdle()
+       auto guarantee_mainthread = _plugin->AlwaysMainThread();
+       flushParameters();
+     }
++    _flushing = false;
+   }
+ 
+   // Announce anything the flush just produced in this tick rather than the next.
+   pushQueuedEventsToHost();
++
++  // Now tell the host, with nothing locked. This instance may be disposed of on another
++  // thread from here on: only what was copied before is used.
++  std::vector<AudioUnitEvent> news;
++  {
++    std::lock_guard<std::mutex> guard(_newsMutex);
++    news.swap(_news);
++  }
++  if (news.empty()) return;
++  const auto listeners = GetPropertyListeners();
++  mainThreadGuard.unlock();
++
++  for (const auto &event : news)
++  {
++    if (event.mEventType != kAudioUnitEvent_PropertyChange)
++    {
++      AUEventListenerNotify(NULL, NULL, &event);
++      continue;
++    }
++    // as AUBase::PropertyChanged()
++    const auto &property = event.mArgument.mProperty;
++    for (const auto &l : listeners)
++    {
++      if (l.propertyID == property.mPropertyID)
++        l.listenerProc(l.listenerRefCon, property.mAudioUnit, property.mPropertyID, property.mScope,
++                       property.mElement);
++    }
++  }
+ }
+ 
+ // The process adapter for the deactivated case: the real one lives between
+@@ -2395,6 +2457,7 @@ void WrapAsAUV2::deliverWaitingParameters()
+ 
+   ClapWrapper::detail::shared::SpinLockGuard processGuard(_processLock);
+   _parametersWaiting = false;
++  _flushing = true;
+   if (_initialized && _processAdapter)
+   {
+     auto guarantee_audiothread = _plugin->AlwaysAudioThread();
+@@ -2405,6 +2468,7 @@ void WrapAsAUV2::deliverWaitingParameters()
+     auto guarantee_mainthread = _plugin->AlwaysMainThread();
+     flushParameters();
+   }
++  _flushing = false;
+ }
+ 
+ void WrapAsAUV2::dropWaitingParameters()
+@@ -2518,7 +2582,7 @@ OSStatus WrapAsAUV2::RestoreState(CFPropertyListRef plist)
+   const void *pName = CFDictionaryGetValue(tDict, CFSTR(kAUPresetNameKey));
+   const bool hasName = pName && CFGetTypeID(CFTypeRef(pName)) == CFStringGetTypeID();
+   NewCustomPresetSet(AUPreset{-1, hasName ? static_cast<CFStringRef>(pName) : CFSTR("Untitled")});
+-  PropertyChanged(kAudioUnitProperty_PresentPreset, kAudioUnitScope_Global, 0);
++  tellHostPropertyChanged(kAudioUnitProperty_PresentPreset);
+ 
+   /*
+    * In the read side I fall through to default, whereas in the write

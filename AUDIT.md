@@ -248,6 +248,7 @@ Audited: what changed after 0.3.2, `main` at `937399a` (0.3.3, not released): cl
 | N2 | Medium | The settings show the chosen input device while the app listens to another, or to none | Standalone apps | Yes | **Fixed** 2026-12-27 (both repros run again) |
 | N3 | Medium | Without the chosen device the app opens the default input, a Bluetooth headset's microphone included | Standalone apps | No | **Fixed** 2026-12-27 (was reproduced) |
 | N4 | Low | Data race on the bypass parameter's ID while a state loads | All, AU | Yes | Reproduced; harmless here |
+| N5 | High | Deadlock when a host loads a state on another thread | All, AU | Yes | **Fixed** 2026-12-27 (was reproduced), patch 0007. Missed by this audit, found by CI |
 
 ### N1. A block of silence while a host acts on the AU
 
@@ -288,6 +289,14 @@ Audited: what changed after 0.3.2, `main` at `937399a` (0.3.3, not released): cl
 
 - **Where:** `libs/clap-wrapper/src/wrapasauv2.cpp:568` writes `_bypassParamID` while a state loads; `:887` reads it in `SetParameter` on another thread (upstream). The plugins have no bypass parameter, so it is the same value before and after.
 - **Repro:** thread sanitizer, parameters set while states load.
+
+### N5. Deadlock when a host loads a state on another thread
+
+- **Where:** `libs/clap-wrapper/src/wrapasauv2.cpp`, `onIdle()` (upstream): it tells the host of changes with the AU's entry mutex held. Our patch 0007 had moved one such call there, which was only half of it.
+- **What happens:** the main thread holds the entry mutex and waits for AudioToolbox's lock on its listeners; the host's thread holds that one while it delivers a change, and waits for the entry mutex to read the value. The host freezes. 0.3.2 has no such mutex.
+- **Repro:** two of 51 `pluginval` runs of the Meter's AU stopped in "Plugin state" or "Plugin state restoration". A program that loads states and announces values on a second thread hangs after 125 to 28,000 loads.
+- **After the fix:** 57,000 loads in 20 s without a hang. The host hears of the changes at the next idle tick, several loads in a row as one.
+- The audit's own 35 validator runs had passed by luck.
 
 ## What passed
 

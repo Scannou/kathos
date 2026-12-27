@@ -1,5 +1,5 @@
 diff --git a/src/detail/auv2/auv2_base_classes.h b/src/detail/auv2/auv2_base_classes.h
-index 8c47868..c027e23 100644
+index 4bc4828..1a55873 100644
 --- a/src/detail/auv2/auv2_base_classes.h
 +++ b/src/detail/auv2/auv2_base_classes.h
 @@ -1009,7 +1009,7 @@ class WrapAsAUV2 : public ausdk::AUBase,
@@ -12,7 +12,7 @@ index 8c47868..c027e23 100644
    // Set when the bypass parameter moved from the plugin's side of the wrapper
    // - a value the plugin emitted, or a host write of the parameter rather than
 diff --git a/src/wrapasauv2.cpp b/src/wrapasauv2.cpp
-index 836c92d..626d2c8 100644
+index d351234..e4cfb0f 100644
 --- a/src/wrapasauv2.cpp
 +++ b/src/wrapasauv2.cpp
 @@ -7,6 +7,7 @@
@@ -23,7 +23,7 @@ index 836c92d..626d2c8 100644
  #include <mutex>
  #include <thread>
  #include <Block.h>
-@@ -1897,10 +1898,26 @@ OSStatus WrapAsAUV2::Render(AudioUnitRenderActionFlags &inFlags, const AudioTime
+@@ -1902,10 +1903,26 @@ OSStatus WrapAsAUV2::Render(AudioUnitRenderActionFlags &inFlags, const AudioTime
    constexpr AudioUnitRenderActionFlags cannotProcess =
        kAudioOfflineUnitRenderAction_Preflight | kAudioOfflineUnitRenderAction_Complete;
  

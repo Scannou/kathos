@@ -92,15 +92,22 @@ error and opens the stream again once the device is back. Here a sheet on the
 app window says which device went, with a button to the audio settings, and
 nothing is opened by itself: the user chooses.
 
-### 0007-auv2-announce-a-rescan-on-the-main-thread
+### 0007-auv2-tell-the-host-without-the-lock
 
-Deadlock. A state load holds the AU's entry mutex, and a plugin that calls
-`params.rescan()` from it has the wrapper notify the host's listeners, which takes
-AudioToolbox's lock on them. The main thread takes the two in the other order when
-it delivers earlier changes. With a state loaded on another thread both can wait
-for good; pluginval's "Background thread state" and "Plugin state restoration"
-tests hung in about every second run. Off the main thread the host is now told
-from `onIdle()`.
+Deadlock. Telling the host of a changed value or property takes AudioToolbox's
+lock on its listeners, and the wrapper did it with the AU's entry mutex held: from
+`onIdle()`, from a state being loaded and from a flush. Another thread takes the
+two in the other order when it delivers a change and reads the value from the AU,
+as hosts do that load states on a thread of their own. Then both wait for good, and
+the main thread is one of them. v0.16.0 had no such mutex.
+
+What the host is to hear is now collected (`tellHost()`), and `onIdle()` tells it
+after it has let go of the mutex. pluginval's "Plugin state" tests hung in 2 of
+51 runs of the Meter's AU; a test made for it (states loaded and values
+announced on a second thread) hung within seconds.
+
+Still told at once, on the audio thread and without the mutex: the plugin's own
+edits that a render carries.
 
 Upstream: free-audio/clap-wrapper, affects v0.18.0.
 
