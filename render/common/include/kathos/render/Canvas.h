@@ -8,8 +8,10 @@
 //  (mac/Canvas.mm: Core Graphics and AppKit's text), so a call costs no more
 //  than the system's own.
 //
-//  Coordinates are points with y growing downwards. A Canvas lives for one
-//  drawing pass, on the thread that draws.
+//  Coordinates are points with y growing downwards, or upwards for a picture
+//  that says so: its view then hands over a context that way up. Text stands
+//  upright in both. A Canvas lives for one drawing pass, on the thread that
+//  draws.
 //
 
 #pragma once
@@ -50,6 +52,9 @@ struct Colour {
     uint32_t argb = 0xFF000000u;
     double alpha = 1.0;
 };
+
+// The colour with `alpha` in place of its own.
+inline Colour withAlpha(uint32_t argb, double alpha) { return {argb | 0xFF000000u, alpha}; }
 
 enum class Cap { Butt, Round };
 enum class Join { Miter, Round };
@@ -96,7 +101,8 @@ struct TextRun {
 class Canvas {
 public:
     // Draws into `context`, which outlives the canvas. On the Mac a
-    // CGContextRef that is also the current NSGraphicsContext's, flipped.
+    // CGContextRef that is also the current NSGraphicsContext's, which must be
+    // flipped just when y grows downwards.
     explicit Canvas(void* context) : _context(context) {}
     Canvas(const Canvas&) = delete;
     Canvas& operator=(const Canvas&) = delete;
@@ -147,12 +153,13 @@ public:
     void radialGradient(Point centre, double radius, Colour inner, Colour outer);
 
     static FontHeight fontHeight(const Font& font);
-    // One line of UTF-8 text, from its top left corner.
+    // One line of UTF-8 text, from its top left corner (y upwards: from its
+    // bottom left one).
     static Size textSize(const std::string& text, const Font& font);
-    void drawText(const std::string& text, Point topLeft, const Font& font, Colour colour);
+    void drawText(const std::string& text, Point corner, const Font& font, Colour colour);
     // Several pieces on one baseline.
     static Size textSize(const std::vector<TextRun>& runs);
-    void drawText(const std::vector<TextRun>& runs, Point topLeft);
+    void drawText(const std::vector<TextRun>& runs, Point corner);
 
 private:
     void save();

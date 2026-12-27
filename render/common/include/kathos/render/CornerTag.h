@@ -34,11 +34,10 @@ inline Rect drawCornerTag(Canvas& canvas, const std::string& label, const Rect& 
         box.y = std::max(std::round(toolbar.midY() - h / 2.0), top);
     }
     if (box.x < plot.x + kInset || box.maxY() > plot.maxY() - kInset) return {};
-    constexpr uint32_t kOpaque = 0xFF000000u;
     canvas.addRoundedRect(box, 3.0);
-    canvas.fill({panel | kOpaque, 0.75});
+    canvas.fill(withAlpha(panel, 0.75));
     canvas.addRoundedRect(box.inset(0.5, 0.5), 2.5);
-    canvas.stroke({{text.argb | kOpaque, 0.5}});
+    canvas.stroke({withAlpha(text.argb, 0.5)});
     canvas.drawText(label, {box.x + kPadX, box.y + kPadY}, font, text);
     return box;
 }

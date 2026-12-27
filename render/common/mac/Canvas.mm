@@ -11,6 +11,7 @@
 
 #include <map>
 #include <tuple>
+#include <utility>
 
 namespace kathos::ui {
 
@@ -18,10 +19,30 @@ namespace {
 
 CGContextRef cg(void* context) { return static_cast<CGContextRef>(context); }
 
-NSColor* nsColor(Colour c) {
+// Colours and fonts are kept once made, as making them took much of a frame.
+// Only the main thread draws. Some alphas follow the levels and some font sizes
+// the view's: when there are too many, all are dropped and made again.
+constexpr size_t kMaxKept = 128;
+
+struct SystemColour {
+    NSColor* ns;
+    id cg;   // the same as a CGColorRef
+};
+
+const SystemColour& systemColour(Colour c) {
+    static std::map<std::pair<uint32_t, double>, SystemColour> colours;
+    const auto key = std::make_pair(c.argb, c.alpha);
+    const auto found = colours.find(key);
+    if (found != colours.end()) return found->second;
+    if (colours.size() >= kMaxKept) colours.clear();
     NSColor* color = colorFromARGB(c.argb);
-    return c.alpha < 1.0 ? [color colorWithAlphaComponent:color.alphaComponent * c.alpha] : color;
+    if (c.alpha < 1.0) color = [color colorWithAlphaComponent:color.alphaComponent * c.alpha];
+    return colours.emplace(key, SystemColour{color, (__bridge id)color.CGColor}).first->second;
 }
+
+NSColor* nsColor(Colour c) { return systemColour(c).ns; }
+// For use at once: the next colour can drop it.
+CGColorRef cgColor(Colour c) { return (__bridge CGColorRef)systemColour(c).cg; }
 
 CGRect cg(const Rect& r) { return CGRectMake(r.x, r.y, r.w, r.h); }
 
@@ -36,13 +57,11 @@ NSFontWeight nsWeight(Weight weight) {
 }
 
 NSFont* nsFont(const Font& font) {
-    // Kept once made: AppKit looks these fonts up afresh on every call. Only
-    // the main thread draws.
     static std::map<std::tuple<double, Weight, bool>, NSFont*> fonts;
     const auto key = std::make_tuple(font.size, font.weight, font.tabularDigits);
     const auto found = fonts.find(key);
     if (found != fonts.end()) return found->second;
-    if (fonts.size() >= 64) fonts.clear();   // some sizes follow the view's while it is resized
+    if (fonts.size() >= kMaxKept) fonts.clear();
     const NSFontWeight weight = nsWeight(font.weight);
     NSFont* made = font.tabularDigits ? [NSFont monospacedDigitSystemFontOfSize:font.size weight:weight]
                                       : [NSFont systemFontOfSize:font.size weight:weight];
@@ -73,7 +92,8 @@ NSAttributedString* attributed(const std::vector<TextRun>& runs) {
 template <class Draw>
 void withGradient(Colour first, Colour second, Draw&& draw) {
     CGColorSpaceRef space = createThemeColorSpace();
-    NSArray* colours = @[(__bridge id)nsColor(first).CGColor, (__bridge id)nsColor(second).CGColor];
+    const id from = (__bridge id)cgColor(first), to = (__bridge id)cgColor(second);
+    NSArray* colours = @[from, to];
     const CGFloat places[2] = {0.0, 1.0};
     CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colours, places);
     draw(gradient);
@@ -82,7 +102,7 @@ void withGradient(Colour first, Colour second, Draw&& draw) {
 }
 
 void setStroke(CGContextRef ctx, const Stroke& s) {
-    CGContextSetStrokeColorWithColor(ctx, nsColor(s.colour).CGColor);
+    CGContextSetStrokeColorWithColor(ctx, cgColor(s.colour));
     CGContextSetLineWidth(ctx, s.width);
     CGContextSetLineCap(ctx, s.cap == Cap::Round ? kCGLineCapRound : kCGLineCapButt);
     CGContextSetLineJoin(ctx, s.join == Join::Round ? kCGLineJoinRound : kCGLineJoinMiter);
@@ -97,27 +117,27 @@ void Canvas::restore() { CGContextRestoreGState(cg(_context)); }
 
 void Canvas::setShadow(const Shadow& shadow) {
     CGContextSetShadowWithColor(cg(_context), CGSizeMake(shadow.right, shadow.up), shadow.blur,
-                                nsColor(shadow.colour).CGColor);
+                                cgColor(shadow.colour));
 }
 
 void Canvas::clear(const Rect& rect, Colour colour) {
     CGContextRef ctx = cg(_context);
     CGContextSaveGState(ctx);
     CGContextSetBlendMode(ctx, kCGBlendModeCopy);
-    CGContextSetFillColorWithColor(ctx, nsColor(colour).CGColor);
+    CGContextSetFillColorWithColor(ctx, cgColor(colour));
     CGContextFillRect(ctx, cg(rect));
     CGContextRestoreGState(ctx);
 }
 
 void Canvas::fillRects(const Rect* rects, size_t count, Colour colour) {
-    CGContextSetFillColorWithColor(cg(_context), nsColor(colour).CGColor);
+    CGContextSetFillColorWithColor(cg(_context), cgColor(colour));
     for (size_t i = 0; i < count; ++i) {
         if (!rects[i].empty()) CGContextFillRect(cg(_context), cg(rects[i]));
     }
 }
 
 void Canvas::fillEllipse(const Rect& bounds, Colour colour) {
-    CGContextSetFillColorWithColor(cg(_context), nsColor(colour).CGColor);
+    CGContextSetFillColorWithColor(cg(_context), cgColor(colour));
     CGContextFillEllipseInRect(cg(_context), cg(bounds));
 }
 
@@ -140,7 +160,7 @@ void Canvas::clip() { CGContextClip(cg(_context)); }
 void Canvas::clip(const Rect& rect) { CGContextClipToRect(cg(_context), cg(rect)); }
 
 void Canvas::fill(Colour colour) {
-    CGContextSetFillColorWithColor(cg(_context), nsColor(colour).CGColor);
+    CGContextSetFillColorWithColor(cg(_context), cgColor(colour));
     CGContextFillPath(cg(_context));
 }
 
@@ -150,7 +170,7 @@ void Canvas::stroke(const Stroke& stroke) {
 }
 
 void Canvas::fillAndStroke(Colour fill, const Stroke& stroke) {
-    CGContextSetFillColorWithColor(cg(_context), nsColor(fill).CGColor);
+    CGContextSetFillColorWithColor(cg(_context), cgColor(fill));
     setStroke(cg(_context), stroke);
     CGContextDrawPath(cg(_context), kCGPathFillStroke);
 }
@@ -184,8 +204,8 @@ Size Canvas::textSize(const std::string& text, const Font& font) {
     return {size.width, size.height};
 }
 
-void Canvas::drawText(const std::string& text, Point topLeft, const Font& font, Colour colour) {
-    [@(text.c_str()) drawAtPoint:NSMakePoint(topLeft.x, topLeft.y) withAttributes:attributes(font, &colour)];
+void Canvas::drawText(const std::string& text, Point corner, const Font& font, Colour colour) {
+    [@(text.c_str()) drawAtPoint:NSMakePoint(corner.x, corner.y) withAttributes:attributes(font, &colour)];
 }
 
 Size Canvas::textSize(const std::vector<TextRun>& runs) {
@@ -193,8 +213,8 @@ Size Canvas::textSize(const std::vector<TextRun>& runs) {
     return {size.width, size.height};
 }
 
-void Canvas::drawText(const std::vector<TextRun>& runs, Point topLeft) {
-    [attributed(runs) drawAtPoint:NSMakePoint(topLeft.x, topLeft.y)];
+void Canvas::drawText(const std::vector<TextRun>& runs, Point corner) {
+    [attributed(runs) drawAtPoint:NSMakePoint(corner.x, corner.y)];
 }
 
 } // namespace kathos::ui

@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 namespace {
@@ -82,6 +83,7 @@ void everyPicture(const pictures::Take& take) {
     pictures::compass(take);
     pictures::meter(take);
     pictures::tuner(take);
+    pictures::scope(take);
 }
 
 } // namespace
@@ -127,10 +129,11 @@ int main(int argc, const char* argv[]) {
             return 2;
         }
         [NSApplication sharedApplication];
+        setenv("KATHOS_SCOPE_CPU", "1", 1);   // a Metal layer cannot be captured
         if (bench) {
             const std::string only = argc > 2 ? argv[2] : "";
             everyPicture([&](const std::string& name, NSView* view) {
-                if (name.rfind(only, 0) != 0) return;
+                if (name.rfind(only, 0) != 0 || !view.subviews.count) return;
                 std::printf("%-36s %8.0f k\n", name.c_str(), instructionsPerFrame(view) / 1000.0);
             });
             return 0;

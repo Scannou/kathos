@@ -27,6 +27,7 @@ target_link_libraries(kathos-render-common INTERFACE kathos-core "-framework Coc
 
 add_library(kathos-render-scope INTERFACE)
 target_sources(kathos-render-scope INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/ScopePicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/ScopeView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/PhosphorGpu.mm
 )

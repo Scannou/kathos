@@ -7,13 +7,13 @@
 
 #import "kathos/render/ThemeColor.h"
 
+#include "kathos/render/ScopePicture.h"
+
 #include "PhosphorGpu.h"
 
 #import <QuartzCore/QuartzCore.h>
 
 #include <kathos/scope/PhosphorBuffer.h>
-#include <kathos/scope/ScopeLayout.h>
-#include <kathos/scope/StereoAnalysis.h>
 
 #include <algorithm>
 #include <cmath>
@@ -22,7 +22,7 @@
 #include <vector>
 
 using namespace kathos;
-namespace scope_layout = kathos::scope_layout;
+using namespace kathos::scope;
 
 namespace {
     // Trace image resolution: device pixels, in steps so a live resize does
@@ -30,18 +30,6 @@ namespace {
     const NSInteger kTraceStep = 16;
     const NSInteger kTraceMinSide = 32;
     const NSInteger kTraceMaxSide = 1024;
-
-    // Bars ease to new readings over this long.
-    const double kBarEase = 0.08;
-    // A held end of the recent range closes in on the bar over this long.
-    const double kRangeRelease = 0.25;
-
-    const int kMaxRows = 3;
-
-    const CGFloat kRangeAlpha = 0.35;
-
-    // Scopes smaller than this skip the quarter-scale guide.
-    const CGFloat kMinQuarterRingRadius = 80.0;
 
     // The background, grid and labels stay in the layer's backing store. A
     // GPU error can drop that store (the plot turned plain grey until a
@@ -80,43 +68,17 @@ namespace {
     CGColorSpaceRef _colorSpace;       // theme colours': Display P3
     CGColorSpaceRef _imageColorSpace;  // the window's, or _colorSpace without a window
 
-    // Cached settings (refreshed via applySettings:)
-    bool     _lissajous;     // square L/R picture instead of the M/S diamond
-    bool     _connect;
-    bool     _bandTrace;     // trace coloured by band
-    double   _dotSize;       // points; 0 = auto
+    ScopeSettings _settings;
     double   _persistence;   // seconds
     float    _brightness;    // energy multiplier
-    bool     _showCorrelation;
-    bool     _bandMode;
-    int      _meterPosition; // scope_layout::MeterPosition
-    int      _barThickness;  // points
-    int      _textSize;      // label size, pt
-    bool     _showGrid;
-    bool     _showLabels;
-    int      _gridOpacity;
-    uint32_t _traceColorLight, _bgColorLight, _gridColorLight;
-    uint32_t _traceColorDark,  _bgColorDark,  _gridColorDark;
-    uint32_t _bandColorLight[kPhosphorBands], _bandColorDark[kPhosphorBands];
 
     // Layout (recomputed on resize / settings change)
     scope_layout::Result _layout;
     NSRect   _plotRect;      // square the diamond is inscribed in; empty = hidden
-    NSRect   _corrRect;      // correlation meter strip; empty = hidden
-    KathosScopeBarsView *_barsView;   // over that strip
-    bool     _labelsVisible;
-
-    // Correlation rows: [0] broadband, or low / mid / high in band mode.
-    float    _target[kMaxRows];
-    bool     _targetSilent[kMaxRows];
-    float    _shown[kMaxRows];
-    bool     _shownSilent[kMaxRows];
-    // How far each shown reading has swung recently; off when the hold is 0.
-    double   _rangeHold;     // seconds
-    kathos::stereo::HeldRange _range[kMaxRows];
+    KathosScopeBarsView *_barsView;   // over the correlation meter
+    CorrelationBars _bars;
+    uint32_t _negativeColor; // of readings below zero: the system's red
     double   _sinceFullRedraw; // seconds
-    NSDictionary *_labelAttrs; // built on first use after a settings or appearance change
-    NSMutableDictionary<NSString *, NSValue *> *_labelSizes;   // of texts drawn with them
 }
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
@@ -127,10 +89,7 @@ namespace {
         _colorSpace = kathos::ui::createThemeColorSpace();
         _imageColorSpace = CGColorSpaceRetain(_colorSpace);
         _traceEmpty = true;
-        for (int i = 0; i < kMaxRows; ++i) {
-            _target[i] = _shown[i] = 0.0f;
-            _targetSilent[i] = _shownSilent[i] = true;
-        }
+        [self updateNegativeColor];
 
         if (!std::getenv("KATHOS_SCOPE_CPU")) _gpu = kathos::ui::PhosphorGpu::create();
         if (_gpu) _gpu->setColorSpace(_imageColorSpace);
@@ -149,7 +108,7 @@ namespace {
         _barsView.drawHandler = ^{ [weakSelf drawBars]; };
         [self addSubview:_barsView];
 
-        [self applySettings:kathos::scope::ScopeSettings{}];
+        [self applySettings:ScopeSettings{}];
     }
     return self;
 }
@@ -161,78 +120,39 @@ namespace {
 
 - (BOOL)isFlipped { return NO; }  // origin bottom-left: y grows upward like the scope
 
-- (void)applySettings:(const kathos::scope::ScopeSettings &)settings {
-    using namespace kathos::scope;
-    const ScopeSettings s = settings.sanitized();
-    _lissajous    = s.style == ScopeStyleLissajous;
-    _connect      = s.drawMode != DrawModeDots;
-    const bool bandTrace = s.traceColorMode == TraceColorBands;
-    if (bandTrace != _bandTrace) {
+- (void)applySettings:(const ScopeSettings &)settings {
+    const int layers = [self layerCount];
+    _settings = settings.sanitized();
+    if ([self layerCount] != layers) {
         // The layers mean something else now; drop them (and their memory).
         for (PhosphorBuffer &layer : _phosphor) layer = PhosphorBuffer();
-        _bandTrace = bandTrace;
         _traceEmpty = true;
         if (_gpu) _gpu->clear();
         else _traceLayer.contents = nil;
     }
-    _persistence  = s.persistenceMs / 1000.0;
+    _persistence  = _settings.persistenceMs / 1000.0;
     // 0-100 slider -> 0.1x .. 4x, exponential so each step looks even.
-    _brightness   = 0.1f * std::pow(40.0f, s.brightness / 100.0f);
-    _showCorrelation = s.showCorrelation;
-    _bandMode     = s.correlationMode == CorrelationBands;
-    _meterPosition = s.meterPosition;
-    _rangeHold    = s.rangeHoldMs / 1000.0;
-    for (int i = 0; i < kMaxRows; ++i) _range[i].configure(_rangeHold, kRangeRelease);
-    _barThickness = s.barThickness;
-    _showGrid     = s.showGrid;
-    _showLabels   = s.showLabels;
-    _textSize     = s.textSize;
-    _gridOpacity  = s.gridOpacity;
-    _traceColorLight = s.light.trace;
-    _bgColorLight    = s.light.background;
-    _gridColorLight  = s.light.grid;
-    _traceColorDark  = s.dark.trace;
-    _bgColorDark     = s.dark.background;
-    _gridColorDark   = s.dark.grid;
-    _dotSize      = s.dotSizeTenths / 10.0;   // 0 = auto
-    for (int b = 0; b < kPhosphorBands; ++b) {
-        _bandColorLight[b] = s.light.bands[b];
-        _bandColorDark[b]  = s.dark.bands[b];
-    }
+    _brightness   = 0.1f * std::pow(40.0f, static_cast<float>(_settings.brightness) / 100.0f);
+    _bars.configure(_settings);
     _lutDirty = true;
-    _labelAttrs = nil;
-    _labelSizes = nil;
     [self updateLayout];
     [self setNeedsDisplay:YES];
 }
 
 #pragma mark - Layout
 
-- (NSInteger)rowCount { return _bandMode ? 3 : 1; }
+- (bool)bandTrace { return _settings.traceColorMode == TraceColorBands; }
 
-- (int)layerCount { return _bandTrace ? kPhosphorBands : 1; }
+- (int)layerCount { return [self bandTrace] ? kPhosphorBands : 1; }
 
 - (void)updateLayout {
-    const NSRect b = self.bounds;
-
-    scope_layout::Input in;
-    in.width = b.size.width;
-    in.height = b.size.height;
-    in.position = _meterPosition;
-    in.showMeter = _showCorrelation;
-    in.bars = (int)[self rowCount];
-    in.barThickness = _barThickness;
-    in.labels = _showLabels;
-    in.textScale = (_textSize > 0 ? _textSize : 10) / 9.0;
-    _layout = scope_layout::layout(in);
-
+    _layout = layoutFor({self.bounds.size.width, self.bounds.size.height}, _settings);
     _plotRect = NSMakeRect(_layout.plot.x, _layout.plot.y, _layout.plot.w, _layout.plot.h);
-    _corrRect = NSMakeRect(_layout.meter.x, _layout.meter.y, _layout.meter.w, _layout.meter.h);
-    _labelsVisible = _layout.axisLabels;
     // The view covers the strip; its coordinates stay the scope view's.
-    _barsView.hidden = NSIsEmptyRect(_corrRect);
-    _barsView.frame = _corrRect;
-    _barsView.boundsOrigin = _corrRect.origin;
+    const NSRect strip = NSMakeRect(_layout.meter.x, _layout.meter.y, _layout.meter.w, _layout.meter.h);
+    _barsView.hidden = _layout.meter.empty();
+    _barsView.frame = strip;
+    _barsView.boundsOrigin = strip.origin;
     [_barsView setNeedsDisplay:YES];
 
     [CATransaction begin];
@@ -258,7 +178,7 @@ namespace {
         _traceSide = (int)px;
         // Dot size is set in points; the image works in its own pixels.
         const double pixelsPerPoint = _traceSide / _plotRect.size.width;
-        const float dot = (float)(scope_layout::dotSize(_dotSize, _plotRect.size.width) * pixelsPerPoint);
+        const float dot = (float)(scope_layout::dotSize(_settings.dotSizeTenths / 10.0, _plotRect.size.width) * pixelsPerPoint);
         if (_gpu) _gpu->setDotSize(dot);
         else for (int i = 0; i < [self layerCount]; ++i) _phosphor[i].setDotSize(dot);
     }
@@ -336,59 +256,9 @@ namespace {
     }
 }
 
-#pragma mark - Color helpers
-
-// Theme colours are Display P3 (ThemeColor.h).
-using kathos::ui::colorFromARGB;
-
-- (uint32_t)traceARGB {
-    return [self isDarkAppearance] ? _traceColorDark : _traceColorLight;
-}
-
-- (const uint32_t *)bandARGB {
-    return [self isDarkAppearance] ? _bandColorDark : _bandColorLight;
-}
-
-- (NSColor *)traceColor { return colorFromARGB([self traceARGB]); }
-
-- (NSColor *)bgColor {
-    return colorFromARGB([self isDarkAppearance] ? _bgColorDark : _bgColorLight);
-}
-
-- (NSColor *)gridColor {
-    return colorFromARGB([self isDarkAppearance] ? _gridColorDark : _gridColorLight);
-}
-
-- (NSColor *)gridLineColor {
-    return [[self gridColor] colorWithAlphaComponent:_gridOpacity / 100.0];
-}
-
-- (NSColor *)gridLabelColor {
-    // Labels track opacity directly so 0% hides the grid entirely. A gentle
-    // boost keeps them a touch more legible than the lines at low settings.
-    CGFloat a = _gridOpacity / 100.0;
-    if (a > 0.0) a = MIN(1.0, a * 1.4);
-    return [[self gridColor] colorWithAlphaComponent:a];
-}
-
-- (NSDictionary *)labelAttrs {
-    if (!_labelAttrs) {
-        _labelAttrs = @{
-            NSFontAttributeName: [NSFont monospacedDigitSystemFontOfSize:(_textSize > 0 ? _textSize : 10) weight:NSFontWeightRegular],
-            NSForegroundColorAttributeName: [self gridLabelColor]
-        };
-    }
-    return _labelAttrs;
-}
-
-// Size of a text in the label font; the readouts are measured every frame.
-- (NSSize)labelSize:(NSString *)text {
-    NSValue *known = _labelSizes[text];
-    if (known) return known.sizeValue;
-    const NSSize size = [text sizeWithAttributes:[self labelAttrs]];
-    if (!_labelSizes) _labelSizes = [NSMutableDictionary dictionary];
-    _labelSizes[text] = [NSValue valueWithSize:size];
-    return size;
+// The theme's colours for the view's appearance: Display P3 (ThemeColor.h).
+- (const ScopeColors &)colors {
+    return [self isDarkAppearance] ? _settings.dark : _settings.light;
 }
 
 #pragma mark - Trace
@@ -404,12 +274,12 @@ using kathos::ui::colorFromARGB;
         [self setNeedsDisplay:YES];
         [_barsView setNeedsDisplay:YES];
     }
-    [self easeBars:dt];
+    if (_bars.advance(dt) && !_layout.meter.empty()) [_barsView setNeedsDisplay:YES];
 
     if (NSIsEmptyRect(_plotRect) || _traceSide < kTraceMinSide) return NO;
     const int layers = [self layerCount];
     const float *points[kPhosphorBands] = { xy, NULL, NULL };
-    if (_bandTrace) {
+    if ([self bandTrace]) {
         for (int i = 0; i < layers; ++i) points[i] = bands ? bands[i] : NULL;
     }
     for (int i = 0; i < layers; ++i) if (!points[i]) count = 0;
@@ -422,16 +292,17 @@ using kathos::ui::colorFromARGB;
     const double side = _traceSide;
     const float energy = count > 0
         ? (float)(_brightness * 2.0 * side * std::sqrt(side) / (sampleRate * _persistence)) : 0.0f;
+    const bool connect = _settings.drawMode != DrawModeDots;
     if (_gpu) {
         [self refreshTraceColours];
-        _traceEmpty = !_gpu->frame(points, layers, count > 0 ? (size_t)count : 0, energy, keep, _connect, dt,
-                                   _persistence);
+        _traceEmpty = !_gpu->frame(points, layers, count > 0 ? (size_t)count : 0, energy, keep,
+                                   connect, dt, _persistence);
         return !_traceEmpty;
     }
     float remaining = 0.0f;
     for (int i = 0; i < layers; ++i) {
         remaining = std::max(remaining, _phosphor[i].decay(keep));
-        if (count > 0) _phosphor[i].addTrace(points[i], (size_t)count, energy, _connect);
+        if (count > 0) _phosphor[i].addTrace(points[i], (size_t)count, energy, connect);
         else _phosphor[i].breakTrace();
     }
     _traceEmpty = (count <= 0 && remaining <= 0.0f);
@@ -446,10 +317,10 @@ using kathos::ui::colorFromARGB;
     // The white-hot core only reads as "brighter" on a dark background.
     const bool hotCore = [self isDarkAppearance];
     if (_lutDirty) {
-        buildPhosphorLUT([self traceARGB], hotCore, _lut);
+        buildPhosphorLUT([self colors].trace, hotCore, _lut);
         [self matchPixels:_lut count:256];
-        [self matchBandColours:[self bandARGB]];
-        if (_gpu) _gpu->setColours(_lut, _bandMatched, _bandTrace, hotCore);
+        [self matchBandColours:[self colors].bands];
+        if (_gpu) _gpu->setColours(_lut, _bandMatched, [self bandTrace], hotCore);
         _lutDirty = false;
     }
     return hotCore;
@@ -465,7 +336,7 @@ using kathos::ui::colorFromARGB;
     const size_t side = (size_t)_phosphor[0].side();
     NSMutableData *pixels = [NSMutableData dataWithLength:side * side * 4];
     if (!pixels) return;
-    if (_bandTrace) {
+    if ([self bandTrace]) {
         renderPhosphorBands(_phosphor, _bandMatched, hotCore, (uint8_t *)pixels.mutableBytes);
     } else {
         _phosphor[0].render((uint8_t *)pixels.mutableBytes, _lut);
@@ -486,11 +357,7 @@ using kathos::ui::colorFromARGB;
     _traceEmpty = true;
     if (_gpu) _gpu->clear();
     else _traceLayer.contents = nil;
-    for (int i = 0; i < kMaxRows; ++i) {
-        _target[i] = _shown[i] = 0.0f;
-        _targetSilent[i] = _shownSilent[i] = true;
-        _range[i].reset(0.0f);
-    }
+    _bars.reset();
     [_barsView setNeedsDisplay:YES];
 }
 
@@ -500,249 +367,26 @@ using kathos::ui::colorFromARGB;
                 silent:(BOOL)wideSilent
                  bands:(const float *)bands
            bandsSilent:(const BOOL *)bandsSilent {
-    for (int i = 0; i < kMaxRows; ++i) {
-        const bool silent = _bandMode ? bandsSilent[i] : (i == 0 ? wideSilent : true);
-        const float v = _bandMode ? bands[i] : (i == 0 ? wide : 0.0f);
-        _targetSilent[i] = silent;
-        _target[i] = silent ? 0.0f : std::max(-1.0f, std::min(1.0f, v));
+    const bool inBands = _settings.correlationMode == CorrelationBands;
+    for (int i = 0; i < CorrelationBars::kRows; ++i) {
+        if (inBands) _bars.setTarget(i, bands[i], bandsSilent[i]);
+        else _bars.setTarget(i, wide, i > 0 || wideSilent);
     }
-}
-
-- (void)easeBars:(double)dt {
-    const float k = (float)(1.0 - std::exp(-std::max(dt, 0.0) / kBarEase));
-    bool changed = false;
-    for (int i = 0; i < kMaxRows; ++i) {
-        float next = _shown[i] + (_target[i] - _shown[i]) * k;
-        if (std::fabs(_target[i] - next) < 0.002f) next = _target[i];
-        // A silent row keeps its bar until it has eased back to the centre.
-        const bool silent = _targetSilent[i] && next == 0.0f;
-        if (next != _shown[i] || silent != _shownSilent[i]) changed = true;
-        _shown[i] = next;
-        _shownSilent[i] = silent;
-
-        // The range starts afresh when a row comes back from silence.
-        const float low = _range[i].low(), high = _range[i].high();
-        if (silent) _range[i].reset(0.0f);
-        else _range[i].update(next, dt);
-        if (_range[i].low() != low || _range[i].high() != high) changed = true;
-    }
-    if (changed && !NSIsEmptyRect(_corrRect)) [_barsView setNeedsDisplay:YES];
 }
 
 #pragma mark - Drawing
 
+- (ScopePicture)picture { return {_settings, [self colors], _layout}; }
+
 - (void)drawRect:(NSRect)dirtyRect {
-    [super drawRect:dirtyRect];
-
-    CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
-    CGContextSetFillColorWithColor(ctx, [self bgColor].CGColor);
-    CGContextFillRect(ctx, self.bounds);
-
-    if (!NSIsEmptyRect(_plotRect) && NSIntersectsRect(dirtyRect, NSInsetRect(_plotRect, -_layout.metrics.labelInset, -_layout.metrics.labelInset))) {
-        if (_showGrid) [self drawGridInContext:ctx];
-        if (_labelsVisible) [self drawAxisLabels];
-    }
-    if (!NSIsEmptyRect(_corrRect) && NSIntersectsRect(dirtyRect, _corrRect)) {
-        [self drawBarScaleInContext:ctx];
-    }
+    kathos::ui::Canvas canvas([[NSGraphicsContext currentContext] CGContext]);
+    drawStill(canvas, {self.bounds.size.width, self.bounds.size.height}, [self picture]);
 }
 
-// Goniometer: the diamond is full scale at gain 1, the vertical axis mid
-// (L+R), the horizontal side (L-R), the diagonals left-only and right-only.
-// Lissajous is the same picture turned 45 degrees: a square with left along
-// x, right along y, and mid and side on the diagonals.
-- (void)drawGridInContext:(CGContextRef)ctx {
-    const CGFloat cx = NSMidX(_plotRect), cy = NSMidY(_plotRect);
-    const CGFloat r = _plotRect.size.width / 2.0;
-    const bool square = _lissajous;
-
-    // The full-scale outline shrunk to `scale`.
-    auto addOutline = [&](CGFloat scale) {
-        const CGFloat s = std::round(r * scale);
-        if (square) {
-            // Half a pixel in, so the one-pixel stroke stays sharp.
-            CGContextAddRect(ctx, CGRectMake(cx - s + 0.5, cy - s + 0.5, 2.0 * s - 1.0, 2.0 * s - 1.0));
-        } else {
-            CGContextMoveToPoint(ctx, cx, cy + s);
-            CGContextAddLineToPoint(ctx, cx + s, cy);
-            CGContextAddLineToPoint(ctx, cx, cy - s);
-            CGContextAddLineToPoint(ctx, cx - s, cy);
-            CGContextClosePath(ctx);
-        }
-    };
-
-    CGContextSetLineWidth(ctx, 1.0);
-    CGContextSetStrokeColorWithColor(ctx, [self gridLineColor].CGColor);
-
-    CGContextBeginPath(ctx);
-    addOutline(1.0);
-    // Upright axes
-    CGContextMoveToPoint(ctx, cx + 0.5, cy - r);
-    CGContextAddLineToPoint(ctx, cx + 0.5, cy + r);
-    CGContextMoveToPoint(ctx, cx - r, cy + 0.5);
-    CGContextAddLineToPoint(ctx, cx + r, cy + 0.5);
-    // Diagonal axes, out to the outline
-    const CGFloat d = square ? r : r / 2;
-    CGContextMoveToPoint(ctx, cx - d, cy + d);
-    CGContextAddLineToPoint(ctx, cx + d, cy - d);
-    CGContextMoveToPoint(ctx, cx + d, cy + d);
-    CGContextAddLineToPoint(ctx, cx - d, cy - d);
-    CGContextStrokePath(ctx);
-
-    // Half scale (-6 dB) and, where there is room, quarter scale (-12 dB), dashed
-    const CGFloat dash[] = { 2.0, 3.0 };
-    CGContextSaveGState(ctx);
-    CGContextSetLineDash(ctx, 0, dash, 2);
-    CGContextBeginPath(ctx);
-    addOutline(0.5);
-    if (r >= kMinQuarterRingRadius) addOutline(0.25);
-    CGContextStrokePath(ctx);
-    CGContextRestoreGState(ctx);
-}
-
-- (void)drawAxisLabels {
-    NSDictionary *attrs = [self labelAttrs];
-    const CGFloat cx = NSMidX(_plotRect), cy = NSMidY(_plotRect);
-    const CGFloat r = _plotRect.size.width / 2.0;
-
-    auto drawCentered = [&](NSString *s, CGFloat x, CGFloat y) {
-        const NSSize sz = [s sizeWithAttributes:attrs];
-        [s drawAtPoint:NSMakePoint(x - sz.width / 2, y - sz.height / 2) withAttributes:attrs];
-    };
-    const CGFloat off = _layout.metrics.labelInset / 2.0;
-    if (_lissajous) {
-        // Just outside the square, at the positive end of each axis: L on
-        // the right, R on top, M and S off the upper corners.
-        drawCentered(@"L", cx + r + off, cy);
-        drawCentered(@"R", cx, cy + r + off);
-        drawCentered(@"M", cx + r + off, cy + r + off);
-        drawCentered(@"S", cx - r - off, cy + r + off);
-    } else {
-        // Just outside the diamond: M above the top corner, S beside the side
-        // corners, L / R off the middle of the upper edges.
-        drawCentered(@"M", cx, cy + r + off);
-        drawCentered(@"S", cx - r - off, cy);
-        drawCentered(@"S", cx + r + off, cy);
-        drawCentered(@"L", cx - r / 2 - off, cy + r / 2 + off);
-        drawCentered(@"R", cx + r / 2 + off, cy + r / 2 + off);
-    }
-}
-
-// The still part of the correlation meter, under the bars: their tracks and
-// names, and the scale.
-- (void)drawBarScaleInContext:(CGContextRef)ctx {
-    using namespace scope_layout;
-    const int rows = _layout.bars;
-    if (rows == 0) return;
-    const bool vertical = _layout.vertical;
-    NSDictionary *attrs = [self labelAttrs];
-    static NSString * const kBandNames[3] = { @"Lo", @"Mid", @"Hi" };
-
-    NSColor *track = [[self gridColor] colorWithAlphaComponent:0.30];
-    for (int i = 0; i < rows; ++i) {
-        const scope_layout::Rect &t = _layout.track[i];
-        CGContextSetFillColorWithColor(ctx, track.CGColor);
-        CGContextFillRect(ctx, CGRectMake(t.x, t.y, t.w, t.h));
-        if (!_showLabels || !_bandMode) continue;
-        const NSSize sz = [self labelSize:kBandNames[i]];
-        const scope_layout::Rect &line = _layout.legend[i];
-        const NSPoint at = vertical ? NSMakePoint(line.x, line.y + line.h / 2.0 - sz.height / 2)
-                                    : NSMakePoint(t.x - _layout.metrics.rowLabelWidth, t.y + t.h / 2.0 - sz.height / 2);
-        [kBandNames[i] drawAtPoint:at withAttributes:attrs];
-    }
-
-    if (_showLabels) {
-        NSString *lo = @"-1", *zero = @"0", *hi = @"+1";
-        const NSSize ls = [self labelSize:lo];
-        const NSSize zs = [self labelSize:zero];
-        const NSSize hs = [self labelSize:hi];
-        const scope_layout::Rect &t = _layout.track[rows - 1];
-        if (vertical) {
-            // Right-aligned in a column on the outer edge of the strip.
-            const CGFloat right = _layout.position == MeterLeft
-                ? NSMinX(_corrRect) + kMeterPad + _layout.metrics.scaleWidth - 4.0
-                : NSMaxX(_corrRect) - kMeterPad;
-            [hi drawAtPoint:NSMakePoint(right - hs.width, t.y + t.h - hs.height) withAttributes:attrs];
-            [zero drawAtPoint:NSMakePoint(right - zs.width, std::round(t.y + t.h / 2.0) - zs.height / 2) withAttributes:attrs];
-            [lo drawAtPoint:NSMakePoint(right - ls.width, t.y) withAttributes:attrs];
-        } else {
-            const CGFloat y = t.y - kBarGap / 2.0 - _layout.metrics.scaleHeight + 1.0;
-            [lo drawAtPoint:NSMakePoint(t.x, y) withAttributes:attrs];
-            [zero drawAtPoint:NSMakePoint(std::round(t.x + t.w / 2.0) - zs.width / 2, y) withAttributes:attrs];
-            [hi drawAtPoint:NSMakePoint(t.x + t.w - hs.width, y) withAttributes:attrs];
-        }
-    }
-}
-
-// The moving part, drawn by the bars view in this view's coordinates: the
-// bars and their readouts.
+// Drawn by the bars view in this view's coordinates.
 - (void)drawBars {
-    CGContextRef ctx = [[NSGraphicsContext currentContext] CGContext];
-    const int rows = _layout.bars;
-    const bool vertical = _layout.vertical;
-    NSDictionary *attrs = [self labelAttrs];
-
-    // Band bars take the band colours of a band-coloured trace, so the meter
-    // doubles as its legend.
-    const bool bandColors = _bandTrace && _bandMode;
-    NSColor *positive = [self traceColor];
-    NSColor *negative = [NSColor systemRedColor];
-    NSColor *tick = [[self gridColor] colorWithAlphaComponent:0.9];
-
-    for (int i = 0; i < rows; ++i) {
-        const scope_layout::Rect &t = _layout.track[i];
-        // Along the bar -1 is at `lo` and +1 at `hi`; `across` is its other axis.
-        const CGFloat lo = vertical ? t.y : t.x;
-        const CGFloat hi = lo + (vertical ? t.h : t.w);
-        const CGFloat mid = std::round((lo + hi) / 2.0);
-        const CGFloat half = (hi - lo) / 2.0;
-        const CGFloat across = vertical ? t.x : t.y;
-        const CGFloat thickness = vertical ? t.w : t.h;
-        // Slice of the bar starting at `from`, widened by `grow` on both sides.
-        auto slice = [&](CGFloat from, CGFloat length, CGFloat grow) {
-            return vertical ? CGRectMake(across - grow, from, thickness + 2.0 * grow, length)
-                            : CGRectMake(from, across - grow, length, thickness + 2.0 * grow);
-        };
-
-        const float v = _shown[i];
-        if (!_shownSilent[i]) {
-            const CGFloat p = mid + v * half;
-            if (bandColors) positive = colorFromARGB([self bandARGB][i]);
-            if (_rangeHold > 0.0) {
-                // Recent range, dim behind the bar: where the reading has just been.
-                const CGFloat from = mid + _range[i].low() * half;
-                const CGFloat to = mid + _range[i].high() * half;
-                if (from < mid) {
-                    CGContextSetFillColorWithColor(ctx, [negative colorWithAlphaComponent:kRangeAlpha].CGColor);
-                    CGContextFillRect(ctx, slice(from, std::min(to, mid) - from, 0.0));
-                }
-                if (to > mid) {
-                    CGContextSetFillColorWithColor(ctx, [positive colorWithAlphaComponent:kRangeAlpha].CGColor);
-                    CGContextFillRect(ctx, slice(std::max(from, mid), to - std::max(from, mid), 0.0));
-                }
-            }
-            CGContextSetFillColorWithColor(ctx, (v >= 0 ? positive : negative).CGColor);
-            CGContextFillRect(ctx, slice(std::min(mid, p), std::fabs(p - mid), 0.0));
-            // Cursor stays visible when the reading sits at the centre.
-            CGContextFillRect(ctx, slice(std::max(lo, std::min(hi - 2.0, p - 1.0)), 2.0, 1.0));
-        }
-        CGContextSetFillColorWithColor(ctx, tick.CGColor);
-        CGContextFillRect(ctx, slice(mid - 0.5, 1.0, 1.0));
-
-        if (_showLabels) {
-            NSString *readout = _shownSilent[i] ? @"--" : [NSString stringWithFormat:@"%+.2f", v];
-            const NSSize sz = [self labelSize:readout];
-            NSPoint at;
-            if (vertical) {
-                const scope_layout::Rect &line = _layout.legend[i];
-                const CGFloat x = _bandMode ? line.x + line.w - sz.width : line.x + line.w / 2.0 - sz.width / 2;
-                at = NSMakePoint(x, line.y + line.h / 2.0 - sz.height / 2);
-            } else {
-                at = NSMakePoint(t.x + t.w + _layout.metrics.readoutWidth - sz.width, t.y + t.h / 2.0 - sz.height / 2);
-            }
-            [readout drawAtPoint:at withAttributes:attrs];
-        }
-    }
+    kathos::ui::Canvas canvas([[NSGraphicsContext currentContext] CGContext]);
+    _bars.draw(canvas, [self picture], _negativeColor);
 }
 
 #pragma mark - Appearance changes
@@ -750,10 +394,15 @@ using kathos::ui::colorFromARGB;
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
     _lutDirty = true;
-    _labelAttrs = nil;
-    _labelSizes = nil;
+    [self updateNegativeColor];
     [self setNeedsDisplay:YES];
     [_barsView setNeedsDisplay:YES];
+}
+
+- (void)updateNegativeColor {
+    [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
+        self->_negativeColor = kathos::ui::argbFromColor([NSColor systemRedColor]);
+    }];
 }
 
 #pragma mark - Mouse

@@ -20,6 +20,7 @@ using Take = std::function<void(const std::string& name, NSView* view)>;
 void compass(const Take& take);
 void meter(const Take& take);
 void tuner(const Take& take);
+void scope(const Take& take);
 
 // What a click does at each place of an analyzer's views, as text.
 std::string meterClicks();
