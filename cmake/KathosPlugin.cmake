@@ -2,8 +2,10 @@
 
 add_library(kathos-warnings INTERFACE)
 if (MSVC)
-    # 4068: "#pragma mark", which only Clang knows.
-    target_compile_options(kathos-warnings INTERFACE /W4 /wd4068)
+    # 4068: "#pragma mark", which only Clang knows. /utf-8 is no warning flag,
+    # but every target of ours needs it: strings are UTF-8, as elsewhere, and
+    # not in the code page of the PC, which has no flat sign.
+    target_compile_options(kathos-warnings INTERFACE /W4 /wd4068 /utf-8)
 else()
     target_compile_options(kathos-warnings INTERFACE
         -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion
