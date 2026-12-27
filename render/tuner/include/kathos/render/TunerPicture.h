@@ -55,8 +55,8 @@ public:
 
     // Seconds the history shows across its width.
     double historySeconds(const Frame& frame) const;
-    // A click at `p` is on the LINEAR / FINE tag, as last drawn.
-    bool onScaleTag(ui::Point p) const { return _scaleTag.inset(-3, -3).contains(p); }
+    // A click at `p` is on the LINEAR / FINE tag, if one was drawn last.
+    bool onScaleTag(ui::Point p) const { return !_scaleTag.empty() && _scaleTag.inset(-3, -3).contains(p); }
 
 private:
     TunerLayout layout(const Frame& frame) const;
