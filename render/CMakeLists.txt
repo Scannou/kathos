@@ -17,6 +17,13 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 # editor window of the system that has them.
 if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
     add_library(kathos-pictures-portable STATIC
+        common/src/CardColumns.cpp
+        common/src/Controls.cpp
+        common/src/DialogPage.cpp
+        common/src/LogoOutline.cpp
+        common/src/PresetMenu.cpp
+        common/src/SettingsPage.cpp
+        common/src/Toolbar.cpp
         compass/src/CompassPicture.cpp
         compass/src/CompassView.cpp
         meter/src/MeterPicture.cpp
@@ -29,6 +36,7 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
         tuner/src/TunerPicture.cpp
         tuner/src/TunerView.cpp
     )
+    target_include_directories(kathos-pictures-portable PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_include_directories(kathos-pictures-portable PUBLIC common/include compass/include meter/include
                                scope/include spectrogram/include spectrum/include tuner/include)
     target_link_libraries(kathos-pictures-portable PUBLIC kathos-core PRIVATE kathos-warnings)

@@ -18,7 +18,10 @@ target_link_libraries(kathos-snapshot PRIVATE clap "-framework Cocoa" "-framewor
 target_compile_options(kathos-snapshot PRIVATE -fobjc-arc)
 kathos_cxx20(kathos-snapshot)
 
-add_executable(kathos-pictures pictures/main.mm pictures/Data.cpp pictures/Samples.cpp pictures/Compass.mm pictures/Meter.mm
+# The pages other systems show their settings and dialogs with.
+set(pages Controls.cpp DialogPage.cpp SettingsPage.cpp Toolbar.cpp)
+list(TRANSFORM pages PREPEND "${PROJECT_SOURCE_DIR}/render/common/src/")
+add_executable(kathos-pictures ${pages} pictures/main.mm pictures/Data.cpp pictures/Samples.cpp pictures/Compass.mm pictures/Meter.mm
                pictures/Tuner.mm pictures/Scope.mm
                pictures/Spectrum.mm pictures/Spectrogram.mm)
 target_link_libraries(kathos-pictures PRIVATE kathos-render-compass kathos-render-meter
