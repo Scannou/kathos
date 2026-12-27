@@ -5,6 +5,8 @@
 
 #include "kathos/plugin/PluginBase.h"
 
+#include "kathos/plugin/Platform.h"
+
 #include <kathos/core/DenormalGuard.h>
 #include <kathos/core/PassThrough.h>
 #include <kathos/core/PresetStore.h>
@@ -14,13 +16,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <string>
 #include <string_view>
-#include <strings.h>
 #include <vector>
 
 namespace kathos {
@@ -31,28 +32,6 @@ namespace {
 
     // host->name of clap-wrapper's standalone app.
     constexpr const char* kStandaloneHostName = "CLAP-Wrapper-As-Standalone";
-
-    // clap-wrapper saves an app's settings (audio device, input channels,
-    // sample rate, the plugin's state) in a folder named after the plugin
-    // ID. Before the rename (0.2.3) the IDs were com.scannou.p31.<plugin>:
-    // the old folder is copied once, during init(), which clap-wrapper calls
-    // before it loads the settings.
-    void copyP31StandaloneSettings(std::string_view id) {
-        constexpr std::string_view prefix = "com.scannou.kathos.";
-        const char* home = std::getenv("HOME");
-        if (!home || id.rfind(prefix, 0) != 0) return;
-        const std::filesystem::path base =
-            std::filesystem::path(home) / "Library" / "Application Support" / "clap-wrapper-standalone";
-        // Two plugins were renamed along with the brand.
-        std::string plugin(id.substr(prefix.size()));
-        if (plugin == "analyzer") plugin = "spectrum";
-        else if (plugin == "vectorscope") plugin = "scope";
-        const auto from = base / ("com.scannou.p31." + plugin);
-        const auto to = base / std::string(id);
-        std::error_code ec;
-        if (std::filesystem::exists(to, ec) || !std::filesystem::is_directory(from, ec)) return;
-        std::filesystem::copy(from, to, std::filesystem::copy_options::recursive, ec);
-    }
 
     // What clap-wrapper's standalone app offers beyond its standalone features
     // (patches/clap-wrapper/0005): the app menu's Settings… opens the
@@ -122,6 +101,13 @@ namespace {
     };
     static_assert(std::size(kParams) == PluginBase::kParamCount);
 
+    // `text` is `word`, whatever its case.
+    bool isWord(std::string_view text, std::string_view word) {
+        return std::equal(text.begin(), text.end(), word.begin(), word.end(), [](char a, char b) {
+            return std::tolower(static_cast<unsigned char>(a)) == b;
+        });
+    }
+
     void putU32(uint8_t* p, uint32_t v) {
         for (int i = 0; i < 4; ++i) p[i] = static_cast<uint8_t>(v >> (8 * i));
     }
@@ -181,7 +167,7 @@ PluginBase* PluginBase::self(const clap_plugin* plugin) {
 
 bool PluginBase::init() {
     _standalone = _host->name != nullptr && std::strcmp(_host->name, kStandaloneHostName) == 0;
-    if (_standalone) copyP31StandaloneSettings(_plugin.desc->id);
+    if (_standalone) platform::appStarts(_plugin.desc->id);
     // The apps show what the Mac is playing unless told otherwise. The
     // stream starts with the first activation or editor, after any saved
     // choice has been loaded.
@@ -632,8 +618,8 @@ bool PluginBase::paramValueToText(clap_id id, double value, char* out, uint32_t 
 bool PluginBase::paramTextToValue(clap_id id, const char* text, double* value) const {
     if (id >= kParamCount || text == nullptr) return false;
     if (id == kParamFreeze) {
-        if (strcasecmp(text, "on") == 0) { *value = 1.0; return true; }
-        if (strcasecmp(text, "off") == 0) { *value = 0.0; return true; }
+        if (isWord(text, "on")) { *value = 1.0; return true; }
+        if (isWord(text, "off")) { *value = 0.0; return true; }
     }
     char* end = nullptr;
     const double v = std::strtod(text, &end);
@@ -732,8 +718,13 @@ void PluginBase::settingsEdited() {
 }
 
 bool PluginBase::requestEditorResize(uint32_t width, uint32_t height) {
-    guiClampSize(width, height);
-    if (width == _editorWidth && height == _editorHeight) return true;
+    clampEditorSize(width, height);
+    const uint32_t hostWidth = hostLength(width), hostHeight = hostLength(height);
+    if (hostWidth == hostLength(_editorWidth) && hostHeight == hostLength(_editorHeight)) return true;
+    return requestHostSize(hostWidth, hostHeight);
+}
+
+bool PluginBase::requestHostSize(uint32_t width, uint32_t height) {
     if (!_hostGui || !_hostGui->request_resize(_host, width, height)) return false;
     // The host need not call set_size after accepting (CLAP gui.h).
     guiSetSize(width, height);
@@ -741,8 +732,8 @@ bool PluginBase::requestEditorResize(uint32_t width, uint32_t height) {
 }
 
 std::string PluginBase::editorSizeText() const {
-    if (_editorWidth == 0 || _editorHeight == 0) return {};
-    return editorSizeText(_editorWidth, _editorHeight);
+    if (_editorWidth <= 0 || _editorHeight <= 0) return {};
+    return editorSizeText(wholePoints(_editorWidth), wholePoints(_editorHeight));
 }
 
 std::string PluginBase::editorSizeText(uint32_t width, uint32_t height) {
@@ -763,7 +754,7 @@ void PluginBase::applyEditorSize(std::string_view text, uint32_t maxWidth, uint3
     if (_editor) {
         requestEditorResize(width, height);
     } else {
-        guiClampSize(width, height);
+        clampEditorSize(width, height);
         _editorWidth = width;
         _editorHeight = height;
     }
@@ -774,8 +765,8 @@ void PluginBase::applyEditorSize(std::string_view text, uint32_t maxWidth, uint3
 bool PluginBase::saveState(const clap_ostream* stream) {
     StateWriter w;
     if (_editorWidth > 0 && _editorHeight > 0) {
-        w.put(kKeyEditorWidth, _editorWidth);
-        w.put(kKeyEditorHeight, _editorHeight);
+        w.put(kKeyEditorWidth, wholePoints(_editorWidth));
+        w.put(kKeyEditorHeight, wholePoints(_editorHeight));
     }
     w.put(kKeyFreeze, frozen() ? 1 : 0);
     w.put(kKeyGainCentiDb, std::lround(paramValue(kParamGain) * 100.0));
@@ -821,7 +812,7 @@ bool PluginBase::loadState(const clap_istream* stream) {
     int64_t w = 0, h = 0;
     if (r.get(kKeyEditorWidth, w) && r.get(kKeyEditorHeight, h) && w > 0 && h > 0 && w < 100000 && h < 100000) {
         uint32_t width = static_cast<uint32_t>(w), height = static_cast<uint32_t>(h);
-        guiClampSize(width, height);
+        clampEditorSize(width, height);
         // An open editor keeps its size when the host refuses the new one.
         if (_editor) {
             requestEditorResize(width, height);
@@ -852,13 +843,15 @@ const clap_plugin_state PluginBase::s_state{
 #pragma mark - gui
 
 bool PluginBase::guiCreate(const char* api, bool isFloating) {
-    if (isFloating || std::strcmp(api, CLAP_WINDOW_API_COCOA) != 0 || _editor) return false;
-    if (_editorWidth == 0 || _editorHeight == 0) {
+    if (isFloating || std::strcmp(api, platform::windowApi()) != 0 || _editor) return false;
+    if (!_hostSetScale) _scale = platform::systemScale();
+    if (_editorWidth <= 0 || _editorHeight <= 0) {
         const EditorSizeLimits limits = editorSizeLimits();
         _editorWidth = limits.defaultWidth;
         _editorHeight = limits.defaultHeight;
     }
-    _editor = createEditor(_editorWidth, _editorHeight);
+    _editor = createEditor(wholePoints(_editorWidth), wholePoints(_editorHeight));
+    if (_editor) _editor->setScale(_scale);
     // The apps' General tab; Kathos Suite has one in a host too, for the values
     // its panels share.
     if (_editor && (_standalone || hasPanels())) _appSettings = makeAppSettings(*this, *_editor);
@@ -871,46 +864,65 @@ void PluginBase::guiDestroy() {
     // The page first, while the window it is in is still there.
     _appSettings.reset();
     _editor.reset();
+    _editorAttached = false;
 }
 
-void PluginBase::guiClampSize(uint32_t& width, uint32_t& height) const {
+uint32_t PluginBase::wholePoints(double length) { return static_cast<uint32_t>(std::lround(length)); }
+
+uint32_t PluginBase::hostLength(double points) const { return static_cast<uint32_t>(std::lround(points * _scale)); }
+
+void PluginBase::clampEditorSize(uint32_t& width, uint32_t& height) const {
     const EditorSizeLimits limits = editorSizeLimits();
     width = std::clamp(width, limits.minWidth, limits.maxWidth);
     height = std::clamp(height, limits.minHeight, limits.maxHeight);
 }
 
+void PluginBase::guiClampSize(uint32_t& width, uint32_t& height) const {
+    const EditorSizeLimits limits = editorSizeLimits();
+    width = std::clamp(width, hostLength(limits.minWidth), hostLength(limits.maxWidth));
+    height = std::clamp(height, hostLength(limits.minHeight), hostLength(limits.maxHeight));
+}
+
 bool PluginBase::guiSetSize(uint32_t width, uint32_t height) {
     guiClampSize(width, height);
-    _editorWidth = width;
-    _editorHeight = height;
-    if (_editor) _editor->setSize(width, height);
+    _editorWidth = width / _scale;
+    _editorHeight = height / _scale;
+    if (_editor) _editor->setSize(_editorWidth, _editorHeight);
     return true;
 }
 
-// macOS hosts size editors in points and the views follow the backing scale
-// themselves, so set_scale is declined (as the CLAP spec asks on macOS).
+// Declined where hosts size editors in points, as the CLAP spec asks.
+bool PluginBase::guiSetScale(double scale) {
+    if (!platform::editorsSizedInPixels() || !(scale >= 0.25 && scale <= 16.0)) return false;
+    _hostSetScale = true;
+    if (scale == _scale) return true;
+    _scale = scale;
+    if (!_editor) return true;
+    _editor->setScale(scale);
+    // As many points as before. Until the editor is in its window the host has
+    // yet to ask for its size.
+    if (_editorAttached) requestHostSize(hostLength(_editorWidth), hostLength(_editorHeight));
+    return true;
+}
+
 const clap_plugin_gui PluginBase::s_gui{
     [](const clap_plugin*, const char* api, bool isFloating) {
-        return !isFloating && std::strcmp(api, CLAP_WINDOW_API_COCOA) == 0;
+        return !isFloating && std::strcmp(api, platform::windowApi()) == 0;
     },
     [](const clap_plugin*, const char** api, bool* isFloating) {
-        *api = CLAP_WINDOW_API_COCOA;
+        *api = platform::windowApi();
         *isFloating = false;
         return true;
     },
     [](const clap_plugin* p, const char* api, bool isFloating) { return self(p)->guiCreate(api, isFloating); },
     [](const clap_plugin* p) { self(p)->guiDestroy(); },
-    [](const clap_plugin*, double) { return false; },
+    [](const clap_plugin* p, double scale) { return self(p)->guiSetScale(scale); },
     [](const clap_plugin* p, uint32_t* width, uint32_t* height) {
         const PluginBase* s = self(p);
-        if (s->_editorWidth == 0) {
-            const EditorSizeLimits limits = s->editorSizeLimits();
-            *width = limits.defaultWidth;
-            *height = limits.defaultHeight;
-        } else {
-            *width = s->_editorWidth;
-            *height = s->_editorHeight;
-        }
+        const EditorSizeLimits limits = s->editorSizeLimits();
+        const bool known = s->_editorWidth > 0;
+        *width = s->hostLength(known ? s->_editorWidth : limits.defaultWidth);
+        *height = s->hostLength(known ? s->_editorHeight : limits.defaultHeight);
         return true;
     },
     [](const clap_plugin*) { return true; },
@@ -929,8 +941,9 @@ const clap_plugin_gui PluginBase::s_gui{
     [](const clap_plugin* p, uint32_t width, uint32_t height) { return self(p)->guiSetSize(width, height); },
     [](const clap_plugin* p, const clap_window* window) {
         PluginBase* s = self(p);
-        if (!s->_editor || std::strcmp(window->api, CLAP_WINDOW_API_COCOA) != 0) return false;
-        return s->_editor->attach(window->cocoa);
+        if (!s->_editor || std::strcmp(window->api, platform::windowApi()) != 0) return false;
+        s->_editorAttached = s->_editor->attach(window->ptr);
+        return s->_editorAttached;
     },
     [](const clap_plugin*, const clap_window*) { return false; },
     [](const clap_plugin*, const char*) {},

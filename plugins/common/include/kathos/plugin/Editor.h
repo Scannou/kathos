@@ -25,12 +25,15 @@ class Editor {
 public:
     virtual ~Editor() = default;
 
-    // Embed the editor in the host's window. `parent` is an NSView*.
+    // Embed the editor in the host's window: `parent` is an NSView*, or an HWND.
     virtual bool attach(void* parent) = 0;
-    // New size in points.
-    virtual void setSize(uint32_t width, uint32_t height) = 0;
+    // New size in points: whole pixels, which can be parts of a point.
+    virtual void setSize(double width, double height) = 0;
+    // Pixels per point, where hosts size editors in pixels (Platform.h).
+    virtual void setScale(double scale) { (void)scale; }
     virtual void setVisible(bool visible) = 0;
-    // The editor's top view, an NSView* (the analyzers': a KathosEditorRootView).
+    // The editor's top view: an NSView* (the analyzers': a KathosEditorRootView)
+    // or an HWND.
     virtual void* view() const = 0;
     // The plugin's settings were replaced (state loaded, preset applied):
     // re-read them.

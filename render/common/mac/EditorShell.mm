@@ -51,6 +51,7 @@ bool EditorShell::attach(void* parent) {
 }
 
 void EditorShell::setSize(Size size) { [_native->root setFrameSize:NSMakeSize(size.w, size.h)]; }
+void EditorShell::setScale(double) {}   // the views follow the window's backing scale
 void EditorShell::setVisible(bool visible) { _native->root.hidden = !visible; }
 void* EditorShell::view() const { return (__bridge void*)_native->root; }
 void* EditorShell::settingsWindow() const { return (__bridge void*)_native->root.settingsWindow; }

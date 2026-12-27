@@ -15,7 +15,7 @@ void kathos_meter_deinit();
 const void* kathos_meter_get_factory(const char* factoryId);
 
 extern "C" {
-CLAP_EXPORT const clap_plugin_entry clap_entry{
+const clap_plugin_entry clap_entry{   // exported by its declaration in clap/entry.h
     CLAP_VERSION_INIT,
     kathos_meter_init,
     kathos_meter_deinit,

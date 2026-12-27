@@ -63,6 +63,7 @@ public:
     // As kathos::Editor has them.
     bool attach(void* parent);
     void setSize(Size size);
+    void setScale(double scale);
     void setVisible(bool visible);
     void* view() const;
     void* settingsWindow() const;

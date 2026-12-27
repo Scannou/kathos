@@ -10,9 +10,13 @@ project(kathos VERSION 0.3.4 LANGUAGES C CXX)
 
 # Off, only core with its tests, the pictures and the analyzers' editors are
 # built, which are plain C++. They need no SDK but CLAP's headers.
-option(KATHOS_BUILD_PLUGINS "Build the plugins and apps (macOS only)" ${APPLE})
+option(KATHOS_BUILD_PLUGINS "Build the plugins, and on macOS the apps" ${APPLE})
 if (KATHOS_BUILD_PLUGINS)
-    enable_language(OBJC OBJCXX)
+    if (APPLE)
+        enable_language(OBJC OBJCXX)
+    elseif (NOT WIN32)
+        message(FATAL_ERROR "The plugins build on macOS and Windows only")
+    endif()
 endif()
 
 # SDKs and clap-wrapper build as C++17 (the VST3 wrapper does not compile as
@@ -25,6 +29,9 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+# The C++ runtime inside each plugin, so that a PC needs nothing installed.
+# clap-wrapper does the same.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 option(KATHOS_COPY_AFTER_BUILD "Copy built plugins into ~/Library/Audio/Plug-Ins" ON)
 option(KATHOS_BUILD_TESTS "Build unit tests" ON)
@@ -57,7 +64,10 @@ add_subdirectory(core)
 add_subdirectory(render)
 
 add_subdirectory(plugins/common)
-if (KATHOS_BUILD_PLUGINS)
+if (KATHOS_BUILD_PLUGINS AND NOT APPLE)
+    # The first on Windows.
+    add_subdirectory(plugins/compass)
+elseif (KATHOS_BUILD_PLUGINS)
     add_subdirectory(plugins/spectrum)
     add_subdirectory(plugins/scope)
     add_subdirectory(plugins/spectrogram)

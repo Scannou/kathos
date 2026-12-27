@@ -43,7 +43,8 @@ public:
         return true;
     }
 
-    void setSize(uint32_t width, uint32_t height) override { _shell->setSize(sizeOf(width, height)); }
+    void setSize(double width, double height) override { _shell->setSize({width, height}); }
+    void setScale(double scale) override { _shell->setScale(scale); }
 
     void setVisible(bool visible) override {
         _shell->setVisible(visible);

@@ -32,7 +32,7 @@ public:
 };
 
 // Main thread, while `editor` exists; the page goes with the returned
-// object. Defined in AppSettings.mm, which every plugin compiles with its
+// object. Defined in mac/AppSettings.mm, which every plugin compiles with its
 // editor.
 std::unique_ptr<AppSettings> makeAppSettings(PluginBase& plugin, Editor& editor);
 
