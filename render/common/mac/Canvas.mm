@@ -9,6 +9,7 @@
 
 #import "kathos/render/ThemeColor.h"
 
+#include <algorithm>
 #include <map>
 #include <tuple>
 
@@ -55,14 +56,15 @@ NSFontWeight nsWeight(Weight weight) {
 }
 
 NSFont* nsFont(const Font& font) {
-    static std::map<std::tuple<double, Weight, bool>, NSFont*> fonts;
-    const auto key = std::make_tuple(font.size, font.weight, font.tabularDigits);
+    static std::map<std::tuple<double, Weight, bool, bool>, NSFont*> fonts;
+    const auto key = std::make_tuple(font.size, font.weight, font.tabularDigits, font.monospaced);
     const auto found = fonts.find(key);
     if (found != fonts.end()) return found->second;
     if (fonts.size() >= kMaxKept) fonts.clear();
     const NSFontWeight weight = nsWeight(font.weight);
-    NSFont* made = font.tabularDigits ? [NSFont monospacedDigitSystemFontOfSize:font.size weight:weight]
-                                      : [NSFont systemFontOfSize:font.size weight:weight];
+    NSFont* made = font.monospaced      ? [NSFont monospacedSystemFontOfSize:font.size weight:weight]
+                   : font.tabularDigits ? [NSFont monospacedDigitSystemFontOfSize:font.size weight:weight]
+                                        : [NSFont systemFontOfSize:font.size weight:weight];
     fonts.emplace(key, made);
     return made;
 }
@@ -86,15 +88,20 @@ NSAttributedString* attributed(const std::vector<TextRun>& runs) {
     return text;
 }
 
-// Calls draw(gradient) with a gradient between two theme colours.
+// Calls draw(gradient) with a gradient through the stops.
 template <class Draw>
-void withGradient(Colour first, Colour second, Draw&& draw) {
+void withGradient(const GradientStop* stops, size_t count, Draw&& draw) {
+    std::vector<CGFloat> components, places;
+    components.reserve(count * 4);
+    places.reserve(count);
+    for (size_t i = 0; i < count; ++i) {
+        const Colour& c = stops[i].colour;
+        components.insert(components.end(), {c.r, c.g, c.b, c.a});
+        places.push_back(stops[i].at);
+    }
     CGColorSpaceRef space = createThemeColorSpace();
-    const id from = (__bridge id)cgColor(first), to = (__bridge id)cgColor(second);
-    NSArray* colours = @[from, to];
-    const CGFloat places[2] = {0.0, 1.0};
-    CGGradientRef gradient = CGGradientCreateWithColors(space, (__bridge CFArrayRef)colours, places);
-    draw(gradient);
+    CGGradientRef gradient = CGGradientCreateWithColorComponents(space, components.data(), places.data(), count);
+    if (gradient) draw(gradient);
     CGGradientRelease(gradient);
     CGColorSpaceRelease(space);
 }
@@ -141,6 +148,9 @@ void Canvas::fillEllipse(const Rect& bounds, Colour colour) {
 
 void Canvas::moveTo(Point p) { CGContextMoveToPoint(cg(_context), p.x, p.y); }
 void Canvas::lineTo(Point p) { CGContextAddLineToPoint(cg(_context), p.x, p.y); }
+void Canvas::curveTo(Point control1, Point control2, Point p) {
+    CGContextAddCurveToPoint(cg(_context), control1.x, control1.y, control2.x, control2.y, p.x, p.y);
+}
 void Canvas::closePath() { CGContextClosePath(cg(_context)); }
 
 void Canvas::addRoundedRect(const Rect& rect, double radius) {
@@ -155,7 +165,11 @@ void Canvas::addArc(Point centre, double radius, double from, double to) {
 }
 
 void Canvas::clip() { CGContextClip(cg(_context)); }
-void Canvas::clip(const Rect& rect) { CGContextClipToRect(cg(_context), cg(rect)); }
+void Canvas::clip(const Rect* rects, size_t count) {
+    std::vector<CGRect> all(count);
+    std::transform(rects, rects + count, all.begin(), [](const Rect& r) { return cg(r); });
+    CGContextClipToRects(cg(_context), all.data(), count);
+}
 
 void Canvas::fill(Colour colour) {
     CGContextSetFillColorWithColor(cg(_context), cgColor(colour));
@@ -179,14 +193,19 @@ void Canvas::strokeCircle(Point centre, double radius, const Stroke& stroke) {
                                  CGRectMake(centre.x - radius, centre.y - radius, 2 * radius, 2 * radius));
 }
 
-void Canvas::linearGradient(Point from, Point to, Colour first, Colour second) {
-    withGradient(first, second, [&](CGGradientRef gradient) {
+void Canvas::linearGradient(Point from, Point to, const std::vector<GradientStop>& stops) {
+    withGradient(stops.data(), stops.size(), [&](CGGradientRef gradient) {
         CGContextDrawLinearGradient(cg(_context), gradient, CGPointMake(from.x, from.y), CGPointMake(to.x, to.y), 0);
     });
 }
 
+void Canvas::linearGradient(Point from, Point to, Colour first, Colour second) {
+    linearGradient(from, to, {{0.0, first}, {1.0, second}});
+}
+
 void Canvas::radialGradient(Point centre, double radius, Colour inner, Colour outer) {
-    withGradient(inner, outer, [&](CGGradientRef gradient) {
+    const GradientStop stops[] = {{0.0, inner}, {1.0, outer}};
+    withGradient(stops, 2, [&](CGGradientRef gradient) {
         const CGPoint c = CGPointMake(centre.x, centre.y);
         CGContextDrawRadialGradient(cg(_context), gradient, c, 0, c, radius, kCGGradientDrawsAfterEndLocation);
     });

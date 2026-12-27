@@ -36,6 +36,8 @@ target_link_libraries(kathos-render-scope INTERFACE kathos-render-common kathos-
 
 add_library(kathos-render-spectrum INTERFACE)
 target_sources(kathos-render-spectrum INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumLevels.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/spectrum/src/SpectrumGpu.mm
 )

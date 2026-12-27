@@ -5,6 +5,8 @@
 
 #include "SpectrumGpu.h"
 
+#import "kathos/render/ThemeColor.h"
+
 #import <Metal/Metal.h>
 
 #include <algorithm>
@@ -30,10 +32,13 @@ struct FrameParams {
 };
 static_assert(sizeof(FrameParams) == 48);
 
+// Red, green, blue, alpha, not premultiplied, in the layer's colour space.
+struct Rgba { float r = 0, g = 0, b = 0, a = 0; };
+
 enum CurveKind : uint32_t { kArea = 0, kStripes = 1, kLine = 2 };
 
 struct CurveParams {
-    SpectrumGpu::Colour bottom, top;
+    Rgba bottom, top;
     float gradientTop;        // magnitude (pixels) where `top` is reached
     float halfWidth;          // kLine, pixels
     uint32_t kind;
@@ -41,13 +46,13 @@ struct CurveParams {
 };
 static_assert(sizeof(CurveParams) == 48);
 
-struct Rect {
+struct GpuRect {
     float x0, y0, x1, y1;     // pixels, y up
-    SpectrumGpu::Colour bottom, top;
+    Rgba bottom, top;
     float ledPitch, ledLit;   // 0: solid
     float pad[2];
 };
-static_assert(sizeof(Rect) == 64);
+static_assert(sizeof(GpuRect) == 64);
 
 NSString* const kShaders = @R"(
 #include <metal_stdlib>
@@ -231,8 +236,16 @@ struct SpectrumGpu::Objects {
     double magnitude = 0.0;          // the plot along the magnitude axis, pixels
     float ledPitch = 0.0f, ledLit = 0.0f;
     std::vector<float> samples;      // every curve and strength row of the frame
-    std::vector<Rect> rects;
+    std::vector<GpuRect> rects;
     std::vector<Step> steps;
+    NSColorSpace* space = [NSColorSpace displayP3ColorSpace];
+
+    Rgba inLayer(const Colour& colour) const {
+        NSColor* c = [nsColor(colour) colorUsingColorSpace:space];
+        if (c == nil) return {};
+        return {static_cast<float>(c.redComponent), static_cast<float>(c.greenComponent),
+                static_cast<float>(c.blueComponent), static_cast<float>(c.alphaComponent)};
+    }
 };
 
 std::unique_ptr<SpectrumGpu> SpectrumGpu::create() {
@@ -285,22 +298,25 @@ SpectrumGpu::~SpectrumGpu() = default;
 
 CALayer* SpectrumGpu::layer() const { return _o->layer; }
 
-void SpectrumGpu::setColorSpace(CGColorSpaceRef space) { _o->layer.colorspace = space; }
+void SpectrumGpu::setColorSpace(NSColorSpace* space) {
+    _o->space = space;
+    _o->layer.colorspace = space.CGColorSpace;
+}
 
-void SpectrumGpu::begin(CGSize size, CGFloat scale, CGRect plot, bool vertical) {
+void SpectrumGpu::begin(Size size, double scale, const Rect& plot, bool vertical) {
     Objects& o = *_o;
     _scale = scale > 0 ? scale : 1.0;
-    _from = (vertical ? CGRectGetMinY(plot) : CGRectGetMinX(plot)) * _scale;
-    _to = (vertical ? CGRectGetMaxY(plot) : CGRectGetMaxX(plot)) * _scale;
-    const double base = (vertical ? CGRectGetMinX(plot) : CGRectGetMinY(plot)) * _scale;
-    o.magnitude = (vertical ? plot.size.width : plot.size.height) * _scale;
+    _from = (vertical ? plot.y : plot.x) * _scale;
+    _to = (vertical ? plot.maxY() : plot.maxX()) * _scale;
+    const double base = (vertical ? plot.x : plot.y) * _scale;
+    o.magnitude = (vertical ? plot.w : plot.h) * _scale;
     const double first = std::floor(_from);
     _columns = std::max(0, static_cast<int>(std::ceil(_to) - first));
     _perPixel = std::max(1, static_cast<int>(std::lround(kSamplesPerPoint / _scale)));
 
     FrameParams& f = o.frame;
-    f.width = static_cast<float>(std::max(1.0, std::round(size.width * _scale)));
-    f.height = static_cast<float>(std::max(1.0, std::round(size.height * _scale)));
+    f.width = static_cast<float>(std::max(1.0, std::round(size.w * _scale)));
+    f.height = static_cast<float>(std::max(1.0, std::round(size.h * _scale)));
     f.from = static_cast<float>(_from);
     f.to = static_cast<float>(_to);
     f.base = static_cast<float>(base);
@@ -333,43 +349,47 @@ int SpectrumGpu::addCurve(const std::vector<float>& levels) {
     return index;
 }
 
-void SpectrumGpu::addArea(int curve, Colour bottom, Colour top, float topLevel) {
+void SpectrumGpu::addArea(int curve, const Colour& bottom, const Colour& top, float topLevel) {
     Step s{.curve = true};
-    s.params = {bottom, top, _o->frame.base + topLevel * static_cast<float>(_o->magnitude), 0.0f, kArea, 1};
+    s.params = {_o->inLayer(bottom), _o->inLayer(top), _o->frame.base + topLevel * static_cast<float>(_o->magnitude), 0.0f, kArea, 1};
     s.heights = s.strengths = static_cast<size_t>(curve) * static_cast<size_t>(sampleCount());
     _o->steps.push_back(s);
 }
 
-void SpectrumGpu::addStripes(const std::vector<float>& strengths, int under, Colour colour) {
+void SpectrumGpu::addStripes(const std::vector<float>& strengths, int under, const Colour& colour) {
     Objects& o = *_o;
+    const Rgba c = o.inLayer(colour);
     const size_t n = static_cast<size_t>(sampleCount());
     Step s{.curve = true};
-    s.params = {colour, colour, 0.0f, 0.0f, kStripes, under >= 0 ? 1u : 0u};
+    s.params = {c, c, 0.0f, 0.0f, kStripes, under >= 0 ? 1u : 0u};
     s.strengths = o.samples.size();
     for (size_t i = 0; i < n; ++i) o.samples.push_back(i < strengths.size() ? strengths[i] : 0.0f);
     s.heights = under >= 0 ? static_cast<size_t>(under) * n : s.strengths;
     o.steps.push_back(s);
 }
 
-void SpectrumGpu::addLine(int curve, CGFloat width, Colour colour) {
+void SpectrumGpu::addLine(int curve, double width, const Colour& colour) {
+    const Rgba c = _o->inLayer(colour);
     Step s{.curve = true};
-    s.params = {colour, colour, 0.0f, static_cast<float>(width * _scale / 2.0), kLine, 0};
+    s.params = {c, c, 0.0f, static_cast<float>(width * _scale / 2.0), kLine, 0};
     s.heights = s.strengths = static_cast<size_t>(curve) * static_cast<size_t>(sampleCount());
     _o->steps.push_back(s);
 }
 
-void SpectrumGpu::setLedStripes(CGFloat pitch, CGFloat lit) {
+void SpectrumGpu::setLedStripes(double pitch, double lit) {
     _o->ledPitch = static_cast<float>(pitch * _scale);
     _o->ledLit = static_cast<float>(lit * _scale);
 }
 
-void SpectrumGpu::addRect(CGRect r, Colour bottom, Colour top) {
+void SpectrumGpu::addRects(const std::vector<Rect>& rects, const Colour& bottom, const Colour& top) {
     Objects& o = *_o;
+    const Rgba from = o.inLayer(bottom), to = bottom == top ? from : o.inLayer(top);
     if (o.steps.empty() || o.steps.back().curve) o.steps.push_back(Step{.curve = false, .first = o.rects.size()});
-    o.steps.back().count += 1;
-    o.rects.push_back({static_cast<float>(CGRectGetMinX(r) * _scale), static_cast<float>(CGRectGetMinY(r) * _scale),
-                       static_cast<float>(CGRectGetMaxX(r) * _scale), static_cast<float>(CGRectGetMaxY(r) * _scale),
-                       bottom, top, o.ledPitch, o.ledLit, {}});
+    o.steps.back().count += rects.size();
+    const auto pixels = [&](double points) { return static_cast<float>(points * _scale); };
+    for (const Rect& r : rects) {
+        o.rects.push_back({pixels(r.x), pixels(r.y), pixels(r.maxX()), pixels(r.maxY()), from, to, o.ledPitch, o.ledLit, {}});
+    }
 }
 
 void SpectrumGpu::end() {
@@ -397,7 +417,7 @@ void SpectrumGpu::end() {
         return length > 0 ? [o.device newBufferWithBytes:bytes length:length options:MTLResourceStorageModeShared] : nil;
     };
     id<MTLBuffer> samples = upload(o.samples.data(), o.samples.size() * sizeof(float));
-    id<MTLBuffer> rects = upload(o.rects.data(), o.rects.size() * sizeof(Rect));
+    id<MTLBuffer> rects = upload(o.rects.data(), o.rects.size() * sizeof(GpuRect));
     for (const Step& s : o.steps) {
         if (s.curve) {
             if (samples == nil || _columns <= 0) continue;
@@ -412,8 +432,8 @@ void SpectrumGpu::end() {
         } else {
             if (rects == nil) continue;
             [encoder setRenderPipelineState:o.rect];
-            [encoder setVertexBuffer:rects offset:s.first * sizeof(Rect) atIndex:0];
-            [encoder setFragmentBuffer:rects offset:s.first * sizeof(Rect) atIndex:0];
+            [encoder setVertexBuffer:rects offset:s.first * sizeof(GpuRect) atIndex:0];
+            [encoder setFragmentBuffer:rects offset:s.first * sizeof(GpuRect) atIndex:0];
             [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:s.count];
         }
     }

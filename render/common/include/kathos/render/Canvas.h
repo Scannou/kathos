@@ -55,6 +55,8 @@ struct Colour {
     Colour(uint32_t argb, double alpha = 1.0)
         : r(((argb >> 16) & 0xFF) / 255.0), g(((argb >> 8) & 0xFF) / 255.0), b((argb & 0xFF) / 255.0),
           a((argb >> 24) / 255.0 * alpha) {}
+
+    bool operator==(const Colour&) const = default;
 };
 
 // The colour with `alpha` in place of its own.
@@ -90,6 +92,13 @@ struct Font {
     Weight weight = Weight::Regular;
     bool tabularDigits = false;   // digits of one width, so that numbers do not jitter
     double tracking = 0.0;        // points between letters, on top of the font's own
+    bool monospaced = false;      // the system's font for code, every letter of one width
+};
+
+// A colour at a place (0..1) along a gradient.
+struct GradientStop {
+    double at = 0.0;
+    Colour colour;
 };
 
 // How far a font reaches above and below its baseline, both positive.
@@ -138,6 +147,7 @@ public:
     // Build the current path; the calls below draw it and start a new one.
     void moveTo(Point p);
     void lineTo(Point p);
+    void curveTo(Point control1, Point control2, Point p);
     void closePath();
     void addRoundedRect(const Rect& rect, double radius);
     // Clockwise, angles in radians from the right.
@@ -146,10 +156,11 @@ public:
     void stroke(const Stroke& stroke);
     void fillAndStroke(Colour fill, const Stroke& stroke);
 
-    // Draw only inside the current path, or a rectangle, from here on (see
-    // Scope).
+    // Draw only inside the current path, a rectangle, or rectangles that do not
+    // overlap, from here on (see Scope).
     void clip();
-    void clip(const Rect& rect);
+    void clip(const Rect& rect) { clip(&rect, 1); }
+    void clip(const Rect* rects, size_t count);
 
     void strokeCircle(Point centre, double radius, const Stroke& stroke);
 
@@ -157,6 +168,7 @@ public:
     // between two points, nothing outside it; or from a centre outwards, the
     // outer colour going on past the radius.
     void linearGradient(Point from, Point to, Colour first, Colour second);
+    void linearGradient(Point from, Point to, const std::vector<GradientStop>& stops);
     void radialGradient(Point centre, double radius, Colour inner, Colour outer);
 
     static FontHeight fontHeight(const Font& font);

@@ -63,8 +63,9 @@ uint64_t instructions() {
 // The least of a few rounds: what else the process does only adds to it.
 double instructionsPerFrame(NSView* view) {
     constexpr int kRounds = 5, kFrames = 100;
-    // The first view over the still one is the one that moves.
-    NSView* live = view.subviews.firstObject;
+    // The first view over the still one is the one that moves; without any the
+    // view draws it all.
+    NSView* live = view.subviews.count ? view.subviews.firstObject : view;
     NSBitmapImageRep* rep = bitmapFor(view, 2);
     uint64_t least = UINT64_MAX;
     for (int round = 0; round < kRounds; ++round) {
@@ -84,6 +85,7 @@ void everyPicture(const pictures::Take& take) {
     pictures::meter(take);
     pictures::tuner(take);
     pictures::scope(take);
+    pictures::spectrum(take);
 }
 
 } // namespace
@@ -129,11 +131,13 @@ int main(int argc, const char* argv[]) {
             return 2;
         }
         [NSApplication sharedApplication];
-        setenv("KATHOS_SCOPE_CPU", "1", 1);   // a Metal layer cannot be captured
+        // A Metal layer cannot be captured.
+        setenv("KATHOS_SCOPE_CPU", "1", 1);
+        setenv("KATHOS_ANALYZER_CPU", "1", 1);
         if (bench) {
             const std::string only = argc > 2 ? argv[2] : "";
             everyPicture([&](const std::string& name, NSView* view) {
-                if (name.rfind(only, 0) != 0 || !view.subviews.count) return;
+                if (name.rfind(only, 0) != 0) return;
                 std::printf("%-36s %8.0f k\n", name.c_str(), instructionsPerFrame(view) / 1000.0);
             });
             return 0;
