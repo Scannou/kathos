@@ -5,11 +5,11 @@
 //  The meter's readings. Reads every frame the plugin receives from the ring
 //  buffer, runs the meter engine over it and keeps the latest snapshot.
 //
-//  It belongs to the plugin, not to the editor: a timer on the main thread
-//  keeps it measuring while the editor is closed or covered. An open editor
-//  also updates it on every display frame, for readings as fresh as the
-//  picture. In an offline render the plugin updates it after every block, so
-//  the integrated loudness misses nothing however fast the host is.
+//  It belongs to the plugin, not to the editor: a timer keeps it measuring
+//  while the editor is closed or covered. An open editor also updates it on
+//  every display frame, for readings as fresh as the picture. In an offline
+//  render the plugin updates it after every block, so the integrated loudness
+//  misses nothing however fast the host is.
 //
 //  In real time audio is lost only when the main thread is held up for longer
 //  than the ring lasts. The loudness then goes on after the gap, and nothing
@@ -24,6 +24,9 @@
 #include "MeterModule.h"
 
 #include <kathos/meter/MeterEngine.h>
+#include <kathos/plugin/RepeatingTimer.h>
+
+#include <memory>
 
 class MeterMeasurement {
 public:
@@ -56,5 +59,6 @@ public:
 
 private:
     struct State;
-    State* _state;   // shared with the timer, which outlives a late tick
+    std::shared_ptr<State> _state;   // the timer's too: a last tick can come late
+    std::unique_ptr<kathos::RepeatingTimer> _timer;
 };

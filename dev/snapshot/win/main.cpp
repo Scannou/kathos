@@ -174,7 +174,9 @@ void click(HWND window, int x, int y) {
 }
 
 // Right-click the editor, take a picture of the menu if there is a path for it,
-// and type `keys`: a letter goes to the item it begins, '\r' chooses it.
+// and press `keys`: a letter goes to the only item it begins, kUp and kDown move
+// (round the ends too), kEnter chooses.
+constexpr char kUp = '\1', kDown = '\2', kEnter = '\r';
 void useMenu(const std::string& keys, const std::filesystem::path& picture = {}) {
     std::string failure;
     std::thread user([&] {
@@ -188,7 +190,8 @@ void useMenu(const std::string& keys, const std::filesystem::path& picture = {})
             failure = e.what();
         }
         for (const char key : keys) {
-            if (key == '\r') PostMessageW(editorWindow(), WM_KEYDOWN, VK_RETURN, 0);
+            const WPARAM named = key == kEnter ? VK_RETURN : key == kUp ? VK_UP : key == kDown ? VK_DOWN : 0;
+            if (named) PostMessageW(editorWindow(), WM_KEYDOWN, named, 0);
             else PostMessageW(editorWindow(), WM_CHAR, static_cast<WPARAM>(key), 0);
             std::this_thread::sleep_for(std::chrono::milliseconds(300));
         }
@@ -270,8 +273,9 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     require(pageWindow() == nullptr, "Escape does not close the settings");
     require(stateOf(plugin) == before, "looking at the settings changes them");
 
-    // Presets > Save Preset…: the second of the items with an S.
-    useMenu("pss\r");
+    // Presets > Save Preset…, the fifth from the end.
+    const std::string savePreset = {'p', kUp, kUp, kUp, kUp, kUp, kEnter};
+    useMenu(savePreset);
     require(pageWindow() != nullptr, "Save Preset does not ask for a name");
     type(L"P\u0159\u00EDklad 1?");
     saveWindow(pageWindow(), folder / (name + "-8-save.png"));
@@ -282,7 +286,7 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     require(pageWindow() == nullptr, "the dialog stays");
 
     // The same name again asks first; Escape leaves it.
-    useMenu("pss\r");
+    useMenu(savePreset);
     type(L"P\u0159\u00EDklad 1-");
     SendMessageW(GetFocus(), WM_KEYDOWN, VK_RETURN, 0);
     pump(0.5);
@@ -291,7 +295,7 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
     pump(0.4);
 
-    useMenu("a");
+    useMenu({kDown, kEnter});   // the first item
     require(pageWindow() != nullptr, "About does not open");
     saveWindow(pageWindow(), folder / (name + "-10-about.png"));
     PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
@@ -392,8 +396,8 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
         // What was there instead.
         try {
             if (pageWindow()) saveWindow(pageWindow(), folder / (path.stem().string() + "-failed.png"));
-            for (const auto& entry : std::filesystem::recursive_directory_iterator(folder)) {
-                std::printf("  %s\n", reinterpret_cast<const char*>(entry.path().u8string().c_str()));
+            for (const auto& file : std::filesystem::recursive_directory_iterator(folder)) {
+                std::printf("  %s\n", reinterpret_cast<const char*>(file.path().u8string().c_str()));
             }
         } catch (const std::exception& e2) {
             std::printf("%s\n", e2.what());

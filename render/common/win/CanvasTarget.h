@@ -40,6 +40,8 @@ public:
     // Returns what EndDraw does: D2DERR_RECREATE_TARGET when the device is gone
     // and everything made from it has to be made again.
     HRESULT end();
+    // From here on y grows that way, in the pass begun.
+    void setUp(bool up) { _up = up; }
 
 private:
     friend class Canvas;

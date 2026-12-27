@@ -73,11 +73,13 @@ jobs:
           path: build/samples/*.png
           if-no-files-found: error
 
-  # What there is for Windows so far: Kathos Compass, as a VST3 and a CLAP. A
-  # release does not wait for it, nor carry it.
+  # What there is for Windows so far: the analyzers, as VST3 and CLAP. A release
+  # does not wait for it, nor carry it.
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
+    env:
+      WINDOWS_PLUGINS: Analyzer Vectorscope Spectrogram Meter Tuner Compass
     defaults:
       run:
         shell: bash
@@ -99,7 +101,9 @@ jobs:
           mkdir -p dist/windows
           find build/windows/plugins \( -name 'Kathos*.vst3' -o -name 'Kathos*.clap' \) -type f -exec cp {} dist/windows/ \;
           ls -l dist/windows
-          test -f 'dist/windows/Kathos Compass.vst3' && test -f 'dist/windows/Kathos Compass.clap'
+          for name in $WINDOWS_PLUGINS; do
+            test -f "dist/windows/Kathos $name.vst3" && test -f "dist/windows/Kathos $name.clap"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -107,16 +111,22 @@ jobs:
           path: dist/windows/*
           if-no-files-found: error
 
-      # Opens the editor in a window of its own, plays a chord into it and
-      # takes pictures.
-      - name: Open the editor
-        run: build/windows/dev/Release/kathos-snapshot.exe 'dist/windows/Kathos Compass.clap' build/windows-editor
+      # Opens each editor in a window, plays a chord into it, uses it with mouse
+      # and keyboard and takes pictures.
+      - name: Use the editors
+        run: |
+          failed=
+          for name in $WINDOWS_PLUGINS; do
+            echo "== $name"
+            build/windows/dev/Release/kathos-snapshot.exe "dist/windows/Kathos $name.clap" "build/windows-editor/$name" || failed="$failed $name"
+          done
+          [[ -z "$failed" ]] || { echo "failed:$failed"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Windows-editor
-          path: build/windows-editor/*.png
+          path: build/windows-editor/**/*.png
           if-no-files-found: ignore
 
       - name: Validate (clap-validator, pluginval)
@@ -127,9 +137,11 @@ jobs:
             "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Windows.zip"
           7z x -bso0 -o"$RUNNER_TEMP/cv" "$RUNNER_TEMP/cv.zip"
           7z x -bso0 -o"$RUNNER_TEMP/pluginval" "$RUNNER_TEMP/pluginval.zip"
-          "$(find "$RUNNER_TEMP/cv" -name 'clap-validator.exe' | head -1)" validate 'dist/windows/Kathos Compass.clap'
-          "$(find "$RUNNER_TEMP/pluginval" -name 'pluginval.exe' | head -1)" --strictness-level 10 \
-            --validate-in-process --validate 'dist/windows/Kathos Compass.vst3'
+          for name in $WINDOWS_PLUGINS; do
+            "$(find "$RUNNER_TEMP/cv" -name 'clap-validator.exe' | head -1)" validate "dist/windows/Kathos $name.clap"
+            "$(find "$RUNNER_TEMP/pluginval" -name 'pluginval.exe' | head -1)" --strictness-level 10 \
+              --validate-in-process --validate "dist/windows/Kathos $name.vst3"
+          done
 
   build:
     runs-on: macos-15

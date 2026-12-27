@@ -13,6 +13,8 @@
 
 #include "kathos/render/Canvas.h"
 
+#include <optional>
+
 namespace kathos::ui {
 
 class WindowContent {
@@ -39,8 +41,13 @@ public:
     // Into the window, between canvas().begin() and end().
     virtual void draw(WindowSurface& surface) = 0;
 
-    // The left button went down at `at`. Returns whether that did something.
+    // The left button went down at `at`. Returns whether it is to hear of drag()
+    // and release() too.
     virtual bool press(Point at) = 0;
+    virtual void drag(Point at) { (void)at; }
+    virtual void release() {}
+    // Where the mouse is with no button down, or that it has left.
+    virtual void hover(std::optional<Point> at) { (void)at; }
 
 protected:
     ~WindowContent() = default;

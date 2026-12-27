@@ -44,6 +44,8 @@ struct Rect {
     // Smaller by this much on each side; larger when negative.
     Rect inset(double dx, double dy) const { return {x + dx, y + dy, w - 2 * dx, h - 2 * dy}; }
     Rect offset(double dx, double dy) const { return {x + dx, y + dy, w, h}; }
+
+    bool operator==(const Rect&) const = default;
 };
 
 // A colour in Display P3, 0..1, its alpha not multiplied in.

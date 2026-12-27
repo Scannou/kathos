@@ -25,10 +25,11 @@ target_include_directories(kathos-plugin-common PUBLIC include
                            PRIVATE "${PROJECT_SOURCE_DIR}/libs/clap-wrapper/include")
 target_link_libraries(kathos-plugin-common PUBLIC clap kathos-core PRIVATE kathos-warnings)
 if (APPLE)
-    target_sources(kathos-plugin-common PRIVATE mac/Platform.cpp mac/SystemAudio.mm)
+    target_sources(kathos-plugin-common PRIVATE mac/Platform.cpp mac/RepeatingTimer.cpp mac/SystemAudio.mm)
     target_link_libraries(kathos-plugin-common PUBLIC "-framework CoreAudio" "-framework Foundation")
     target_compile_options(kathos-plugin-common PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
 else()
-    target_sources(kathos-plugin-common PRIVATE win/AppSettings.cpp win/Platform.cpp win/SystemAudio.cpp)
+    target_sources(kathos-plugin-common PRIVATE win/AppSettings.cpp win/Platform.cpp win/RepeatingTimer.cpp
+                   win/SystemAudio.cpp)
 endif()
 kathos_cxx20(kathos-plugin-common)

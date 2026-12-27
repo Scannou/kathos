@@ -9,6 +9,7 @@
 #import "kathos/render/ThemeColor.h"
 
 #include "kathos/render/ScopePicture.h"
+#include "kathos/render/ScopeTrace.h"
 
 #include "PhosphorGpu.h"
 
@@ -26,12 +27,6 @@ using namespace kathos;
 using namespace kathos::scope;
 
 namespace {
-    // Trace image resolution: device pixels, in steps so a live resize does
-    // not reallocate (and clear) the afterglow on every mouse move.
-    const NSInteger kTraceStep = 16;
-    const NSInteger kTraceMinSide = 32;
-    const NSInteger kTraceMaxSide = 1024;
-
     // The background, grid and labels stay in the layer's backing store. A
     // GPU error can drop that store (the plot turned plain grey until a
     // resize), so the view is redrawn this often anyway.
@@ -86,8 +81,6 @@ namespace {
     CGColorSpaceRef _imageColorSpace;  // the window's, or _colorSpace without a window
 
     ScopeSettings _settings;
-    double   _persistence;   // seconds
-    float    _brightness;    // energy multiplier
 
     // Layout (recomputed on resize / settings change)
     scope_layout::Result _layout;
@@ -147,9 +140,6 @@ namespace {
         if (_gpu) _gpu->clear();
         else _traceLayer.contents = nil;
     }
-    _persistence  = _settings.persistenceMs / 1000.0;
-    // 0-100 slider -> 0.1x .. 4x, exponential so each step looks even.
-    _brightness   = 0.1f * std::pow(40.0f, static_cast<float>(_settings.brightness) / 100.0f);
     _bars.configure(_settings);
     _lutDirty = true;
     [self updateLayout];
@@ -180,22 +170,19 @@ namespace {
 
     if (!NSIsEmptyRect(_plotRect)) {
         const CGFloat scale = self.window ? self.window.backingScaleFactor : 2.0;
-        NSInteger px = (NSInteger)std::lround(_plotRect.size.width * scale / kTraceStep) * kTraceStep;
-        px = std::max(kTraceMinSide, std::min(px, kTraceMaxSide));
+        const int px = traceSide(_plotRect.size.width, scale);
         if (_gpu) {
             if (px != _gpu->side()) {
-                _gpu->resize((int)px);
+                _gpu->resize(px);
                 _traceEmpty = true;
             }
         } else if (px != _phosphor[0].side()) {
-            for (int i = 0; i < [self layerCount]; ++i) _phosphor[i].resize((int)px);
+            for (int i = 0; i < [self layerCount]; ++i) _phosphor[i].resize(px);
             _traceEmpty = true;
             _traceLayer.contents = nil;
         }
-        _traceSide = (int)px;
-        // Dot size is set in points; the image works in its own pixels.
-        const double pixelsPerPoint = _traceSide / _plotRect.size.width;
-        const float dot = (float)(scope_layout::dotSize(_settings.dotSizeTenths / 10.0, _plotRect.size.width) * pixelsPerPoint);
+        _traceSide = px;
+        const float dot = traceDotSize(_settings, _plotRect.size.width, _traceSide);
         if (_gpu) _gpu->setDotSize(dot);
         else for (int i = 0; i < [self layerCount]; ++i) _phosphor[i].setDotSize(dot);
     }
@@ -303,17 +290,13 @@ namespace {
     if (sampleRate <= 0) count = 0;
     if (count <= 0 && _traceEmpty) return;
 
-    const float keep = (float)std::exp(-std::max(dt, 0.0) / _persistence);
-    // Energy per sample, normalised so brightness does not depend on the
-    // sample rate or the afterglow time, and only mildly on panel size.
-    const double side = _traceSide;
-    const float energy = count > 0
-        ? (float)(_brightness * 2.0 * side * std::sqrt(side) / (sampleRate * _persistence)) : 0.0f;
+    const float keep = traceKeep(_settings, dt);
+    const float energy = count > 0 ? traceEnergy(_settings, _traceSide, sampleRate) : 0.0f;
     const bool connect = _settings.drawMode != DrawModeDots;
     if (_gpu) {
         [self refreshTraceColours];
         _traceEmpty = !_gpu->frame(points, layers, count > 0 ? (size_t)count : 0, energy, keep,
-                                   connect, dt, _persistence);
+                                   connect, dt, _settings.persistenceMs / 1000.0);
         return;
     }
     float remaining = 0.0f;

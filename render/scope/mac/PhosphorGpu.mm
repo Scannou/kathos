@@ -8,32 +8,13 @@
 #import <Metal/Metal.h>
 
 #include <algorithm>
-#include <cmath>
+#include <vector>
 
 namespace kathos::ui {
 
 namespace {
 
-// Below this a pixel is dropped, as in PhosphorBuffer.
-constexpr float kFloor = 1e-3f;
-// Brightest a pixel is kept. Far past saturation (the tone curve shows
-// anything over ~250 at full), and inside half floats, whose largest value
-// is 65504: an overflow would stay infinite for good.
-constexpr float kCap = 30000.0f;
-// The capped brightest pixel needs this many afterglow times to fade below
-// the first step of the tone curve (ln(30000 / 0.002) is about 16.5).
-constexpr double kFadeTimes = 17.0;
-
-// One mark of the trace, as the vertex shader reads it.
-struct Mark {
-    float ax, ay, bx, by;   // image pixels, row 0 at the top
-    float energy;
-    uint32_t kind;          // kSegment, kPoint or kDisc
-};
-static_assert(sizeof(Mark) == 24, "matches the shader's Mark");
-constexpr uint32_t kSegment = 0;   // the beam from a to b
-constexpr uint32_t kPoint = 1;     // a single point, spread bilinearly
-constexpr uint32_t kDisc = 2;      // a dot of the set size
+using Mark = PhosphorMarks::Mark;
 
 struct DepositParams {
     float side;
@@ -188,7 +169,6 @@ struct PhosphorGpu::Objects {
     int current = 0;
     uint32_t lut[256] = {};
     ToneParams toneParams{};
-    std::vector<Mark> marks[kPhosphorBands];
 };
 
 std::unique_ptr<PhosphorGpu> PhosphorGpu::create() {
@@ -263,32 +243,8 @@ void PhosphorGpu::resize(int side) {
 
 void PhosphorGpu::clear() {
     _needsClear = true;
-    _lit = false;
-    _quietFor = 0.0;
-    for (bool& prev : _havePrev) prev = false;
+    _marks.clear();
     _o->layer.hidden = YES;
-}
-
-// The disc and its weights as PhosphorBuffer::setDotSize() makes them.
-void PhosphorGpu::setDotSize(float pixels) {
-    if (!(pixels > 1.0f)) pixels = 1.0f;
-    pixels = std::min(pixels, 64.0f);
-    if (pixels <= 1.0f) {
-        _discRadius = 0.0f;
-        _discScale = 1.0f;
-        return;
-    }
-    const float radius = pixels / 2.0f;
-    const int reach = static_cast<int>(std::ceil(radius));
-    float sum = 0.0f;
-    for (int y = -reach; y <= reach; ++y) {
-        for (int x = -reach; x <= reach; ++x) {
-            const float d = std::sqrt(static_cast<float>(x * x + y * y));
-            sum += std::min(1.0f, std::max(0.0f, radius + 0.5f - d));
-        }
-    }
-    _discRadius = radius;
-    _discScale = sum > 0.0f ? pixels / sum : 1.0f;
 }
 
 void PhosphorGpu::setColorSpace(CGColorSpaceRef space) {
@@ -314,42 +270,9 @@ bool PhosphorGpu::frame(const float* const* points, int layers, size_t count, fl
                         bool connect, double dt, double persistence) {
     if (_side < 2) return false;
     layers = std::clamp(layers, 1, kPhosphorBands);
-    const bool adding = count > 0 && energy > 0.0f;
-    if (!adding) {
-        for (bool& prev : _havePrev) prev = false;
-        if (!_lit) return false;
-        _quietFor += std::max(dt, 0.0);
-        if (_quietFor >= kFadeTimes * persistence) {
-            clear();
-            return false;
-        }
-    } else {
-        _quietFor = 0.0;
-    }
-
-    // The new trace, as PhosphorBuffer::addTrace() would lay it down.
-    const float half = 0.5f * static_cast<float>(_side - 1);
-    const uint32_t dotKind = _discRadius > 0.0f ? kDisc : kPoint;
-    for (int l = 0; l < layers; ++l) {
-        std::vector<Mark>& marks = _o->marks[l];
-        marks.clear();
-        if (!adding || points[l] == nullptr) continue;
-        const float* xy = points[l];
-        for (size_t i = 0; i < count; ++i) {
-            const float x = xy[2 * i], y = xy[2 * i + 1];
-            if (!std::isfinite(x) || !std::isfinite(y)) {
-                _havePrev[l] = false;
-                continue;
-            }
-            const float px = (x + 1.0f) * half;
-            const float py = (1.0f - y) * half;
-            if (!connect) marks.push_back({px, py, px, py, energy, dotKind});
-            else if (!_havePrev[l]) marks.push_back({px, py, px, py, energy, kPoint});
-            else marks.push_back({_prevX[l], _prevY[l], px, py, energy, kSegment});
-            _prevX[l] = px;
-            _prevY[l] = py;
-            _havePrev[l] = true;
-        }
+    if (!_marks.lay(points, layers, count, energy, connect, _side, dt, persistence)) {
+        if (!_marks.lit()) clear();
+        return false;
     }
 
     Objects& o = *_o;
@@ -365,7 +288,7 @@ bool PhosphorGpu::frame(const float* const* points, int layers, size_t count, fl
     pass.colorAttachments[0].storeAction = MTLStoreActionStore;
     id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
     if (!_needsClear) {
-        const float decayParams[3] = {std::clamp(keep, 0.0f, 1.0f), kFloor, kCap};
+        const float decayParams[3] = {std::clamp(keep, 0.0f, 1.0f), PhosphorMarks::kFloor, PhosphorMarks::kCap};
         [encoder setRenderPipelineState:o.decay];
         [encoder setFragmentTexture:from atIndex:0];
         [encoder setFragmentBytes:decayParams length:sizeof(decayParams) atIndex:0];
@@ -374,9 +297,9 @@ bool PhosphorGpu::frame(const float* const* points, int layers, size_t count, fl
     _needsClear = false;
     [encoder setRenderPipelineState:o.mark];
     for (int l = 0; l < layers; ++l) {
-        const std::vector<Mark>& marks = o.marks[l];
+        const std::vector<Mark>& marks = _marks.marks(l);
         if (marks.empty()) continue;
-        const DepositParams params{static_cast<float>(_side), _discRadius, _discScale, static_cast<uint32_t>(l)};
+        const DepositParams params{static_cast<float>(_side), _marks.discRadius(), _marks.discScale(), static_cast<uint32_t>(l)};
         id<MTLBuffer> buffer = [o.device newBufferWithBytes:marks.data()
                                                      length:marks.size() * sizeof(Mark)
                                                     options:MTLResourceStorageModeShared];
@@ -408,9 +331,8 @@ bool PhosphorGpu::frame(const float* const* points, int layers, size_t count, fl
     }
     [commands commit];
 
-    if (adding) _lit = true;
-    o.layer.hidden = !_lit;
-    return _lit;
+    o.layer.hidden = NO;
+    return true;
 }
 
 } // namespace kathos::ui
