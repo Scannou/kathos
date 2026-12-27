@@ -4,6 +4,6 @@ kathos_add_plugin(
     DISPLAY_NAME "Kathos Spectrogram"
     AU_SUBTYPE "KthG"
     ENTRY "${CMAKE_CURRENT_SOURCE_DIR}/src/Entry.cpp"
-    SOURCES src/SpectrogramPlugin.cpp src/SpectrogramEditor.mm
+    SOURCES src/SpectrogramPlugin.cpp src/SpectrogramEditor.cpp
     LINK kathos-render-spectrogram
 )

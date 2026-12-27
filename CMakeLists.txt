@@ -8,8 +8,8 @@ endif()
 
 project(kathos VERSION 0.3.4 LANGUAGES C CXX)
 
-# Off, only core with its tests, the pictures and the editors that are plain
-# C++ are built. They need no SDK but CLAP's headers.
+# Off, only core with its tests, the pictures and the analyzers' editors are
+# built, which are plain C++. They need no SDK but CLAP's headers.
 option(KATHOS_BUILD_PLUGINS "Build the plugins and apps (macOS only)" ${APPLE})
 if (KATHOS_BUILD_PLUGINS)
     enable_language(OBJC OBJCXX)

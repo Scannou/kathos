@@ -1,9 +1,12 @@
-# Without the plugins: the editors that are plain C++, compiled alone, so that
-# they stay portable. They need a system's EditorShell and PictureView to run.
+# Without the plugins: the analyzers' editors, compiled alone, so that they stay
+# portable. To run they need a system's EditorShell and views.
 if (NOT KATHOS_BUILD_PLUGINS)
     add_library(kathos-editors-portable STATIC
         ../compass/src/CompassEditor.cpp
         ../meter/src/MeterEditor.cpp
+        ../scope/src/ScopeEditor.cpp
+        ../spectrogram/src/SpectrogramEditor.cpp
+        ../spectrum/src/SpectrumEditor.cpp
         ../tuner/src/TunerEditor.cpp
     )
     target_include_directories(kathos-editors-portable PRIVATE include "${PROJECT_SOURCE_DIR}/libs/clap/include")

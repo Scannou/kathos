@@ -6,7 +6,8 @@
 #include "Data.h"
 #include "Pictures.h"
 
-#import <kathos/render/SpectrumView.h>
+#import <kathos/render/AnimatedView.h>
+#include <kathos/render/SpectrumView.h>
 
 #include <algorithm>
 #include <vector>
@@ -104,14 +105,15 @@ void spectrum(const Take& take) {
     for (const auto& [sound, amount] : sounds) {
         for (const Look& look : looks()) {
             const NSRect frame = NSMakeRect(0, 0, look.size.width, look.size.height);
-            KathosSpectrumView* view = [[KathosSpectrumView alloc] initWithFrame:frame];
+            SpectrumView analyzer({look.size.width, look.size.height});
+            KathosAnimatedView* view = (__bridge KathosAnimatedView*)analyzer.native();
             setDark(view, look.dark);
             SpectrumSettings settings;
             look.change(settings);
-            [view applySettings:settings];
+            analyzer.applySettings(settings);
             view.toolbarRect = look.toolbar;
-            [view setSampleRate:look.sampleRate];
-            if (look.topDb <= 0) [view setTopDb:look.topDb];
+            analyzer.setSampleRate(look.sampleRate);
+            if (look.topDb <= 0) analyzer.setTopDb(look.topDb);
             NSWindow* window = nil;
             if (look.hoverX >= 0) {
                 window = [[NSWindow alloc] initWithContentRect:frame
@@ -124,7 +126,7 @@ void spectrum(const Take& take) {
             if (amount >= 0) {
                 const SpectrumSettings s = settings.sanitized();
                 const size_t n = s.thirdOctaveBars()  ? static_cast<size_t>(thirdOctaveRange(s.minHz, s.maxHz).count)
-                                 : s.viewSizedBars() ? static_cast<size_t>([view autoBarCount])
+                                 : s.viewSizedBars() ? static_cast<size_t>(analyzer.autoBarCount())
                                                      : static_cast<size_t>(s.barCount);
                 // Twice: LED segments glow where the level was before.
                 for (double at : {0.0, 0.9}) {
@@ -135,11 +137,8 @@ void spectrum(const Take& take) {
                         peaks[i] = std::max(now[i], peaks[i] * static_cast<float>(amount));
                         side[i] *= static_cast<float>(0.6 * amount);
                     }
-                    [view setBars:now.data()
-                           shadow:shadow.data()
-                            peaks:peaks.data()
-                             side:s.stereoMode == StereoMidSide ? side.data() : nullptr
-                            count:static_cast<NSInteger>(n)];
+                    analyzer.setBars(now.data(), shadow.data(), peaks.data(),
+                                     s.stereoMode == StereoMidSide ? side.data() : nullptr, n);
                     draw(view);
                 }
             }

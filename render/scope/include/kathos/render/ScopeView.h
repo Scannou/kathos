@@ -2,47 +2,49 @@
 //  ScopeView.h
 //  kathos-render (ported from foo_jl_vectorscope_mac VectorscopeView.h)
 //
-//  Goniometer view: grid and correlation bars drawn with Core Graphics, the
-//  afterglow trace on top in a layer of its own, drawn with Metal
-//  (PhosphorGpu) or, without it, as an image the CPU builds. Objective-C++
-//  only.
+//  Kathos Vectorscope's view: the grid and the correlation bars
+//  (ScopePicture.h), and over the grid the afterglow trace. Plain C++, one
+//  implementation per system, chosen by the build. Main thread only.
 //
 
 #pragma once
 
-#import "kathos/render/AnimatedView.h"
+#include "kathos/render/Canvas.h"
 
 #include <kathos/scope/ScopeSettings.h>
 
-NS_ASSUME_NONNULL_BEGIN
+#include <cstddef>
+#include <memory>
 
-@interface KathosScopeView : KathosAnimatedView
+namespace kathos::scope {
 
-// Apply display settings (colors, trace style, layout).
-- (void)applySettings:(const kathos::scope::ScopeSettings &)settings;
+class ScopeView {
+public:
+    explicit ScopeView(ui::Size size);
+    ~ScopeView();
+    ScopeView(const ScopeView&) = delete;
+    ScopeView& operator=(const ScopeView&) = delete;
 
-// Advance the afterglow by `dt` seconds and add `count` goniometer points
-// (interleaved x/y, -1..1, y up; may be 0 with a NULL pointer). `bands`
-// holds the same points split into low / mid / high and is drawn instead of
-// `xy` when the trace is coloured by band.
-// Returns NO once the trace has fully faded and nothing is left to animate.
-- (BOOL)advanceTrace:(nullable const float *)xy
-               bands:(const float * _Nullable const * _Nullable)bands
-               count:(NSInteger)count
-          sampleRate:(double)sampleRate
-           deltaTime:(double)dt;
+    // Apply display settings (colors, trace style, layout).
+    void applySettings(const ScopeSettings& settings);
 
-// Latest correlation readings (-1..+1). `bands` holds low / mid / high and
-// is only shown in the three-band layout. The bars ease towards the new
-// values on the next advanceTrace:.
-- (void)setCorrelation:(float)wide
-                silent:(BOOL)wideSilent
-                 bands:(const float *)bands
-           bandsSilent:(const BOOL *)bandsSilent;
+    // Advance the afterglow by `dt` seconds and add `count` goniometer points
+    // (interleaved x/y, -1..1, y up; may be 0 with null pointers). `bands`
+    // holds the same points split into low / mid / high and is drawn instead
+    // of `xy` when the trace is coloured by band.
+    void advanceTrace(const float* xy, const float* const* bands, size_t count, double sampleRate, double dt);
 
-// Drop the trace and reset the bars.
-- (void)clearTrace;
+    // Latest correlation readings (-1..+1). `bands` holds low / mid / high and
+    // is only shown in the three-band layout. The bars ease towards the new
+    // values on the next advanceTrace().
+    void setCorrelation(float wide, bool wideSilent, const float* bands, const bool* bandsSilent);
 
-@end
+    // The system's view, for EditorShell.
+    void* native() const;
 
-NS_ASSUME_NONNULL_END
+private:
+    struct Native;
+    std::unique_ptr<Native> _native;
+};
+
+} // namespace kathos::scope

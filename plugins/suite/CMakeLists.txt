@@ -10,9 +10,9 @@ kathos_add_plugin(
         src/SuitePlugin.cpp
         src/FactoryPresets.cpp
         src/SuiteEditor.mm
-        ../spectrum/src/SpectrumEditor.mm
-        ../scope/src/ScopeEditor.mm
-        ../spectrogram/src/SpectrogramEditor.mm
+        ../spectrum/src/SpectrumEditor.cpp
+        ../scope/src/ScopeEditor.cpp
+        ../spectrogram/src/SpectrogramEditor.cpp
         ../meter/src/MeterEditor.cpp
         ../meter/src/MeterMeasurement.cpp
         ../tuner/src/TunerEditor.cpp

@@ -215,14 +215,6 @@ bool CorrelationBars::advance(double dt) {
     return changed;
 }
 
-void CorrelationBars::reset() {
-    for (Row& row : _rows) {
-        row.target = row.shown = 0.0f;
-        row.targetSilent = row.shownSilent = true;
-        row.range.reset(0.0f);
-    }
-}
-
 Size CorrelationBars::textSize(const std::string& text, const Font& font) {
     if (font.size != _sizesFor) {
         _sizes.clear();
