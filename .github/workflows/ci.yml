@@ -35,8 +35,8 @@ env:
   PLUGINVAL_VERSION: v1.0.4
 
 jobs:
-  # The analysis code and its tests where no plugin is built yet, so that it
-  # stays portable. A release does not wait for it.
+  # The analysis code with its tests, and the pictures, where no plugin is built
+  # yet, so that they stay portable. A release does not wait for it.
   core:
     strategy:
       fail-fast: false
@@ -59,6 +59,19 @@ jobs:
 
       - name: Unit tests
         run: ctest --test-dir build/core -C Release --output-on-failure
+
+      # A few pictures of each analyzer drawn by the Windows canvas, to look at
+      # beside the Mac's (kathos-pictures samples).
+      - name: Draw samples
+        if: runner.os == 'Windows'
+        run: build/core/dev/Release/kathos-samples.exe build/samples
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: Windows-samples
+          path: build/samples/*.png
+          if-no-files-found: error
 
   build:
     runs-on: macos-15

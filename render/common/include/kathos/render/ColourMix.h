@@ -26,6 +26,23 @@ inline Colour mix(const Colour& a, double t, const Colour& b) {
     return c;
 }
 
+// The same colour in sRGB terms, for systems that draw in it. What does not fit
+// is cut off channel by channel.
+inline Colour srgbFromP3(const Colour& c) {
+    const auto linear = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+    const auto encoded = [](double v) {
+        v = std::clamp(v, 0.0, 1.0);
+        return v <= 0.0031308 ? v * 12.92 : 1.055 * std::pow(v, 1.0 / 2.4) - 0.055;
+    };
+    const double r = linear(c.r), g = linear(c.g), b = linear(c.b);
+    Colour out;
+    out.r = encoded(1.2249401763 * r - 0.2249401763 * g);
+    out.g = encoded(-0.0420569547 * r + 1.0420569547 * g);
+    out.b = encoded(-0.0196375546 * r - 0.0786360454 * g + 1.0982736000 * b);
+    out.a = c.a;
+    return out;
+}
+
 inline const Colour kWhite{0xFFFFFFFFu}, kBlack{0xFF000000u};
 
 inline double luminance(const Colour& c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }

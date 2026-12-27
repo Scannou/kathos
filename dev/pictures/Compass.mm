@@ -3,11 +3,11 @@
 //  kathos-pictures
 //
 
+#include "Data.h"
 #include "Pictures.h"
 
 #import <kathos/render/CompassView.h>
 
-#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -15,36 +15,8 @@ using namespace kathos::compass;
 
 namespace pictures {
 
-namespace {
-
-constexpr double kSampleRate = 48000.0;
-constexpr double kPi = 3.14159265358979323846;
-
-struct Note {
-    double midi;        // 60.2: 20 cents over C
-    double amplitude;
-};
-
-// `seconds` of the notes, each with harmonics, through the engine.
-void play(CompassEngine& engine, const std::vector<Note>& notes, double seconds) {
-    const size_t frames = static_cast<size_t>(seconds * kSampleRate);
-    std::vector<float> lr(frames * 2);
-    for (size_t i = 0; i < frames; ++i) {
-        const double t = static_cast<double>(i) / kSampleRate;
-        double v = 0.0;
-        for (const Note& n : notes) {
-            const double hz = 440.0 * std::pow(2.0, (n.midi - 69.0) / 12.0);
-            for (int k = 1; k <= 5; ++k) v += n.amplitude / k * std::sin(2.0 * kPi * hz * k * t);
-        }
-        lr[2 * i] = lr[2 * i + 1] = static_cast<float>(v);
-    }
-    engine.process(lr.data(), frames);
-}
-
-} // namespace
-
 void compass(const Take& take) {
-    const std::pair<const char*, std::vector<Note>> sounds[] = {
+    const std::pair<const char*, std::vector<CompassNote>> sounds[] = {
         {"silence", {}},
         {"am7", {{57.03, 0.12}, {60.12, 0.1}, {63.95, 0.08}, {67.0, 0.05}}},
         {"bm7b5", {{47.0, 0.1}, {62.0, 0.1}, {65.0, 0.1}, {69.0, 0.1}}},

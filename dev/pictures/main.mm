@@ -12,9 +12,12 @@
 //  kathos-pictures bench [name]    CPU instructions per frame of what a view
 //                              draws again every frame, for the cases whose
 //                              names start with `name`
+//  kathos-pictures samples <folder>    the pictures kathos-samples draws on
+//                              Windows, to compare the two canvases
 //
 
 #include "Pictures.h"
+#include "Samples.h"
 
 #include <libproc.h>
 #include <unistd.h>
@@ -80,6 +83,28 @@ double instructionsPerFrame(NSView* view) {
     return static_cast<double>(least) / kFrames;
 }
 
+bool saveSample(const pictures::Sample& sample, int scale, const std::string& path) {
+    NSView* sized = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, sample.size.w, sample.size.h)];
+    NSBitmapImageRep* rep = bitmapFor(sized, scale);
+    if (!rep) return false;
+    CGContextRef bitmap = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep].CGContext;
+    if (!sample.up) {
+        CGContextTranslateCTM(bitmap, 0, sample.size.h);
+        CGContextScaleCTM(bitmap, 1, -1);
+    }
+    NSGraphicsContext* context = [NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:!sample.up];
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = context;
+    {
+        kathos::ui::Canvas canvas(bitmap);
+        sample.draw(canvas);
+    }
+    [context flushGraphics];
+    [NSGraphicsContext restoreGraphicsState];
+    NSData* png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+    return [png writeToFile:@(path.c_str()) atomically:NO];
+}
+
 void everyPicture(const pictures::Take& take) {
     pictures::compass(take);
     pictures::meter(take);
@@ -125,10 +150,11 @@ std::string pictures::clickMap(NSView* view, char (^hit)(void)) {
 
 int main(int argc, const char* argv[]) {
     @autoreleasepool {
-        const std::string out = argc > 1 ? argv[1] : "";
-        const bool bench = out == "bench";
-        if (out.empty() || argc > (bench ? 3 : 2)) {
-            std::fprintf(stderr, "usage: kathos-pictures <folder> | bench [name]\n");
+        std::string out = argc > 1 ? argv[1] : "";
+        const bool bench = out == "bench", samples = out == "samples";
+        if (samples) out = argc > 2 ? argv[2] : "";
+        if (out.empty() || argc > (bench || samples ? 3 : 2)) {
+            std::fprintf(stderr, "usage: kathos-pictures <folder> | bench [name] | samples <folder>\n");
             return 2;
         }
         [NSApplication sharedApplication];
@@ -155,6 +181,16 @@ int main(int argc, const char* argv[]) {
             ++failed;
             std::fprintf(stderr, "cannot write %s\n", path.c_str());
         };
+        if (samples) {
+            pictures::samples([&](const pictures::Sample& sample) {
+                for (int scale : {1, 2}) {
+                    const std::string path = out + "/" + sample.name + "@" + std::to_string(scale) + "x.png";
+                    wrote(saveSample(sample, scale, path), path);
+                }
+            });
+            std::printf("%d files in %s\n", count - failed, out.c_str());
+            return failed ? 1 : 0;
+        }
         everyPicture([&](const std::string& name, NSView* view) {
             for (int scale : {1, 2}) {
                 const std::string path = out + "/" + name + "@" + std::to_string(scale) + "x.png";
