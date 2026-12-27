@@ -8,8 +8,8 @@ endif()
 
 project(kathos VERSION 0.3.4 LANGUAGES C CXX)
 
-# Off, only core with its tests and the pictures are built: they are plain C++
-# and need no SDK.
+# Off, only core with its tests, the pictures and the editors that are plain
+# C++ are built. They need no SDK but CLAP's headers.
 option(KATHOS_BUILD_PLUGINS "Build the plugins and apps (macOS only)" ${APPLE})
 if (KATHOS_BUILD_PLUGINS)
     enable_language(OBJC OBJCXX)
@@ -56,8 +56,8 @@ include(cmake/KathosPlugin.cmake)
 add_subdirectory(core)
 add_subdirectory(render)
 
+add_subdirectory(plugins/common)
 if (KATHOS_BUILD_PLUGINS)
-    add_subdirectory(plugins/common)
     add_subdirectory(plugins/spectrum)
     add_subdirectory(plugins/scope)
     add_subdirectory(plugins/spectrogram)

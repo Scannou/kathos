@@ -10,6 +10,7 @@
 
 #include "TunerEditor.h"
 
+#import <kathos/render/AppKitView.h>
 #import <kathos/render/TunerView.h>
 
 #include <kathos/meter/MeterThemes.h>
@@ -71,18 +72,19 @@ std::vector<std::pair<std::string, TunerSettings>> factoryPresets() {
     return out;
 }
 
-class TunerEditor final : public kathos::editor::StreamEditor<TunerSettings, KathosTunerView> {
+class TunerEditor final
+    : public kathos::editor::StreamEditor<TunerSettings, kathos::ui::AppKitView<KathosTunerView>> {
 public:
     TunerEditor(TunerModule& module, uint32_t width, uint32_t height)
-        : StreamEditor(module, width, height, @"Tuner",
-                       @"Chromatic tuner with a pitch history and settled-pitch readout", kMaxFramesPerTick) {
-        _view.engine = &_engine;
+        : StreamEditor(module, width, height, "Tuner",
+                       "Chromatic tuner with a pitch history and settled-pitch readout", kMaxFramesPerTick) {
+        _view.get().engine = &_engine;
         TunerEditor* editor = this;
-        _view.onToggleScale = ^{ editor->toggleScale(); };
+        _view.get().onToggleScale = ^{ editor->toggleScale(); };
         apply();
     }
     ~TunerEditor() override {
-        _view.engine = nullptr;
+        _view.get().engine = nullptr;
         close();
     }
 
@@ -91,9 +93,9 @@ private:
 
     void apply() override {
         applyLook(_settings.light[ColorInTune], _settings.dark[ColorInTune]);
-        [_view applySettings:_settings];
+        [_view.get() applySettings:_settings];
         if (_engine.sampleRate() > 0) _engine.update(engineSettings(_settings));
-        [_view refresh];
+        [_view.get() refresh];
     }
 
     void toggleScale() {
@@ -105,17 +107,18 @@ private:
 
     void clearHistory() {
         _engine.reset();
-        [_view refresh];
+        [_view.get() refresh];
     }
 
-    void addMenuItems(NSMenu* menu) override {
-        TunerEditor* editor = this;
-        [menu addItem:[NSMenuItem separatorItem]];
-        [menu addItem:[KathosMenuItem itemWithTitle:@"Clear History" handler:^{ editor->clearHistory(); }]];
-        [menu addItem:[NSMenuItem separatorItem]];
-        addChoice(menu, @"Needle and History", &TunerSettings::view, static_cast<int>(View::NeedleAndHistory));
-        addChoice(menu, @"Needle", &TunerSettings::view, static_cast<int>(View::Needle));
-        addChoice(menu, @"History", &TunerSettings::view, static_cast<int>(View::History));
+    kathos::ui::Menu menuItems() override {
+        return {
+            kathos::ui::menuLine(),
+            {"Clear History", [this] { clearHistory(); }},
+            kathos::ui::menuLine(),
+            choice("Needle and History", &TunerSettings::view, static_cast<int>(View::NeedleAndHistory)),
+            choice("Needle", &TunerSettings::view, static_cast<int>(View::Needle)),
+            choice("History", &TunerSettings::view, static_cast<int>(View::History)),
+        };
     }
 
     Form buildForm() override;
@@ -137,12 +140,12 @@ private:
         }
 
         // Nothing on screen moves once the last note has scrolled out.
-        const double shown = _settings.view == static_cast<int>(View::Needle) ? 0.0 : [_view historySpanSeconds];
+        const double shown = _settings.view == static_cast<int>(View::Needle) ? 0.0 : [_view.get() historySpanSeconds];
         const auto& segments = _engine.segments();
         const bool moving = !segments.empty() && segments.back().end >= _engine.time() - shown - 0.5;
         if (!moving && _restShown) return;
         _restShown = !moving;
-        [_view refresh];
+        [_view.get() refresh];
     }
 
     TunerEngine _engine;

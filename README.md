@@ -385,8 +385,9 @@ cmake --preset tsan && cmake --build --preset tsan && ctest --preset tsan
 cmake --preset asan && cmake --build --preset asan && ctest --preset asan
 ```
 
-The core with its tests and the pictures are plain C++ and build on Linux and
-Windows too, without the plugins; only the `doctest` and `pffft` submodules are needed:
+The core with its tests, the pictures and the editors that no longer need AppKit
+are plain C++ and build on Linux and Windows too, without the plugins; only the
+`clap`, `doctest` and `pffft` submodules are needed:
 
 ```sh
 cmake -B build/core -DCMAKE_BUILD_TYPE=Release -DKATHOS_BUILD_PLUGINS=OFF

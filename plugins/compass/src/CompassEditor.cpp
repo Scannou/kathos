@@ -1,5 +1,5 @@
 //
-//  CompassEditor.mm
+//  CompassEditor.cpp
 //  kathos-compass
 //
 //  Owns the wheel view and the note engine. On every display frame it feeds
@@ -10,11 +10,10 @@
 
 #include "CompassEditor.h"
 
-#import <kathos/render/CompassView.h>
-
 #include <kathos/compass/CompassEngine.h>
 #include <kathos/meter/MeterThemes.h>
 #include <kathos/plugin/AnalyzerEditor.h>
+#include <kathos/render/CompassView.h>
 
 #include <algorithm>
 #include <cmath>
@@ -66,16 +65,16 @@ std::vector<std::pair<std::string, CompassSettings>> factoryPresets() {
     return out;
 }
 
-class CompassEditor final : public kathos::editor::StreamEditor<CompassSettings, KathosCompassView> {
+class CompassEditor final : public kathos::editor::StreamEditor<CompassSettings, CompassView> {
 public:
     CompassEditor(CompassModule& module, uint32_t width, uint32_t height)
-        : StreamEditor(module, width, height, @"Compass",
-                       @"The twelve notes on a wheel: how loud each is and how far off pitch", kMaxFramesPerTick) {
-        _view.engine = &_engine;
+        : StreamEditor(module, width, height, "Compass",
+                       "The twelve notes on a wheel: how loud each is and how far off pitch", kMaxFramesPerTick) {
+        _view.setEngine(&_engine);
         apply();
     }
     ~CompassEditor() override {
-        _view.engine = nullptr;
+        _view.setEngine(nullptr);
         close();
     }
 
@@ -84,22 +83,23 @@ private:
 
     void apply() override {
         applyLook(_settings.light[ColorNotes], _settings.dark[ColorNotes]);
-        [_view applySettings:_settings];
+        _view.applySettings(_settings);
         if (_engine.sampleRate() > 0) _engine.update(engineSettings(_settings));
-        [_view refresh];
+        _view.refresh();
     }
 
-    void addMenuItems(NSMenu* menu) override {
-        CompassEditor* editor = this;
-        [menu addItem:[NSMenuItem separatorItem]];
-        addChoice(menu, @"Chromatic", &CompassSettings::order, static_cast<int>(Order::Chromatic));
-        addChoice(menu, @"Circle of Fifths", &CompassSettings::order, static_cast<int>(Order::CircleOfFifths));
-        KathosMenuItem* outline = [KathosMenuItem itemWithTitle:@"Chord Shape" handler:^{
-            editor->_settings.outline = !editor->_settings.outline;
-            editor->editedInView();
-        }];
-        outline.state = _settings.outline ? NSControlStateValueOn : NSControlStateValueOff;
-        [menu addItem:outline];
+    kathos::ui::Menu menuItems() override {
+        return {
+            kathos::ui::menuLine(),
+            choice("Chromatic", &CompassSettings::order, static_cast<int>(Order::Chromatic)),
+            choice("Circle of Fifths", &CompassSettings::order, static_cast<int>(Order::CircleOfFifths)),
+            {"Chord Shape", [this] { toggleOutline(); }, _settings.outline},
+        };
+    }
+
+    void toggleOutline() {
+        _settings.outline = !_settings.outline;
+        editedInView();
     }
 
     Form buildForm() override;
@@ -124,7 +124,7 @@ private:
         const bool settled = _engine.settled();
         if (settled && _settledShown) return;
         _settledShown = settled;
-        [_view refresh];
+        _view.refresh();
     }
 
     CompassEngine _engine;

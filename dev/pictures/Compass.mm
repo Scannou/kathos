@@ -6,7 +6,7 @@
 #include "Data.h"
 #include "Pictures.h"
 
-#import <kathos/render/CompassView.h>
+#include <kathos/render/CompassView.h>
 
 #include <utility>
 #include <vector>
@@ -52,14 +52,13 @@ void compass(const Take& take) {
             engine.configure(engineSettings(settings), kSampleRate);
             if (!notes.empty()) play(engine, notes, 1.5);
 
-            KathosCompassView* view =
-                [[KathosCompassView alloc] initWithFrame:NSMakeRect(0, 0, look.size.width, look.size.height)];
-            setDark(view, look.dark);
-            [view applySettings:settings];
-            view.engine = &engine;
-            [view refresh];
-            take(std::string("compass-") + sound + "-" + look.name, view);
-            view.engine = nullptr;
+            CompassView view({look.size.width, look.size.height});
+            NSView* shown = (__bridge NSView*)view.native();
+            setDark(shown, look.dark);
+            view.applySettings(settings);
+            view.setEngine(&engine);
+            view.refresh();
+            take(std::string("compass-") + sound + "-" + look.name, shown);
         }
     }
 }

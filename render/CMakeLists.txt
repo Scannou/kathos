@@ -6,6 +6,7 @@
 if (NOT KATHOS_BUILD_PLUGINS)
     add_library(kathos-pictures-portable STATIC
         compass/src/CompassPicture.cpp
+        compass/src/CompassView.cpp
         meter/src/MeterPicture.cpp
         scope/src/ScopePicture.cpp
         spectrogram/src/SpectrogramPicture.cpp
@@ -41,6 +42,8 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 add_library(kathos-render-common INTERFACE)
 target_sources(kathos-render-common INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/Canvas.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/EditorShell.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/PictureView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/AnimatedView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/EditorRootView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/Logo.mm
@@ -106,7 +109,7 @@ target_link_libraries(kathos-render-tuner INTERFACE kathos-render-common kathos-
 add_library(kathos-render-compass INTERFACE)
 target_sources(kathos-render-compass INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/compass/src/CompassPicture.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/compass/src/CompassView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/compass/src/CompassView.cpp
 )
 target_include_directories(kathos-render-compass INTERFACE compass/include)
 target_link_libraries(kathos-render-compass INTERFACE kathos-render-common kathos-core)

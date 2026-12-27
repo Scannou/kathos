@@ -3,30 +3,42 @@
 //  kathos-render
 //
 //  Kathos Compass's picture (CompassPicture.h) in a view: draws what a
-//  CompassEngine holds; the editor runs the engine. Objective-C++ only.
+//  CompassEngine holds; the editor runs the engine. Plain C++.
 //
 
 #pragma once
 
-#import "kathos/render/AnimatedView.h"
+#include "kathos/render/PictureView.h"
 
 #include <kathos/compass/CompassEngine.h>
 #include <kathos/compass/CompassSettings.h>
 
-NS_ASSUME_NONNULL_BEGIN
+#include <cstdint>
 
-@interface KathosCompassView : KathosAnimatedView
+namespace kathos::compass {
 
-// Apply display settings (the colors follow the appearance).
-- (void)applySettings:(const kathos::compass::CompassSettings &)settings;
+class CompassView final : private ui::LayeredPicture {
+public:
+    explicit CompassView(ui::Size size) : _view(*this, size) {}
 
-// The engine whose notes are drawn. Owned by the caller, which clears it
-// before the engine goes.
-@property (nonatomic, nullable) const kathos::compass::CompassEngine *engine;
+    // Apply display settings (the colors follow the appearance).
+    void applySettings(const CompassSettings& settings);
+    // The engine whose notes are drawn. Owned by the caller, which clears it
+    // before the engine goes.
+    void setEngine(const CompassEngine* engine) { _engine = engine; }
+    // The engine has new levels: redraw them.
+    void refresh() { _view.redrawLive(); }
 
-// The engine has new levels: redraw them.
-- (void)refresh;
+    void* native() const { return _view.native(); }
 
-@end
+private:
+    void drawStill(ui::Canvas& canvas, ui::Size size, bool dark) override;
+    void drawLive(ui::Canvas& canvas, ui::Size size, bool dark) override;
+    const uint32_t* coloursFor(bool dark) const { return dark ? _settings.dark : _settings.light; }
 
-NS_ASSUME_NONNULL_END
+    CompassSettings _settings;
+    const CompassEngine* _engine = nullptr;
+    ui::PictureView _view;
+};
+
+} // namespace kathos::compass

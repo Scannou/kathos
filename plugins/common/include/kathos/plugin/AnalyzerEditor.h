@@ -2,12 +2,11 @@
 //  AnalyzerEditor.h
 //  kathos-plugin-common
 //
-//  What the analyzers' editors have in common: the analyzer view inside a
-//  KathosEditorRootView, the settings page and the presets on the module's
-//  settings, and the display frames. An editor derives from StreamEditor when
-//  it analyses the audio as it comes, else from AnalyzerEditor, and adds its
-//  engine, its form and its presets. Header-only Objective-C++, as
-//  EditorSupport.h.
+//  What the analyzers' editors have in common: the analyzer view inside an
+//  EditorShell, the settings page and the presets on the module's settings,
+//  and the display frames. An editor derives from StreamEditor when it
+//  analyses the audio as it comes, else from AnalyzerEditor, and adds its
+//  engine, its form and its presets. Plain C++, the same on every system.
 //
 
 #pragma once
@@ -17,95 +16,70 @@
 #include "kathos/plugin/Module.h"
 
 #include <kathos/core/AudioRing.h>
-#import <kathos/render/AnimatedView.h>
-#import <kathos/render/EditorRootView.h>
-#import <kathos/render/Menus.h>
+#include <kathos/render/EditorShell.h>
 
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace kathos::editor {
 
-// `S` is the module's settings, `View` the analyzer's KathosAnimatedView. A
-// derived class calls apply() at the end of its constructor and close() in its
-// destructor: the calls below reach its own members, which exist only between
-// the two.
+// `S` is the module's settings, `View` the analyzer's view: made with its size,
+// with native() as EditorShell takes it. A derived class calls apply() at the
+// end of its constructor and close() in its destructor: the calls below reach
+// its own members, which exist only between the two.
 template <class S, class View>
-class AnalyzerEditor : public Editor {
+class AnalyzerEditor : public Editor, private ui::EditorClient {
 public:
     using Presets = std::vector<std::pair<std::string, S>>;
 
     bool attach(void* parent) override {
-        NSView* parentView = (__bridge NSView*)parent;
-        if (parentView == nil) return false;
-        [parentView addSubview:_root];
+        if (!_shell->attach(parent)) return false;
         resume();
         return true;
     }
 
-    void setSize(uint32_t width, uint32_t height) override { [_root setFrameSize:NSMakeSize(width, height)]; }
+    void setSize(uint32_t width, uint32_t height) override { _shell->setSize(sizeOf(width, height)); }
 
     void setVisible(bool visible) override {
-        _root.hidden = !visible;
+        _shell->setVisible(visible);
         if (visible) resume();
     }
 
-    void* view() const override { return (__bridge void*)_root; }
-    void* settingsWindow() override { return (__bridge void*)_root.settingsWindow; }
-    void showAbout() override { [_root showAbout]; }
+    void* view() const override { return _shell->view(); }
+    void* settingsWindow() override { return _shell->settingsWindow(); }
+    void showAbout() override { _shell->showAbout(); }
 
     void settingsChanged() override {
         _settings = _module.settings();
         apply();
-        [_root reloadSettings];
+        _shell->reloadSettings();
     }
 
 protected:
-    // `title` and `description` as KathosEditorRootView takes them.
-    AnalyzerEditor(Module<S>& module, uint32_t width, uint32_t height, NSString* title, NSString* description)
-        : _module(module), _plugin(module.plugin()), _settings(module.settings()) {
+    // `title` and `description` as ui::EditorInfo has them.
+    AnalyzerEditor(Module<S>& module, uint32_t width, uint32_t height, const char* title, const char* description)
+        : _module(module), _plugin(module.plugin()), _settings(module.settings()), _view(sizeOf(width, height)),
+          _shell(std::make_unique<ui::EditorShell>(
+              static_cast<ui::EditorClient&>(*this), _view.native(), sizeOf(width, height),
+              ui::EditorInfo{title, KATHOS_VERSION, description, KATHOS_PROJECT_URL})) {
         _params.changed(_plugin);
-
-        const NSRect frame = NSMakeRect(0, 0, width, height);
-        _view = [[View alloc] initWithFrame:frame];
-        _root = [[KathosEditorRootView alloc] initWithFrame:frame content:_view title:title];
-        [_root setVersion:@KATHOS_VERSION description:description url:@KATHOS_PROJECT_URL];
-
-        AnalyzerEditor* editor = this;
-        _root.makeForm = ^ui::Form { return editor->buildForm(); };
-        _root.settingsPanel.onChange = ^{ editor->edited(); };
-        _root.presetMenu = ^NSMenu* { return editor->presetMenu(); };
-        _root.isFrozen = ^BOOL { return editor->_plugin.frozen(); };
-        _root.toggleFreeze = ^{ kathos::editor::toggleFreeze(editor->_plugin); };
-        _root.requestResize = ^BOOL(NSSize size) {
-            return editor->_plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.width)),
-                                                       static_cast<uint32_t>(std::max(0.0, size.height)));
-        };
-        _root.extendMenu = ^(NSMenu* menu) { editor->addMenuItems(menu); };
-        _view.onFrame = ^(double timestamp) { editor->frame(timestamp); };
     }
 
-    ~AnalyzerEditor() override {
-        assert(_root == nil && "the derived destructor calls close()");
-        close();
-    }
+    ~AnalyzerEditor() override { assert(!_shell && "the derived destructor calls close()"); }
 
-    // The views go; nothing calls back into the editor after this.
-    void close() {
-        [_view stopAnimating];
-        [_root detach];
-        _root = nil;
-        _view = nil;
-    }
+    // The editor leaves the host's window; nothing calls back into it after
+    // this.
+    void close() { _shell.reset(); }
 
     // --- What an editor adds. All on the main thread. ---
 
     // The settings page; its rows edit _settings.
-    virtual ui::Form buildForm() = 0;
+    ui::Form buildForm() override = 0;
     virtual Presets factoryPresets() const = 0;
     // Push _settings to the view and the engine.
     virtual void apply() = 0;
@@ -115,7 +89,7 @@ protected:
     // Every display frame, also while frozen.
     virtual void tick(double now) = 0;
     // Its own items at the end of the right-click menu.
-    virtual void addMenuItems(NSMenu* menu) { (void)menu; }
+    ui::Menu menuItems() override { return {}; }
     // Every display frame: keepToolbarLeftOf(), where labels are drawn there.
     virtual void placeToolbar() {}
 
@@ -130,57 +104,62 @@ protected:
     // The same from outside the settings page, which then shows it.
     void editedInView() {
         edited();
-        [_root reloadSettings];
+        _shell->reloadSettings();
     }
 
     // The theme's main color, which the brand takes, as the logo README asks,
     // and light, dark or the system's.
     void applyLook(uint32_t light, uint32_t dark) {
-        [_root setBrandLightColor:light darkColor:dark];
-        [_root setAppearanceMode:_settings.appearance];
+        _shell->setBrand(light, dark);
+        _shell->setAppearance(_settings.appearance);
     }
 
     // A menu item that sets one of the settings, ticked while it has the value.
-    void addChoice(NSMenu* menu, NSString* title, int S::* setting, int value) {
-        AnalyzerEditor* editor = this;
-        KathosMenuItem* item = [KathosMenuItem itemWithTitle:title handler:^{
-            editor->_settings.*setting = value;
-            editor->editedInView();
-        }];
-        item.state = _settings.*setting == value ? NSControlStateValueOn : NSControlStateValueOff;
-        [menu addItem:item];
+    ui::MenuItem choice(std::string title, int S::* setting, int value) {
+        return {std::move(title),
+                [this, setting, value] {
+                    _settings.*setting = value;
+                    editedInView();
+                },
+                _settings.*setting == value};
     }
 
     // The toolbar stays over the plot, left of the labels in its last `width`
     // points.
-    void keepToolbarLeftOf(CGFloat width) {
-        constexpr CGFloat kGap = 8.0;
-        if (std::fabs(_root.toolbarInsetRight - (width + kGap)) > 0.5) _root.toolbarInsetRight = width + kGap;
+    void keepToolbarLeftOf(double width) {
+        constexpr double kGap = 8.0;
+        if (std::fabs(_shell->toolbarInsetRight() - (width + kGap)) > 0.5) _shell->setToolbarInsetRight(width + kGap);
     }
 
     Module<S>& _module;
     PluginBase& _plugin;   // parameters and source
     S _settings;           // what the settings page edits
-    View* _view = nil;
-    KathosEditorRootView* _root = nil;
+    View _view;
 
 private:
-    void frame(double now) {
-        placeToolbar();
-        if (_params.changed(_plugin)) {
-            [_root reloadSettings];
-            _plugin.reloadAppSettings();
-        }
-        [_root refreshFreeze];
-        [_root snapContentToPixels];
-        tick(now);
+    static ui::Size sizeOf(uint32_t width, uint32_t height) {
+        return {static_cast<double>(width), static_cast<double>(height)};
     }
 
-    NSMenu* presetMenu() {
-        AnalyzerEditor* editor = this;
-        return ui::makePresetMenu(
-            presetSource<S>(_module, factoryPresets(), [editor](const S& s) { editor->applyPreset(s); }),
-            _root.dialogAnchor);
+    void formEdited() final { edited(); }
+    bool isFrozen() const final { return _plugin.frozen(); }
+    void toggleFreeze() final { editor::toggleFreeze(_plugin); }
+    bool requestResize(ui::Size size) final {
+        return _plugin.requestEditorResize(static_cast<uint32_t>(std::max(0.0, size.w)),
+                                           static_cast<uint32_t>(std::max(0.0, size.h)));
+    }
+    ui::PresetSource presetSource() final {
+        return editor::presetSource<S>(_module, factoryPresets(), [this](const S& s) { applyPreset(s); });
+    }
+
+    void frame(double now) final {
+        placeToolbar();
+        if (_params.changed(_plugin)) {
+            _shell->reloadSettings();
+            _plugin.reloadAppSettings();
+        }
+        _shell->refresh();
+        tick(now);
     }
 
     void applyPreset(const S& preset) {
@@ -190,6 +169,7 @@ private:
         settingsChanged();
     }
 
+    std::unique_ptr<ui::EditorShell> _shell;   // until close()
     ParamWatch _params;
 };
 
@@ -200,8 +180,8 @@ template <class S, class View>
 class StreamEditor : public AnalyzerEditor<S, View> {
 protected:
     // `maxFrames`: the most audio frames taken in one display frame.
-    StreamEditor(Module<S>& module, uint32_t width, uint32_t height, NSString* title, NSString* description,
-                 size_t maxFrames)
+    StreamEditor(Module<S>& module, uint32_t width, uint32_t height, const char* title,
+                 const char* description, size_t maxFrames)
         : AnalyzerEditor<S, View>(module, width, height, title, description), _reader(module.ring()),
           _lr(maxFrames * 2) {}
 

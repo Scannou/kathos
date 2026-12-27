@@ -35,8 +35,8 @@ env:
   PLUGINVAL_VERSION: v1.0.4
 
 jobs:
-  # The analysis code with its tests, and the pictures, where no plugin is built
-  # yet, so that they stay portable. A release does not wait for it.
+  # The analysis code with its tests, the pictures and the portable editors,
+  # where no plugin is built yet, so that they stay portable. A release does not wait for it.
   core:
     strategy:
       fail-fast: false
@@ -50,7 +50,7 @@ jobs:
           persist-credentials: false
 
       - name: Submodules
-        run: git submodule update --init --depth 1 libs/doctest libs/pffft
+        run: git submodule update --init --depth 1 libs/clap libs/doctest libs/pffft
 
       - name: Build (Release)
         run: |

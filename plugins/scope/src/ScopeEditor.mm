@@ -10,6 +10,7 @@
 
 #include "ScopeEditor.h"
 
+#import <kathos/render/AppKitView.h>
 #import <kathos/render/ScopeView.h>
 
 #include <kathos/plugin/AnalyzerEditor.h>
@@ -65,10 +66,11 @@ std::vector<std::pair<std::string, ScopeSettings>> factoryPresets() {
     return out;
 }
 
-class ScopeEditor final : public kathos::editor::StreamEditor<ScopeSettings, KathosScopeView> {
+class ScopeEditor final
+    : public kathos::editor::StreamEditor<ScopeSettings, kathos::ui::AppKitView<KathosScopeView>> {
 public:
     ScopeEditor(ScopeModule& module, uint32_t width, uint32_t height)
-        : StreamEditor(module, width, height, @"Vectorscope", @"Vectorscope with tri-band phase correlation",
+        : StreamEditor(module, width, height, "Vectorscope", "Vectorscope with tri-band phase correlation",
                        kMaxFramesPerTick),
           _xy(kMaxFramesPerTick * 2) {
         apply();
@@ -81,7 +83,7 @@ private:
     void apply() override {
         const ScopeSettings& s = _settings;
         applyLook(s.light.trace, s.dark.trace);
-        [_view applySettings:s];
+        [_view.get() applySettings:s];
 
         StereoAnalyzer::Settings a;
         a.integrationSeconds = s.integrationMs / 1000.0;
@@ -121,11 +123,11 @@ private:
             bandsSilent[b] = _analyzer.bandSilent(b);
             bandXY[b] = frames > 0 ? _analyzer.bandPoints(b) : nullptr;
         }
-        [_view setCorrelation:_analyzer.correlation()
+        [_view.get() setCorrelation:_analyzer.correlation()
                        silent:_analyzer.silent()
                         bands:bands
                   bandsSilent:bandsSilent];
-        [_view advanceTrace:(frames > 0 ? _xy.data() : nullptr)
+        [_view.get() advanceTrace:(frames > 0 ? _xy.data() : nullptr)
                       bands:bandXY
                       count:static_cast<NSInteger>(frames)
                  sampleRate:sampleRate

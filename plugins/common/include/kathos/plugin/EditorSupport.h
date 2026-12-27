@@ -4,8 +4,7 @@
 //
 //  Pieces every editor shares: settings rows for the parameters and the
 //  appearance, the freeze toggle, and the Presets menu's source. Header-only
-//  Objective-C++, included by the editors' .mm files (the AppKit types it
-//  uses are compiled into each plugin with its own class names).
+//  plain C++, the same on every system.
 //
 
 #pragma once
@@ -17,7 +16,7 @@
 #include <kathos/core/PresetStore.h>
 #include <kathos/core/StateCodec.h>
 #include <kathos/render/Form.h>
-#include <kathos/render/Menus.h>
+#include <kathos/render/PresetSource.h>
 
 #include <cmath>
 #include <cstdio>
