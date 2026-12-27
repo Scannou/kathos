@@ -46,15 +46,22 @@ struct Rect {
     Rect offset(double dx, double dy) const { return {x + dx, y + dy, w, h}; }
 };
 
-// A theme colour (0xAARRGGBB in Display P3, see ThemeColor.h), its alpha
-// scaled by `alpha`. That is kept apart, as eight bits would round it.
+// A colour in Display P3, 0..1, its alpha not multiplied in.
 struct Colour {
-    uint32_t argb = 0xFF000000u;
-    double alpha = 1.0;
+    double r = 0.0, g = 0.0, b = 0.0, a = 1.0;
+
+    Colour() = default;
+    // A theme colour, 0xAARRGGBB (see ThemeColor.h), its alpha scaled by `alpha`.
+    Colour(uint32_t argb, double alpha = 1.0)
+        : r(((argb >> 16) & 0xFF) / 255.0), g(((argb >> 8) & 0xFF) / 255.0), b((argb & 0xFF) / 255.0),
+          a((argb >> 24) / 255.0 * alpha) {}
 };
 
 // The colour with `alpha` in place of its own.
-inline Colour withAlpha(uint32_t argb, double alpha) { return {argb | 0xFF000000u, alpha}; }
+inline Colour withAlpha(Colour colour, double alpha) {
+    colour.a = alpha;
+    return colour;
+}
 
 enum class Cap { Butt, Round };
 enum class Join { Miter, Round };

@@ -77,7 +77,7 @@ namespace {
     NSRect   _plotRect;      // square the diamond is inscribed in; empty = hidden
     KathosScopeBarsView *_barsView;   // over the correlation meter
     CorrelationBars _bars;
-    uint32_t _negativeColor; // of readings below zero: the system's red
+    kathos::ui::Colour _negativeColor;   // of readings below zero: the system's red
     double   _sinceFullRedraw; // seconds
 }
 
@@ -401,7 +401,7 @@ namespace {
 
 - (void)updateNegativeColor {
     [self.effectiveAppearance performAsCurrentDrawingAppearance:^{
-        self->_negativeColor = kathos::ui::argbFromColor([NSColor systemRedColor]);
+        self->_negativeColor = kathos::ui::colourFrom([NSColor systemRedColor]);
     }];
 }
 

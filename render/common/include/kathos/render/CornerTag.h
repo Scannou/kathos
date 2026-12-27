@@ -20,7 +20,7 @@ namespace kathos::ui {
 
 // `toolbar` is empty while it is hidden. Returns where the tag was drawn, for
 // clicks, or an empty rectangle when the plot is too small for it.
-inline Rect drawCornerTag(Canvas& canvas, const std::string& label, const Rect& plot, Colour text, uint32_t panel,
+inline Rect drawCornerTag(Canvas& canvas, const std::string& label, const Rect& plot, Colour text, Colour panel,
                           const Rect& toolbar) {
     constexpr double kPadX = 4.0, kPadY = 1.0, kInset = 6.0, kGap = 6.0;
     Font font{9.0, Weight::Semibold};
@@ -37,7 +37,7 @@ inline Rect drawCornerTag(Canvas& canvas, const std::string& label, const Rect& 
     canvas.addRoundedRect(box, 3.0);
     canvas.fill(withAlpha(panel, 0.75));
     canvas.addRoundedRect(box.inset(0.5, 0.5), 2.5);
-    canvas.stroke({withAlpha(text.argb, 0.5)});
+    canvas.stroke({withAlpha(text, 0.5)});
     canvas.drawText(label, {box.x + kPadX, box.y + kPadY}, font, text);
     return box;
 }

@@ -11,7 +11,6 @@
 
 #include <map>
 #include <tuple>
-#include <utility>
 
 namespace kathos::ui {
 
@@ -29,20 +28,19 @@ struct SystemColour {
     id cg;   // the same as a CGColorRef
 };
 
-const SystemColour& systemColour(Colour c) {
-    static std::map<std::pair<uint32_t, double>, SystemColour> colours;
-    const auto key = std::make_pair(c.argb, c.alpha);
+const SystemColour& systemColour(const Colour& c) {
+    static std::map<std::tuple<double, double, double, double>, SystemColour> colours;
+    const auto key = std::make_tuple(c.r, c.g, c.b, c.a);
     const auto found = colours.find(key);
     if (found != colours.end()) return found->second;
     if (colours.size() >= kMaxKept) colours.clear();
-    NSColor* color = colorFromARGB(c.argb);
-    if (c.alpha < 1.0) color = [color colorWithAlphaComponent:color.alphaComponent * c.alpha];
+    NSColor* color = nsColor(c);
     return colours.emplace(key, SystemColour{color, (__bridge id)color.CGColor}).first->second;
 }
 
-NSColor* nsColor(Colour c) { return systemColour(c).ns; }
+NSColor* keptColor(const Colour& c) { return systemColour(c).ns; }
 // For use at once: the next colour can drop it.
-CGColorRef cgColor(Colour c) { return (__bridge CGColorRef)systemColour(c).cg; }
+CGColorRef cgColor(const Colour& c) { return (__bridge CGColorRef)systemColour(c).cg; }
 
 CGRect cg(const Rect& r) { return CGRectMake(r.x, r.y, r.w, r.h); }
 
@@ -72,7 +70,7 @@ NSFont* nsFont(const Font& font) {
 // `colour` null: for measuring.
 NSMutableDictionary* attributes(const Font& font, const Colour* colour) {
     NSMutableDictionary* attrs = [NSMutableDictionary dictionaryWithObject:nsFont(font) forKey:NSFontAttributeName];
-    if (colour) attrs[NSForegroundColorAttributeName] = nsColor(*colour);
+    if (colour) attrs[NSForegroundColorAttributeName] = keptColor(*colour);
     // Not when zero, which would turn the font's own kerning off.
     if (font.tracking != 0.0) attrs[NSKernAttributeName] = @(font.tracking);
     return attrs;

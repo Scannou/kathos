@@ -233,7 +233,7 @@ Size CorrelationBars::textSize(const std::string& text, const Font& font) {
     return _sizes.emplace(text, Canvas::textSize(text, font)).first->second;
 }
 
-void CorrelationBars::draw(Canvas& canvas, const ScopePicture& picture, uint32_t negative) {
+void CorrelationBars::draw(Canvas& canvas, const ScopePicture& picture, Colour negative) {
     const scope_layout::Result& L = picture.layout;
     const ScopeSettings& s = picture.settings;
     const bool vertical = L.vertical, bands = bandMeter(s);
@@ -258,14 +258,14 @@ void CorrelationBars::draw(Canvas& canvas, const ScopePicture& picture, uint32_t
 
         if (!row.shownSilent) {
             const double p = mid + row.shown * half;
-            const uint32_t positive = bandColours ? picture.colours.bands[i] : picture.colours.trace;
+            const Colour positive = bandColours ? picture.colours.bands[i] : picture.colours.trace;
             if (s.rangeHoldMs > 0) {
                 // Recent range, dim behind the bar: where the reading has just been.
                 const double from = mid + row.range.low() * half, to = mid + row.range.high() * half;
                 if (from < mid) fill(from, std::min(to, mid) - from, 0.0, withAlpha(negative, kRangeAlpha));
                 if (to > mid) fill(std::max(from, mid), to - std::max(from, mid), 0.0, withAlpha(positive, kRangeAlpha));
             }
-            const Colour colour{row.shown >= 0 ? positive : negative};
+            const Colour colour = row.shown >= 0 ? positive : negative;
             fill(std::min(mid, p), std::fabs(p - mid), 0.0, colour);
             // Cursor stays visible when the reading sits at the centre.
             fill(std::max(lo, std::min(hi - 2.0, p - 1.0)), 2.0, 1.0, colour);

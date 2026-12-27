@@ -15,6 +15,8 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include "kathos/render/Canvas.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -28,6 +30,20 @@ inline NSColor* colorFromARGB(uint32_t argb) {
                                     green:((argb >> 8) & 0xFF) / 255.0
                                      blue:(argb & 0xFF) / 255.0
                                     alpha:((argb >> 24) & 0xFF) / 255.0];
+}
+
+inline NSColor* nsColor(const Colour& c) { return [NSColor colorWithDisplayP3Red:c.r green:c.g blue:c.b alpha:c.a]; }
+
+// A system colour as the current appearance has it, for a picture.
+inline Colour colourFrom(NSColor* color) {
+    Colour out;
+    if (NSColor* c = [color colorUsingColorSpace:[NSColorSpace displayP3ColorSpace]]) {
+        out.r = c.redComponent;
+        out.g = c.greenComponent;
+        out.b = c.blueComponent;
+        out.a = c.alphaComponent;
+    }
+    return out;
 }
 
 // Opaque black when the colour cannot be expressed in Display P3.

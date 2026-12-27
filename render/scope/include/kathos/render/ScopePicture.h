@@ -16,7 +16,6 @@
 #include <kathos/scope/ScopeSettings.h>
 #include <kathos/scope/StereoAnalysis.h>
 
-#include <cstdint>
 #include <map>
 #include <string>
 
@@ -48,8 +47,8 @@ public:
     bool advance(double dt);
     void reset();
 
-    // `negative`: the colour of readings below zero (0xAARRGGBB).
-    void draw(ui::Canvas& canvas, const ScopePicture& picture, uint32_t negative);
+    // `negative`: the colour of readings below zero.
+    void draw(ui::Canvas& canvas, const ScopePicture& picture, ui::Colour negative);
 
 private:
     struct Row {
