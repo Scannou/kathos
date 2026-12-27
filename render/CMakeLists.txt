@@ -61,6 +61,8 @@ target_link_libraries(kathos-render-suite INTERFACE kathos-render-common kathos-
 
 add_library(kathos-render-spectrogram INTERFACE)
 target_sources(kathos-render-spectrogram INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrogram/src/SpectrogramPicture.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/spectrogram/src/SpectrogramStrip.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/spectrogram/src/SpectrogramView.mm
 )
 target_include_directories(kathos-render-spectrogram INTERFACE spectrogram/include)

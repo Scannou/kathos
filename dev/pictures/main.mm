@@ -86,6 +86,7 @@ void everyPicture(const pictures::Take& take) {
     pictures::tuner(take);
     pictures::scope(take);
     pictures::spectrum(take);
+    pictures::spectrogram(take);
 }
 
 } // namespace

@@ -447,7 +447,7 @@ build/dev/dev/kathos-pictures after
 diff -rq before after                  # no output: every pixel is the same
 ```
 
-Draws the views off screen from fixed input (all but the Spectrogram so far), so two runs of
+Draws the analyzers' views off screen from fixed input, so two runs of
 one build give the same files. `kathos-pictures bench [name]` prints the CPU instructions
 each picture takes per frame instead.
 
@@ -525,7 +525,7 @@ need a paid Apple Developer account) it is signed and notarized instead:
 ```
 core/            C++20 DSP; only platform code is the vDSP FFT backend (tests in core/tests)
 render/          the editors' views, compiled into each plugin (unique ObjC class names):
-                 AppKit, and pictures in plain C++ drawn through Canvas.h (all but the Spectrogram so far)
+                 AppKit, and pictures in plain C++ drawn through Canvas.h
 plugins/common/  shared CLAP shell (ports, state, pass-through, editor hosting)
 plugins/spectrum/  Kathos Analyzer
 plugins/scope/     Kathos Vectorscope
