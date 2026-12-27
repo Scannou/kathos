@@ -4,8 +4,10 @@ target_link_libraries(kathos-snapshot PRIVATE clap "-framework Cocoa" "-framewor
 target_compile_options(kathos-snapshot PRIVATE -fobjc-arc)
 kathos_cxx20(kathos-snapshot)
 
-add_executable(kathos-pictures pictures/main.mm pictures/Compass.mm pictures/Meter.mm)
-target_link_libraries(kathos-pictures PRIVATE kathos-render-compass kathos-render-meter kathos-warnings)
+add_executable(kathos-pictures pictures/main.mm pictures/Compass.mm pictures/Meter.mm
+               pictures/Tuner.mm)
+target_link_libraries(kathos-pictures PRIVATE kathos-render-compass kathos-render-meter
+                      kathos-render-tuner kathos-warnings)
 target_compile_definitions(kathos-pictures PRIVATE KATHOS_OBJC_SUFFIX=pictures)
 target_compile_options(kathos-pictures PRIVATE -fobjc-arc)
 kathos_cxx20(kathos-pictures)

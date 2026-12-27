@@ -81,9 +81,42 @@ double instructionsPerFrame(NSView* view) {
 void everyPicture(const pictures::Take& take) {
     pictures::compass(take);
     pictures::meter(take);
+    pictures::tuner(take);
 }
 
 } // namespace
+
+void pictures::draw(NSView* view) {
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:bitmapFor(view, 1)];
+}
+
+std::string pictures::clickMap(NSView* view, char (^hit)(void)) {
+    if (!view.window) {
+        NSWindow* window = [[NSWindow alloc] initWithContentRect:view.frame
+                                                       styleMask:NSWindowStyleMaskBorderless
+                                                         backing:NSBackingStoreBuffered
+                                                           defer:YES];
+        window.releasedWhenClosed = NO;
+        [window.contentView addSubview:view];
+    }
+    std::string map;
+    for (CGFloat y = 1; y < view.bounds.size.height; y += 6) {
+        for (CGFloat x = 1; x < view.bounds.size.width; x += 6) {
+            [view mouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+                                               location:[view convertPoint:NSMakePoint(x, y) toView:nil]
+                                          modifierFlags:0
+                                              timestamp:0
+                                           windowNumber:view.window.windowNumber
+                                                context:nil
+                                            eventNumber:0
+                                             clickCount:1
+                                               pressure:1]];
+            map += hit();
+        }
+        map += "\n";
+    }
+    return map;
+}
 
 int main(int argc, const char* argv[]) {
     @autoreleasepool {
@@ -120,12 +153,12 @@ int main(int argc, const char* argv[]) {
                 wrote(save(view, scale, path), path);
             }
         });
-        const std::string clicks = out + "/meter-clicks.txt";
-        wrote([@(pictures::meterClicks().c_str()) writeToFile:@(clicks.c_str())
-                                                   atomically:NO
-                                                     encoding:NSUTF8StringEncoding
-                                                        error:nil],
-              clicks);
+        const auto saveClicks = [&](const char* name, const std::string& map) {
+            const std::string path = out + "/" + name + "-clicks.txt";
+            wrote([@(map.c_str()) writeToFile:@(path.c_str()) atomically:NO encoding:NSUTF8StringEncoding error:nil], path);
+        };
+        saveClicks("meter", pictures::meterClicks());
+        saveClicks("tuner", pictures::tunerClicks());
         std::printf("%d files in %s\n", count - failed, out.c_str());
         return failed ? 1 : 0;
     }

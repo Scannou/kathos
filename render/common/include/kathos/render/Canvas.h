@@ -59,6 +59,7 @@ struct Stroke {
     double width = 1.0;
     Cap cap = Cap::Butt;
     Join join = Join::Miter;
+    double dash = 0.0, gap = 0.0;   // points drawn and left out in turn; no dash: a solid line
 };
 
 // Thrown by everything drawn while it is set: `right` and `up` points away,
@@ -79,11 +80,17 @@ struct Font {
     double tracking = 0.0;        // points between letters, on top of the font's own
 };
 
+// How far a font reaches above and below its baseline, both positive.
+struct FontHeight {
+    double ascent = 0.0, descent = 0.0;
+};
+
 // A piece of a line of text.
 struct TextRun {
     std::string text;   // UTF-8
     Font font;
     Colour colour;
+    double raise = 0.0;   // points above the line's baseline
 };
 
 class Canvas {
@@ -126,8 +133,10 @@ public:
     void stroke(const Stroke& stroke);
     void fillAndStroke(Colour fill, const Stroke& stroke);
 
-    // Draw only inside the current path from here on (see Scope).
+    // Draw only inside the current path, or a rectangle, from here on (see
+    // Scope).
     void clip();
+    void clip(const Rect& rect);
 
     void strokeCircle(Point centre, double radius, const Stroke& stroke);
 
@@ -137,6 +146,7 @@ public:
     void linearGradient(Point from, Point to, Colour first, Colour second);
     void radialGradient(Point centre, double radius, Colour inner, Colour outer);
 
+    static FontHeight fontHeight(const Font& font);
     // One line of UTF-8 text, from its top left corner.
     static Size textSize(const std::string& text, const Font& font);
     void drawText(const std::string& text, Point topLeft, const Font& font, Colour colour);

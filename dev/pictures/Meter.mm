@@ -160,34 +160,15 @@ std::string meterClicks() {
     std::string out;
     for (const Look& look : looks()) {
         KathosMeterView* view = viewFor(look, music());
-        // The view finds out where things are when it draws.
-        [view cacheDisplayInRect:view.bounds toBitmapImageRep:[view bitmapImageRepForCachingDisplayInRect:view.bounds]];
-        NSWindow* window = [[NSWindow alloc] initWithContentRect:view.frame
-                                                       styleMask:NSWindowStyleMaskBorderless
-                                                         backing:NSBackingStoreBuffered
-                                                           defer:YES];
-        window.releasedWhenClosed = NO;
-        [window.contentView addSubview:view];
+        draw(view);   // the view finds out where things are when it draws
         __block int hit = 0;   // 1: the peaks, 2: the loudness, 3: both
         view.onResetPeaks = ^{ hit |= 1; };
         view.onResetLoudness = ^{ hit |= 2; };
-        out += std::string(look.name) + "\n";
-        for (CGFloat y = 1; y < look.size.height; y += 6) {
-            for (CGFloat x = 1; x < look.size.width; x += 6) {
-                hit = 0;
-                [view mouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
-                                                   location:[view convertPoint:NSMakePoint(x, y) toView:nil]
-                                              modifierFlags:0
-                                                  timestamp:0
-                                               windowNumber:window.windowNumber
-                                                    context:nil
-                                                eventNumber:0
-                                                 clickCount:1
-                                                   pressure:1]];
-                out += ".PLB"[hit];
-            }
-            out += "\n";
-        }
+        out += std::string(look.name) + "\n" + clickMap(view, ^{
+                   const char c = ".PLB"[hit];
+                   hit = 0;
+                   return c;
+               });
     }
     return out;
 }

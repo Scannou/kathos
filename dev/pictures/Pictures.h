@@ -2,7 +2,7 @@
 //  Pictures.h
 //  kathos-pictures
 //
-//  The cases, one function per analyzer (Compass.mm, Meter.mm). Each makes its
+//  The cases, one function per analyzer (Compass.mm, Meter.mm, ...). Each makes its
 //  view, sets it up and hands it over, ready to be drawn.
 //
 
@@ -19,8 +19,17 @@ using Take = std::function<void(const std::string& name, NSView* view)>;
 
 void compass(const Take& take);
 void meter(const Take& take);
-// What a click does at each place of the Meter, as text.
+void tuner(const Take& take);
+
+// What a click does at each place of an analyzer's views, as text.
 std::string meterClicks();
+std::string tunerClicks();
+
+// Draw the view once and drop the picture: some views remember what they drew.
+void draw(NSView* view);
+// The view as rows of characters, one per 6 points, from `hit`, called after a
+// click there. The view must be drawn before.
+std::string clickMap(NSView* view, char (^hit)(void));
 
 inline void setDark(NSView* view, bool dark) {
     view.appearance = [NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];

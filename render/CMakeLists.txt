@@ -65,6 +65,7 @@ target_link_libraries(kathos-render-spectrogram INTERFACE kathos-render-common k
 
 add_library(kathos-render-tuner INTERFACE)
 target_sources(kathos-render-tuner INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/tuner/src/TunerPicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tuner/src/TunerView.mm
 )
 target_include_directories(kathos-render-tuner INTERFACE tuner/include)

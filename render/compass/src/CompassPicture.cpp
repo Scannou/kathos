@@ -34,11 +34,7 @@ void drawCentred(Canvas& canvas, const std::string& text, Point at, const Font& 
 
 // "F♯" / "G♭".
 std::string pitchClassName(int pc, pitch::Accidentals accidentals) {
-    const pitch::NoteName n = pitch::noteName(60 + pc, accidentals);
-    std::string name(1, n.letter);
-    if (n.accidental > 0) name += "♯";
-    if (n.accidental < 0) name += "♭";
-    return name;
+    return pitch::noteSymbolText(60 + pc, accidentals, false);
 }
 
 std::string centsText(double cents) {

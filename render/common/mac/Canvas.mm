@@ -51,7 +51,7 @@ NSFont* nsFont(const Font& font) {
 }
 
 // `colour` null: for measuring.
-NSDictionary* attributes(const Font& font, const Colour* colour) {
+NSMutableDictionary* attributes(const Font& font, const Colour* colour) {
     NSMutableDictionary* attrs = [NSMutableDictionary dictionaryWithObject:nsFont(font) forKey:NSFontAttributeName];
     if (colour) attrs[NSForegroundColorAttributeName] = nsColor(*colour);
     // Not when zero, which would turn the font's own kerning off.
@@ -62,8 +62,9 @@ NSDictionary* attributes(const Font& font, const Colour* colour) {
 NSAttributedString* attributed(const std::vector<TextRun>& runs) {
     NSMutableAttributedString* text = [[NSMutableAttributedString alloc] init];
     for (const TextRun& run : runs) {
-        [text appendAttributedString:[[NSAttributedString alloc] initWithString:@(run.text.c_str())
-                                                                     attributes:attributes(run.font, &run.colour)]];
+        NSMutableDictionary* attrs = attributes(run.font, &run.colour);
+        if (run.raise != 0.0) attrs[NSBaselineOffsetAttributeName] = @(run.raise);
+        [text appendAttributedString:[[NSAttributedString alloc] initWithString:@(run.text.c_str()) attributes:attrs]];
     }
     return text;
 }
@@ -85,6 +86,8 @@ void setStroke(CGContextRef ctx, const Stroke& s) {
     CGContextSetLineWidth(ctx, s.width);
     CGContextSetLineCap(ctx, s.cap == Cap::Round ? kCGLineCapRound : kCGLineCapButt);
     CGContextSetLineJoin(ctx, s.join == Join::Round ? kCGLineJoinRound : kCGLineJoinMiter);
+    const CGFloat dash[] = {s.dash, s.gap};
+    CGContextSetLineDash(ctx, 0, dash, s.dash > 0.0 ? 2 : 0);
 }
 
 } // namespace
@@ -134,6 +137,7 @@ void Canvas::addArc(Point centre, double radius, double from, double to) {
 }
 
 void Canvas::clip() { CGContextClip(cg(_context)); }
+void Canvas::clip(const Rect& rect) { CGContextClipToRect(cg(_context), cg(rect)); }
 
 void Canvas::fill(Colour colour) {
     CGContextSetFillColorWithColor(cg(_context), nsColor(colour).CGColor);
@@ -168,6 +172,11 @@ void Canvas::radialGradient(Point centre, double radius, Colour inner, Colour ou
         const CGPoint c = CGPointMake(centre.x, centre.y);
         CGContextDrawRadialGradient(cg(_context), gradient, c, 0, c, radius, kCGGradientDrawsAfterEndLocation);
     });
+}
+
+FontHeight Canvas::fontHeight(const Font& font) {
+    NSFont* f = nsFont(font);
+    return {f.ascender, -f.descender};
 }
 
 Size Canvas::textSize(const std::string& text, const Font& font) {
