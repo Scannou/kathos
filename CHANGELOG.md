@@ -7,6 +7,11 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-27
+
+The Tuner and the Compass are easier to find in Kathos Suite, and the apps no
+longer open another input when the one you chose is missing.
+
 ### Added
 
 - Kathos Suite: Settings → General has a Panels card that shows and hides each
@@ -659,7 +664,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/Scannou/kathos/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Scannou/kathos/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Scannou/kathos/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/Scannou/kathos/compare/v0.2.8...v0.3.0
