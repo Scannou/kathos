@@ -3,12 +3,12 @@
 //  kathos-pictures
 //
 
+#include "Data.h"
 #include "Pictures.h"
 
 #import <kathos/render/SpectrumView.h>
 
 #include <algorithm>
-#include <cmath>
 #include <vector>
 
 using namespace kathos::spectrum;
@@ -97,19 +97,6 @@ const std::vector<Look>& looks() {
     return all;
 }
 
-// A mix-like slope with a few peaks; `at` moves it.
-std::vector<float> levels(size_t count, double at) {
-    std::vector<float> out(count);
-    for (size_t i = 0; i < count; ++i) {
-        const double x = (static_cast<double>(i) + 0.5) / static_cast<double>(count);
-        double v = 0.75 - 0.6 * x + 0.12 * std::sin(x * 31 + at) + 0.08 * std::sin(x * 97 + 2 * at);
-        v += 0.4 * std::exp(-std::pow((x - 0.35) * 60, 2));
-        if (x > 0.9) v = 0;   // nothing up there: the line leaves the floor out
-        out[i] = static_cast<float>(std::clamp(v, 0.0, 1.05));
-    }
-    return out;
-}
-
 } // namespace
 
 void spectrum(const Take& take) {
@@ -141,7 +128,7 @@ void spectrum(const Take& take) {
                                                      : static_cast<size_t>(s.barCount);
                 // Twice: LED segments glow where the level was before.
                 for (double at : {0.0, 0.9}) {
-                    std::vector<float> now = levels(n, at), shadow = levels(n, 0.0), peaks = levels(n, 0.4), side = levels(n, 2.0);
+                    std::vector<float> now = spectrumLevels(n, at), shadow = spectrumLevels(n, 0.0), peaks = spectrumLevels(n, 0.4), side = spectrumLevels(n, 2.0);
                     for (size_t i = 0; i < n; ++i) {
                         now[i] *= static_cast<float>(amount);
                         shadow[i] = std::max(now[i], shadow[i] * static_cast<float>(amount));

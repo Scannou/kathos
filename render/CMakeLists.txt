@@ -1,5 +1,32 @@
-# AppKit rendering, and the pictures drawn through Canvas.h, which are plain
-# C++ (.cpp). INTERFACE libraries carrying their sources: each plugin
+# The pictures, which are plain C++ drawn through Canvas.h, and on the Mac the
+# AppKit views round them.
+
+# Without the plugins: the pictures alone, with the canvas of the system that
+# has one, so that they stay portable.
+if (NOT KATHOS_BUILD_PLUGINS)
+    add_library(kathos-pictures-portable STATIC
+        compass/src/CompassPicture.cpp
+        meter/src/MeterPicture.cpp
+        scope/src/ScopePicture.cpp
+        spectrogram/src/SpectrogramPicture.cpp
+        spectrogram/src/SpectrogramStrip.cpp
+        spectrum/src/SpectrumLevels.cpp
+        spectrum/src/SpectrumPicture.cpp
+        tuner/src/TunerPicture.cpp
+    )
+    target_include_directories(kathos-pictures-portable PUBLIC common/include compass/include meter/include
+                               scope/include spectrogram/include spectrum/include tuner/include)
+    target_link_libraries(kathos-pictures-portable PUBLIC kathos-core PRIVATE kathos-warnings)
+    kathos_cxx20(kathos-pictures-portable)
+    if (WIN32)
+        target_sources(kathos-pictures-portable PRIVATE common/win/Canvas.cpp)
+        target_include_directories(kathos-pictures-portable PUBLIC common/win)
+        target_link_libraries(kathos-pictures-portable PUBLIC d2d1 d3d11 dwrite dxguid)
+    endif()
+    return()
+endif()
+
+# INTERFACE libraries carrying their sources: each plugin
 # compiles them itself, with its own KATHOS_OBJC_SUFFIX, so the Objective-C class
 # names never clash between plugins loaded into one host (see ObjCNames.h).
 

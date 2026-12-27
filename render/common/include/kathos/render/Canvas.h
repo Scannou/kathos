@@ -5,8 +5,8 @@
 //  What an analyzer's picture is drawn with: a thin layer over the system's
 //  own drawing, so that the pictures are plain C++ and the same on every
 //  system. One class with an implementation per system, picked by the build
-//  (mac/Canvas.mm: Core Graphics and AppKit's text), so a call costs no more
-//  than the system's own.
+//  (mac/Canvas.mm: Core Graphics and AppKit's text; win/Canvas.cpp: Direct2D
+//  and DirectWrite), so a call costs no more than the system's own.
 //
 //  Coordinates are points with y growing downwards, or upwards for a picture
 //  that says so: its view then hands over a context that way up. Text stands
@@ -116,8 +116,9 @@ struct TextRun {
 
 class Canvas {
 public:
-    // Draws into `context`, which outlives the canvas. On the Mac a
-    // CGContextRef that is also the current NSGraphicsContext's, which must be
+    // Draws into `context`, which outlives the canvas. On Windows a
+    // CanvasTarget (win/CanvasTarget.h), between its begin() and end(). On the
+    // Mac a CGContextRef that is also the current NSGraphicsContext's, which must be
     // flipped just when y grows downwards.
     explicit Canvas(void* context) : _context(context) {}
     Canvas(const Canvas&) = delete;

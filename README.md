@@ -385,8 +385,8 @@ cmake --preset tsan && cmake --build --preset tsan && ctest --preset tsan
 cmake --preset asan && cmake --build --preset asan && ctest --preset asan
 ```
 
-The core and its tests are plain C++ and build on Linux and Windows too, without
-the plugins; only the `doctest` and `pffft` submodules are needed:
+The core with its tests and the pictures are plain C++ and build on Linux and
+Windows too, without the plugins; only the `doctest` and `pffft` submodules are needed:
 
 ```sh
 cmake -B build/core -DCMAKE_BUILD_TYPE=Release -DKATHOS_BUILD_PLUGINS=OFF
@@ -450,6 +450,10 @@ diff -rq before after                  # no output: every pixel is the same
 Draws the analyzers' views off screen from fixed input, so two runs of
 one build give the same files. `kathos-pictures bench [name]` prints the CPU instructions
 each picture takes per frame instead.
+
+`kathos-pictures samples <folder>` draws a few pictures of each analyzer without
+the views; on Windows `kathos-samples <folder>` draws the same with the Windows
+canvas (CI keeps them as the `Windows-samples` artifact), to compare the two.
 
 ## Validate
 
