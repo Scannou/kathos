@@ -21,7 +21,9 @@ page on GitHub carries its section from here plus the list of its commits.
   so when the chosen one is not connected or not in use.
 - Standalone apps: when the chosen input device is not connected at launch, the
   app says so and opens nothing. It used to open the system's default input
-  instead, which could be a Bluetooth headset's microphone.
+  instead, which could be a Bluetooth headset's microphone. Up to 0.3.2
+  the apps saved the default input as if it had been chosen: if one you never
+  chose is reported missing, use Reset to System Default in the settings.
 - The wrapper that makes the VST3, Audio Unit and standalone versions
   (clap-wrapper) is updated from 0.16 to 0.18. The apps use Core Audio directly
   now, without RtAudio and RtMidi.
