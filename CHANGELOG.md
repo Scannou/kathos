@@ -7,6 +7,12 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Suite: Settings → General has a Panels card that shows and hides each
+  panel, the Tuner and the Compass too, which are hidden to begin with. Until
+  now only the right-click menu could.
+
 ### Changed
 
 - Kathos Tuner: the threshold is -48 dBFS to begin with (was -55), and in

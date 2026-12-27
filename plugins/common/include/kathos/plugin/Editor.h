@@ -9,9 +9,18 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace kathos {
+
+// A panel of an editor that has several (Kathos Suite).
+struct EditorPanel {
+    const char* name;
+    const char* about;   // what it shows, in a few words
+    bool shown;
+};
 
 class Editor {
 public:
@@ -31,6 +40,12 @@ public:
     // if need be); nullptr if it has none. The standalone apps add their
     // General page to it.
     virtual void* settingsWindow() { return nullptr; }
+    // The panels, shown or not, for the General page to switch; none for an
+    // editor without any.
+    virtual std::vector<EditorPanel> panels() const { return {}; }
+    // Show or hide panels()[index], after the current event. The last panel
+    // shown stays.
+    virtual void showPanel(size_t index, bool shown) { (void)index; (void)shown; }
     // Show the plugin's About dialog. The standalone apps' app menu item
     // "About <app>" calls it.
     virtual void showAbout() {}

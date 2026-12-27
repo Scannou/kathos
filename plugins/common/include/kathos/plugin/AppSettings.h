@@ -6,7 +6,8 @@
 //  standalone apps: the audio devices (what the app's own Audio/MIDI
 //  Settings window offers), the source, the window's title bar and whether
 //  it stays on top; the app menu's Settings… item opens it there. Kathos Suite
-//  has it in a host too, for the input gain and freeze its panels share.
+//  has it in a host too, for the input gain and freeze its panels share and to
+//  show and hide the panels.
 //
 
 #pragma once

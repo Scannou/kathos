@@ -52,14 +52,16 @@ Or with analog VU meters:
 - The analyzer, the vectorscope, the spectrogram and the meter as panels of
   one window, on the same audio; each panel is the plugin of that name, with
   its own settings and presets. The tuner and the compass are panels too,
-  hidden to begin with: right-click → Panels → Tuner or Compass. They share
+  hidden to begin with: tick them in Settings → General → Panels, or
+  right-click → Panels. They share
   one reference (A4): change it in either and both follow
 - Drag the line between two panels to resize them
 - Hover over a panel and drag its move handle (the arrows, top right) to put
   the panel somewhere else: on a side of another panel, in the middle of one
   to trade places, or along an edge of the window. The place lights up before
   you drop
-- The × beside the handle hides a panel; right-click → Panels brings it back.
+- The × beside the handle hides a panel; right-click → Panels or the settings'
+  General tab brings it back.
   A hidden panel does no work (the meter's loudness measurement pauses with
   it)
 - An Analyzer and a Spectrogram stacked in one column end their plots at the

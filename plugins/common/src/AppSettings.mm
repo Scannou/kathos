@@ -33,7 +33,7 @@ constexpr int kDeviceRate = 0;
 
 class AppSettingsPage final : public AppSettings {
 public:
-    AppSettingsPage(PluginBase& plugin, Editor& editor) : _plugin(plugin) {
+    AppSettingsPage(PluginBase& plugin, Editor& editor) : _plugin(plugin), _editor(editor) {
         _window = (__bridge KathosSettingsWindow*)editor.settingsWindow();
         _editorView = (__bridge NSView*)editor.view();
         _panel = [[KathosSettingsPanel alloc] initWithFrame:NSMakeRect(0, 0, 540, 600) title:@"General"];
@@ -212,6 +212,7 @@ private:
         // Kathos Suite's panels share these, so they are here instead of on
         // each panel's tab.
         if (_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
+        addPanelsSection(f);
 
         f.push_back(section("Window"));
         f.back().visible = appOnly;
@@ -229,6 +230,24 @@ private:
         onTop.visible = appOnly;
         f.push_back(std::move(onTop));
         return f;
+    }
+
+    // A checkbox per panel, hidden ones too: a panel's tab is only there
+    // while it is shown.
+    void addPanelsSection(Form& f) const {
+        const auto panels = _editor.panels();
+        if (panels.empty()) return;
+        f.push_back(section("Panels"));
+        Editor* e = &_editor;
+        for (size_t i = 0; i < panels.size(); ++i) {
+            Row r = checkbox(panels[i].name, [e, i] { return e->panels()[i].shown; },
+                             [e, i](bool v) { e->showPanel(i, v); }, panels[i].about);
+            r.enabled = [e, i] {
+                const auto now = e->panels();
+                return !now[i].shown || std::count_if(now.begin(), now.end(), [](const auto& p) { return p.shown; }) > 1;
+            };
+            f.push_back(std::move(r));
+        }
     }
 
     // The input device `s` chooses, as the form lists it; null for none.
@@ -283,6 +302,7 @@ private:
     }
 
     PluginBase& _plugin;
+    Editor& _editor;
     // The app menu's "About <app>" item, nil if not found.
     static NSMenuItem* findAboutItem() {
         NSMenu* appMenu = NSApp.mainMenu.itemArray.firstObject.submenu;

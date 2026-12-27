@@ -6,10 +6,10 @@
 //  analyzers' own plugins have, each in its pane. A panel's editor exists
 //  only while the panel is shown, so a hidden one costs nothing. Every
 //  panel's right-click menu gets the Panels submenu, which shows and hides
-//  panels and resets the arrangement, Suite Presets (the arrangement and
-//  every panel's settings) and Suite Theme (one theme for every panel). The
-//  panel's own Presets item is renamed after the panel ("Spectrum
-//  Presets") to tell the two apart.
+//  panels (as the General settings page does) and resets the arrangement,
+//  Suite Presets (the arrangement and every panel's settings) and Suite Theme
+//  (one theme for every panel). The panel's own Presets item is renamed after
+//  the panel ("Spectrum Presets") to tell the two apart.
 //
 
 #include "SuiteEditor.h"
@@ -37,19 +37,25 @@ namespace {
 
 using namespace kathos::suite;
 
-// As the Panels menu lists them.
-constexpr std::array<std::pair<int, const char*>, kPanelCount> kPanelNames{{
-    {PanelSpectrum, "Analyzer"},
-    {PanelScope, "Vectorscope"},
-    {PanelSpectrogram, "Spectrogram"},
-    {PanelMeter, "Meter"},
-    {PanelTuner, "Tuner"},
-    {PanelCompass, "Compass"},
+struct PanelInfo {
+    int id;
+    const char* name;
+    const char* about;
+};
+
+// As the Panels menu and the General settings page list them.
+constexpr std::array<PanelInfo, kPanelCount> kPanelInfos{{
+    {PanelSpectrum, "Analyzer", "The spectrum, as a curve or bars"},
+    {PanelScope, "Vectorscope", "The stereo image, and what suffers in mono"},
+    {PanelSpectrogram, "Spectrogram", "Frequency over time, level as color"},
+    {PanelMeter, "Meter", "Peak, RMS and loudness, measured only while shown"},
+    {PanelTuner, "Tuner", "The pitch of one note, and how it moved"},
+    {PanelCompass, "Compass", "The notes of a chord or a whole mix on a wheel"},
 }};
 
 const char* panelName(int panel) {
-    for (const auto& [id, name] : kPanelNames) {
-        if (id == panel) return name;
+    for (const PanelInfo& p : kPanelInfos) {
+        if (p.id == panel) return p.name;
     }
     return "Panel";
 }
@@ -66,10 +72,7 @@ public:
         _settings = [[KathosSettingsWindow alloc] initWithTitle:@"Kathos Suite Settings"];
 
         SuiteEditor* editor = this;
-        _view.onLayoutEdit = ^(const Layout& layout) {
-            editor->_plugin.setLayout(layout);
-            editor->showLayout();
-        };
+        _view.onLayoutEdit = ^(const Layout& layout) { editor->editLayout(layout); };
         _view.requestResize = ^BOOL(NSSize size) {
             return editor->_plugin.requestEditorResize(points(size.width), points(size.height));
         };
@@ -106,6 +109,22 @@ public:
     void* view() const override { return (__bridge void*)_view; }
 
     void* settingsWindow() override { return (__bridge void*)_settings; }
+
+    std::vector<kathos::EditorPanel> panels() const override {
+        std::vector<kathos::EditorPanel> out;
+        for (const PanelInfo& p : kPanelInfos) out.push_back({p.name, p.about, _plugin.layout().contains(p.id)});
+        return out;
+    }
+
+    void showPanel(size_t index, bool shown) override {
+        if (index >= kPanelInfos.size()) return;
+        later(_self, [id = kPanelInfos[index].id, shown](SuiteEditor& editor) {
+            Layout next = editor._plugin.layout();
+            const NSSize size = editor._view.bounds.size;
+            if (shown ? next.show(id, size.width, size.height) : next.remove(id)) editor.editLayout(next);
+            else editor._plugin.reloadAppSettings();   // the checkbox shows what is
+        });
+    }
 
     // The suite's own About, in the spectrum's colour as the theme has it.
     void showAbout() override {
@@ -163,12 +182,20 @@ private:
         }
     }
 
+    void editLayout(const Layout& layout) {
+        _plugin.setLayout(layout);
+        showLayout();
+    }
+
     // Show the plugin's arrangement: editors of hidden panels go, the view
     // places the panes, panels that are new get their editor.
     void showLayout() {
         const Layout& layout = _plugin.layout();
+        bool changed = false;   // not merely moved or resized
         for (int panel = 0; panel < kPanelCount; ++panel) {
-            if (!layout.contains(panel)) _panels[panel].reset();
+            if (layout.contains(panel) == (_panels[panel] != nullptr)) continue;
+            changed = true;
+            _panels[panel].reset();
         }
         [_view setLayout:layout];
 
@@ -198,6 +225,7 @@ private:
             };
             _panels[panel]->attach((__bridge void*)pane);
         }
+        if (changed) _plugin.reloadAppSettings();
     }
 
     void addPanelsMenu(NSMenu* menu) {
@@ -210,10 +238,10 @@ private:
 
         NSMenu* panels = [[NSMenu alloc] initWithTitle:@"Panels"];
         panels.autoenablesItems = NO;
-        for (const auto& [panel, name] : kPanelNames) {
-            const int id = panel;
+        for (const PanelInfo& p : kPanelInfos) {
+            const int id = p.id;
             const bool shown = layout.contains(id);
-            KathosMenuItem* item = [KathosMenuItem itemWithTitle:@(name) handler:^{
+            KathosMenuItem* item = [KathosMenuItem itemWithTitle:@(p.name) handler:^{
                 Layout next = layout;
                 if (shown ? next.remove(id) : next.show(id, size.width, size.height)) [view requestLayout:next];
             }];
