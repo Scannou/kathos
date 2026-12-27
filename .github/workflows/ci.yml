@@ -35,6 +35,31 @@ env:
   PLUGINVAL_VERSION: v1.0.4
 
 jobs:
+  # The analysis code and its tests where no plugin is built yet, so that it
+  # stays portable. A release does not wait for it.
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Submodules
+        run: git submodule update --init --depth 1 libs/doctest libs/pffft
+
+      - name: Build (Release)
+        run: |
+          cmake -B build/core -DCMAKE_BUILD_TYPE=Release -DKATHOS_BUILD_PLUGINS=OFF
+          cmake --build build/core --config Release --parallel
+
+      - name: Unit tests
+        run: ctest --test-dir build/core -C Release --output-on-failure
+
   build:
     runs-on: macos-15
     timeout-minutes: 60

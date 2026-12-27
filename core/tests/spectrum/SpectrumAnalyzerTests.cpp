@@ -568,7 +568,7 @@ TEST_CASE("Peaks held until reset do not fall") {
     a.configure(s);
     a.setSampleRate(48000);
     std::vector<float> tone(2 * 4096);
-    for (size_t i = 0; i < 4096; ++i) tone[2 * i] = tone[2 * i + 1] = 0.5f * std::sin(2.0 * M_PI * 1000.0 * i / 48000.0);
+    for (size_t i = 0; i < 4096; ++i) tone[2 * i] = tone[2 * i + 1] = 0.5f * std::sin(kTwoPi * 1000.0 * i / 48000.0);
     for (int k = 0; k < 20; ++k) {   // long enough for the bars to settle
         a.process(tone.data(), 4096);
         for (int i = 0; i < 6; ++i) a.tick(1.0 / 60.0);
@@ -596,7 +596,7 @@ TEST_CASE("Peak smoothing rises at once and falls at the release rate") {
     a.configure(s);
     a.setSampleRate(48000);
     std::vector<float> tone(2 * 2048);
-    for (size_t i = 0; i < 2048; ++i) tone[2 * i] = tone[2 * i + 1] = 0.5f * std::sin(2.0 * M_PI * 1000.0 * i / 48000.0);
+    for (size_t i = 0; i < 2048; ++i) tone[2 * i] = tone[2 * i + 1] = 0.5f * std::sin(kTwoPi * 1000.0 * i / 48000.0);
     for (int k = 0; k < 4; ++k) a.process(tone.data(), 2048);
     a.tick(1.0 / 60.0);
     const auto loudest = [&] { return *std::max_element(a.bars().begin(), a.bars().end()); };

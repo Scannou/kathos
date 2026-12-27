@@ -10,7 +10,9 @@
 
 #include <cstdint>
 
-#if defined(__SSE__) || defined(__x86_64__)
+// MSVC defines only _M_X64.
+#if defined(__SSE__) || defined(__x86_64__) || defined(_M_X64)
+#define KATHOS_HAS_MXCSR 1
 #include <xmmintrin.h>
 #endif
 
@@ -23,7 +25,7 @@ public:
         asm volatile("mrs %0, fpcr" : "=r"(_saved));
         const uint64_t ftz = _saved | (uint64_t{1} << 24);  // FPCR.FZ
         asm volatile("msr fpcr, %0" : : "r"(ftz));
-#elif defined(__SSE__) || defined(__x86_64__)
+#elif defined(KATHOS_HAS_MXCSR)
         _saved = _mm_getcsr();
         _mm_setcsr(_saved | 0x8040u);  // FTZ | DAZ
 #endif
@@ -31,7 +33,7 @@ public:
     ~DenormalGuard() {
 #if defined(__aarch64__)
         asm volatile("msr fpcr, %0" : : "r"(_saved));
-#elif defined(__SSE__) || defined(__x86_64__)
+#elif defined(KATHOS_HAS_MXCSR)
         _mm_setcsr(_saved);
 #endif
     }
@@ -47,3 +49,5 @@ private:
 };
 
 } // namespace kathos
+
+#undef KATHOS_HAS_MXCSR
