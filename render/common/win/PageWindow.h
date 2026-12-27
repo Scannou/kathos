@@ -87,7 +87,6 @@ private:
         bool number = false;
         std::function<void(const std::string&, Edit)> edited;
     };
-    std::string typed() const;
     void endEdit(bool keep, Edit edit);
 
     const Options _options;
