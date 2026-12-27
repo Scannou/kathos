@@ -5,10 +5,13 @@
 
 #include "../PresetFiles.h"
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <algorithm>
 #include <cctype>
-#include <cstdlib>
-#include <cwchar>
 #include <iterator>
 
 namespace kathos::preset_files {
@@ -27,8 +30,10 @@ bool isDevice(const std::string& name) {
 } // namespace
 
 PresetStore standardStore(std::string_view pluginName) {
-    const wchar_t* data = _wgetenv(L"APPDATA");
-    if (!data) return PresetStore({}, {});
+    // Not from the C runtime, whose copy of the environment is this module's own.
+    wchar_t data[MAX_PATH * 4];
+    const DWORD length = GetEnvironmentVariableW(L"APPDATA", data, static_cast<DWORD>(std::size(data)));
+    if (length == 0 || length >= std::size(data)) return PresetStore({}, {});
     const std::filesystem::path folder = std::filesystem::path(data) / "Kathos" / pathOf(PresetStore::cleanName(pluginName));
     return PresetStore(folder / "Presets", folder / (std::string("default") + PresetStore::kExtension));
 }
