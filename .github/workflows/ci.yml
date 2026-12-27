@@ -126,13 +126,6 @@ jobs:
           done
           [[ -z "$failed" ]] || { echo "failed:$failed"; exit 1; }
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Windows-editor
-          path: build/windows-editor/**/*.png
-          if-no-files-found: ignore
-
       # There is no sound device here: what shows is the window, and that the app
       # goes on without one.
       - name: Start the apps
@@ -149,8 +142,19 @@ jobs:
             $picture.Save("$PWD/build/windows-editor/apps/$name.png")
             if ($app.HasExited) { throw "Kathos $name ended with $($app.ExitCode)" }
             $app.CloseMainWindow() | Out-Null
-            if (-not $app.WaitForExit(5000)) { Write-Host "Kathos $name does not close by itself"; $app.Kill() }
+            if (-not $app.WaitForExit(5000)) {
+              $app.Refresh()
+              Write-Host "Kathos $name does not close by itself; its window: '$($app.MainWindowTitle)'"
+              $app.Kill()
+            }
           }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-editor
+          path: build/windows-editor/**/*.png
+          if-no-files-found: ignore
 
       - name: Installer
         run: |
