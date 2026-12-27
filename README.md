@@ -385,6 +385,15 @@ cmake --preset tsan && cmake --build --preset tsan && ctest --preset tsan
 cmake --preset asan && cmake --build --preset asan && ctest --preset asan
 ```
 
+The core and its tests are plain C++ and build on Linux and Windows too, without
+the plugins; only the `doctest` and `pffft` submodules are needed:
+
+```sh
+cmake -B build/core -DCMAKE_BUILD_TYPE=Release -DKATHOS_BUILD_PLUGINS=OFF
+cmake --build build/core --config Release
+ctest --test-dir build/core -C Release
+```
+
 ## Look at an editor without a DAW
 
 ```sh
@@ -469,7 +478,8 @@ name has letters outside ASCII, which `codesign` fails to match.
 
 CI (`.github/workflows/ci.yml`) builds, tests, validates and packages every push
 and pull request, except pushes that only change documentation, screenshots or
-the website; the unsigned package is attached to each run. Pushing a tag
+the website; the unsigned package is attached to each run. The core is also built
+and tested on Linux and Windows. Pushing a tag
 `v<version>` (matching `project(... VERSION ...)` in CMakeLists.txt) also
 publishes a GitHub release. Before tagging, rename `## [Unreleased]` in
 [CHANGELOG.md](CHANGELOG.md) to `## [<version>] - <date>`, open a new empty

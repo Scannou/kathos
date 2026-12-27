@@ -1,9 +1,17 @@
 # Shared compile options and the per-plugin assembly helper.
 
 add_library(kathos-warnings INTERFACE)
-target_compile_options(kathos-warnings INTERFACE
-    -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion
-)
+if (MSVC)
+    # 4068: "#pragma mark", which only Clang knows. /utf-8 is no warning flag,
+    # but every target of ours needs it: strings are UTF-8, as elsewhere, and
+    # not in the code page of the PC, which has no flat sign.
+    target_compile_options(kathos-warnings INTERFACE /W4 /wd4068 /utf-8)
+else()
+    target_compile_options(kathos-warnings INTERFACE
+        -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion
+        $<$<CXX_COMPILER_ID:GNU>:-Wno-unknown-pragmas>
+    )
+endif()
 
 # Shown as the creator/manufacturer in hosts (CLAP vendor, VST3 vendor, AU name).
 set(KATHOS_VENDOR "Kathos")
