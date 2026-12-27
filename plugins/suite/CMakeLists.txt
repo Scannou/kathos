@@ -9,7 +9,7 @@ kathos_add_plugin(
     SOURCES
         src/SuitePlugin.cpp
         src/FactoryPresets.cpp
-        src/SuiteEditor.mm
+        src/SuiteEditor.cpp
         ../spectrum/src/SpectrumEditor.cpp
         ../scope/src/ScopeEditor.cpp
         ../spectrogram/src/SpectrogramEditor.cpp

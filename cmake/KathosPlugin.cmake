@@ -40,6 +40,8 @@ function(kathos_add_plugin)
         # It uses the render library's classes, named per plugin.
         target_sources(${impl} PRIVATE "${PROJECT_SOURCE_DIR}/plugins/common/mac/AppSettings.mm")
         target_compile_options(${impl} PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    else()
+        target_sources(${impl} PRIVATE "${PROJECT_SOURCE_DIR}/plugins/common/win/AppSettings.cpp")
     endif()
     # LINK libraries go in PRIVATE: the render libraries carry sources, which
     # must compile into this impl only, not again into every format target.

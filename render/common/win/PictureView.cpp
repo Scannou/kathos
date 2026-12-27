@@ -80,8 +80,9 @@ void PictureView::redrawLive() { _native->liveChanged = true; }
 
 Size PictureView::size() const { return _native->frame.size; }
 Rect PictureView::toolbar() const { return _native->toolbar; }
-// Kathos Suite, whose panels line up, is not there yet.
-std::optional<TimeAxis> PictureView::timeAxis() const { return std::nullopt; }
+std::optional<TimeAxis> PictureView::timeAxis() const {
+    return _native->timeAxis ? _native->timeAxis() : std::nullopt;
+}
 
 void* PictureView::native() const { return static_cast<WindowContent*>(_native.get()); }
 

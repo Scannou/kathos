@@ -277,8 +277,10 @@ NSMenu* menuOf(const std::string& title, const Menu& items) {
     return menu;
 }
 
+std::shared_ptr<PresetDialogs> sheetDialogs(NSView* anchor) { return std::make_shared<SheetDialogs>(anchor); }
+
 NSMenu* makePresetMenu(const PresetSource& source, NSView* anchor) {
-    return menuOf("Presets", presetMenu(source, std::make_shared<SheetDialogs>(anchor)));
+    return menuOf("Presets", presetMenu(source, sheetDialogs(anchor)));
 }
 
 } // namespace kathos::ui

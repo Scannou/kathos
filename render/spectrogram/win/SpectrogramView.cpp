@@ -57,6 +57,7 @@ struct SpectrogramView::Native final : ui::WindowContent {
 
     explicit Native(ui::Size size) {
         frame.size = size;
+        picture.rightInset = [this](double natural) { return rightInset(natural); };
         apply(SpectrogramSettings{});
     }
 
@@ -181,6 +182,14 @@ struct SpectrogramView::Native final : ui::WindowContent {
         }
         overlay.show(surface);
         changed = false;
+    }
+
+    void alignmentChanged() override { layOut(); }
+
+    std::optional<TimePlot> timePlot() const override {
+        const ui::Rect& plot = picture.plot();
+        if (picture.horizontal() || picture.settings().reverseScroll || plot.empty()) return std::nullopt;
+        return TimePlot{plot, static_cast<double>(picture.settings().scrollSpeed)};
     }
 
     // Hold the left button to read the frequency under the cursor; drag to scrub.

@@ -14,6 +14,10 @@
 
 namespace kathos {
 
+namespace ui {
+class EditorShell;
+}
+
 // A panel of an editor that has several (Kathos Suite).
 struct EditorPanel {
     const char* name;
@@ -35,6 +39,9 @@ public:
     // The editor's top view: an NSView* (the analyzers': a KathosEditorRootView)
     // or an HWND.
     virtual void* view() const = 0;
+    // The system's side of an analyzer's editor, for Kathos Suite to make it one
+    // of its panels; null for others.
+    virtual ui::EditorShell* shell() { return nullptr; }
     // The plugin's settings were replaced (state loaded, preset applied):
     // re-read them.
     virtual void settingsChanged() {}

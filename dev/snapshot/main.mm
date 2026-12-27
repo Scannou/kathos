@@ -219,9 +219,13 @@ NSEvent* mouseEvent(NSWindow* window, NSEventType type, NSPoint inWindow) {
 
 // The editor root of Kathos Suite's panel named `panel` ("Scope").
 NSView* suitePanelRoot(NSWindow* window, const char* panel) {
-    NSView* content = findViewOfClass(window.contentView, [NSString stringWithFormat:@"Kathos%sView", panel]);
-    for (NSView* v = content; v; v = v.superview) {
-        if ([NSStringFromClass([v class]) hasPrefix:@"KathosEditorRootView"]) return v;
+    // The plugins' names, and those of their code.
+    NSString* title = @{@"Spectrum": @"Analyzer", @"Scope": @"Vectorscope"}[@(panel)];
+    if (!title) title = @(panel);
+    NSMutableArray<NSView*>* roots = [NSMutableArray array];
+    collectViewsOfClass(window.contentView, @"KathosEditorRootView", roots);
+    for (NSView* root in roots) {
+        if ([[root valueForKey:@"title"] isEqual:title]) return root;
     }
     return nil;
 }

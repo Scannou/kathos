@@ -397,8 +397,7 @@ ctest --test-dir build/core -C Release
 
 ### On Windows
 
-Being ported: so far the analyzers as VST3 and CLAP, without Kathos Suite and the
-apps. Presets go to `%APPDATA%\Kathos`. With Visual Studio 2022 and CMake, from Git Bash:
+Being ported: all plugins as VST3 and CLAP, without the apps. Presets go to `%APPDATA%\Kathos`. With Visual Studio 2022 and CMake, from Git Bash:
 
 ```sh
 git config --global core.autocrlf false     # before cloning: the patches need it

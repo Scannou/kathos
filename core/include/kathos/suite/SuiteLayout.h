@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -90,6 +91,12 @@ public:
     // room for it, whatever the ratios say.
     Arrangement arrange(double width, double height) const;
 
+    // The arrangement that dropping the shown `panel` at (x, y) of a `width` x
+    // `height` window gives: along the window's edge close to it, in another
+    // panel's place in its middle (they trade), else beside that panel, on the
+    // side the point is nearest to. None where a drop would change nothing.
+    std::optional<Layout> dropped(int panel, double x, double y, double width, double height) const;
+
     // The share of a split's area its first side (left or top) gets.
     void setRatio(int split, double ratio);
 
@@ -117,5 +124,12 @@ private:
 
     std::vector<Node> _nodes;
 };
+
+// The panels stacked in one column (the same left and right edges), two or more
+// of them: their plots end at the same x.
+std::vector<std::vector<int>> stackedColumns(const Layout::Arrangement& arrangement);
+// The tuner is right above or below a spectrogram and spans at least its width:
+// its history can follow the spectrogram's time axis.
+bool tunerFollowsSpectrogram(const Layout::Arrangement& arrangement);
 
 } // namespace kathos::suite

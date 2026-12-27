@@ -3,23 +3,19 @@
 //  kathos-render
 //
 
-#import "kathos/render/SuiteView.h"
+#import "SuiteView.h"
 
 #import "kathos/render/AnimatedView.h"
 #import "kathos/render/EditorRootView.h"
 
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <optional>
 
-using kathos::suite::Edge;
 using kathos::suite::Layout;
 
 namespace {
     constexpr CGFloat kDividerGrab = 7.0;     // width of the strip that takes the mouse
-    constexpr CGFloat kEdgeZone = 24.0;       // dropping this close to the window's edge docks along it
-    constexpr CGFloat kSwapZone = 0.3;        // dropping this far inside a panel (share of its size) swaps
     constexpr CGFloat kHighlightInset = 4.0;
     constexpr CGFloat kDraggedAlpha = 0.5;
 
@@ -290,56 +286,34 @@ static KathosAnimatedView *analyzerViewIn(NSView *view) {
     return nil;
 }
 
-// Panels stacked in one column (the same left and right edges) end their
-// plots at the same x: they share a right-edge group. Alone in a column, a
-// panel has none.
+// Panels stacked in one column share a right-edge group, so that their plots
+// end at the same x. Alone in a column, a panel has none.
 - (void)lineUpColumns {
-    std::map<std::pair<long, long>, std::vector<KathosAnimatedView *>> columns;
-    for (const Layout::Pane &p : _arrangement.panes) {
-        KathosAnimatedView *view = analyzerViewIn(_panes[@(p.panel)]);
-        if (!view) continue;
-        const NSRect r = rectOf(p.rect);
-        columns[{std::lround(NSMinX(r)), std::lround(NSMaxX(r))}].push_back(view);
-    }
     NSMutableDictionary<NSString *, KathosRightEdgeGroup *> *groups = [NSMutableDictionary dictionary];
-    for (const auto &[edges, views] : columns) {
-        KathosRightEdgeGroup *group = nil;
-        if (views.size() > 1) {
-            NSString *key = [NSString stringWithFormat:@"%ld:%ld", edges.first, edges.second];
-            group = _edgeGroups[key];
-            if (!group) group = [[KathosRightEdgeGroup alloc] init];
-            groups[key] = group;
-        }
-        for (KathosAnimatedView *view : views) view.rightEdgeGroup = group;
+    NSMutableDictionary<NSNumber *, KathosRightEdgeGroup *> *groupOf = [NSMutableDictionary dictionary];
+    for (const std::vector<int> &column : kathos::suite::stackedColumns(_arrangement)) {
+        // Named after its place, to be kept from one arrangement to the next.
+        const NSRect pane = _panes[@(column.front())].frame;
+        NSString *key = [NSString stringWithFormat:@"%g:%g", NSMinX(pane), NSMaxX(pane)];
+        KathosRightEdgeGroup *group = _edgeGroups[key];
+        if (!group) group = [[KathosRightEdgeGroup alloc] init];
+        groups[key] = group;
+        for (int panel : column) groupOf[@(panel)] = group;
     }
+    for (NSNumber *panel in _panes) analyzerViewIn(_panes[panel]).rightEdgeGroup = groupOf[panel];
     _edgeGroups = groups;
     [self lineUpTimeAxes];
 }
 
-// A Tuner right above or below a Spectrogram, spanning at least its width,
-// draws its history along the Spectrogram's time axis: the same plot left
-// and right edges and the same speed (KathosTimeAxisSource). Whether the
-// two then really line up (the Spectrogram scrolls sideways, the history
-// fits there) the Tuner decides as it lays out.
+// A Tuner that follows a Spectrogram draws its history along its time axis:
+// the same plot left and right edges and the same speed (KathosTimeAxisSource).
+// Whether the two then really line up (the Spectrogram scrolls sideways, the
+// history fits there) the Tuner decides as it lays out.
 - (void)lineUpTimeAxes {
-    using kathos::suite::PanelSpectrogram;
-    using kathos::suite::PanelTuner;
-    std::optional<NSRect> tunerRect, spectrogramRect;
-    for (const Layout::Pane &p : _arrangement.panes) {
-        if (p.panel == PanelTuner) tunerRect = rectOf(p.rect);
-        if (p.panel == PanelSpectrogram) spectrogramRect = rectOf(p.rect);
-    }
-    KathosAnimatedView *tuner = tunerRect ? analyzerViewIn(_panes[@(PanelTuner)]) : nil;
-    if (!tuner) return;
-    KathosAnimatedView *spectrogram = spectrogramRect ? analyzerViewIn(_panes[@(PanelSpectrogram)]) : nil;
-    bool linked = false;
-    if (spectrogram && [spectrogram conformsToProtocol:@protocol(KathosTimeAxisSource)]) {
-        const NSRect t = *tunerRect, s = *spectrogramRect;
-        const CGFloat slack = kathos::suite::kGap + 1.0;
-        const bool touching = std::fabs(NSMinY(t) - NSMaxY(s)) <= slack || std::fabs(NSMinY(s) - NSMaxY(t)) <= slack;
-        const bool within = NSMinX(s) >= NSMinX(t) - 1.0 && NSMaxX(s) <= NSMaxX(t) + 1.0;
-        linked = touching && within;
-    }
+    KathosAnimatedView *tuner = analyzerViewIn(_panes[@(kathos::suite::PanelTuner)]);
+    KathosAnimatedView *spectrogram = analyzerViewIn(_panes[@(kathos::suite::PanelSpectrogram)]);
+    const bool linked = kathos::suite::tunerFollowsSpectrogram(_arrangement) &&
+                        [spectrogram conformsToProtocol:@protocol(KathosTimeAxisSource)];
     tuner.timeAxisSource = linked ? (id<KathosTimeAxisSource>)spectrogram : nil;
 }
 
@@ -387,51 +361,6 @@ static KathosAnimatedView *analyzerViewIn(NSView *view) {
 
 #pragma mark - Moving a panel
 
-// The arrangement that dropping `panel` at `point` gives, if any.
-- (std::optional<Layout>)dropOf:(int)panel at:(NSPoint)point {
-    const NSRect b = self.bounds;
-    if (!NSPointInRect(point, b)) return std::nullopt;
-    Layout next = _layout;
-
-    // Along an edge of the window, unless the panel fills that edge already.
-    NSRect own = NSZeroRect;
-    for (const Layout::Pane &p : _arrangement.panes) {
-        if (p.panel == panel) own = rectOf(p.rect);
-    }
-    const bool fullHeight = NSHeight(own) >= NSHeight(b), fullWidth = NSWidth(own) >= NSWidth(b);
-    std::optional<Edge> edge;
-    if (point.x < kEdgeZone) {
-        if (!(fullHeight && NSMinX(own) <= 0.0)) edge = Edge::Left;
-    } else if (point.x > NSMaxX(b) - kEdgeZone) {
-        if (!(fullHeight && NSMaxX(own) >= NSMaxX(b))) edge = Edge::Right;
-    } else if (point.y < kEdgeZone) {
-        if (!(fullWidth && NSMinY(own) <= 0.0)) edge = Edge::Top;
-    } else if (point.y > NSMaxY(b) - kEdgeZone) {
-        if (!(fullWidth && NSMaxY(own) >= NSMaxY(b))) edge = Edge::Bottom;
-    }
-    if (edge) return next.moveToEdge(panel, *edge) ? std::optional<Layout>(next) : std::nullopt;
-
-    // On another panel: in its middle to trade places, else on the side
-    // of it the mouse is nearest to.
-    for (const Layout::Pane &p : _arrangement.panes) {
-        const NSRect r = rectOf(p.rect);
-        if (p.panel == panel || !NSPointInRect(point, r) || r.size.width <= 0.0 || r.size.height <= 0.0) continue;
-        const CGFloat fx = (point.x - r.origin.x) / r.size.width, fy = (point.y - r.origin.y) / r.size.height;
-        bool ok = false;
-        if (fx > kSwapZone && fx < 1.0 - kSwapZone && fy > kSwapZone && fy < 1.0 - kSwapZone) {
-            ok = next.swap(panel, p.panel);
-        } else {
-            const CGFloat nearest = std::min({fx, 1.0 - fx, fy, 1.0 - fy});
-            const Edge side = nearest == fx ? Edge::Left
-                            : nearest == 1.0 - fx ? Edge::Right
-                            : nearest == fy ? Edge::Top : Edge::Bottom;
-            ok = next.move(panel, p.panel, side);
-        }
-        return ok ? std::optional<Layout>(next) : std::nullopt;
-    }
-    return std::nullopt;
-}
-
 - (void)panel:(int)panel draggedWith:(NSEvent *)event ended:(BOOL)ended {
     NSView *pane = _panes[@(panel)];
     if (ended) {
@@ -444,7 +373,8 @@ static KathosAnimatedView *analyzerViewIn(NSView *view) {
         return;
     }
     pane.alphaValue = kDraggedAlpha;
-    _drop = [self dropOf:panel at:[self convertPoint:event.locationInWindow fromView:nil]];
+    const NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];
+    _drop = _layout.dropped(panel, at.x, at.y, self.bounds.size.width, self.bounds.size.height);
     if (!_drop) {
         _highlight.hidden = YES;
         return;

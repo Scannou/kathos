@@ -12,8 +12,10 @@
 
 #include "kathos/render/Menu.h"
 #include "kathos/render/ObjCNames.h"
+#include "kathos/render/PresetMenu.h"
 #include "kathos/render/PresetSource.h"
 
+#include <memory>
 #include <string>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -30,6 +32,9 @@ NSMenu* menuOf(const std::string& title, const Menu& items);
 
 // Dialogs run as sheets on `anchor`'s window (or modally without one).
 NSMenu* makePresetMenu(const PresetSource& source, NSView* anchor);
+
+// The Presets menu's dialogs, as sheets on `anchor`'s window.
+std::shared_ptr<PresetDialogs> sheetDialogs(NSView* _Nullable anchor);
 
 // For an editor that goes while a menu or a dialog of its own is open (the
 // host removed the plugin): the items' handlers and the dialogs' buttons

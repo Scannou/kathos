@@ -84,6 +84,10 @@ public:
     double toolbarInsetRight() const;
     void setToolbarInsetRight(double inset);
 
+    // For SuiteShell on the same system: on Windows an EditorWindow*, on the Mac
+    // as view().
+    void* system() const;
+
 private:
     struct Native;
     std::unique_ptr<Native> _native;

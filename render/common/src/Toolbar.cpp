@@ -14,7 +14,6 @@ namespace kathos::ui {
 namespace {
 
 constexpr double kButton = 30.0, kGap = 6.0;
-constexpr int kButtons = 2;
 
 Stroke pen(Colour colour) {
     Stroke s{colour, 1.3};
@@ -55,35 +54,69 @@ void sliders(Canvas& canvas, Point c, Colour colour) {
     }
 }
 
+// Arrows in the four directions from a cross.
+void arrows(Canvas& canvas, Point c, Colour colour) {
+    constexpr double kReach = 7.5, kHead = 2.4;
+    for (const Point d : {Point{1, 0}, Point{0, 1}, Point{-1, 0}, Point{0, -1}}) {
+        const Point tip{c.x + d.x * kReach, c.y + d.y * kReach};
+        canvas.moveTo(c);
+        canvas.lineTo(tip);
+        canvas.moveTo({tip.x - (d.x + d.y) * kHead, tip.y - (d.y + d.x) * kHead});
+        canvas.lineTo(tip);
+        canvas.lineTo({tip.x - (d.x - d.y) * kHead, tip.y - (d.y - d.x) * kHead});
+    }
+    canvas.stroke(pen(colour));
+}
+
+void cross(Canvas& canvas, Point c, Colour colour) {
+    constexpr double kHalf = 4.8;
+    canvas.moveTo({c.x - kHalf, c.y - kHalf});
+    canvas.lineTo({c.x + kHalf, c.y + kHalf});
+    canvas.moveTo({c.x + kHalf, c.y - kHalf});
+    canvas.lineTo({c.x - kHalf, c.y + kHalf});
+    canvas.stroke(pen(colour));
+}
+
 } // namespace
 
+void Toolbar::setPanel(bool panel, bool canHide) {
+    _buttons = panel ? std::vector{Button::Move, Button::Hide, Button::Freeze, Button::Settings}
+                     : std::vector{Button::Freeze, Button::Settings};
+    _canHide = canHide;
+}
+
 void Toolbar::place(Size size, double insetRight) {
-    const double w = kButtons * (kButton + kGap) - kGap;
+    const double w = static_cast<double>(_buttons.size()) * (kButton + kGap) - kGap;
     _box = {size.w - insetRight - w, kInset, w, kButton};
 }
 
-Rect Toolbar::buttonBox(Button button) const {
-    return {_box.x + (button == Button::Settings ? kButton + kGap : 0.0), _box.y, kButton, kButton};
+Rect Toolbar::buttonBox(size_t index) const {
+    return {_box.x + static_cast<double>(index) * (kButton + kGap), _box.y, kButton, kButton};
 }
 
 std::optional<Toolbar::Button> Toolbar::at(Point p) const {
-    for (const Button b : {Button::Freeze, Button::Settings}) {
-        if (buttonBox(b).contains(p)) return b;
+    for (size_t i = 0; i < _buttons.size(); ++i) {
+        if (buttonBox(i).contains(p) && (_buttons[i] != Button::Hide || _canHide)) return _buttons[i];
     }
     return std::nullopt;
 }
 
 void Toolbar::draw(Canvas& canvas, const PageColours& colours, bool frozen, std::optional<Button> hovered) const {
-    for (const Button b : {Button::Freeze, Button::Settings}) {
-        const Rect box = buttonBox(b);
+    for (size_t i = 0; i < _buttons.size(); ++i) {
+        const Button b = _buttons[i];
+        const Rect box = buttonBox(i);
         canvas.addRoundedRect(box, 7.0);
         canvas.fill(withAlpha(hovered == b ? mix(colours.window, 0.12, inkOn(colours.window)) : colours.window, 0.88));
         canvas.addRoundedRect(box.inset(0.5, 0.5), 6.5);
         canvas.stroke({colours.line});
         const Point centre{box.midX(), box.midY()};
         const Colour ink = hovered == b ? colours.text : colours.secondary;
-        if (b == Button::Freeze) snowflake(canvas, centre, frozen ? colours.accent : ink);
-        else sliders(canvas, centre, ink);
+        switch (b) {
+            case Button::Move: arrows(canvas, centre, ink); break;
+            case Button::Hide: cross(canvas, centre, _canHide ? ink : colours.faint); break;
+            case Button::Freeze: snowflake(canvas, centre, frozen ? colours.accent : ink); break;
+            case Button::Settings: sliders(canvas, centre, ink); break;
+        }
     }
 }
 
