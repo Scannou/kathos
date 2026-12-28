@@ -5,7 +5,7 @@ rem and where a plugin hung or crashed. The user's presets are left alone.
 rem CI packs it with all it needs as Kathos-Windows-check.
 cd /d "%~dp0"
 set _NT_SYMBOL_PATH=%~dp0
-echo Leave the mouse and the keyboard alone until this says it is done: about five minutes.
+echo Leave the mouse and the keyboard alone until this says it is done: a few minutes.
 echo Kathos check > report.txt
 for %%n in (Vectorscope Suite) do (
     echo Kathos %%n...
