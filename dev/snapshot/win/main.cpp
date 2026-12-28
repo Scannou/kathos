@@ -469,8 +469,9 @@ void measureWhileMoving(const std::string& name) {
     std::thread user([&] {
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         button(MOUSEEVENTF_LEFTDOWN);
-        for (int i = 0; i < 1500; ++i) {
-            SetCursorPos(grab.x + static_cast<int>(120.0 * std::sin(i / 120.0)), grab.y + static_cast<int>(40.0 * std::sin(i / 70.0)));
+        const auto began = std::chrono::steady_clock::now();
+        for (double t = 0.0; t < 3.0; t = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count()) {
+            SetCursorPos(grab.x + static_cast<int>(120.0 * std::sin(4.0 * t)), grab.y + static_cast<int>(40.0 * std::sin(7.0 * t)));
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
             RECT now{};
             GetWindowRect(page, &now);
