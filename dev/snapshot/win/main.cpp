@@ -62,11 +62,25 @@ std::atomic<uint64_t> g_alive{0};
 // How long the windows took over their frames, while that is measured.
 constexpr UINT kFrameMessage = WM_APP + 1;   // EditorWindow's
 bool g_measuring = false;
+using Milliseconds = std::chrono::duration<double, std::milli>;
 struct Frames {
     std::vector<double> took, apart;   // milliseconds
     std::chrono::steady_clock::time_point last{};
 };
 std::map<HWND, Frames> g_frames;
+
+// Sees the windows' frames also while the system deals with the messages itself, as
+// it does while a window is moved.
+LRESULT CALLBACK seeFrames(int code, WPARAM removed, LPARAM message) {
+    const auto& m = *reinterpret_cast<const MSG*>(message);
+    if (code == HC_ACTION && removed == PM_REMOVE && g_measuring && m.message == kFrameMessage) {
+        Frames& frames = g_frames[m.hwnd];
+        const auto now = std::chrono::steady_clock::now();
+        if (frames.last.time_since_epoch().count() != 0) frames.apart.push_back(Milliseconds(now - frames.last).count());
+        frames.last = now;
+    }
+    return CallNextHookEx(nullptr, code, removed, message);
+}
 
 void resizeWindowTo(uint32_t width, uint32_t height) {
     RECT r{0, 0, static_cast<LONG>(width), static_cast<LONG>(height)};
@@ -105,11 +119,7 @@ void pump(double seconds) {
             const auto before = std::chrono::steady_clock::now();
             DispatchMessageW(&m);
             if (g_measuring && m.message == kFrameMessage) {
-                using Milliseconds = std::chrono::duration<double, std::milli>;
-                Frames& frames = g_frames[m.hwnd];
-                frames.took.push_back(Milliseconds(std::chrono::steady_clock::now() - before).count());
-                if (frames.took.size() > 1) frames.apart.push_back(Milliseconds(before - frames.last).count());
-                frames.last = before;
+                g_frames[m.hwnd].took.push_back(Milliseconds(std::chrono::steady_clock::now() - before).count());
             }
         }
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT);
@@ -404,13 +414,14 @@ void dragSliders(const clap_plugin* plugin) {
     require(found > 0, "no sliders in the settings");
 }
 
-// The frames each window of the editor shows in five seconds.
-void measureFrames(const std::string& name) {
+// The frames each window of the editor shows in `seconds`.
+void measureFrames(const std::string& name, double seconds = 5.0) {
     g_frames.clear();
+    const HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, seeFrames, nullptr, GetCurrentThreadId());
     g_measuring = true;
-    constexpr double kSeconds = 5.0;
-    pump(kSeconds);
+    pump(seconds);
     g_measuring = false;
+    UnhookWindowsHookEx(hook);
     DWM_TIMING_INFO timing{};
     timing.cbSize = sizeof timing;
     if (SUCCEEDED(DwmGetCompositionTimingInfo(nullptr, &timing)) && timing.rateRefresh.uiDenominator > 0) {
@@ -420,16 +431,58 @@ void measureFrames(const std::string& name) {
     for (auto& [window, frames] : g_frames) {
         auto& [took, apart, last] = frames;
         if (apart.empty()) continue;
+        if (took.empty()) took.push_back(0.0);
         std::sort(took.begin(), took.end());
         std::sort(apart.begin(), apart.end());
         wchar_t title[64] = {};
         GetWindowTextW(window, title, 64);
         std::printf("frames: %s %ls: %.1f a second, %.1f ms apart (5%%: %.1f, 95%%: %.1f, most: %.1f), drawn in %.1f ms (95%%: %.1f, most: %.1f)\n",
-                    name.c_str(), title, static_cast<double>(took.size()) / kSeconds, apart[apart.size() / 2],
+                    name.c_str(), title, static_cast<double>(apart.size() + 1) / seconds, apart[apart.size() / 2],
                     apart[apart.size() * 5 / 100], apart[apart.size() * 95 / 100], apart.back(), took[took.size() / 2],
                     took[took.size() * 95 / 100], took.back());
     }
     std::fflush(stdout);
+}
+
+// The frames while the settings are moved about by their title bar.
+void measureWhileMoving(const std::string& name) {
+    const HWND page = pageWindow();
+    SetForegroundWindow(page);
+    pump(0.3);
+    RECT before{};
+    GetWindowRect(page, &before);
+    const POINT grab{before.left + 120, before.top + 14};
+    POINT mouse{};
+    GetCursorPos(&mouse);
+    SetCursorPos(grab.x, grab.y);
+    if (WindowFromPoint(grab) != page) {
+        std::printf("frames: something is over the settings, which are not moved\n");
+        return;
+    }
+    const auto button = [](DWORD flags) {
+        INPUT input{};
+        input.type = INPUT_MOUSE;
+        input.mi.dwFlags = flags;
+        SendInput(1, &input, sizeof input);
+    };
+    LONG furthest = 0;
+    std::thread user([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        button(MOUSEEVENTF_LEFTDOWN);
+        for (int i = 0; i < 1500; ++i) {
+            SetCursorPos(grab.x + static_cast<int>(120.0 * std::sin(i / 120.0)), grab.y + static_cast<int>(40.0 * std::sin(i / 70.0)));
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            RECT now{};
+            GetWindowRect(page, &now);
+            furthest = std::max(furthest, std::abs(now.left - before.left));
+        }
+        button(MOUSEEVENTF_LEFTUP);
+    });
+    measureFrames(name + " (settings moving)", 3.3);
+    user.join();
+    pump(0.3);
+    SetCursorPos(mouse.x, mouse.y);
+    std::printf("frames: the settings moved by up to %ld\n", furthest);
 }
 
 bool frozen(const clap_plugin* plugin) { return stateOf(plugin).find("param.freeze=1") != std::string::npos; }
@@ -490,6 +543,7 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     pump(0.5);
     saveWindow(pageWindow(), folder / (name + "-11-settings-dark.png"));
     saveWindow(g_window, folder / (name + "-12-dark.png"));
+    measureWhileMoving(name);
     dragSliders(plugin);
     // It stays open: the editor may go with it.
 }
@@ -543,6 +597,7 @@ void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, co
     click(meter, buttonX(meter, 0), kButtonY);
     require(pageWindow() != nullptr, "the settings do not open");
     saveWindow(pageWindow(), folder / (name + "-7-settings.png"));
+    measureWhileMoving(name);
     dragSliders(plugin);
     PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
     pump(0.4);

@@ -11,7 +11,6 @@
 
 #include <windowsx.h>
 
-#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -21,10 +20,6 @@ namespace {
 
 constexpr UINT kFrameMessage = WM_APP + 1;
 constexpr double kAppearanceCheckSeconds = 1.0;
-
-double seconds() {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
 
 } // namespace
 
@@ -161,8 +156,9 @@ void EditorWindow::setAppearance(int appearance) {
 // --- Drawing ---
 
 void EditorWindow::frame() {
+    if (!_clock) return;   // hidden since it was sent
     if (IsWindowVisible(_window) && !IsIconic(GetAncestor(_window, GA_ROOT))) {
-        const double now = seconds();
+        const double now = _clock->time();
         followSystem(now);
         _content.followAlignment();
         {

@@ -108,7 +108,9 @@ void FrameClock::run(HWND window, UINT message) {
         SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
         const HANDLE either[] = {_stop, timer};
         if (WaitForMultipleObjects(2, either, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) break;
-        if (!_waiting.exchange(true) && !PostMessageW(window, message, 0, 0)) _waiting.store(false);
+        if (_waiting.exchange(true)) continue;
+        _time.store(frame);
+        if (!PostMessageW(window, message, 0, 0)) _waiting.store(false);
     }
     CloseHandle(timer);
 }
