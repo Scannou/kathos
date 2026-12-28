@@ -30,8 +30,11 @@ std::shared_ptr<GraphicsDevice> GraphicsDevice::make() {
             !d2dFactory() || FAILED(d2dFactory()->CreateDevice(dxgi.Get(), made->_d2d.ReleaseAndGetAddressOf()))) {
             continue;
         }
-        // No frames queued up behind the one on screen.
-        dxgi->SetMaximumFrameLatency(1);
+        // As many as there can be. The limit counts the frames of every window
+        // together, and one that reaches it stops the thread. None piles up:
+        // each window draws once per refresh, and a new frame replaces one that
+        // still waits to be shown.
+        dxgi->SetMaximumFrameLatency(16);
         return made;
     }
     return nullptr;
@@ -52,7 +55,8 @@ ComPtr<IDXGISwapChain1> GraphicsDevice::makeSwapChain(HWND window, UINT width, U
     wanted.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
     wanted.SampleDesc.Count = 1;
     wanted.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    wanted.BufferCount = 2;
+    // One on screen, one waiting and one to draw into.
+    wanted.BufferCount = copied ? 2 : 3;
     wanted.Scaling = copied ? DXGI_SCALING_STRETCH : DXGI_SCALING_NONE;
     wanted.SwapEffect = copied ? DXGI_SWAP_EFFECT_SEQUENTIAL : DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
     wanted.AlphaMode = DXGI_ALPHA_MODE_IGNORE;

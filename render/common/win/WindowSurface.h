@@ -39,7 +39,8 @@ public:
     // Have what is drawn from here on go to the window, and show it. Between the
     // two: canvas().begin() and end(), whose result show() takes.
     void drawToWindow() { _context->SetTarget(_image.Get()); }
-    // False when it was lost on the way and has to be drawn again.
+    // False when it was lost on the way, or the card is behind, and has to be
+    // drawn again.
     bool show(HRESULT drawn);
     // A drawing pass somewhere else ended with `result`.
     void check(HRESULT result);

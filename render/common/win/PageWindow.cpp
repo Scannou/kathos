@@ -115,7 +115,7 @@ void PageWindow::open(Page& page, HWND owner, Size size) {
     if (!_window) return;
     _surface = std::make_unique<WindowSurface>(_window, WindowSurface::Kind::WithChildWindows);
     _scale = scaleOf(_window);
-    setDark(_dark);
+    showDark();
     resized();
     ShowWindow(_window, SW_SHOWNORMAL);
     SetFocus(_window);
@@ -160,11 +160,15 @@ void PageWindow::closed() {
     if (const auto tell = onClosed) tell();
 }
 
+// Asked for at every edit: the system draws the title bar again each time.
 void PageWindow::setDark(bool dark) {
-    _dark = dark;
+    if (std::exchange(_dark, dark) != dark) showDark();
+}
+
+void PageWindow::showDark() {
     if (!_window) return;
     constexpr DWORD kUseImmersiveDarkMode = 20;   // DWMWA_USE_IMMERSIVE_DARK_MODE
-    const BOOL on = dark;
+    const BOOL on = _dark;
     DwmSetWindowAttribute(_window, kUseImmersiveDarkMode, &on, sizeof on);
     redraw();
 }

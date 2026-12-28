@@ -70,6 +70,7 @@ private:
 
     // Returns whether the message is dealt with, with `result`.
     bool receive(UINT message, WPARAM wParam, LPARAM lParam, LRESULT& result);
+    void showDark();
     void destroyWindow();
     void closed();
 

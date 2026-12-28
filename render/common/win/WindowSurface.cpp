@@ -50,8 +50,9 @@ bool WindowSurface::makeImage() {
 
 bool WindowSurface::show(HRESULT drawn) {
     _context->SetTarget(nullptr);
-    // Whoever draws keeps to the screen's pace (FrameClock); no waiting here.
-    const HRESULT shown = SUCCEEDED(drawn) ? _chain->Present(0, 0) : drawn;
+    // Whoever draws keeps to the screen's pace (FrameClock). No waiting here, on
+    // the host's main thread: a frame that cannot be shown now is drawn again.
+    const HRESULT shown = SUCCEEDED(drawn) ? _chain->Present(0, DXGI_PRESENT_DO_NOT_WAIT) : drawn;
     check(shown);
     return SUCCEEDED(shown);
 }
