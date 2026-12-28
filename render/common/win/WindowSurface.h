@@ -39,15 +39,19 @@ public:
     // Have what is drawn from here on go to the window, and show it. Between the
     // two: canvas().begin() and end(), whose result show() takes.
     void drawToWindow() { _context->SetTarget(_image.Get()); }
-    // False when it was lost on the way, or the card is behind, and has to be
-    // drawn again.
+    // False when it was lost on the way and has to be drawn again.
     bool show(HRESULT drawn);
+    // The card may still be at an earlier picture: the last one then waits, as
+    // nothing here waits for the card. Try again; false while it is still
+    // waiting, and no other should be drawn.
+    bool catchUp();
     // A drawing pass somewhere else ended with `result`.
     void check(HRESULT result);
 
 private:
     void drop();
     bool makeImage();
+    bool present();
 
     HWND _window;
     Kind _kind;
@@ -57,6 +61,7 @@ private:
     ComPtr<IDXGISwapChain1> _chain;
     ComPtr<ID2D1Bitmap1> _image;   // the swap chain's, as a target
     UINT _width = 0, _height = 0;
+    bool _waiting = false;         // a picture is drawn and not shown yet
     int _generation = 0;
 };
 

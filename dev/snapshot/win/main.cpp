@@ -100,7 +100,7 @@ void pump(double seconds) {
     while (std::chrono::steady_clock::now() < end) {
         ++g_alive;
         MSG m;
-        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+        while (std::chrono::steady_clock::now() < end && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
             TranslateMessage(&m);
             const auto before = std::chrono::steady_clock::now();
             DispatchMessageW(&m);
@@ -358,6 +358,7 @@ void dragSliders(const clap_plugin* plugin) {
     g_restless.store(true);
     const SIZE size = sizeOf(page);
     const auto at = [](int x, int y) { return MAKELPARAM(x, y); };
+    const auto began = std::chrono::steady_clock::now();
     int found = 0;
     for (int part = 0; part < 3; ++part) {
         std::vector<POINT> dragged;
@@ -372,8 +373,8 @@ void dragSliders(const clap_plugin* plugin) {
                 if (stateOf(plugin) != before) {
                     ++found;
                     dragged.push_back({x, y});
-                    for (int i = 0; i <= 60; ++i) {
-                        const int step = std::abs(30 - i) * 12;   // out to the right end, over the left one and back
+                    for (int i = 0; i <= 40; ++i) {
+                        const int step = std::abs(20 - i) * 18;   // out to the right end, over the left one and back
                         SendMessageW(page, WM_MOUSEMOVE, MK_LBUTTON, at(x + 180 - step, y));
                         pump(0.016);
                     }
@@ -389,7 +390,9 @@ void dragSliders(const clap_plugin* plugin) {
     g_restless.store(false);
     done.store(true);
     closer.join();
-    std::printf("sliders dragged: %d\n", found);
+    std::printf("sliders dragged: %d in %.0f seconds\n", found,
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+    std::fflush(stdout);
     require(found > 0, "no sliders in the settings");
 }
 

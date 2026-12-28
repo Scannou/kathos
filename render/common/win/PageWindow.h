@@ -81,6 +81,7 @@ private:
     RECT frameFor(Size size, const RECT& workArea) const;
     void place(RECT& frame, const RECT& owner, const RECT& workArea) const;
     void resized();
+    void paint();
     void draw();
     void move(Point at);
 
@@ -103,6 +104,7 @@ private:
     double _scale = 1.0;
     bool _dark = true;
     bool _hovering = false, _dragging = false;
+    bool _paintLater = false;   // once the picture before is shown
     RECT _last{};   // where the window was; empty before it was open
     Field _field;
     // Gone with this: for what comes after a menu or a dialog of the system.

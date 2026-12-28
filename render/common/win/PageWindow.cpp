@@ -23,6 +23,8 @@ namespace kathos::ui {
 namespace {
 
 constexpr UINT kCloseMessage = WM_APP + 1;
+constexpr UINT_PTR kCatchUpTimer = 1;
+constexpr UINT kCatchUpMilliseconds = 10;
 constexpr DWORD kExtendedStyle = WS_EX_TOOLWINDOW;
 constexpr double kGapToOwner = 12.0, kLinePoints = 18.0;
 
@@ -155,7 +157,7 @@ void PageWindow::closed() {
     SetWindowLongPtrW(_window, GWLP_USERDATA, 0);
     _surface.reset();
     _window = nullptr;
-    _hovering = _dragging = false;
+    _hovering = _dragging = _paintLater = false;
     // A copy: it may destroy this, and itself with it.
     if (const auto tell = onClosed) tell();
 }
@@ -187,6 +189,13 @@ void PageWindow::resized() {
     _page->setSize({area.right / _scale, area.bottom / _scale});
     if (typing) _page->shown();   // the field again, at its new place
     redraw();
+}
+
+// Edits can come faster than the card draws them.
+void PageWindow::paint() {
+    _paintLater = _surface && !_surface->catchUp();
+    if (!_paintLater) draw();
+    if (_surface && !_surface->catchUp()) SetTimer(_window, kCatchUpTimer, kCatchUpMilliseconds, nullptr);
 }
 
 void PageWindow::draw() {
@@ -343,7 +352,13 @@ bool PageWindow::receive(UINT message, WPARAM wParam, LPARAM lParam, LRESULT& re
         case WM_ERASEBKGND: result = 1; return true;
         case WM_PAINT:
             ValidateRect(_window, nullptr);
-            draw();
+            paint();
+            return true;
+        case WM_TIMER:
+            if (wParam != kCatchUpTimer) return false;
+            if (!_surface || !_surface->catchUp()) return true;
+            KillTimer(_window, kCatchUpTimer);
+            if (std::exchange(_paintLater, false)) redraw();
             return true;
         case WM_SIZE:
             if (wParam != SIZE_MINIMIZED && _page) resized();

@@ -171,7 +171,7 @@ void EditorWindow::frame() {
             const DenormalGuard denormals;
             _client.frame(now);
         }
-        if (_stale || _content.needsDrawing()) draw();
+        if ((!_surface || _surface->catchUp()) && (_stale || _content.needsDrawing())) draw();
     }
     if (_clock) _clock->done();
 }
