@@ -15,12 +15,13 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#include "kathos/render/PhosphorMarks.h"
+
 #include <kathos/scope/PhosphorBuffer.h>
 
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <vector>
 
 namespace kathos::ui {
 
@@ -39,7 +40,7 @@ public:
     // Drop the image and break the trace.
     void clear();
     // As PhosphorBuffer::setDotSize, in the image's pixels.
-    void setDotSize(float pixels);
+    void setDotSize(float pixels) { _marks.setDotSize(pixels); }
     // The colour space of the colours below, and of the layer.
     void setColorSpace(CGColorSpaceRef space);
     // One colour: the table from buildPhosphorLUT(). Bands: their colours
@@ -62,12 +63,7 @@ private:
 
     int _side = 0;
     bool _needsClear = true;
-    bool _lit = false;          // something was drawn and has not faded yet
-    double _quietFor = 0.0;     // seconds without new points
-    float _discRadius = 0.0f;   // 0: dots are single bilinear points
-    float _discScale = 1.0f;
-    bool _havePrev[kPhosphorBands] = {false, false, false};
-    float _prevX[kPhosphorBands] = {0, 0, 0}, _prevY[kPhosphorBands] = {0, 0, 0};
+    PhosphorMarks _marks;
 };
 
 } // namespace kathos::ui

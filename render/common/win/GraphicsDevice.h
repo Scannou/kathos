@@ -28,6 +28,7 @@ public:
     void lost();
     bool isLost() const { return _lost; }
 
+    ID3D11Device* d3d() const { return _d3d.Get(); }
     ComPtr<ID2D1DeviceContext> makeContext() const;
     // `copied`: a new picture is copied into the window, round its child
     // windows, instead of taking its place, which would cover them.

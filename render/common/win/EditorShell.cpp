@@ -99,6 +99,7 @@ struct EditorShell::Native {
     double toolbarInsetRight = Toolbar::kInset;
     bool mouseInside = false, frozenShown = false;
     std::optional<Toolbar::Button> overButton, pressedButton;
+    bool contentPressed = false;   // the content follows the mouse until the button is up
 
     uint32_t brandLight = 0xFF1B8A3A, brandDark = 0xFF4CFF7C;
     std::unique_ptr<SettingsWindow> settings;   // from the first time they open
@@ -273,7 +274,8 @@ struct EditorShell::Native {
             return;
         }
         if (!onGrip(at)) {
-            content.press(at);
+            contentPressed = content.press(at);
+            if (contentPressed) SetCapture(window);
             return;
         }
         Drag begun{{}, size};
@@ -284,11 +286,15 @@ struct EditorShell::Native {
 
     void release(Point at) {
         const auto pressed = std::exchange(pressedButton, std::nullopt);
-        if (drag || pressed) ReleaseCapture();
+        if (drag || pressed || contentPressed) ReleaseCapture();
         if (pressed && toolbar.at(at) == pressed) act(*pressed);
     }
 
     void move(Point at) {
+        if (contentPressed) {
+            content.drag(at);
+            return;
+        }
         if (!drag) {
             hover(at);
             return;
@@ -310,6 +316,7 @@ struct EditorShell::Native {
         }
         const auto button = toolbar.at(at);
         const bool grip = !button && onGrip(at);
+        content.hover(button ? std::nullopt : std::optional<Point>(at));
         if (grip == overGrip && button == overButton) return;
         overGrip = grip;
         overButton = button;
@@ -319,6 +326,7 @@ struct EditorShell::Native {
     void mouseGone() {
         mouseInside = overGrip = false;
         overButton.reset();
+        content.hover(std::nullopt);
         updateToolbar();
     }
 
@@ -430,6 +438,7 @@ struct EditorShell::Native {
             case WM_CAPTURECHANGED:
                 drag.reset();
                 pressedButton.reset();
+                if (std::exchange(contentPressed, false)) content.release();
                 stale = true;
                 return true;
             case WM_RBUTTONUP: showMenu(); return true;

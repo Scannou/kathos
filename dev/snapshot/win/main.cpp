@@ -91,9 +91,16 @@ void play(const clap_plugin* plugin, const std::atomic<bool>& stop) {
     auto next = std::chrono::steady_clock::now();
     while (!stop.load()) {
         for (uint32_t i = 0; i < kBlock; ++i, ++frame) {
-            double v = 0.0;
-            for (const double hz : notes) v += 0.08 * std::sin(6.283185307179586 * hz * static_cast<double>(frame) / kSampleRate);
-            left[i] = right[i] = static_cast<float>(v);
+            // Each note from a place of its own, from left to right.
+            double l = 0.0, r = 0.0, pan = 0.1;
+            for (const double hz : notes) {
+                const double v = 0.12 * std::sin(6.283185307179586 * hz * static_cast<double>(frame) / kSampleRate);
+                l += v * (1.0 - pan);
+                r += v * pan;
+                pan += 0.27;
+            }
+            left[i] = static_cast<float>(l);
+            right[i] = static_cast<float>(r);
         }
         clap_audio_buffer input{in, nullptr, 2, 0, 0}, output{out, nullptr, 2, 0, 0};
         clap_process process{};
@@ -174,7 +181,9 @@ void click(HWND window, int x, int y) {
 }
 
 // Right-click the editor, take a picture of the menu if there is a path for it,
-// and type `keys`: a letter goes to the item it begins, '\r' chooses it.
+// and press `keys`: a letter goes to the only item it begins, kUp and kDown move
+// (round the ends too), kEnter chooses.
+constexpr char kUp = '\1', kDown = '\2', kEnter = '\r';
 void useMenu(const std::string& keys, const std::filesystem::path& picture = {}) {
     std::string failure;
     std::thread user([&] {
@@ -188,7 +197,8 @@ void useMenu(const std::string& keys, const std::filesystem::path& picture = {})
             failure = e.what();
         }
         for (const char key : keys) {
-            if (key == '\r') PostMessageW(editorWindow(), WM_KEYDOWN, VK_RETURN, 0);
+            const WPARAM named = key == kEnter ? VK_RETURN : key == kUp ? VK_UP : key == kDown ? VK_DOWN : 0;
+            if (named) PostMessageW(editorWindow(), WM_KEYDOWN, named, 0);
             else PostMessageW(editorWindow(), WM_CHAR, static_cast<WPARAM>(key), 0);
             std::this_thread::sleep_for(std::chrono::milliseconds(300));
         }
@@ -245,23 +255,44 @@ void loadState(const clap_plugin* plugin, const std::string& text) {
     require(state && state->load(plugin, &stream), "the state does not load");
 }
 
+// A window in the host's or in Kathos Suite's, by its title.
+HWND panelWindow(const std::wstring& title) {
+    struct Search {
+        const std::wstring& title;
+        HWND found;
+    } search{title, nullptr};
+    EnumChildWindows(g_window, [](HWND w, LPARAM out) -> BOOL {
+        auto& s = *reinterpret_cast<Search*>(out);
+        wchar_t name[64] = {}, text[64] = {};
+        GetClassNameW(w, name, 64);
+        GetWindowTextW(w, text, 64);
+        if (std::wstring(name).rfind(L"KathosEditor", 0) == 0 && text == s.title) s.found = w;
+        return s.found ? FALSE : TRUE;
+    }, reinterpret_cast<LPARAM>(&search));
+    return search.found;
+}
+
+SIZE sizeOf(HWND window) {
+    RECT r{};
+    GetClientRect(window, &r);
+    return {r.right, r.bottom};
+}
+
 bool frozen(const clap_plugin* plugin) { return stateOf(plugin).find("param.freeze=1") != std::string::npos; }
 
 // The toolbar, the menu, the settings and the presets of an editor that is open.
 void use(const clap_plugin* plugin, const std::filesystem::path& folder, const std::string& name) {
-    RECT editor{};
-    GetClientRect(editorWindow(), &editor);
-    const int settingsX = editor.right - 8 - 15, freezeX = settingsX - 36, buttonY = 8 + 15;
+    constexpr int buttonY = 8 + 15, kApart = 36;
 
     useMenu("f", folder / (name + "-5-menu.png"));
     require(frozen(plugin), "Freeze in the menu does nothing");
-    SendMessageW(editorWindow(), WM_MOUSEMOVE, 0, MAKELPARAM(settingsX, buttonY));
-    pump(0.3);
     saveWindow(g_window, folder / (name + "-6-toolbar.png"));
-    click(editorWindow(), freezeX, buttonY);
+    // The toolbar is left of whatever labels there are; Freeze is its first button.
+    int freezeX = std::max<int>(0, sizeOf(editorWindow()).cx - 220);
+    while (frozen(plugin) && freezeX < sizeOf(editorWindow()).cx) click(editorWindow(), freezeX += 10, buttonY);
     require(!frozen(plugin), "Freeze in the toolbar does nothing");
 
-    click(editorWindow(), settingsX, buttonY);
+    click(editorWindow(), freezeX + kApart, buttonY);
     require(pageWindow() != nullptr, "the settings do not open");
     saveWindow(pageWindow(), folder / (name + "-7-settings.png"));
     const std::string before = stateOf(plugin);
@@ -270,8 +301,9 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     require(pageWindow() == nullptr, "Escape does not close the settings");
     require(stateOf(plugin) == before, "looking at the settings changes them");
 
-    // Presets > Save Preset…: the second of the items with an S.
-    useMenu("pss\r");
+    // Presets > Save Preset…, the fifth from the end.
+    const std::string savePreset = {'p', kUp, kUp, kUp, kUp, kUp, kEnter};
+    useMenu(savePreset);
     require(pageWindow() != nullptr, "Save Preset does not ask for a name");
     type(L"P\u0159\u00EDklad 1?");
     saveWindow(pageWindow(), folder / (name + "-8-save.png"));
@@ -282,7 +314,7 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     require(pageWindow() == nullptr, "the dialog stays");
 
     // The same name again asks first; Escape leaves it.
-    useMenu("pss\r");
+    useMenu(savePreset);
     type(L"P\u0159\u00EDklad 1-");
     SendMessageW(GetFocus(), WM_KEYDOWN, VK_RETURN, 0);
     pump(0.5);
@@ -291,7 +323,7 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
     pump(0.4);
 
-    useMenu("a");
+    useMenu({kDown, kEnter});   // the first item
     require(pageWindow() != nullptr, "About does not open");
     saveWindow(pageWindow(), folder / (name + "-10-about.png"));
     PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
@@ -305,6 +337,63 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     saveWindow(pageWindow(), folder / (name + "-11-settings-dark.png"));
     saveWindow(g_window, folder / (name + "-12-dark.png"));
     // It stays open: the editor may go with it.
+}
+
+// Kathos Suite: its panels, their toolbars, the gaps between them and the tabs of
+// the settings.
+void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, const std::string& name) {
+    const std::vector<std::wstring> all{L"Analyzer", L"Vectorscope", L"Spectrogram", L"Meter", L"Tuner", L"Compass"};
+    const auto shown = [&all] { return std::count_if(all.begin(), all.end(), [](const auto& t) { return panelWindow(t) != nullptr; }); };
+    const auto before = shown();
+    require(before >= 3, "only " + std::to_string(before) + " panels");
+    const HWND suite = editorWindow();
+    const HWND meter = panelWindow(L"Meter");
+    require(meter != nullptr, "no Meter panel");
+
+    // The gap beside the meter, taken from within the meter.
+    RECT place{};
+    GetWindowRect(meter, &place);
+    MapWindowPoints(nullptr, suite, reinterpret_cast<POINT*>(&place), 2);
+    const SIZE whole = sizeOf(suite), was = sizeOf(meter);
+    const bool gapLeft = place.left > 0;
+    require(gapLeft || place.right < whole.cx, "the Meter fills the window");
+    const int y = was.cy / 2, gapX = gapLeft ? 1 : was.cx - 2, inSuite = gapLeft ? place.left : place.right;
+    SendMessageW(meter, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(gapX, y));
+    require(GetCapture() == suite, "the gap beside the Meter does not take the mouse");
+    const int to = inSuite + (gapLeft ? -60 : 60);
+    SendMessageW(suite, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(to, place.top + y));
+    SendMessageW(suite, WM_LBUTTONUP, 0, MAKELPARAM(to, place.top + y));
+    pump(0.4);
+    require(sizeOf(meter).cx > was.cx + 40, "dragging the gap does not widen the Meter");
+    saveWindow(g_window, folder / (name + "-5-gap.png"));
+
+    // The meter's handle, let go at the top edge. Its toolbar is in its corner:
+    // Move, Hide, Freeze, Settings.
+    constexpr int kButtonY = 8 + 15, kApart = 36, kFromRight = 8 + 15;
+    const auto buttonX = [](HWND panel, int fromLast) { return static_cast<int>(sizeOf(panel).cx) - kFromRight - fromLast * kApart; };
+    SendMessageW(meter, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(buttonX(meter, 3), kButtonY));
+    require(GetCapture() == suite, "the handle does not take the Meter along");
+    SendMessageW(suite, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(whole.cx / 2, 4));
+    pump(0.3);
+    SendMessageW(suite, WM_LBUTTONUP, 0, MAKELPARAM(whole.cx / 2, 4));
+    pump(0.5);
+    require(sizeOf(meter).cx == whole.cx, "the Meter does not go to the top");
+    saveWindow(g_window, folder / (name + "-6-moved.png"));
+
+    click(meter, buttonX(meter, 1), kButtonY);
+    require(frozen(plugin), "Freeze in a panel does nothing");
+    click(meter, buttonX(meter, 1), kButtonY);
+
+    // Its tab, then the first one, General.
+    click(meter, buttonX(meter, 0), kButtonY);
+    require(pageWindow() != nullptr, "the settings do not open");
+    saveWindow(pageWindow(), folder / (name + "-7-settings.png"));
+    PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
+    pump(0.4);
+
+    click(meter, buttonX(meter, 2), kButtonY);
+    require(panelWindow(L"Meter") == nullptr && shown() == before - 1, "Hide does not hide the Meter");
+    saveWindow(g_window, folder / (name + "-8-hidden.png"));
 }
 
 struct Editor {
@@ -359,25 +448,29 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
         editor.size(width, height);
         save(width, height, folder / (name + "-1-opened.png"));
 
-        resizeWindowTo(600, 450);
-        require(editor.gui->set_size(plugin, 600, 450), "set_size");
-        editor.expect(600, 450, "resized");
+        // The Suite does not get that small.
+        const bool suite = editorWindow() != panelWindow(L"Analyzer") && panelWindow(L"Analyzer") != nullptr;
+        const uint32_t w = suite ? 1000 : 600, h = suite ? 600 : 450;
+        resizeWindowTo(w, h);
+        require(editor.gui->set_size(plugin, w, h), "set_size");
+        editor.expect(w, h, "resized");
         pump(0.5);
-        save(600, 450, folder / (name + "-2-resized.png"));
+        save(w, h, folder / (name + "-2-resized.png"));
 
         // Moved to a finer screen: as many points, more pixels.
         require(editor.gui->set_scale(plugin, 1.5), "set_scale");
-        editor.expect(900, 675, "at 150 %");
+        editor.expect(w * 3 / 2, h * 3 / 2, "at 150 %");
         pump(0.5);
-        save(900, 675, folder / (name + "-3-scaled.png"));
+        save(w * 3 / 2, h * 3 / 2, folder / (name + "-3-scaled.png"));
 
         editor.gui->destroy(plugin);
         pump(0.2);
         editor.open(1.0);
-        editor.expect(600, 450, "opened again");
-        save(600, 450, folder / (name + "-4-again.png"));
+        editor.expect(w, h, "opened again");
+        save(w, h, folder / (name + "-4-again.png"));
 
-        use(plugin, folder, name);
+        if (suite) useSuite(plugin, folder, name);
+        else use(plugin, folder, name);
         editor.gui->destroy(plugin);
         pump(0.2);
         require(pageWindow() == nullptr, "the settings outlive the editor");

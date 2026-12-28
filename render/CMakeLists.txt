@@ -28,6 +28,7 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
         compass/src/CompassView.cpp
         meter/src/MeterPicture.cpp
         meter/src/MeterView.cpp
+        scope/src/PhosphorMarks.cpp
         scope/src/ScopePicture.cpp
         spectrogram/src/SpectrogramPicture.cpp
         spectrogram/src/SpectrogramStrip.cpp
@@ -43,6 +44,7 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
     kathos_cxx20(kathos-pictures-portable)
     if (WIN32)
         target_sources(kathos-pictures-portable PRIVATE
+            common/win/CachedLayer.cpp
             common/win/Canvas.cpp
             common/win/EditorShell.cpp
             common/win/FrameClock.cpp
@@ -52,11 +54,17 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
             common/win/PopupMenu.cpp
             common/win/System.cpp
             common/win/WindowSurface.cpp
+            scope/win/PhosphorGpu.cpp
+            scope/win/ScopeView.cpp
+            spectrogram/win/SpectrogramView.cpp
+            spectrum/win/SpectrumView.cpp
         )
         target_include_directories(kathos-pictures-portable PUBLIC common/win)
-        target_link_libraries(kathos-pictures-portable PUBLIC comdlg32 d2d1 d3d11 dwmapi dwrite dxgi dxguid shell32)
+        target_link_libraries(kathos-pictures-portable PUBLIC comdlg32 d2d1 d3d11 d3dcompiler dwmapi dwrite dxgi dxguid shell32)
         # What a plugin links (kathos_add_plugin), as on the Mac.
-        add_library(kathos-render-compass ALIAS kathos-pictures-portable)
+        foreach(analyzer compass meter scope spectrogram spectrum tuner)
+            add_library(kathos-render-${analyzer} ALIAS kathos-pictures-portable)
+        endforeach()
     endif()
     return()
 endif()
@@ -86,6 +94,7 @@ target_link_libraries(kathos-render-common INTERFACE kathos-core "-framework Coc
 
 add_library(kathos-render-scope INTERFACE)
 target_sources(kathos-render-scope INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/PhosphorMarks.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scope/src/ScopePicture.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scope/mac/ScopeView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/scope/mac/PhosphorGpu.mm

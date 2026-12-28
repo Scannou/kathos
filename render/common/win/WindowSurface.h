@@ -32,7 +32,8 @@ public:
     // While prepared: the context to draw with, and the canvas on it.
     ID2D1DeviceContext* context() const { return _context.Get(); }
     CanvasTarget& canvas() { return *_canvas; }
-    // Changes when all that was made with context() has to be made again.
+    GraphicsDevice& device() const { return *_device; }
+    // Changes when all that was made with these has to be made again.
     int generation() const { return _generation; }
 
     // Have what is drawn from here on go to the window, and show it. Between the
