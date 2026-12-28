@@ -62,7 +62,11 @@ std::atomic<uint64_t> g_alive{0};
 // How long the windows took over their frames, while that is measured.
 constexpr UINT kFrameMessage = WM_APP + 1;   // EditorWindow's
 bool g_measuring = false;
-std::map<HWND, std::vector<double>> g_frames;   // milliseconds
+struct Frames {
+    std::vector<double> took, apart;   // milliseconds
+    std::chrono::steady_clock::time_point last{};
+};
+std::map<HWND, Frames> g_frames;
 
 void resizeWindowTo(uint32_t width, uint32_t height) {
     RECT r{0, 0, static_cast<LONG>(width), static_cast<LONG>(height)};
@@ -101,7 +105,11 @@ void pump(double seconds) {
             const auto before = std::chrono::steady_clock::now();
             DispatchMessageW(&m);
             if (g_measuring && m.message == kFrameMessage) {
-                g_frames[m.hwnd].push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count());
+                using Milliseconds = std::chrono::duration<double, std::milli>;
+                Frames& frames = g_frames[m.hwnd];
+                frames.took.push_back(Milliseconds(std::chrono::steady_clock::now() - before).count());
+                if (frames.took.size() > 1) frames.apart.push_back(Milliseconds(before - frames.last).count());
+                frames.last = before;
             }
         }
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT);
@@ -398,13 +406,16 @@ void measureFrames(const std::string& name) {
         std::printf("frames: the screen shows %.1f a second\n",
                     static_cast<double>(timing.rateRefresh.uiNumerator) / timing.rateRefresh.uiDenominator);
     }
-    for (auto& [window, took] : g_frames) {
-        if (took.empty()) continue;
+    for (auto& [window, frames] : g_frames) {
+        auto& [took, apart, last] = frames;
+        if (apart.empty()) continue;
         std::sort(took.begin(), took.end());
+        std::sort(apart.begin(), apart.end());
         wchar_t title[64] = {};
         GetWindowTextW(window, title, 64);
-        std::printf("frames: %s %ls: %.1f a second, each %.1f ms, the slowest 5%% over %.1f ms, the slowest %.1f ms\n",
-                    name.c_str(), title, static_cast<double>(took.size()) / kSeconds, took[took.size() / 2],
+        std::printf("frames: %s %ls: %.1f a second, %.1f ms apart (5%%: %.1f, 95%%: %.1f, most: %.1f), drawn in %.1f ms (95%%: %.1f, most: %.1f)\n",
+                    name.c_str(), title, static_cast<double>(took.size()) / kSeconds, apart[apart.size() / 2],
+                    apart[apart.size() * 5 / 100], apart[apart.size() * 95 / 100], apart.back(), took[took.size() / 2],
                     took[took.size() * 95 / 100], took.back());
     }
     std::fflush(stdout);
