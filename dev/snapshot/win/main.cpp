@@ -358,21 +358,30 @@ void dragSliders(const clap_plugin* plugin) {
     g_restless.store(true);
     const SIZE size = sizeOf(page);
     const auto at = [](int x, int y) { return MAKELPARAM(x, y); };
-    const auto began = std::chrono::steady_clock::now();
-    int found = 0;
+    using Clock = std::chrono::steady_clock;
+    const auto since = [](Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); };
+    const Clock::time_point began = Clock::now();
+    int found = 0, menus = 0;
+    double inMenus = 0.0;
     for (int part = 0; part < 3; ++part) {
-        std::vector<POINT> dragged;
+        std::vector<POINT> used;   // sliders and popups
         for (int x = 60; x < size.cx - 40; x += 90) {
             for (int y = 84; y < size.cy - 4; y += 9) {
                 // The same one, further on.
-                if (std::any_of(dragged.begin(), dragged.end(), [&](POINT p) { return x - p.x < 300 && std::abs(y - p.y) < 18; })) continue;
+                if (std::any_of(used.begin(), used.end(), [&](POINT p) { return x - p.x < 300 && std::abs(y - p.y) < 25; })) continue;
                 ++g_alive;
+                const Clock::time_point pressed = Clock::now();
                 SendMessageW(page, WM_LBUTTONDOWN, MK_LBUTTON, at(x, y));
+                if (const double took = since(pressed); took > 0.03) {
+                    ++menus;
+                    inMenus += took;
+                    used.push_back({x, y});
+                }
                 const std::string before = stateOf(plugin);
                 SendMessageW(page, WM_MOUSEMOVE, MK_LBUTTON, at(x + 45, y));
                 if (stateOf(plugin) != before) {
                     ++found;
-                    dragged.push_back({x, y});
+                    used.push_back({x, y});
                     for (int i = 0; i <= 40; ++i) {
                         const int step = std::abs(20 - i) * 18;   // out to the right end, over the left one and back
                         SendMessageW(page, WM_MOUSEMOVE, MK_LBUTTON, at(x + 180 - step, y));
@@ -390,8 +399,7 @@ void dragSliders(const clap_plugin* plugin) {
     g_restless.store(false);
     done.store(true);
     closer.join();
-    std::printf("sliders dragged: %d in %.0f seconds\n", found,
-                std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count());
+    std::printf("sliders dragged: %d in %.0f seconds, %.0f of them in %d menus\n", found, since(began), inMenus, menus);
     std::fflush(stdout);
     require(found > 0, "no sliders in the settings");
 }
