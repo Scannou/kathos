@@ -115,8 +115,15 @@ jobs:
           path: dist/windows/**
           if-no-files-found: error
 
+      # To read the crash reports of these builds with.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kathos-Windows-symbols
+          path: build/windows/plugins/**/*.pdb
+          if-no-files-found: error
+
       # Opens each editor in a window, plays a chord into it, uses it with mouse
-      # and keyboard and takes pictures.
+      # and keyboard, drags its settings' sliders and takes pictures.
       - name: Use the editors
         run: |
           failed=
