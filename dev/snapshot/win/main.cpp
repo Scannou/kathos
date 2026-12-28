@@ -465,6 +465,10 @@ void measureWhileMoving(const std::string& name) {
         input.mi.dwFlags = flags;
         SendInput(1, &input, sizeof input);
     };
+    // As on every PC; a server shows only an outline until the window is let go.
+    BOOL whole = TRUE;
+    SystemParametersInfoW(SPI_GETDRAGFULLWINDOWS, 0, &whole, 0);
+    if (!whole) SystemParametersInfoW(SPI_SETDRAGFULLWINDOWS, TRUE, nullptr, 0);
     LONG furthest = 0;
     std::thread user([&] {
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
@@ -483,6 +487,7 @@ void measureWhileMoving(const std::string& name) {
     user.join();
     pump(0.3);
     SetCursorPos(mouse.x, mouse.y);
+    if (!whole) SystemParametersInfoW(SPI_SETDRAGFULLWINDOWS, FALSE, nullptr, 0);
     std::printf("frames: the settings moved by up to %ld\n", furthest);
 }
 
