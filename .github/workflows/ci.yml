@@ -119,7 +119,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Kathos-Windows-symbols
-          path: build/windows/plugins/**/*.pdb
+          path: |
+            build/windows/plugins/CLAP/**/*.pdb
+            build/windows/plugins/VST3/**/*.pdb
+            build/windows/plugins/Standalone*/**/*.pdb
+          if-no-files-found: error
+
+      # The next step, for a PC with a graphics card and a screen of its own.
+      - name: Check to run on a PC
+        run: |
+          mkdir -p dist/check
+          cp scripts/windows-check.cmd dist/check/check.cmd
+          cp build/windows/dev/Release/kathos-snapshot.exe dist/check/
+          for name in Vectorscope Suite; do
+            cp "dist/windows/Kathos $name.clap" dist/check/
+            find build/windows/plugins/CLAP -name "Kathos $name.pdb" -exec cp {} dist/check/ \;
+            test -f "dist/check/Kathos $name.pdb"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kathos-Windows-check
+          path: dist/check/*
           if-no-files-found: error
 
       # Opens each editor in a window, plays a chord into it, uses it with mouse
@@ -127,6 +148,8 @@ jobs:
       - name: Use the editors
         run: |
           failed=
+          _NT_SYMBOL_PATH=$(cygpath -w "$(dirname "$(find "$PWD/build/windows/plugins/CLAP" -name 'Kathos Suite.pdb')")")
+          export _NT_SYMBOL_PATH
           for name in $WINDOWS_PLUGINS; do
             echo "== $name"
             build/windows/dev/Release/kathos-snapshot.exe "dist/windows/Kathos $name.clap" "build/windows-editor/$name" || failed="$failed $name"
