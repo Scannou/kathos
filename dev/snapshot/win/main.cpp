@@ -9,7 +9,7 @@
 //  settings and dialogs. Fails when a size, a picture or what came of a click is
 //  not what it should be. The user's presets are left alone: they go to
 //  <folder>/AppData. Then every slider of the settings is dragged to and fro while
-//  loud and restless music plays. If the plugin crashes it prints where.
+//  loud and restless music plays. If the plugin crashes or hangs it prints where.
 //
 //  kathos-snapshot <plugin.clap> <folder>
 //
@@ -56,6 +56,9 @@ void require(bool ok, const std::string& what) {
 
 HWND g_window = nullptr;
 
+// Counts on while messages are dealt with: watch() looks at it.
+std::atomic<uint64_t> g_alive{0};
+
 // How long the windows took over their frames, while that is measured.
 constexpr UINT kFrameMessage = WM_APP + 1;   // EditorWindow's
 bool g_measuring = false;
@@ -91,6 +94,7 @@ const void* hostExtension(const clap_host*, const char* id) {
 void pump(double seconds) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
     while (std::chrono::steady_clock::now() < end) {
+        ++g_alive;
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
             TranslateMessage(&m);
@@ -348,13 +352,18 @@ void dragSliders(const clap_plugin* plugin) {
     const auto at = [](int x, int y) { return MAKELPARAM(x, y); };
     int found = 0;
     for (int part = 0; part < 3; ++part) {
+        std::vector<POINT> dragged;
         for (int x = 60; x < size.cx - 40; x += 90) {
             for (int y = 84; y < size.cy - 4; y += 9) {
+                // The same one, further on.
+                if (std::any_of(dragged.begin(), dragged.end(), [&](POINT p) { return x - p.x < 300 && std::abs(y - p.y) < 18; })) continue;
+                ++g_alive;
                 SendMessageW(page, WM_LBUTTONDOWN, MK_LBUTTON, at(x, y));
                 const std::string before = stateOf(plugin);
                 SendMessageW(page, WM_MOUSEMOVE, MK_LBUTTON, at(x + 45, y));
                 if (stateOf(plugin) != before) {
                     ++found;
+                    dragged.push_back({x, y});
                     for (int i = 0; i <= 60; ++i) {
                         const int step = std::abs(30 - i) * 12;   // out to the right end, over the left one and back
                         SendMessageW(page, WM_MOUSEMOVE, MK_LBUTTON, at(x + 180 - step, y));
@@ -654,23 +663,16 @@ void frames(const std::filesystem::path& path) {
     });
 }
 
-// Prints what crashed and where, with the functions' names where there is a .pdb.
-// Called at once, as windows' procedures may swallow it.
-LONG WINAPI crashed(EXCEPTION_POINTERS* what) {
-    const DWORD code = what->ExceptionRecord->ExceptionCode;
-    const std::set<DWORD> fatal{EXCEPTION_ACCESS_VIOLATION, EXCEPTION_ILLEGAL_INSTRUCTION, EXCEPTION_INT_DIVIDE_BY_ZERO,
-                                EXCEPTION_STACK_OVERFLOW, EXCEPTION_BREAKPOINT, 0xC0000374, 0xC0000409};
-    if (fatal.count(code) == 0) return EXCEPTION_CONTINUE_SEARCH;
-    std::printf("crashed: %08lx\n", code);
+// The functions `thread` is in, by name where there is a .pdb.
+void printStack(HANDLE thread, CONTEXT context) {
     const HANDLE process = GetCurrentProcess();
     SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
     SymInitialize(process, nullptr, TRUE);
-    CONTEXT context = *what->ContextRecord;
     STACKFRAME64 at{};
     at.AddrPC = {context.Rip, 0, AddrModeFlat};
     at.AddrFrame = {context.Rbp, 0, AddrModeFlat};
     at.AddrStack = {context.Rsp, 0, AddrModeFlat};
-    for (int i = 0; i < 40 && StackWalk64(IMAGE_FILE_MACHINE_AMD64, process, GetCurrentThread(), &at, &context, nullptr,
+    for (int i = 0; i < 60 && StackWalk64(IMAGE_FILE_MACHINE_AMD64, process, thread, &at, &context, nullptr,
                                           SymFunctionTableAccess64, SymGetModuleBase64, nullptr); ++i) {
         const DWORD64 address = at.AddrPC.Offset;
         IMAGEHLP_MODULE64 module{};
@@ -690,8 +692,40 @@ LONG WINAPI crashed(EXCEPTION_POINTERS* what) {
                     named ? symbol->Name : "", placed ? line.FileName : "", placed ? line.LineNumber : 0ul);
     }
     std::fflush(stdout);
-    TerminateProcess(process, 3);
+}
+
+// Called at once, as windows' procedures may swallow it.
+LONG WINAPI crashed(EXCEPTION_POINTERS* what) {
+    const DWORD code = what->ExceptionRecord->ExceptionCode;
+    const std::set<DWORD> fatal{EXCEPTION_ACCESS_VIOLATION, EXCEPTION_ILLEGAL_INSTRUCTION, EXCEPTION_INT_DIVIDE_BY_ZERO,
+                                EXCEPTION_STACK_OVERFLOW, EXCEPTION_BREAKPOINT, 0xC0000374, 0xC0000409};
+    if (fatal.count(code) == 0) return EXCEPTION_CONTINUE_SEARCH;
+    std::printf("crashed: %08lx\n", code);
+    printStack(GetCurrentThread(), *what->ContextRecord);
+    TerminateProcess(GetCurrentProcess(), 3);
     return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// Ends the program when `thread`, the one with the windows, has dealt with no
+// message for this long, and prints where it is: three times, a second apart.
+void watch(HANDLE thread) {
+    constexpr int kPatience = 20;
+    uint64_t last = 0;
+    for (int still = 0;; ++still) {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        const uint64_t now = g_alive.load();
+        if (now != last) still = 0;
+        last = now;
+        if (still < kPatience) continue;
+        std::printf("hangs\n");
+        CONTEXT context{};
+        context.ContextFlags = CONTEXT_FULL;
+        SuspendThread(thread);
+        const bool known = GetThreadContext(thread, &context);
+        if (known) printStack(thread, context);
+        ResumeThread(thread);
+        if (still >= kPatience + 2) TerminateProcess(GetCurrentProcess(), 4);
+    }
 }
 
 } // namespace
@@ -702,6 +736,9 @@ int main(int argc, char* argv[]) {
         return 2;
     }
     AddVectoredExceptionHandler(1, crashed);
+    HANDLE windows = nullptr;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &windows, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    std::thread(watch, windows).detach();
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     WNDCLASSEXW c{};
