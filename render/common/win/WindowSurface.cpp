@@ -49,23 +49,21 @@ bool WindowSurface::makeImage() {
     return SUCCEEDED(_context->CreateBitmapFromDxgiSurface(surface.Get(), &properties, &_image));
 }
 
-bool WindowSurface::show(HRESULT drawn) {
+bool WindowSurface::finish(HRESULT drawn) {
     _context->SetTarget(nullptr);
     check(drawn);
-    return SUCCEEDED(drawn) && present();
+    _waiting = SUCCEEDED(drawn);
+    return _waiting;
 }
 
 // Whoever draws keeps to the screen's pace (FrameClock); this is the host's main
 // thread, which is never to stop here.
-bool WindowSurface::present() {
+bool WindowSurface::show() {
+    if (!_waiting) return true;
     const HRESULT shown = _chain->Present(0, DXGI_PRESENT_DO_NOT_WAIT);
     _waiting = shown == DXGI_ERROR_WAS_STILL_DRAWING;
+    _failed = FAILED(shown) && !_waiting;
     check(shown);
-    return _waiting || SUCCEEDED(shown);
-}
-
-bool WindowSurface::catchUp() {
-    if (_waiting) present();
     return !_waiting;
 }
 

@@ -65,6 +65,11 @@ public:
     double toolbarInsetRight() const { return _toolbarInsetRight; }
     void setToolbarInsetRight(double inset);
 
+    // A frame of the time `now`, drawn and then shown. A panel's come from Kathos
+    // Suite, which draws all panels before it shows them; else from its own clock.
+    void frame(double now);
+    void showFrame();
+
 private:
     friend class WindowClass<EditorWindow>;
     static constexpr const wchar_t* kClassName = L"KathosEditor";
@@ -85,7 +90,6 @@ private:
     void placeContent();
     void followSystem(double now);
 
-    void frame();
     void draw();
 
     bool toolbarShown() const;

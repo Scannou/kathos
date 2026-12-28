@@ -21,9 +21,9 @@ namespace kathos::ui {
 
 namespace {
 
-// Shortest time between frames. On fast screens this takes every second (or
-// third) refresh: an even 60-100 fps instead of drawing at up to 240 Hz.
-constexpr double kMinInterval = 0.0098;
+// Shortest time between frames. On screens faster than 125 Hz this takes every
+// second (or third) refresh: an even 65-125 fps instead of drawing at up to 360 Hz.
+constexpr double kMinInterval = 0.0080;
 constexpr double kLookAgain = 1.0;   // whether the window is on another screen
 
 // Seconds on the clock the system gives the refreshes' times in.

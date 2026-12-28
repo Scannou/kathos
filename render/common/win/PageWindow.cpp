@@ -193,9 +193,11 @@ void PageWindow::resized() {
 
 // Edits can come faster than the card draws them.
 void PageWindow::paint() {
-    _paintLater = _surface && !_surface->catchUp();
+    if (!_surface) return;
+    _paintLater = !_surface->show();
     if (!_paintLater) draw();
-    if (_surface && !_surface->catchUp()) SetTimer(_window, kCatchUpTimer, kCatchUpMilliseconds, nullptr);
+    if (!_surface->show()) SetTimer(_window, kCatchUpTimer, kCatchUpMilliseconds, nullptr);
+    else if (_surface->failed()) redraw();
 }
 
 void PageWindow::draw() {
@@ -208,7 +210,7 @@ void PageWindow::draw() {
         Canvas canvas(&_surface->canvas());
         _page->draw(canvas, _dark);
     }
-    if (!_surface->show(_surface->canvas().end())) redraw();
+    if (!_surface->finish(_surface->canvas().end())) redraw();
 }
 
 // --- What the page asks for ---
@@ -356,7 +358,7 @@ bool PageWindow::receive(UINT message, WPARAM wParam, LPARAM lParam, LRESULT& re
             return true;
         case WM_TIMER:
             if (wParam != kCatchUpTimer) return false;
-            if (!_surface || !_surface->catchUp()) return true;
+            if (!_surface || !_surface->show()) return true;
             KillTimer(_window, kCatchUpTimer);
             if (std::exchange(_paintLater, false)) redraw();
             return true;
