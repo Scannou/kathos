@@ -2,9 +2,9 @@
 //  FrameClock.h
 //  kathos-render
 //
-//  Sends a window a message once per refresh of the screen, never a second
-//  one before the first is done with: a busy main thread gets fewer frames, not
-//  a queue of them.
+//  Sends a window a message at an even pace, in step with its screen, never a
+//  second one before the first is done with: a busy main thread gets fewer
+//  frames, not a queue of them.
 //
 
 #pragma once
@@ -32,7 +32,8 @@ public:
 private:
     void run(HWND window, UINT message);
 
-    std::atomic<bool> _stop{false}, _waiting{false};
+    std::atomic<bool> _waiting{false};
+    const HANDLE _stop;
     std::thread _thread;
 };
 
