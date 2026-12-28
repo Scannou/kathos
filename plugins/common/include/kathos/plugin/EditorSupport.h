@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "kathos/plugin/Editor.h"
 #include "kathos/plugin/Module.h"
 #include "kathos/plugin/PluginBase.h"
 
@@ -18,6 +19,7 @@
 #include <kathos/render/Form.h>
 #include <kathos/render/PresetSource.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -78,6 +80,24 @@ inline void addInputSection(ui::Form& f, PluginBase& plugin) {
     f.push_back(ui::section("Input"));
     f.push_back(inputGainRow(plugin));
     f.push_back(freezeRow(plugin));
+}
+
+// A checkbox per panel of an editor that has several, hidden ones too: a
+// panel's own tab is only there while it is shown.
+inline void addPanelsSection(ui::Form& f, Editor& editor) {
+    const auto panels = editor.panels();
+    if (panels.empty()) return;
+    f.push_back(ui::section("Panels"));
+    Editor* e = &editor;
+    for (size_t i = 0; i < panels.size(); ++i) {
+        ui::Row r = ui::checkbox(panels[i].name, [e, i] { return e->panels()[i].shown; },
+                                 [e, i](bool v) { e->showPanel(i, v); }, panels[i].about);
+        r.enabled = [e, i] {
+            const auto now = e->panels();
+            return !now[i].shown || std::count_if(now.begin(), now.end(), [](const auto& p) { return p.shown; }) > 1;
+        };
+        f.push_back(std::move(r));
+    }
 }
 
 // Standalone apps only: where the audio comes from.

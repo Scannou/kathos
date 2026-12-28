@@ -29,7 +29,6 @@ if (APPLE)
     target_link_libraries(kathos-plugin-common PUBLIC "-framework CoreAudio" "-framework Foundation")
     target_compile_options(kathos-plugin-common PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
 else()
-    target_sources(kathos-plugin-common PRIVATE win/AppSettings.cpp win/Platform.cpp win/RepeatingTimer.cpp
-                   win/SystemAudio.cpp)
+    target_sources(kathos-plugin-common PRIVATE win/Platform.cpp win/RepeatingTimer.cpp win/SystemAudio.cpp)
 endif()
 kathos_cxx20(kathos-plugin-common)

@@ -9,10 +9,14 @@
 
 #pragma once
 
+#include "RightEdge.h"
 #include "WindowSurface.h"
 
 #include "kathos/render/Canvas.h"
+#include "kathos/render/TimeAxis.h"
 
+#include <functional>
+#include <memory>
 #include <optional>
 
 namespace kathos::ui {
@@ -49,8 +53,34 @@ public:
     // Where the mouse is with no button down, or that it has left.
     virtual void hover(std::optional<Point> at) { (void)at; }
 
+    // --- Lined up with other panels, in Kathos Suite ---
+
+    // The column this one's plot ends with; null on its own.
+    void setRightEdge(std::shared_ptr<RightEdge> edge);
+    // Before a frame: the room others need has changed.
+    void followAlignment();
+    // Another panel's time axis to line one's own up with, in this one's
+    // coordinates; not set on its own.
+    std::function<std::optional<TimeAxis>()> timeAxis;
+    // This one's own, for others: its plot, while time runs sideways in it
+    // towards the right, and its speed in points per second.
+    struct TimePlot {
+        Rect plot;
+        double pointsPerSecond = 0.0;
+    };
+    virtual std::optional<TimePlot> timePlot() const { return std::nullopt; }
+
 protected:
-    ~WindowContent() = default;
+    ~WindowContent();
+    // Room to leave right of the plot when the picture itself needs `natural`.
+    double rightInset(double natural);
+    // That may be another now: lay out again.
+    virtual void alignmentChanged() {}
+
+private:
+    friend class RightEdge;
+    std::shared_ptr<RightEdge> _rightEdge;
+    bool _alignmentIsNew = false;
 };
 
 } // namespace kathos::ui

@@ -6,6 +6,7 @@
 #include "kathos/render/SettingsPage.h"
 
 #include "kathos/render/CardColumns.h"
+#include "kathos/render/ColourMix.h"
 #include "kathos/render/LogoOutline.h"
 #include "kathos/render/TextBox.h"
 
@@ -20,6 +21,7 @@ namespace kathos::ui {
 
 namespace {
 
+constexpr double kTabBarHeight = 36.0, kTabHeight = 22.0;
 constexpr double kHeaderHeight = 40.0;
 constexpr double kLockupHeight = 24.0;   // as the brand README specifies
 constexpr double kMargin = 16.0;
@@ -53,6 +55,12 @@ bool isColour(const Row& row) { return row.kind == Row::Kind::ColorPair || row.k
 
 SettingsPage::SettingsPage(PageHost& host, std::string title, std::string version)
     : _host(host), _title(std::move(title)), _version(std::move(version)) {}
+
+void SettingsPage::setTabs(Tabs tabs) {
+    _tabs = std::move(tabs);
+    layout();
+    _host.redraw();
+}
 
 void SettingsPage::setForm(Form form) {
     _form = std::move(form);
@@ -202,7 +210,7 @@ SettingsPage::Document SettingsPage::placeDocument(double width) const {
     return d;
 }
 
-double SettingsPage::fittingHeight(double width) { return kHeaderHeight + std::ceil(placeDocument(width).height); }
+double SettingsPage::fittingHeight(double width) { return bodyTop() + std::ceil(placeDocument(width).height); }
 
 void SettingsPage::setSize(Size size) {
     _size = size;
@@ -213,28 +221,45 @@ void SettingsPage::layout() {
     _document = placeDocument(_size.w);
     _scroll = std::clamp(_scroll, 0.0, maxScroll());
 
+    _tabBoxes.clear();
+    if (tabBarHeight() > 0.0) {
+        double total = 0.0;
+        for (const std::string& title : _tabs.titles) total += buttonWidth(title, kSmallFont);
+        double x = std::round(std::max(0.0, (_size.w - total) / 2.0));
+        for (const std::string& title : _tabs.titles) {
+            const double w = buttonWidth(title, kSmallFont);
+            _tabBoxes.push_back({x, (kTabBarHeight - kTabHeight) / 2.0, w, kTabHeight});
+            x += w;
+        }
+    }
+
     constexpr double kButton = 22.0;
-    const double y = (kHeaderHeight - kButton) / 2.0;
+    const double top = tabBarHeight(), y = top + (kHeaderHeight - kButton) / 2.0;
     const double done = buttonWidth("Done", kSmallFont), presets = buttonWidth("Presets", kSmallFont, true);
     _done = {_size.w - kMargin - done, y, done, kButton};
     _presets = presetMenu ? Rect{_done.x - 6.0 - presets, y, presets, kButton} : Rect{};
-    _logo = {kMargin, (kHeaderHeight - kLockupHeight) / 2.0, logoWidth(LogoKind::Lockup, kLockupHeight), kLockupHeight};
+    _logo = {kMargin, top + (kHeaderHeight - kLockupHeight) / 2.0, logoWidth(LogoKind::Lockup, kLockupHeight), kLockupHeight};
 }
 
-double SettingsPage::viewHeight() const { return std::max(0.0, _size.h - kHeaderHeight); }
+double SettingsPage::tabBarHeight() const { return _tabs.titles.size() > 1 ? kTabBarHeight : 0.0; }
+double SettingsPage::bodyTop() const { return tabBarHeight() + kHeaderHeight; }
+double SettingsPage::viewHeight() const { return std::max(0.0, _size.h - bodyTop()); }
 double SettingsPage::maxScroll() const { return std::max(0.0, _document.height - viewHeight()); }
 
 Rect SettingsPage::scrollThumb() const {
     if (maxScroll() <= 0.0) return {};
     const double view = viewHeight(), h = std::min(view, std::max(kMinThumb, view * view / _document.height));
-    return {_size.w - kScrollBar, kHeaderHeight + (view - h) * _scroll / maxScroll(), kScrollBar, h};
+    return {_size.w - kScrollBar, bodyTop() + (view - h) * _scroll / maxScroll(), kScrollBar, h};
 }
 
 // --- Mouse ---
 
 SettingsPage::Target SettingsPage::at(Point p) const {
     using Kind = Target::Kind;
-    if (p.y < kHeaderHeight) {
+    for (size_t i = 0; i < _tabBoxes.size(); ++i) {
+        if (_tabBoxes[i].contains(p)) return {Kind::Tab, i};
+    }
+    if (p.y < bodyTop()) {
         if (_done.contains(p)) return {Kind::Done};
         if (_presets.contains(p)) return {Kind::Presets};
         if (onAbout && _logo.contains(p)) return {Kind::Logo};
@@ -242,7 +267,7 @@ SettingsPage::Target SettingsPage::at(Point p) const {
     }
     if (maxScroll() > 0.0 && p.x >= _size.w - kScrollBar) return {Kind::ScrollBar};
     for (const PlacedCard& card : _document.cards) {
-        const Point in{p.x - card.box.x, p.y - kHeaderHeight + _scroll - card.box.y};
+        const Point in{p.x - card.box.x, p.y - bodyTop() + _scroll - card.box.y};
         for (const PlacedRow& r : card.rows) {
             if (!rowEnabled(r.row)) continue;
             if (r.hit.contains(in)) return {Kind::Row, r.row};
@@ -262,7 +287,7 @@ Rect SettingsPage::boxOf(const Target& target) const {
         for (const PlacedRow& r : card.rows) {
             if (r.row != target.row) continue;
             const Rect& box = target.kind == Target::Kind::LightWell ? r.light : target.kind == Target::Kind::DarkWell ? r.dark : r.control;
-            return box.offset(card.box.x, card.box.y + kHeaderHeight - _scroll);
+            return box.offset(card.box.x, card.box.y + bodyTop() - _scroll);
         }
     }
     return {};
@@ -298,7 +323,7 @@ void SettingsPage::drag(Point p) {
     _mouse = p;
     if (_pressed.kind == Target::Kind::ScrollBar) {
         const double view = viewHeight(), room = view - scrollThumb().h;
-        if (room > 0.0) _scroll = std::clamp((p.y - kHeaderHeight - _grabbed) / room, 0.0, 1.0) * maxScroll();
+        if (room > 0.0) _scroll = std::clamp((p.y - bodyTop() - _grabbed) / room, 0.0, 1.0) * maxScroll();
         _host.redraw();
     } else if (_pressed.kind == Target::Kind::Row && rowOf(_pressed.row).kind == Row::Kind::Slider) {
         slide(p);
@@ -355,6 +380,11 @@ void SettingsPage::slide(Point p) {
 void SettingsPage::act(const Target& target) {
     using Kind = Target::Kind;
     switch (target.kind) {
+        case Kind::Tab: {
+            const auto choose = _tabs.choose;   // it may set other tabs
+            choose(target.row);
+            return;
+        }
         case Kind::Done: _host.close(); return;
         case Kind::Logo: onAbout(); return;
         case Kind::Presets: _host.showMenu(presetMenu(), _presets); return;
@@ -421,10 +451,10 @@ void SettingsPage::draw(Canvas& canvas, bool dark) {
     canvas.fillRect({0.0, 0.0, _size.w, _size.h}, colours.window);
     {
         const Canvas::Scope scope(canvas);
-        canvas.clip({0.0, kHeaderHeight, _size.w, viewHeight()});
+        canvas.clip({0.0, bodyTop(), _size.w, viewHeight()});
         for (const PlacedCard& card : _document.cards) {
-            const Rect box = card.box.offset(0.0, kHeaderHeight - _scroll);
-            if (box.y < _size.h && box.maxY() > kHeaderHeight) drawCard(canvas, card, colours);
+            const Rect box = card.box.offset(0.0, bodyTop() - _scroll);
+            if (box.y < _size.h && box.maxY() > bodyTop()) drawCard(canvas, card, colours);
         }
         const Rect thumb = scrollThumb();
         if (!thumb.empty()) {
@@ -433,7 +463,25 @@ void SettingsPage::draw(Canvas& canvas, bool dark) {
             canvas.fill(s.hover || s.pressed ? colours.secondary : colours.faint);
         }
     }
+    drawTabs(canvas, colours);
     drawHeader(canvas, colours, brand);
+}
+
+void SettingsPage::drawTabs(Canvas& canvas, const PageColours& colours) const {
+    if (_tabBoxes.empty()) return;
+    const Rect all{_tabBoxes.front().x, _tabBoxes.front().y, _tabBoxes.back().maxX() - _tabBoxes.front().x, kTabHeight};
+    canvas.addRoundedRect(all, 5.0);
+    canvas.fill(colours.control);
+    for (size_t i = 0; i < _tabBoxes.size(); ++i) {
+        const bool selected = i == _tabs.selected;
+        const ControlState state = stateOf({Target::Kind::Tab, i});
+        if (selected || state.hover) {
+            canvas.addRoundedRect(_tabBoxes[i], 5.0);
+            canvas.fill(selected ? colours.accent : colours.controlHover);
+        }
+        const Colour ink = selected ? inkOn(colours.accent) : state.hover ? colours.text : colours.secondary;
+        drawInBox(canvas, _tabs.titles[i], _tabBoxes[i], kSmallFont, ink);
+    }
 }
 
 void SettingsPage::drawHeader(Canvas& canvas, const PageColours& colours, Colour brand) const {
@@ -447,14 +495,14 @@ void SettingsPage::drawHeader(Canvas& canvas, const PageColours& colours, Colour
         const std::vector<TextRun> name{{shortened(_title, kTitleFont, right - x), kTitleFont, colours.text}};
         std::vector<TextRun> both = name;
         both.push_back({"  v" + _version, kSmallFont, colours.secondary});
-        const Rect box{x, 0.0, right - x, kHeaderHeight};
+        const Rect box{x, tabBarHeight(), right - x, kHeaderHeight};
         if (!drawIfFits(canvas, both, box, Align::Left)) drawIfFits(canvas, name, box, Align::Left);
     }
-    canvas.fillRect({0.0, kHeaderHeight - 1.0, _size.w, 1.0}, colours.line);
+    canvas.fillRect({0.0, bodyTop() - 1.0, _size.w, 1.0}, colours.line);
 }
 
 void SettingsPage::drawCard(Canvas& canvas, const PlacedCard& card, const PageColours& colours) const {
-    const Rect box = card.box.offset(0.0, kHeaderHeight - _scroll);
+    const Rect box = card.box.offset(0.0, bodyTop() - _scroll);
     canvas.addRoundedRect(box, 8.0);
     canvas.fill(colours.card);
     canvas.addRoundedRect(box.inset(0.5, 0.5), 7.5);

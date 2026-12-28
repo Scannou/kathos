@@ -73,13 +73,13 @@ jobs:
           path: build/samples/*.png
           if-no-files-found: error
 
-  # What there is for Windows so far: the analyzers, as VST3 and CLAP. A release
-  # does not wait for it, nor carry it.
+  # The plugins for Windows, as VST3 and CLAP. A release does not wait for it,
+  # nor carry it, until there are the apps too.
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      WINDOWS_PLUGINS: Analyzer Vectorscope Spectrogram Meter Tuner Compass
+      WINDOWS_PLUGINS: Analyzer Vectorscope Spectrogram Meter Tuner Compass Suite
     defaults:
       run:
         shell: bash

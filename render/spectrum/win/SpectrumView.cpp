@@ -38,6 +38,7 @@ struct SpectrumView::Native final : ui::WindowContent {
 
     explicit Native(ui::Size size) {
         frame.size = size;
+        picture.rightInset = [this](double natural) { return rightInset(natural); };
         picture.setSize(size);
         updateAppearance();
         picture.applySettings(SpectrumSettings{});
@@ -102,6 +103,8 @@ struct SpectrumView::Native final : ui::WindowContent {
         overlay.show(surface);
         levelsChanged = false;
     }
+
+    void alignmentChanged() override { everything(); }
 
     bool press(ui::Point) override {
         if (onClick) onClick();

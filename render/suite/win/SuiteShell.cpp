@@ -1,0 +1,451 @@
+//
+//  SuiteShell.cpp
+//  kathos-render
+//
+//  SuiteShell on Windows: a child window in the host's, with the panels'
+//  editors side by side in it. It shows through in the gaps between them; the
+//  mouse near a gap, on the grip and on a panel's handle is its own.
+//
+
+#include "kathos/render/SuiteShell.h"
+
+#include <EditorWindow.h>
+
+#include "kathos/render/Controls.h"
+
+#include <windowsx.h>
+
+#include <algorithm>
+#include <cmath>
+#include <deque>
+#include <map>
+#include <optional>
+#include <utility>
+
+namespace kathos::ui {
+
+namespace {
+
+using suite::Layout;
+
+constexpr UINT kWorkMessage = WM_APP + 1;
+constexpr double kDividerGrab = 7.0;   // width of the strip that takes the mouse
+constexpr double kHighlightInset = 4.0;
+constexpr double kTitleBarRoom = 40.0;
+
+COLORREF gapColour(bool dark) { return dark ? RGB(0x1E, 0x1E, 0x1E) : RGB(0xF2, 0xF2, 0xF2); }
+
+// Lights up where a dragged panel would go: see-through, over everything, and
+// not there for the mouse.
+class DropMark {
+public:
+    ~DropMark() { hide(); }
+
+    void show(HWND owner, const RECT& place) {
+        if (!_window) {
+            constexpr DWORD kStyle = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
+            _window = CreateWindowExW(kStyle, WindowClass<DropMark>::name().c_str(), L"", WS_POPUP, 0, 0, 0, 0,
+                                      GetAncestor(owner, GA_ROOT), nullptr, thisModule(), nullptr);
+            SetLayeredWindowAttributes(_window, 0, 90, LWA_ALPHA);
+        }
+        SetWindowPos(_window, HWND_TOP, place.left, place.top, place.right - place.left, place.bottom - place.top,
+                     SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    void hide() {
+        if (_window) DestroyWindow(std::exchange(_window, nullptr));
+    }
+
+private:
+    friend class WindowClass<DropMark>;
+    static constexpr const wchar_t* kClassName = L"KathosDrop";
+    static constexpr UINT kClassStyle = CS_HREDRAW | CS_VREDRAW;
+    static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+        if (message != WM_ERASEBKGND) return DefWindowProcW(window, message, wParam, lParam);
+        RECT all{};
+        GetClientRect(window, &all);
+        FillRect(reinterpret_cast<HDC>(wParam), &all, GetSysColorBrush(COLOR_HIGHLIGHT));
+        return 1;
+    }
+
+    WindowClass<DropMark> _class;
+    HWND _window = nullptr;
+};
+
+} // namespace
+
+struct SuiteShell::Native {
+    SuiteClient& client;
+    const EditorInfo info;
+
+    static constexpr const wchar_t* kClassName = L"KathosSuite";
+    static constexpr UINT kClassStyle = 0;
+    WindowClass<Native> windowClass;
+    HWND window = nullptr;
+    Size size;
+    double scale = 1.0;
+    bool visible = true;
+    bool dark = systemIsDark();
+
+    Layout layout;
+    Layout::Arrangement arrangement;
+    std::map<int, EditorWindow*> editors;   // by panel
+    SettingsTabs settings;
+    uint32_t brandLight = 0xFF1B8A3A, brandDark = 0xFF4CFF7C;
+    Dialogs dialogs;
+
+    // What the mouse holds.
+    enum class Holds { Nothing, Divider, Grip, Panel };
+    Holds holds = Holds::Nothing;
+    size_t divider = 0;
+    double grabbed = 0.0;          // from the divider's middle to the mouse
+    Point gripFrom;                // where the grip was taken
+    Size gripSize;                 // and the size then
+    int panel = 0;
+    std::optional<Layout> drop;    // what letting the panel go here gives
+    DropMark mark;
+
+    std::deque<std::function<void()>> work;
+
+    Native(SuiteClient& c, Size s, const EditorInfo& i)
+        : client(c), info(i), size(s), settings("Kathos " + i.title + " Settings"),
+          dialogs([this] { return Colour(dark ? brandDark : brandLight); }, [this] { return dark; }) {}
+
+    ~Native() { closeWindow(); }
+
+    int pixels(double points) const { return static_cast<int>(std::lround(points * scale)); }
+
+    // --- The window ---
+
+    bool attach(HWND parent) {
+        if (!parent) return false;
+        if (window) closeWindow();
+        CreateWindowExW(0, WindowClass<Native>::name().c_str(), wide(info.title).c_str(),
+                        WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, pixels(size.w), pixels(size.h), parent, nullptr,
+                        thisModule(), this);
+        if (!window) return false;
+        // Those whose window went with the last one.
+        for (const auto& [id, editor] : editors) {
+            if (!editor->window()) editor->attach(window);
+        }
+        ShowWindow(window, visible ? SW_SHOWNA : SW_HIDE);
+        if (!work.empty()) PostMessageW(window, kWorkMessage, 0, 0);
+        return true;
+    }
+
+    void closeWindow() {
+        if (window) DestroyWindow(window);   // see WM_DESTROY
+    }
+
+    void resize() {
+        if (window) {
+            SetWindowPos(window, nullptr, 0, 0, pixels(size.w), pixels(size.h), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        arrange();
+    }
+
+    // --- The panels ---
+
+    // A place in whole pixels, neighbours a pixel or more apart.
+    RECT placeOf(const suite::Rect& r) const { return {pixels(r.x), pixels(r.y), pixels(r.x + r.w), pixels(r.y + r.h)}; }
+
+    std::optional<suite::Rect> paneOf(int id) const {
+        for (const Layout::Pane& p : arrangement.panes) {
+            if (p.panel == id) return p.rect;
+        }
+        return std::nullopt;
+    }
+
+    void placeEditor(int id, EditorWindow& editor) {
+        const auto pane = paneOf(id);
+        if (!pane) return;
+        const RECT r = placeOf(*pane);
+        editor.setPlace({r.left, r.top}, {(r.right - r.left) / scale, (r.bottom - r.top) / scale});
+        const bool corner = r.right >= pixels(size.w) && r.bottom >= pixels(size.h);
+        editor.setPaneState(layout.count() > 1, corner);
+    }
+
+    void arrange() {
+        arrangement = layout.arrange(size.w, size.h);
+        for (const auto& [id, editor] : editors) placeEditor(id, *editor);
+        lineUp();
+        if (window) InvalidateRect(window, nullptr, TRUE);
+    }
+
+    // Panels stacked in one column end their plots at the same x, and a Tuner
+    // next to a Spectrogram draws its history along the same time.
+    void lineUp() {
+        std::map<int, std::shared_ptr<RightEdge>> edges;
+        for (const std::vector<int>& column : suite::stackedColumns(arrangement)) {
+            const auto edge = std::make_shared<RightEdge>();
+            for (const int id : column) edges[id] = edge;
+        }
+        for (const auto& [id, editor] : editors) editor->content().setRightEdge(edges[id]);
+
+        const auto tuner = editors.find(suite::PanelTuner), spectrogram = editors.find(suite::PanelSpectrogram);
+        if (tuner == editors.end()) return;
+        tuner->second->content().timeAxis = nullptr;
+        if (spectrogram == editors.end() || !suite::tunerFollowsSpectrogram(arrangement)) return;
+        const double apart = paneOf(suite::PanelSpectrogram)->x - paneOf(suite::PanelTuner)->x;
+        const WindowContent* source = &spectrogram->second->content();
+        tuner->second->content().timeAxis = [source, apart]() -> std::optional<TimeAxis> {
+            const auto plot = source->timePlot();
+            if (!plot) return std::nullopt;
+            return TimeAxis{std::round(plot->plot.x + apart), std::round(plot->plot.maxX() + apart), plot->pointsPerSecond};
+        };
+    }
+
+    void setLayout(const Layout& wanted) {
+        layout = wanted;
+        // A drag in flight was aimed at the old arrangement.
+        drop.reset();
+        mark.hide();
+        std::erase_if(editors, [&](const auto& e) { return !layout.contains(e.first); });
+        arrange();
+    }
+
+    void addPanel(int id, const std::string& name, EditorWindow& editor) {
+        editors[id] = &editor;
+        EditorPane pane;
+        pane.settings = &settings;
+        pane.order = id;
+        pane.presetsTitle = name + " Presets";
+        pane.items = [this](std::shared_ptr<PresetDialogs> over) { return client.suiteItems(std::move(over)); };
+        pane.hide = [this, id] {
+            Layout next = layout;
+            if (next.remove(id)) later([this, next] { client.editLayout(next); });
+        };
+        pane.startMove = [this, id] { startMove(id); };
+        pane.cursorAt = [this](POINT at) { return cursorAt(pointAt(at)); };
+        pane.press = [this](POINT at) { return press(pointAt(at)); };
+        editor.setPane(std::move(pane));
+        editor.setScale(scale);
+        placeEditor(id, editor);
+        lineUp();
+    }
+
+    // --- Mouse ---
+
+    Point pointAt(POINT screen) const {
+        ScreenToClient(window, &screen);
+        return {screen.x / scale, screen.y / scale};
+    }
+
+    std::optional<size_t> dividerAt(Point p) const {
+        for (size_t i = 0; i < arrangement.dividers.size(); ++i) {
+            const Layout::Divider& d = arrangement.dividers[i];
+            const double grow = (kDividerGrab - suite::kGap) / 2.0;
+            const Rect r{d.rect.x, d.rect.y, d.rect.w, d.rect.h};
+            if ((d.sideBySide ? r.inset(-grow, 0.0) : r.inset(0.0, -grow)).contains(p)) return i;
+        }
+        return std::nullopt;
+    }
+
+    bool onGrip(Point p) const { return p.x >= size.w - kGripSize && p.y >= size.h - kGripSize; }
+
+    LPCWSTR cursorAt(Point p) const {
+        if (onGrip(p)) return reinterpret_cast<LPCWSTR>(IDC_SIZENWSE);
+        const auto d = dividerAt(p);
+        if (!d) return nullptr;
+        return reinterpret_cast<LPCWSTR>(arrangement.dividers[*d].sideBySide ? IDC_SIZEWE : IDC_SIZENS);
+    }
+
+    bool press(Point p) {
+        if (onGrip(p)) {
+            holds = Holds::Grip;
+            gripFrom = p;
+            gripSize = size;
+        } else if (const auto d = dividerAt(p)) {
+            const suite::Rect& r = arrangement.dividers[*d].rect;
+            holds = Holds::Divider;
+            divider = *d;
+            grabbed = arrangement.dividers[*d].sideBySide ? p.x - (r.x + r.w / 2.0) : p.y - (r.y + r.h / 2.0);
+        } else {
+            return false;
+        }
+        SetCapture(window);
+        return true;
+    }
+
+    void startMove(int id) {
+        holds = Holds::Panel;
+        panel = id;
+        drop.reset();
+        SetCapture(window);
+        SetCursor(LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_SIZEALL)));
+    }
+
+    void move(Point p) {
+        switch (holds) {
+            case Holds::Nothing: break;
+            case Holds::Grip:
+                client.requestResize({std::round(gripSize.w + p.x - gripFrom.x), std::round(gripSize.h + p.y - gripFrom.y)});
+                break;
+            case Holds::Divider: {
+                if (divider >= arrangement.dividers.size()) break;
+                const Layout::Divider& d = arrangement.dividers[divider];
+                Layout next = layout;
+                next.setRatio(d.split, d.ratioAt((d.sideBySide ? p.x : p.y) - grabbed));
+                client.editLayout(next);
+                break;
+            }
+            case Holds::Panel: aim(p); break;
+        }
+    }
+
+    // Light up exactly where the panel would be.
+    void aim(Point p) {
+        drop = layout.dropped(panel, p.x, p.y, size.w, size.h);
+        if (!drop) {
+            mark.hide();
+            return;
+        }
+        for (const Layout::Pane& pane : drop->arrange(size.w, size.h).panes) {
+            if (pane.panel != panel) continue;
+            RECT r = placeOf(pane.rect);
+            const int inset = pixels(kHighlightInset);
+            InflateRect(&r, -inset, -inset);
+            MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&r), 2);
+            mark.show(window, r);
+        }
+    }
+
+    void letGo() {
+        const Holds held = std::exchange(holds, Holds::Nothing);
+        mark.hide();
+        // Taken first: showing the new arrangement forgets the drop.
+        const std::optional<Layout> wanted = std::exchange(drop, std::nullopt);
+        if (held == Holds::Panel && wanted) client.editLayout(*wanted);
+    }
+
+    // --- Later ---
+
+    void later(std::function<void()> what) {
+        work.push_back(std::move(what));
+        if (window) PostMessageW(window, kWorkMessage, 0, 0);
+    }
+
+    void doWork() {
+        // What it does can end this.
+        const std::deque<std::function<void()>> now = std::exchange(work, {});
+        for (const auto& what : now) what();
+    }
+
+    // --- Messages ---
+
+    static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+        if (message == WM_NCCREATE) {
+            auto* created = static_cast<Native*>(reinterpret_cast<CREATESTRUCTW*>(lParam)->lpCreateParams);
+            created->window = window;
+            SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(created));
+        }
+        auto* self = reinterpret_cast<Native*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        if (!self) return DefWindowProcW(window, message, wParam, lParam);
+        const Point at{GET_X_LPARAM(lParam) / self->scale, GET_Y_LPARAM(lParam) / self->scale};
+        switch (message) {
+            case WM_DESTROY:
+                SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+                self->window = nullptr;
+                self->holds = Holds::Nothing;
+                self->mark.hide();
+                break;
+            case kWorkMessage: self->doWork(); return 0;
+            case WM_ERASEBKGND: {
+                RECT all{};
+                GetClientRect(window, &all);
+                self->dark = systemIsDark();
+                const HBRUSH brush = CreateSolidBrush(gapColour(self->dark));
+                FillRect(reinterpret_cast<HDC>(wParam), &all, brush);
+                DeleteObject(brush);
+                return 1;
+            }
+            case WM_LBUTTONDOWN: self->press(at); return 0;
+            case WM_MOUSEMOVE: self->move(at); return 0;
+            case WM_LBUTTONUP: {
+                if (self->holds == Holds::Nothing) return 0;
+                // First where it is let go, then the capture, which would forget it.
+                const bool moved = self->holds == Holds::Panel;
+                const Holds held = std::exchange(self->holds, Holds::Nothing);
+                ReleaseCapture();
+                self->holds = held;
+                if (moved) self->aim(at);
+                self->letGo();
+                return 0;
+            }
+            case WM_CAPTURECHANGED:
+                self->holds = Holds::Nothing;
+                self->drop.reset();
+                self->mark.hide();
+                return 0;
+            case WM_SETCURSOR: {
+                POINT mouse{};
+                GetCursorPos(&mouse);
+                const LPCWSTR shape = reinterpret_cast<HWND>(wParam) == window ? self->cursorAt(self->pointAt(mouse)) : nullptr;
+                if (!shape) break;
+                SetCursor(LoadCursorW(nullptr, shape));
+                return 1;
+            }
+            default: break;
+        }
+        return DefWindowProcW(window, message, wParam, lParam);
+    }
+};
+
+SuiteShell::SuiteShell(SuiteClient& client, Size size, const EditorInfo& info)
+    : _native(std::make_unique<Native>(client, size, info)) {}
+
+SuiteShell::~SuiteShell() = default;
+
+bool SuiteShell::attach(void* parent) { return _native->attach(static_cast<HWND>(parent)); }
+
+void SuiteShell::setSize(Size size) {
+    _native->size = size;
+    _native->resize();
+}
+
+Size SuiteShell::size() const { return _native->size; }
+
+void SuiteShell::setScale(double scale) {
+    _native->scale = scale;
+    for (const auto& [id, editor] : _native->editors) editor->setScale(scale);
+    _native->resize();
+}
+
+void SuiteShell::setVisible(bool visible) {
+    _native->visible = visible;
+    if (_native->window) ShowWindow(_native->window, visible ? SW_SHOWNA : SW_HIDE);
+}
+
+void* SuiteShell::view() const { return _native->window; }
+void* SuiteShell::settingsWindow() const { return &_native->settings; }
+void SuiteShell::setLayout(const suite::Layout& layout) { _native->setLayout(layout); }
+
+Size SuiteShell::paneSize(int panel) const {
+    const auto pane = _native->paneOf(panel);
+    return pane ? Size{pane->w, pane->h} : Size{};
+}
+
+void SuiteShell::addPanel(int panel, const std::string& name, EditorShell& editor) {
+    _native->addPanel(panel, name, *static_cast<EditorWindow*>(editor.system()));
+}
+
+void* SuiteShell::pane(int) const { return _native->window; }
+void SuiteShell::later(std::function<void()> work) { _native->later(std::move(work)); }
+
+Size SuiteShell::screenRoom() const {
+    if (!_native->window) return {};
+    MONITORINFO info{};
+    info.cbSize = sizeof info;
+    GetMonitorInfoW(MonitorFromWindow(_native->window, MONITOR_DEFAULTTONEAREST), &info);
+    const double scale = _native->scale;
+    return {(info.rcWork.right - info.rcWork.left) / scale,
+            std::max(0.0, (info.rcWork.bottom - info.rcWork.top) / scale - kTitleBarRoom)};
+}
+
+void SuiteShell::showAbout(uint32_t light, uint32_t dark) {
+    _native->brandLight = light;
+    _native->brandDark = dark;
+    _native->dialogs.showAbout(_native->info, _native->window);
+}
+
+} // namespace kathos::ui

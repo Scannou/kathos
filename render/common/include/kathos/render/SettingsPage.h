@@ -39,6 +39,15 @@ public:
     // The menu the Presets button shows, built each time it is pressed.
     std::function<Menu()> presetMenu;
 
+    // A bar of tabs over the page, which is one of several in its window; none
+    // with fewer than two.
+    struct Tabs {
+        std::vector<std::string> titles;
+        size_t selected = 0;
+        std::function<void(size_t)> choose;
+    };
+    void setTabs(Tabs tabs);
+
     // The rows. They are kept, and read again by reload().
     void setForm(Form form);
     void reload();
@@ -63,9 +72,9 @@ public:
 private:
     // What the mouse can be on.
     struct Target {
-        enum class Kind { None, Logo, Presets, Done, Row, LightWell, DarkWell, ScrollBar };
+        enum class Kind { None, Tab, Logo, Presets, Done, Row, LightWell, DarkWell, ScrollBar };
         Kind kind = Kind::None;
-        size_t row = 0;
+        size_t row = 0;   // or the tab
 
         bool operator==(const Target&) const = default;
     };
@@ -101,6 +110,9 @@ private:
     const std::vector<std::string>& wrapped(const std::string& text, double width) const;
     Document placeDocument(double width) const;
     void layout();
+    double tabBarHeight() const;
+    // Where the rows start, under the header.
+    double bodyTop() const;
     double viewHeight() const;
     double maxScroll() const;
     Rect scrollThumb() const;
@@ -115,12 +127,15 @@ private:
     void editNumber(size_t row);
     void pickColour(const Target& target);
 
+    void drawTabs(Canvas& canvas, const PageColours& colours) const;
     void drawHeader(Canvas& canvas, const PageColours& colours, Colour brand) const;
     void drawCard(Canvas& canvas, const PlacedCard& card, const PageColours& colours) const;
     void drawRow(Canvas& canvas, const PlacedRow& placed, const PageColours& colours) const;
 
     PageHost& _host;
     std::string _title, _version;
+    Tabs _tabs;
+    std::vector<Rect> _tabBoxes;
     Form _form;
     uint32_t _brandLight = 0xFF1B8A3A, _brandDark = 0xFF4CFF7C;
 

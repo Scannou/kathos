@@ -7,6 +7,9 @@
 
 #include "kathos/core/StateCodec.h"
 
+#include <map>
+#include <optional>
+#include <utility>
 #include <algorithm>
 #include <cmath>
 
@@ -266,6 +269,75 @@ bool Layout::decode(std::string_view text) {
     if (!wellFormed(nodes)) return false;
     _nodes = std::move(nodes);
     return true;
+}
+
+std::optional<Layout> Layout::dropped(int panel, double x, double y, double width, double height) const {
+    constexpr double kEdgeZone = 24.0;   // this close to the window's edge it docks along it
+    constexpr double kSwapZone = 0.3;    // this far inside a panel (share of its size) it swaps
+    if (x < 0.0 || y < 0.0 || x >= width || y >= height) return std::nullopt;
+    const Arrangement now = arrange(width, height);
+    Layout next = *this;
+    const auto changed = [&next](bool ok) { return ok ? std::optional<Layout>(next) : std::nullopt; };
+
+    // Along an edge of the window, unless the panel fills that edge already.
+    Rect own;
+    for (const Pane& p : now.panes) {
+        if (p.panel == panel) own = p.rect;
+    }
+    const bool fullHeight = own.h >= height, fullWidth = own.w >= width;
+    std::optional<Edge> edge;
+    if (x < kEdgeZone) {
+        if (!(fullHeight && own.x <= 0.0)) edge = Edge::Left;
+    } else if (x > width - kEdgeZone) {
+        if (!(fullHeight && own.x + own.w >= width)) edge = Edge::Right;
+    } else if (y < kEdgeZone) {
+        if (!(fullWidth && own.y <= 0.0)) edge = Edge::Top;
+    } else if (y > height - kEdgeZone) {
+        if (!(fullWidth && own.y + own.h >= height)) edge = Edge::Bottom;
+    }
+    if (edge) return changed(next.moveToEdge(panel, *edge));
+
+    for (const Pane& p : now.panes) {
+        const Rect& r = p.rect;
+        if (p.panel == panel || r.w <= 0.0 || r.h <= 0.0) continue;
+        const double fx = (x - r.x) / r.w, fy = (y - r.y) / r.h;
+        if (fx < 0.0 || fx >= 1.0 || fy < 0.0 || fy >= 1.0) continue;
+        if (fx > kSwapZone && fx < 1.0 - kSwapZone && fy > kSwapZone && fy < 1.0 - kSwapZone) {
+            return changed(next.swap(panel, p.panel));
+        }
+        const double nearest = std::min({fx, 1.0 - fx, fy, 1.0 - fy});
+        const Edge side = nearest == fx         ? Edge::Left
+                          : nearest == 1.0 - fx ? Edge::Right
+                          : nearest == fy       ? Edge::Top
+                                                : Edge::Bottom;
+        return changed(next.move(panel, p.panel, side));
+    }
+    return std::nullopt;
+}
+
+std::vector<std::vector<int>> stackedColumns(const Layout::Arrangement& arrangement) {
+    std::map<std::pair<long, long>, std::vector<int>> columns;
+    for (const Layout::Pane& p : arrangement.panes) {
+        columns[{std::lround(p.rect.x), std::lround(p.rect.x + p.rect.w)}].push_back(p.panel);
+    }
+    std::vector<std::vector<int>> out;
+    for (auto& [edges, panels] : columns) {
+        if (panels.size() > 1) out.push_back(std::move(panels));
+    }
+    return out;
+}
+
+bool tunerFollowsSpectrogram(const Layout::Arrangement& arrangement) {
+    std::optional<Rect> tuner, spectrogram;
+    for (const Layout::Pane& p : arrangement.panes) {
+        if (p.panel == PanelTuner) tuner = p.rect;
+        if (p.panel == PanelSpectrogram) spectrogram = p.rect;
+    }
+    if (!tuner || !spectrogram) return false;
+    const Rect &t = *tuner, &s = *spectrogram;
+    constexpr double kSlack = kGap + 1.0;
+    const bool touching = std::fabs(t.y - (s.y + s.h)) <= kSlack || std::fabs(s.y - (t.y + t.h)) <= kSlack;
+    return touching && s.x >= t.x - 1.0 && s.x + s.w <= t.x + t.w + 1.0;
 }
 
 } // namespace kathos::suite

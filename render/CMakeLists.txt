@@ -39,31 +39,36 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
     )
     target_include_directories(kathos-pictures-portable PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_include_directories(kathos-pictures-portable PUBLIC common/include compass/include meter/include
-                               scope/include spectrogram/include spectrum/include tuner/include)
+                               scope/include spectrogram/include spectrum/include suite/include tuner/include)
     target_link_libraries(kathos-pictures-portable PUBLIC kathos-core PRIVATE kathos-warnings)
     kathos_cxx20(kathos-pictures-portable)
     if (WIN32)
         target_sources(kathos-pictures-portable PRIVATE
             common/win/CachedLayer.cpp
             common/win/Canvas.cpp
+            common/win/Dialogs.cpp
             common/win/EditorShell.cpp
+            common/win/EditorWindow.cpp
             common/win/FrameClock.cpp
             common/win/GraphicsDevice.cpp
             common/win/PageWindow.cpp
             common/win/PictureView.cpp
             common/win/PopupMenu.cpp
+            common/win/SettingsTabs.cpp
             common/win/System.cpp
+            common/win/WindowContent.cpp
             common/win/WindowSurface.cpp
             scope/win/PhosphorGpu.cpp
             scope/win/ScopeView.cpp
             spectrogram/win/SpectrogramView.cpp
             spectrum/win/SpectrumView.cpp
+            suite/win/SuiteShell.cpp
         )
         target_include_directories(kathos-pictures-portable PUBLIC common/win)
         target_link_libraries(kathos-pictures-portable PUBLIC comdlg32 d2d1 d3d11 d3dcompiler dwmapi dwrite dxgi dxguid shell32)
         # What a plugin links (kathos_add_plugin), as on the Mac.
-        foreach(analyzer compass meter scope spectrogram spectrum tuner)
-            add_library(kathos-render-${analyzer} ALIAS kathos-pictures-portable)
+        foreach(part compass meter scope spectrogram spectrum suite tuner)
+            add_library(kathos-render-${part} ALIAS kathos-pictures-portable)
         endforeach()
     endif()
     return()
@@ -122,7 +127,8 @@ target_link_libraries(kathos-render-meter INTERFACE kathos-render-common kathos-
 
 add_library(kathos-render-suite INTERFACE)
 target_sources(kathos-render-suite INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR}/suite/src/SuiteView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/suite/mac/SuiteShell.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/suite/mac/SuiteView.mm
 )
 target_include_directories(kathos-render-suite INTERFACE suite/include)
 target_link_libraries(kathos-render-suite INTERFACE kathos-render-common kathos-core)

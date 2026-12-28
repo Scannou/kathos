@@ -51,6 +51,13 @@ void resizeWindowTo(uint32_t width, uint32_t height) {
     SetWindowPos(g_window, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
 }
 
+// Windows keeps windows no larger than the screen, which may be small here.
+LRESULT CALLBACK hostProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    const LRESULT result = DefWindowProcW(window, message, wParam, lParam);
+    if (message == WM_GETMINMAXINFO) reinterpret_cast<MINMAXINFO*>(lParam)->ptMaxTrackSize = {8000, 8000};
+    return result;
+}
+
 const void* hostExtension(const clap_host*, const char* id) {
     static const clap_host_gui gui{
         [](const clap_host*) {},
@@ -512,7 +519,7 @@ int main(int argc, char* argv[]) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     WNDCLASSEXW c{};
     c.cbSize = sizeof c;
-    c.lpfnWndProc = DefWindowProcW;
+    c.lpfnWndProc = hostProcedure;
     c.hInstance = GetModuleHandleW(nullptr);
     c.lpszClassName = L"KathosSnapshot";
     RegisterClassExW(&c);

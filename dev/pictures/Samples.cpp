@@ -96,6 +96,16 @@ void pages(const Take& take) {
             shown.setSize(size);
             take({std::string("page-") + name + suffix, size, false, [&](Canvas& c) { shown.draw(c, dark); }});
         }
+        page.setTabs({{"General", "Analyzer", "Vectorscope", "Meter"}, 1, [](size_t) {}});
+        page.setSize({700, 300});
+        take({"page-settings-tabs" + suffix, {700, 300}, false, [&](Canvas& c) { page.draw(c, dark); }});
+        take({"toolbar-panel" + suffix, {170, 46}, false, [&](Canvas& c) {
+            c.fillRect({0, 0, 170, 46}, dark ? 0xFF100C04u : 0xFFF7F2E7u);
+            ui::Toolbar bar;
+            bar.setPanel(true, true);
+            bar.place({170, 46}, ui::Toolbar::kInset);
+            bar.draw(c, ui::PageColours(dark, brand), false, ui::Toolbar::Button::Move);
+        }});
         take({"toolbar" + suffix, {180, 46}, false, [&](Canvas& c) {
             const ui::PageColours colours(dark, brand);
             c.fillRect({0, 0, 180, 46}, dark ? 0xFF100C04u : 0xFFF7F2E7u);

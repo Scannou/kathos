@@ -40,6 +40,11 @@ public:
     void open(Page& page, HWND owner, Size size);
     bool isOpen() const { return _window != nullptr; }
     HWND window() const { return _window; }
+    // Show `page` in place of the one there, the window as high as it needs at the
+    // width it has (`fittingHeight`), its top staying where it is.
+    void showPage(Page& page, const std::function<double(double width)>& fittingHeight);
+    // The page is going: the window too.
+    void dropPage();
     // The widest it can be at first, for a page whose height depends on it.
     static double widthOnScreen(HWND owner, double wanted);
 

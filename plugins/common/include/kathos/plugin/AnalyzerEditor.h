@@ -53,6 +53,7 @@ public:
 
     void* view() const override { return _shell->view(); }
     void* settingsWindow() override { return _shell->settingsWindow(); }
+    ui::EditorShell* shell() override { return _shell.get(); }
     void showAbout() override { _shell->showAbout(); }
 
     void settingsChanged() override {

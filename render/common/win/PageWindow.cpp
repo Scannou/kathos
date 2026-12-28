@@ -122,6 +122,24 @@ void PageWindow::open(Page& page, HWND owner, Size size) {
     _page->shown();
 }
 
+void PageWindow::showPage(Page& page, const std::function<double(double width)>& fittingHeight) {
+    endEdit(true, Edit::Left);
+    _page = &page;
+    RECT frame{}, content{};
+    GetWindowRect(_window, &frame);
+    GetClientRect(_window, &content);
+    const RECT area = workAreaOf(_window);
+    const RECT wanted = frameFor({content.right / _scale, fittingHeight(content.right / _scale)}, area);
+    const LONG height = wanted.bottom, top = std::max(area.top, std::min(frame.top, area.bottom - height));
+    SetWindowPos(_window, nullptr, frame.left, top, frame.right - frame.left, height, SWP_NOZORDER | SWP_NOACTIVATE);
+    resized();
+}
+
+void PageWindow::dropPage() {
+    destroyWindow();
+    _page = nullptr;
+}
+
 void PageWindow::close() {
     if (_window) PostMessageW(_window, kCloseMessage, 0, 0);
 }

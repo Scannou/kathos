@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <utility>
 
 using namespace kathos::suite;
 
@@ -30,6 +32,12 @@ Rect paneRect(const Layout& layout, int panel, double w = 1000, double h = 600) 
         if (p.panel == panel) return p.rect;
     }
     return {-1, -1, -1, -1};
+}
+
+std::map<int, Rect> panesOf(const Layout& layout, double w, double h) {
+    std::map<int, Rect> out;
+    for (const Layout::Pane& p : layout.arrange(w, h).panes) out[p.panel] = p.rect;
+    return out;
 }
 
 bool same(const Rect& r, double x, double y, double w, double h) {
@@ -266,4 +274,54 @@ TEST_CASE("SuiteLayout: the tuner and the compass show, move and round trip like
     // Every panel shown: the tree is as big as it gets.
     CHECK(loaded.decode("layout.count=1\nlayout.0.kind=0\nlayout.0.value=4\n"));
     CHECK(loaded.panels() == std::vector<int>{PanelTuner});
+}
+
+TEST_CASE("A panel dropped at a place goes where that place says") {
+    Layout layout;   // the scope on the left, the spectrum over the spectrogram, the meter on the right
+    constexpr double kW = 1200, kH = 600;
+    const auto rects = panesOf(layout, kW, kH);
+    const auto middle = [](const Rect& r) { return std::pair{r.x + r.w / 2, r.y + r.h / 2}; };
+
+    // Outside, over itself: nothing.
+    CHECK_FALSE(layout.dropped(PanelMeter, -1, 10, kW, kH));
+    CHECK_FALSE(layout.dropped(PanelMeter, kW, 10, kW, kH));
+    const auto [ownX, ownY] = middle(rects.at(PanelScope));
+    CHECK_FALSE(layout.dropped(PanelScope, ownX, ownY, kW, kH));
+
+    // In another's middle they trade places.
+    const auto [x, y] = middle(rects.at(PanelSpectrum));
+    const auto swapped = layout.dropped(PanelScope, x, y, kW, kH);
+    REQUIRE(swapped);
+    const auto after = panesOf(*swapped, kW, kH);
+    CHECK(after.at(PanelScope).x == rects.at(PanelSpectrum).x);
+    CHECK(after.at(PanelSpectrum).x == rects.at(PanelScope).x);
+
+    // Near its lower side it goes below it.
+    const Rect& spectrum = rects.at(PanelSpectrum);
+    const auto below = layout.dropped(PanelScope, x, spectrum.y + spectrum.h * 0.9, kW, kH);
+    REQUIRE(below);
+    const auto stacked = panesOf(*below, kW, kH);
+    CHECK(stacked.at(PanelScope).y > stacked.at(PanelSpectrum).y);
+    CHECK(stacked.at(PanelScope).x == stacked.at(PanelSpectrum).x);
+
+    // At the window's edge it takes the whole edge, unless it has it.
+    const auto top = layout.dropped(PanelMeter, kW / 2, 5, kW, kH);
+    REQUIRE(top);
+    CHECK(panesOf(*top, kW, kH).at(PanelMeter).w == kW);
+    CHECK_FALSE(layout.dropped(PanelScope, 5, kH / 2, kW, kH));
+}
+
+TEST_CASE("Stacked panels and a tuner over a spectrogram are found") {
+    Layout layout;
+    constexpr double kW = 1200, kH = 600;
+    const auto columns = stackedColumns(layout.arrange(kW, kH));
+    REQUIRE(columns.size() == 1);
+    CHECK(columns[0].size() == 2);   // the spectrum and the spectrogram
+    CHECK_FALSE(tunerFollowsSpectrogram(layout.arrange(kW, kH)));
+    CHECK(layout.insert(PanelTuner, PanelSpectrogram, Edge::Top));
+    CHECK(tunerFollowsSpectrogram(layout.arrange(kW, kH)));
+    CHECK(layout.move(PanelTuner, PanelSpectrogram, Edge::Left));
+    CHECK_FALSE(tunerFollowsSpectrogram(layout.arrange(kW, kH)));
+    CHECK(layout.moveToEdge(PanelTuner, Edge::Bottom));   // wider than the spectrogram, and touching it
+    CHECK(tunerFollowsSpectrogram(layout.arrange(kW, kH)));
 }
