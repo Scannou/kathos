@@ -2,9 +2,8 @@
 //  Menus.h
 //  kathos-render
 //
-//  Menu items that run a block, the Presets menu shared by the plugins
-//  (factory presets, the user's preset files, save / delete, the default for
-//  new instances) and the About dialog. Objective-C++ only.
+//  Menus (Menu.h, PresetMenu.h) as AppKit shows them, menu items that run a
+//  block, and the About dialog. Objective-C++ only.
 //
 
 #pragma once
@@ -25,8 +24,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 namespace kathos::ui {
 
-// Add an editor's own items at the end of `menu`.
+// Add `items` at the end of `menu`, and a menu of them.
 void addItems(NSMenu* menu, const Menu& items);
+NSMenu* menuOf(const std::string& title, const Menu& items);
 
 // Dialogs run as sheets on `anchor`'s window (or modally without one).
 NSMenu* makePresetMenu(const PresetSource& source, NSView* anchor);

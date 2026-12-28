@@ -30,6 +30,8 @@ public:
     };
 
     virtual void place(const Frame& frame) = 0;
+    // Where the editor's toolbar covers it, empty while hidden.
+    virtual void setToolbar(const Rect& toolbar) = 0;
     // Something changed since it was last drawn.
     virtual bool needsDrawing() const = 0;
     // What it draws beside the window, before draw().

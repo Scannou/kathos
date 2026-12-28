@@ -27,7 +27,7 @@ bool WindowSurface::prepare(UINT width, UINT height) {
         _device->flush();
         check(_chain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0));
     } else {
-        _chain = _device->makeSwapChain(_window, width, height);
+        _chain = _device->makeSwapChain(_window, width, height, _kind == Kind::WithChildWindows);
     }
     if (!_chain || !makeImage()) {
         _chain.Reset();

@@ -16,7 +16,11 @@ namespace kathos::ui {
 
 class WindowSurface {
 public:
-    explicit WindowSurface(HWND window) : _window(window) {}
+    enum class Kind {
+        Animated,           // drawn every frame
+        WithChildWindows,   // the system's fields and buttons over the drawing
+    };
+    WindowSurface(HWND window, Kind kind) : _window(window), _kind(kind) {}
     ~WindowSurface() { drop(); }
     WindowSurface(const WindowSurface&) = delete;
     WindowSurface& operator=(const WindowSurface&) = delete;
@@ -44,6 +48,7 @@ private:
     bool makeImage();
 
     HWND _window;
+    Kind _kind;
     std::shared_ptr<GraphicsDevice> _device;
     ComPtr<ID2D1DeviceContext> _context;
     std::optional<CanvasTarget> _canvas;

@@ -9,10 +9,13 @@
 
 #include <kathos/render/ColourMix.h>
 #include <kathos/render/CompassPicture.h>
+#include <kathos/render/DialogPage.h>
 #include <kathos/render/MeterPicture.h>
 #include <kathos/render/ScopePicture.h>
+#include <kathos/render/SettingsPage.h>
 #include <kathos/render/SpectrogramPicture.h>
 #include <kathos/render/SpectrumPicture.h>
+#include <kathos/render/Toolbar.h>
 #include <kathos/render/TunerPicture.h>
 
 #include <kathos/meter/MeterSettings.h>
@@ -31,6 +34,79 @@ using ui::Size;
 namespace {
 
 using Take = std::function<void(const Sample& sample)>;
+
+// A page's window that does nothing.
+struct NoHost final : ui::PageHost {
+    void redraw() override {}
+    void showMenu(const ui::Menu&, const ui::Rect&) override {}
+    void editText(const ui::Rect&, const std::string&, bool, std::function<void(const std::string&, Edit)>) override {}
+    void pickColour(uint32_t, std::function<void(uint32_t)>) override {}
+    void openLink(const std::string&) override {}
+    void close() override {}
+};
+
+// A settings page with every kind of row, some of them not enabled.
+ui::Form everyRow() {
+    static uint32_t light = 0xFFC46200, dark = 0xFFFFB000, floor = 0xFF204080;
+    ui::Form f;
+    f.push_back(ui::section("Wheel"));
+    f.push_back(ui::popup("Order", {{"Chromatic (C, C♯, D ...)", 0}, {"Circle of fifths", 1}}, [] { return 0; }, [](int) {},
+                          "Chromatic puts neighbouring semitones side by side. The circle of fifths puts notes a fifth apart "
+                          "side by side, so a chord or a key makes one compact shape."));
+    f.push_back(ui::checkbox("Chord shape", [] { return true; }, [](bool) {}, "A shape through the tips of the spokes."));
+    f.push_back(ui::checkbox("Hold peaks until clicked", [] { return false; }, [](bool) {}));
+    f.push_back(ui::section("Analysis"));
+    f.push_back(ui::slider("Release", 50, 2000, [] { return 600; }, [](double) {}, [](double) { return std::string("600 ms"); },
+                           "How slowly a note's spoke falls once it stops. Spokes rise at once."));
+    f.push_back(ui::slider("Threshold", -90, 0, [] { return -42; }, [](double) {}, [](double) { return std::string("−42 dBFS"); }));
+    f.back().enabled = [] { return false; };
+    f.push_back(ui::number("Lowest frequency (Hz)", 10, 1000, [] { return 20; }, [](int) {}, "Where the axis starts."));
+    f.push_back(ui::button("Reset", [] {}));
+    f.push_back(ui::section("Appearance"));
+    f.back().lastColumn = true;
+    f.push_back(ui::popup("Theme", {{"P3 amber, a name that is much too long for its box", 0}}, [] { return 0; }, [](int) {}));
+    f.push_back(ui::colorPair("Background", light, dark));
+    f.push_back(ui::colorPair("Loudest note", dark, light));
+    f.push_back(ui::color("Floor color", floor));
+    return f;
+}
+
+void pages(const Take& take) {
+    NoHost host;
+    for (const bool dark : {true, false}) {
+        const std::string suffix = dark ? "" : "-light";
+        ui::SettingsPage page(host, "Compass", "0.3.4");
+        page.presetMenu = [] { return ui::Menu{}; };
+        page.setBrand(0xFFC46200, 0xFFFFB000);
+        page.setForm(everyRow());
+        for (const Size size : {Size{980, 400}, Size{360, 420}}) {
+            page.setSize(size);
+            take({(size.w > 500 ? "page-settings" : "page-settings-narrow") + suffix, size, false, [&](Canvas& c) { page.draw(c, dark); }});
+        }
+        const ui::Colour brand(dark ? 0xFFFFB000u : 0xFFC46200u);
+        const std::pair<const char*, ui::Dialog> dialogs[] = {
+            {"about", {"Kathos Compass", "Version 0.3.4, built 2026-12-27 18:00\nThe twelve notes on a wheel: how loud each is and "
+                       "how far off pitch\n\nCopyright © 2026 Scannou. MIT License.", {"OK", "Support on Ko-fi"}, 0, true, "https://github.com/Scannou/kathos"}},
+            {"name", {"Save Preset", "Saves the current settings under this name.", {"Save", "Cancel"}, 1, false, "", true}},
+            {"confirm", {"Delete “My preset”?", "This cannot be undone.", {"Delete", "Cancel"}, 1}},
+        };
+        for (const auto& [name, dialog] : dialogs) {
+            const Size size = ui::DialogPage::fittingSize(dialog);
+            ui::DialogPage shown(host, dialog, brand, nullptr);
+            shown.setSize(size);
+            take({std::string("page-") + name + suffix, size, false, [&](Canvas& c) { shown.draw(c, dark); }});
+        }
+        take({"toolbar" + suffix, {180, 46}, false, [&](Canvas& c) {
+            const ui::PageColours colours(dark, brand);
+            c.fillRect({0, 0, 180, 46}, dark ? 0xFF100C04u : 0xFFF7F2E7u);
+            ui::Toolbar bar;
+            bar.place({180, 46}, ui::Toolbar::kInset);
+            bar.draw(c, colours, false, ui::Toolbar::Button::Settings);
+            bar.place({180, 46}, 100);
+            bar.draw(c, colours, true, std::nullopt);
+        }});
+    }
+}
 
 // Everything the canvas can do, a kind to a row.
 void shapes(const Take& take) {
@@ -261,6 +337,7 @@ void spectrogram(const Take& take) {
 
 void samples(const Take& take) {
     shapes(take);
+    pages(take);
     compass(take);
     meter(take);
     tuner(take);

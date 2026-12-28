@@ -1,5 +1,6 @@
 # Plain C++20. The only platform code is the vDSP FFT backend, which sits
-# behind kathos::spectrum::RealFft next to the portable pffft one.
+# behind kathos::spectrum::RealFft next to the portable pffft one, and where
+# presets are kept (src/PresetFiles.h).
 
 # pffft (BSD-style FFTPACK license): just the single-precision transform,
 # not the library's own CMake project with its benchmarks and extras.
@@ -42,6 +43,7 @@ target_link_libraries(kathos-core PRIVATE kathos-pffft kathos-warnings)
 if (APPLE)
     target_link_libraries(kathos-core PUBLIC "-framework Accelerate")
 endif()
+target_sources(kathos-core PRIVATE src/$<IF:$<BOOL:${WIN32}>,win,posix>/PresetFiles.cpp)
 kathos_cxx20(kathos-core)
 
 if (KATHOS_BUILD_TESTS)

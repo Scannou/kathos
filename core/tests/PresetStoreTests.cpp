@@ -62,6 +62,22 @@ TEST_CASE("Presets save, list, load and delete") {
     CHECK(store.names().size() == 2);
 }
 
+// Windows refuses some of these as file names, and takes a path that is not
+// marked as UTF-8 for one in the PC's old code page.
+TEST_CASE("Presets of any name are found again") {
+    TempDir dir;
+    const PresetStore store(dir.path / "presets", dir.path / "default.kathospreset");
+    for (const std::string name : {"Příliš žluťoučký kůň", "日本語 ♯♭", "What? \"This\" <one>|*", "CON", "com1.x", "a:b/c\\d", "dot."}) {
+        CAPTURE(name);
+        CHECK(store.save(name, "a=1\n"));
+        CHECK(store.exists(name));
+        CHECK(store.load(name).value_or("") == "a=1\n");
+        CHECK(store.names() == std::vector<std::string>{PresetStore::cleanName(name)});
+        CHECK(store.remove(name));
+        CHECK(store.names().empty());
+    }
+}
+
 #if defined(__unix__) || defined(__APPLE__)
 namespace {
 

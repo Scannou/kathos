@@ -1,10 +1,29 @@
 # The pictures, which are plain C++ drawn through Canvas.h, and on the Mac the
 # AppKit views round them.
 
+# The brand logo's outline SVGs, embedded as strings (LogoData.h).
+set(kathos_logo_dir ${PROJECT_SOURCE_DIR}/assets/brand/kathos-logo/outline)
+file(READ ${kathos_logo_dir}/kathos-lockup.svg KATHOS_LOGO_LOCKUP)
+file(READ ${kathos_logo_dir}/kathos-mark.svg KATHOS_LOGO_MARK)
+# In pieces: Microsoft's compiler takes 16 KB in one.
+foreach(logo KATHOS_LOGO_LOCKUP KATHOS_LOGO_MARK)
+    string(REPLACE "Z" "Z)kathossvg\" R\"kathossvg(" ${logo} "${${logo}}")
+endforeach()
+configure_file(common/LogoData.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/kathos/render/LogoData.h @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    ${kathos_logo_dir}/kathos-lockup.svg ${kathos_logo_dir}/kathos-mark.svg)
+
 # Everywhere but in the Mac's plugins: the pictures, with the canvas and the
 # editor window of the system that has them.
 if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
     add_library(kathos-pictures-portable STATIC
+        common/src/CardColumns.cpp
+        common/src/Controls.cpp
+        common/src/DialogPage.cpp
+        common/src/LogoOutline.cpp
+        common/src/PresetMenu.cpp
+        common/src/SettingsPage.cpp
+        common/src/Toolbar.cpp
         compass/src/CompassPicture.cpp
         compass/src/CompassView.cpp
         meter/src/MeterPicture.cpp
@@ -17,6 +36,7 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
         tuner/src/TunerPicture.cpp
         tuner/src/TunerView.cpp
     )
+    target_include_directories(kathos-pictures-portable PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_include_directories(kathos-pictures-portable PUBLIC common/include compass/include meter/include
                                scope/include spectrogram/include spectrum/include tuner/include)
     target_link_libraries(kathos-pictures-portable PUBLIC kathos-core PRIVATE kathos-warnings)
@@ -27,11 +47,14 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
             common/win/EditorShell.cpp
             common/win/FrameClock.cpp
             common/win/GraphicsDevice.cpp
+            common/win/PageWindow.cpp
             common/win/PictureView.cpp
+            common/win/PopupMenu.cpp
+            common/win/System.cpp
             common/win/WindowSurface.cpp
         )
         target_include_directories(kathos-pictures-portable PUBLIC common/win)
-        target_link_libraries(kathos-pictures-portable PUBLIC d2d1 d3d11 dwmapi dwrite dxgi dxguid)
+        target_link_libraries(kathos-pictures-portable PUBLIC comdlg32 d2d1 d3d11 dwmapi dwrite dxgi dxguid shell32)
         # What a plugin links (kathos_add_plugin), as on the Mac.
         add_library(kathos-render-compass ALIAS kathos-pictures-portable)
     endif()
@@ -42,24 +65,19 @@ endif()
 # compiles them itself, with its own KATHOS_OBJC_SUFFIX, so the Objective-C class
 # names never clash between plugins loaded into one host (see ObjCNames.h).
 
-# The brand logo's outline SVGs, embedded as strings (LogoData.h).
-set(kathos_logo_dir ${PROJECT_SOURCE_DIR}/assets/brand/kathos-logo/outline)
-file(READ ${kathos_logo_dir}/kathos-lockup.svg KATHOS_LOGO_LOCKUP)
-file(READ ${kathos_logo_dir}/kathos-mark.svg KATHOS_LOGO_MARK)
-configure_file(common/LogoData.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/kathos/render/LogoData.h @ONLY)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-    ${kathos_logo_dir}/kathos-lockup.svg ${kathos_logo_dir}/kathos-mark.svg)
-
 add_library(kathos-render-common INTERFACE)
 target_sources(kathos-render-common INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/Canvas.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/EditorShell.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/PictureView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/AnimatedView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/src/CardColumns.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/EditorRootView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/Logo.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/src/LogoOutline.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/Menus.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/Notices.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/src/PresetMenu.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/SettingsPanel.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/SettingsWindow.mm
 )

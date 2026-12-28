@@ -5,12 +5,14 @@
 
 #include "kathos/core/PresetStore.h"
 
+#include "PresetFiles.h"
+
 #include <algorithm>
 #include <cctype>
-#include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <system_error>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -77,9 +79,7 @@ PresetStore::PresetStore(fs::path presetDir, fs::path defaultFile)
     : _presetDir(std::move(presetDir)), _defaultFile(std::move(defaultFile)) {}
 
 PresetStore PresetStore::forPlugin(std::string_view pluginName) {
-    const char* home = std::getenv("HOME");
-    if (!home) return PresetStore({}, {});
-    return inLibrary(fs::path(home) / "Library", pluginName);
+    return preset_files::standardStore(pluginName);
 }
 
 PresetStore PresetStore::inLibrary(const fs::path& library, std::string_view pluginName) {
@@ -115,11 +115,11 @@ std::string PresetStore::cleanName(std::string_view name) {
     }
     s.erase(std::find_if(s.rbegin(), s.rend(), notSpace).base(), s.end());
     while (!s.empty() && s.front() == '.') s.front() = '-';   // no hidden files
-    return s;
+    return preset_files::allowedName(std::move(s));
 }
 
 fs::path PresetStore::fileFor(std::string_view name) const {
-    return _presetDir / (cleanName(name) + kExtension);
+    return _presetDir / preset_files::pathOf(cleanName(name) + kExtension);
 }
 
 std::vector<std::string> PresetStore::names() const {
@@ -129,7 +129,7 @@ std::vector<std::string> PresetStore::names() const {
     for (fs::directory_iterator it(_presetDir, ec), end; !ec && it != end; it.increment(ec)) {
         const fs::path& p = it->path();
         if (p.extension() != kExtension || !it->is_regular_file(ec)) continue;
-        out.push_back(p.stem().string());
+        out.push_back(preset_files::utf8Of(p.stem()));
     }
     std::sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
     return out;

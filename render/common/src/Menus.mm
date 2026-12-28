@@ -6,6 +6,7 @@
 #import "kathos/render/Menus.h"
 
 #import "kathos/render/Logo.h"
+#include "kathos/render/PresetMenu.h"
 #import "kathos/render/ThemeColor.h"
 
 #include <filesystem>
@@ -88,51 +89,68 @@ void reportFailure(NSString* message, NSView* anchor) {
     runAlert(alert, anchor, ^(NSModalResponse) {});
 }
 
-void savePreset(std::shared_ptr<const PresetSource> source, NSView* anchor) {
-    NSAlert* alert = [[NSAlert alloc] init];
-    alert.messageText = @"Save Preset";
-    alert.informativeText = @"Saves the current settings under this name.";
-    // Two lines, wrapping anywhere (names are often one long word with
-    // underscores), so a long name can be read before saving.
-    NSTextField* field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 270, 40)];
-    field.usesSingleLineMode = NO;
-    field.cell.wraps = YES;
-    field.cell.scrollable = NO;
-    field.lineBreakMode = NSLineBreakByCharWrapping;
-    field.maximumNumberOfLines = 2;
-    field.placeholderString = @"Preset name";
-    alert.accessoryView = field;
-    [alert addButtonWithTitle:@"Save"];
-    [alert addButtonWithTitle:@"Cancel"];
-    alert.window.initialFirstResponder = field;
+// The Presets menu's dialogs, as sheets on `anchor`'s window (or modal without
+// one).
+class SheetDialogs final : public PresetDialogs {
+public:
+    explicit SheetDialogs(NSView* anchor) : _anchor(anchor) {}
 
-    runAlert(alert, anchor, ^(NSModalResponse r) {
-        if (r != NSAlertFirstButtonReturn) return;
-        const std::string name = PresetStore::cleanName(field.stringValue.UTF8String ? field.stringValue.UTF8String : "");
-        if (name.empty()) return;
-        const std::string text = source->currentText();
-        const auto write = [source, name, text, anchor] {
-            if (!source->store.save(name, text)) reportFailure(@"The preset could not be saved.", anchor);
-        };
-        if (source->store.exists(name)) {
-            // A sheet cannot open while the previous one is closing. By then
-            // the editor may be gone, and nobody is left to ask.
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (!anchor.window) return;
-                confirm([NSString stringWithFormat:@"Replace “%@”?", str(name)],
-                        @"A preset with this name already exists.", @"Replace", anchor, ^{ write(); });
-            });
-        } else {
-            write();
+    void askName(std::function<void(const std::string&)> save) override {
+        NSAlert* alert = [[NSAlert alloc] init];
+        alert.messageText = @"Save Preset";
+        alert.informativeText = @"Saves the current settings under this name.";
+        // Two lines, wrapping anywhere (names are often one long word with
+        // underscores), so a long name can be read before saving.
+        NSTextField* field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 270, 40)];
+        field.usesSingleLineMode = NO;
+        field.cell.wraps = YES;
+        field.cell.scrollable = NO;
+        field.lineBreakMode = NSLineBreakByCharWrapping;
+        field.maximumNumberOfLines = 2;
+        field.placeholderString = @"Preset name";
+        alert.accessoryView = field;
+        [alert addButtonWithTitle:@"Save"];
+        [alert addButtonWithTitle:@"Cancel"];
+        alert.window.initialFirstResponder = field;
+
+        const auto closing = _closing;
+        runAlert(alert, _anchor, ^(NSModalResponse r) {
+            if (r != NSAlertFirstButtonReturn) return;
+            *closing = true;
+            save(field.stringValue.UTF8String ? field.stringValue.UTF8String : "");
+            *closing = false;
+        });
+    }
+
+    void confirm(const std::string& message, const std::string& info, const std::string& action,
+                 std::function<void()> yes) override {
+        NSView* anchor = _anchor;
+        NSString *shownMessage = str(message), *shownInfo = str(info), *shownAction = str(action);
+        void (^ask)(void) = ^{ ui::confirm(shownMessage, shownInfo, shownAction, anchor, ^{ yes(); }); };
+        if (!*_closing) {
+            ask();
+            return;
         }
-    });
-}
+        // A sheet cannot open while the previous one is closing. By then the
+        // editor may be gone, and nobody is left to ask.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (anchor.window) ask();
+        });
+    }
 
-NSMenuItem* header(NSString* title) {
-    NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:title action:nil keyEquivalent:@""];
-    item.enabled = NO;
-    return item;
-}
+    void tellFailure(const std::string& message) override { reportFailure(str(message), _anchor); }
+
+    std::string fileManager() const override { return "Finder"; }
+
+    void showFolder(const std::filesystem::path& folder) override {
+        [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:str(folder.string()) isDirectory:YES]];
+    }
+
+private:
+    __weak NSView* _anchor;
+    // A sheet is ending, and what is asked next comes from it.
+    std::shared_ptr<bool> _closing = std::make_shared<bool>(false);
+};
 
 // When this build was made: the time the bundle's executable was written
 // (linked, or signed after), as ISO 8601 date and local time to the minute
@@ -237,69 +255,30 @@ void addItems(NSMenu* menu, const Menu& items) {
             [menu addItem:[NSMenuItem separatorItem]];
             continue;
         }
-        // Blocks capture C++ references as references: take a copy.
-        const std::function<void()> run = item.run;
-        KathosMenuItem* shown = [KathosMenuItem itemWithTitle:str(item.title) handler:^{ run(); }];
+        NSMenuItem* shown;
+        if (item.run) {
+            // Blocks capture C++ references as references: take a copy.
+            const std::function<void()> run = item.run;
+            shown = [KathosMenuItem itemWithTitle:str(item.title) handler:^{ run(); }];
+        } else {
+            shown = [[NSMenuItem alloc] initWithTitle:str(item.title) action:nil keyEquivalent:@""];
+            if (item.submenu) shown.submenu = menuOf(item.title, *item.submenu);
+        }
         shown.state = item.ticked ? NSControlStateValueOn : NSControlStateValueOff;
+        shown.enabled = item.enabled;
         [menu addItem:shown];
     }
 }
 
-NSMenu* makePresetMenu(const PresetSource& sourceRef, NSView* anchor) {
-    auto source = std::make_shared<const PresetSource>(sourceRef);
-    __weak NSView* weakAnchor = anchor;
-    NSMenu* menu = [[NSMenu alloc] initWithTitle:@"Presets"];
+NSMenu* menuOf(const std::string& title, const Menu& items) {
+    NSMenu* menu = [[NSMenu alloc] initWithTitle:str(title)];
     menu.autoenablesItems = NO;
-
-    [menu addItem:header(@"Factory")];
-    for (const auto& [name, text] : source->factory) {
-        const std::string t = text;
-        [menu addItem:[KathosMenuItem itemWithTitle:str(name) handler:^{ source->apply(t); }]];
-    }
-
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:header(@"User")];
-    const std::vector<std::string> names = source->store.names();
-    if (names.empty()) [menu addItem:header(@"No saved presets")];
-    NSMenu* deleteMenu = [[NSMenu alloc] initWithTitle:@"Delete Preset"];
-    for (const std::string& entry : names) {
-        // Blocks capture C++ references as references: take a copy.
-        const std::string name = entry;
-        [menu addItem:[KathosMenuItem itemWithTitle:str(name) handler:^{
-            if (const auto text = source->store.load(name)) source->apply(*text);
-            else reportFailure(@"The preset could not be read.", weakAnchor);
-        }]];
-        [deleteMenu addItem:[KathosMenuItem itemWithTitle:str(name) handler:^{
-            confirm([NSString stringWithFormat:@"Delete “%@”?", str(name)], @"This cannot be undone.",
-                    @"Delete", weakAnchor, ^{ source->store.remove(name); });
-        }]];
-    }
-
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[KathosMenuItem itemWithTitle:@"Save Preset…" handler:^{ savePreset(source, weakAnchor); }]];
-    NSMenuItem* deleteItem = [[NSMenuItem alloc] initWithTitle:@"Delete Preset" action:nil keyEquivalent:@""];
-    deleteItem.submenu = deleteMenu;
-    deleteItem.enabled = !names.empty();
-    [menu addItem:deleteItem];
-    [menu addItem:[KathosMenuItem itemWithTitle:@"Show Presets in Finder" handler:^{
-        std::error_code ec;
-        std::filesystem::create_directories(source->store.presetDir(), ec);
-        NSURL* url = [NSURL fileURLWithPath:str(source->store.presetDir().string()) isDirectory:YES];
-        [[NSWorkspace sharedWorkspace] openURL:url];
-    }]];
-
-    [menu addItem:[NSMenuItem separatorItem]];
-    [menu addItem:[KathosMenuItem itemWithTitle:@"Use Current Settings for New Instances" handler:^{
-        if (!source->store.saveDefault(source->currentText())) {
-            reportFailure(@"The default could not be saved.", weakAnchor);
-        }
-    }]];
-    KathosMenuItem* clear = [KathosMenuItem itemWithTitle:@"Reset New Instances to Factory Settings" handler:^{
-        source->store.clearDefault();
-    }];
-    clear.enabled = source->store.hasDefault();
-    [menu addItem:clear];
+    addItems(menu, items);
     return menu;
+}
+
+NSMenu* makePresetMenu(const PresetSource& source, NSView* anchor) {
+    return menuOf("Presets", presetMenu(source, std::make_shared<SheetDialogs>(anchor)));
 }
 
 } // namespace kathos::ui

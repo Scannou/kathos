@@ -43,6 +43,22 @@ inline Colour srgbFromP3(const Colour& c) {
     return out;
 }
 
+// And back: a colour given in sRGB. All of them fit.
+inline Colour p3FromSrgb(const Colour& c) {
+    const auto linear = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+    const auto encoded = [](double v) {
+        v = std::clamp(v, 0.0, 1.0);
+        return v <= 0.0031308 ? v * 12.92 : 1.055 * std::pow(v, 1.0 / 2.4) - 0.055;
+    };
+    const double r = linear(c.r), g = linear(c.g), b = linear(c.b);
+    Colour out;
+    out.r = encoded(0.8224621210 * r + 0.1775378790 * g);
+    out.g = encoded(0.0331941989 * r + 0.9668058011 * g);
+    out.b = encoded(0.0170826307 * r + 0.0723974407 * g + 0.9105199286 * b);
+    out.a = c.a;
+    return out;
+}
+
 inline const Colour kWhite{0xFFFFFFFFu}, kBlack{0xFF000000u};
 
 inline double luminance(const Colour& c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }

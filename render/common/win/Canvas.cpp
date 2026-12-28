@@ -6,6 +6,7 @@
 //
 
 #include "CanvasTarget.h"
+#include "System.h"
 
 #include "kathos/render/ColourMix.h"
 
@@ -53,14 +54,6 @@ IDWriteFactory* writeFactory() {
         return made;
     }();
     return factory.Get();
-}
-
-std::wstring wide(const std::string& utf8) {
-    if (utf8.empty()) return {};
-    const int length = static_cast<int>(utf8.size());
-    std::wstring out(static_cast<size_t>(MultiByteToWideChar(CP_UTF8, 0, utf8.data(), length, nullptr, 0)), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, utf8.data(), length, out.data(), static_cast<int>(out.size()));
-    return out;
 }
 
 DWRITE_FONT_WEIGHT dwriteWeight(Weight weight) {

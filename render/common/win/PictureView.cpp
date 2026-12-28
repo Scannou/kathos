@@ -26,6 +26,7 @@ struct PictureView::Native final : WindowContent {
     LayeredPicture& picture;
     const Options options;
     Frame frame;
+    Rect toolbar;
     Layer still{&LayeredPicture::drawStill}, overlay{&LayeredPicture::drawOverlay};
     bool liveStale = true;
     int generation = 0;   // of the surface the images were made with
@@ -41,6 +42,13 @@ struct PictureView::Native final : WindowContent {
             overlay.image.Reset();
         }
         frame = wanted;
+        redrawStill();
+        liveStale = true;
+    }
+
+    void setToolbar(const Rect& box) override {
+        if (box.x == toolbar.x && box.y == toolbar.y && box.w == toolbar.w && box.h == toolbar.h) return;
+        toolbar = box;
         redrawStill();
         liveStale = true;
     }
@@ -115,8 +123,8 @@ void PictureView::redrawStill() { _native->redrawStill(); }
 void PictureView::redrawLive() { _native->liveStale = true; }
 
 Size PictureView::size() const { return _native->frame.size; }
-// Neither the toolbar nor Kathos Suite, whose panels line up, is there yet.
-Rect PictureView::toolbar() const { return {}; }
+Rect PictureView::toolbar() const { return _native->toolbar; }
+// Kathos Suite, whose panels line up, is not there yet.
 std::optional<TimeAxis> PictureView::timeAxis() const { return std::nullopt; }
 
 void* PictureView::native() const { return static_cast<WindowContent*>(_native.get()); }
