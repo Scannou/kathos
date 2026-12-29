@@ -7,6 +7,13 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- All plugins and apps: the picture waits for the output device, so that it
+  matches what you hear on Bluetooth headphones too, which play up to a third of
+  a second late. Settings → Sync switches it off or adjusts it for each output
+  device (Kathos Suite: on the General tab).
+
 ### Fixed
 
 - Kathos Tuner: with only the history shown, a click in the top-left corner no

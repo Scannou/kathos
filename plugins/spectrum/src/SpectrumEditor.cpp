@@ -30,8 +30,8 @@ using kathos::ui::Form;
 // than any host buffer (8192 frames at 44.1 kHz are 0.19 s): audio comes a
 // buffer at a time, and what is over the limit is never analysed.
 constexpr double kMaxWindowSeconds = 0.2;
-// Covers kMaxWindowSeconds up to 192 kHz, and all the ring holds.
-constexpr size_t kMaxFramesPerTick = kSpectrumRingFrames;
+// Covers kMaxWindowSeconds up to 192 kHz.
+constexpr size_t kMaxFramesPerTick = 65536;
 // Longest time one frame moves auto gain on by. While the window is covered no
 // frames are drawn: that time is not quiet music, and the scale should glide.
 constexpr double kMaxAutoTopStep = 0.1;

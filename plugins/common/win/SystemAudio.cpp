@@ -154,7 +154,7 @@ struct SystemAudioCapture::Impl {
                     if (used == 2) right[i] = from[size_t{i} * channels + 1];
                 }
             }
-            sink(context, planes, used, n, rate);
+            sink(context, planes, used, n, rate, 0.0);
         }
     }
 

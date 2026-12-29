@@ -12,6 +12,9 @@
 //  style), so frames overwritten while the reader copied them are reported
 //  as lost instead of returned torn.
 //
+//  Readers can be held back by a delay, so that the displays show the audio
+//  when it is heard rather than when it was processed (setReadDelay).
+//
 //  Frames are stored interleaved. The reader side hands out interleaved
 //  frames too, the layout the scope, the spectrum and the spectrogram consume.
 //
@@ -46,14 +49,26 @@ public:
     // (zero channels or null data) appends silence.
     void write(const float* const* data, uint32_t channelCount, uint32_t frames);
 
+    // Readers get the audio this many frames late; at most half the capacity,
+    // so that as much history stays readable. A longer delay than before holds
+    // them until the audio has caught up, a shorter one moves them on.
+    void setReadDelay(uint64_t frames) {
+        _delay.store(frames < _capacity / 2 ? frames : _capacity / 2, std::memory_order_relaxed);
+    }
+
     // --- Reader (one thread) ---
 
-    // Frames written so far; everything before this position is readable
-    // until it is overwritten.
-    uint64_t writePosition() const { return _written.load(std::memory_order_acquire); }
+    // Frames written so far, less the read delay; everything before this
+    // position is readable until it is overwritten. It steps back when the
+    // delay grows.
+    uint64_t readEnd() const {
+        const uint64_t written = _written.load(std::memory_order_acquire);
+        const uint64_t delay = _delay.load(std::memory_order_relaxed);
+        return written > delay ? written - delay : 0;
+    }
 
     // Copy frames [from, from + frames) into `out` (frames * channels()
-    // floats). Every frame must be below writePosition(). Returns the first
+    // floats). Every frame must be below readEnd(). Returns the first
     // position whose frame is intact: frames before it had already been
     // overwritten and are zeroed in `out`.
     uint64_t copy(uint64_t from, size_t frames, float* out) const;
@@ -73,6 +88,7 @@ private:
     // a block is stored), _written last (once the block is complete).
     alignas(64) std::atomic<uint64_t> _claimed{0};
     std::atomic<uint64_t> _written{0};
+    std::atomic<uint64_t> _delay{0};
 
     static_assert(std::atomic<uint64_t>::is_always_lock_free);
     static_assert(std::atomic<float>::is_always_lock_free);
@@ -81,7 +97,7 @@ private:
 // Reader cursor for consuming every new frame once (the scope's pattern).
 class AudioRingReader {
 public:
-    // Starts at the ring's current write position: only frames written from
+    // Starts at the ring's current end: only frames that become readable from
     // now on are read.
     explicit AudioRingReader(const AudioRing& ring);
 
@@ -90,7 +106,7 @@ public:
         uint64_t skipped = 0;  // new frames not returned (over maxFrames, or overwritten)
     };
 
-    // The frames written since the previous call, oldest first, at most
+    // The frames readable since the previous call, oldest first, at most
     // `maxFrames` of them: when more arrived, the most recent are kept and
     // the rest skipped. `out` holds maxFrames * channels floats.
     Result readNew(float* out, size_t maxFrames);
@@ -107,15 +123,15 @@ public:
     template <class Take>
     void readAll(float* out, size_t maxFrames, Take&& take) {
         // Up to where the writer is now: a fast one is not chased.
-        const uint64_t end = _ring.writePosition();
+        const uint64_t end = _ring.readEnd();
         while (_cursor < end) {
             const Result r = readNext(out, maxFrames);
             take(r.frames, r.skipped);
         }
     }
 
-    // Forget everything written so far (e.g. after the view was hidden).
-    void skipToNow() { _cursor = _ring.writePosition(); }
+    // Forget everything readable so far (e.g. after the view was hidden).
+    void skipToNow() { _cursor = _ring.readEnd(); }
 
 private:
     // Move on to `from` + `frames`, handing out the frames from `from` on.

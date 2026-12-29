@@ -77,7 +77,7 @@ class SpectrogramEditor final : public kathos::editor::AnalyzerEditor<Spectrogra
 public:
     SpectrogramEditor(SpectrogramModule& module, uint32_t width, uint32_t height)
         : AnalyzerEditor(module, width, height, "Spectrogram", "Scrolling spectrogram"),
-          _written(module.ring().writePosition()) {
+          _written(module.ring().readEnd()) {
         apply();
     }
     ~SpectrogramEditor() override { close(); }
@@ -123,8 +123,8 @@ private:
 
     Form buildForm() override;
 
-    // `count` frames ending at ring position `end` (at most the write
-    // position), as the mono signal the channel setting asks for. Frames
+    // `count` frames ending at ring position `end` (at most the ring's
+    // readEnd()), as the mono signal the channel setting asks for. Frames
     // from before the start of the stream, or already overwritten, are silent.
     void readWindow(uint64_t end, size_t count) {
         _lr.resize(count * 2);
@@ -159,12 +159,19 @@ private:
 
     // Columns sit on a fixed time grid (one per device pixel of travel). Each
     // tick renders the grid points SpectrogramClock says the display has
-    // passed. The stream time is the audio written to the ring so far.
+    // passed. The stream time is the audio readable from the ring so far.
     void tick(double now) override {
         const double sampleRate = _module.sampleRate();
-        const uint64_t written = _module.ring().writePosition();
+        const uint64_t written = _module.ring().readEnd();
         const bool onTime = _lastTick > 0 && now - _lastTick < kLateFrameSeconds;
         _lastTick = now;
+        // The read delay has grown: start over there. The columns already drawn
+        // are not drawn again.
+        if (written < _written) {
+            _clock.reset();
+            _written = written;
+            _lastAudio = now;
+        }
         if (written != _written) {
             // Audio arrives one host buffer at a time; the clock keeps the
             // columns far enough behind for theirs to be there.
@@ -235,7 +242,7 @@ private:
     std::vector<float> _levels;      // one column
     int _channel = ChannelMid;
     int _scrollSpeed = 120;          // points per second
-    uint64_t _written = 0;           // ring write position at the last tick
+    uint64_t _written = 0;           // the ring's readEnd() at the last tick
     int64_t _renderedEnd = 0;        // ring position the newest column's window ends at
     double _lastTick = 0.0;
     double _lastAudio = 0.0;         // time of the last tick that found new audio

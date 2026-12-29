@@ -21,9 +21,10 @@ namespace kathos {
 class SystemAudioCapture {
 public:
     // Called on a realtime thread of the system's with planar float channels
-    // (one or two) at `sampleRate`. Must not allocate, lock or log.
+    // (one or two) at `sampleRate`, `age` seconds after the system mixed them
+    // (0 where that is not known). Must not allocate, lock or log.
     using Sink = void (*)(void* context, const float* const* channels, uint32_t channelCount, uint32_t frames,
-                          double sampleRate);
+                          double sampleRate, double age);
 
     // This system can do it.
     static bool available();

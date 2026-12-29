@@ -7,6 +7,7 @@
 
 #include "kathos/plugin/Platform.h"
 
+#include <kathos/core/AudioRing.h>
 #include <kathos/core/DenormalGuard.h>
 #include <kathos/core/PassThrough.h>
 #include <kathos/core/PresetStore.h>
@@ -71,6 +72,8 @@ namespace {
     constexpr const char* kKeyEditorHeight = "editor_height";
     constexpr const char* kKeyFreeze = "param.freeze";
     constexpr const char* kKeyGainCentiDb = "param.gain_cdb";
+    constexpr const char* kKeyFollowOutput = "delay.follow_output";
+    constexpr const char* kKeyDelayOffset = "delay.offset_ms";
     constexpr const char* kKeySource = "standalone.source";
     constexpr const char* kKeyTitleBar = "standalone.title_bar";
     constexpr const char* kKeyKeepOnTop = "standalone.keep_on_top";
@@ -232,6 +235,7 @@ clap_process_status PluginBase::process(const clap_process* proc) {
         _hostAnalysing.store(true);
         if (_source.load() == SourceInput && !_systemAnalysing.load()) {
             _analysisChannels.store(inCount == 1 ? 1 : 2, std::memory_order_relaxed);
+            updateDisplayDelay(_sampleRate.load(std::memory_order_relaxed), 0.0);
             analyze(inData, inCount, frames);
             if (renderingOffline()) analyzeOffline();
         }
@@ -268,12 +272,13 @@ const void* PluginBase::getExtension(const char* id) {
 
 // Core Audio's IO thread.
 void PluginBase::systemAudioSink(void* context, const float* const* channels, uint32_t channelCount, uint32_t frames,
-                                 double sampleRate) {
+                                 double sampleRate, double age) {
     auto* s = static_cast<PluginBase*>(context);
     s->_systemAnalysing.store(true);
     if (s->_source.load() == SourceSystemAudio && !s->_hostAnalysing.load()) {
         s->_systemRate.store(sampleRate, std::memory_order_relaxed);
         s->_analysisChannels.store(channelCount == 1 ? 1 : 2, std::memory_order_relaxed);
+        s->updateDisplayDelay(sampleRate, age);
         s->analyze(channels, channelCount, frames);
     }
     s->_systemAnalysing.store(false);
@@ -302,6 +307,48 @@ void PluginBase::updateSystemAudio() {
         _systemAudio->stop();
         _systemRate.store(0.0, std::memory_order_relaxed);
     }
+}
+
+#pragma mark - display delay
+
+void PluginBase::updateDisplayDelay(double sampleRate, double age) {
+    // In a host the plugin hears the audio before the output device does. The
+    // apps get the system's from the tap, some time after it was mixed; what an
+    // input device records has been heard already.
+    double followed = 0.0;
+    if (analysesOutput() && followsOutputLatency()) {
+        // The age varies a little from block to block: the displays stay put.
+        constexpr double kTolerance = 0.005;
+        const double wanted = std::max(0.0, _outputLatency.seconds() - age);
+        followed = _followedDelay.load(std::memory_order_relaxed);
+        if (std::fabs(wanted - followed) > kTolerance) followed = wanted;
+    }
+    _followedDelay.store(followed, std::memory_order_relaxed);
+    // Nobody listens to a bounce, and the meter has to have all of it.
+    const double delay =
+        renderingOffline() ? 0.0 : std::clamp(followed + delayOffsetMs() / 1000.0, 0.0, kDisplayDelayMax);
+    _displayDelay.store(delay, std::memory_order_relaxed);
+    if (AudioRing* ring = history()) ring->setReadDelay(static_cast<uint64_t>(std::llround(delay * sampleRate)));
+}
+
+void PluginBase::setFollowsOutputLatency(bool follow) {
+    if (follow == followsOutputLatency()) return;
+    _followOutput.store(follow, std::memory_order_relaxed);
+    settingsEdited();
+}
+
+void PluginBase::setDelayOffsetMs(int milliseconds) {
+    // The picture cannot come before the audio: less than what the output
+    // device takes would change nothing here, and be wrong where it takes longer.
+    const int followed = correctsOutput() ? static_cast<int>(_outputLatency.seconds() * 1000.0) : 0;
+    milliseconds = std::clamp(milliseconds, -std::min(followed, kDelayOffsetMaxMs), kDelayOffsetMaxMs);
+    if (milliseconds == delayOffsetMs()) return;
+    if (correctsOutput()) {
+        _outputLatency.setCorrectionMs(milliseconds);
+        return;
+    }
+    _delayOffsetMs.store(milliseconds, std::memory_order_relaxed);
+    settingsEdited();
 }
 
 #pragma mark - app
@@ -770,6 +817,8 @@ bool PluginBase::saveState(const clap_ostream* stream) {
     }
     w.put(kKeyFreeze, frozen() ? 1 : 0);
     w.put(kKeyGainCentiDb, std::lround(paramValue(kParamGain) * 100.0));
+    w.put(kKeyFollowOutput, followsOutputLatency() ? 1 : 0);
+    w.put(kKeyDelayOffset, _delayOffsetMs.load(std::memory_order_relaxed));
     if (_standalone) w.put(kKeySource, inputSource());
     if (hasAppSettings()) {
         w.put(kKeyTitleBar, _titleBarVisible ? 1 : 0);
@@ -822,6 +871,12 @@ bool PluginBase::loadState(const clap_istream* stream) {
         }
     }
 
+    // Followed unless the state says otherwise.
+    _followOutput.store(!(r.get(kKeyFollowOutput, v) && v == 0), std::memory_order_relaxed);
+    const int64_t offset = r.get(kKeyDelayOffset, v) ? v : 0;
+    _delayOffsetMs.store(static_cast<int>(std::clamp<int64_t>(offset, -kDelayOffsetMaxMs, kDelayOffsetMaxMs)),
+                         std::memory_order_relaxed);
+
     if (r.get(kKeySource, v)) setInputSource(static_cast<int>(v));
     // Shown unless the state says otherwise.
     setTitleBarVisible(!(r.get(kKeyTitleBar, v) && v == 0));
@@ -852,6 +907,7 @@ bool PluginBase::guiCreate(const char* api, bool isFloating) {
     }
     _editor = createEditor(wholePoints(_editorWidth), wholePoints(_editorHeight));
     if (_editor) _editor->setScale(_scale);
+    if (_editor) _outputLatency.watch(_standalone ? OutputLatency::Of::System : OutputLatency::Of::Host);
     // The apps' General tab; Kathos Suite has one in a host too, for the values
     // its panels share.
     if (_editor && (_standalone || hasPanels())) _appSettings = makeAppSettings(*this, *_editor);
@@ -864,6 +920,7 @@ void PluginBase::guiDestroy() {
     // The page first, while the window it is in is still there.
     _appSettings.reset();
     _editor.reset();
+    _outputLatency.stop();
     _editorAttached = false;
 }
 

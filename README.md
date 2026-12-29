@@ -277,6 +277,13 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   (±24 dB) changes the level the analyzer sees (in Kathos Meter it shifts every
   reading). Audio always passes through untouched. In Kathos Suite both apply
   to every panel at once.
+- **Sync**: the picture waits for the output device, so that you see the audio
+  when you hear it, also on Bluetooth headphones, which play it up to a third of
+  a second late. On the Mac the delay is found by itself (in a DAW: that of the
+  device the DAW plays on, macOS 14.2 or later); Settings → Sync → Adjust corrects
+  it by hand, for headphones that report it wrong, and is remembered for each
+  output device in all Kathos plugins and apps. In Kathos Suite it is on the
+  General tab. The audio is never delayed, and a bounce is measured without it.
 - **Readout**: in Kathos Analyzer, hover over the spectrum for the frequency, the
   nearest note with its offset in cents, and the level; click to reset held
   peaks. In Kathos Spectrogram, click and hold for the frequency and nearest

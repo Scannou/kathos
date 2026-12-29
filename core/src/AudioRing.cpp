@@ -79,7 +79,7 @@ uint64_t AudioRing::copy(uint64_t from, size_t frames, float* out) const {
 }
 
 size_t AudioRing::latest(float* out, size_t frames) const {
-    const uint64_t end = writePosition();
+    const uint64_t end = readEnd();
     const size_t n = static_cast<size_t>(std::min<uint64_t>({frames, end, _capacity}));
     const size_t pad = frames - n;
     std::fill_n(out, pad * _channels, 0.0f);
@@ -89,16 +89,18 @@ size_t AudioRing::latest(float* out, size_t frames) const {
     return n - static_cast<size_t>(intact - from);
 }
 
-AudioRingReader::AudioRingReader(const AudioRing& ring) : _ring(ring), _cursor(ring.writePosition()) {}
+AudioRingReader::AudioRingReader(const AudioRing& ring) : _ring(ring), _cursor(ring.readEnd()) {}
 
 AudioRingReader::Result AudioRingReader::readNew(float* out, size_t maxFrames) {
-    const uint64_t end = _ring.writePosition();
+    const uint64_t end = _ring.readEnd();
+    if (end <= _cursor) return {};   // before it: the read delay has grown
     const uint64_t frames = std::min<uint64_t>({end - _cursor, maxFrames, _ring.capacity()});
     return read(end - frames, static_cast<size_t>(frames), out);
 }
 
 AudioRingReader::Result AudioRingReader::readNext(float* out, size_t maxFrames) {
-    const uint64_t end = _ring.writePosition();
+    const uint64_t end = _ring.readEnd();
+    if (end <= _cursor) return {};
     const uint64_t from = std::max(_cursor, end - std::min<uint64_t>(end, _ring.capacity()));
     return read(from, static_cast<size_t>(std::min<uint64_t>(end - from, maxFrames)), out);
 }

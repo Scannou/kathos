@@ -129,7 +129,7 @@ TEST_CASE("variable block sizes and wraparound arrive in order") {
         CHECK(isRamp(out.data(), res.frames, readPos));
         readPos += res.frames;
     }
-    CHECK(ring.writePosition() == readPos);
+    CHECK(ring.readEnd() == readPos);
 }
 
 TEST_CASE("readNew keeps the most recent frames when more arrived than fit") {
@@ -223,7 +223,7 @@ TEST_CASE("a single block larger than the capacity keeps its tail") {
     AudioRingReader reader(ring);
     RampWriter writer;
     writer.write(ring, 40);
-    CHECK(ring.writePosition() == 40);
+    CHECK(ring.readEnd() == 40);
 
     std::vector<float> out(2 * 64);
     const auto res = reader.readNew(out.data(), 64);
@@ -373,8 +373,70 @@ TEST_CASE("concurrent writer and reader never see torn or misplaced frames") {
     expectedNext += res.frames;
 
     CHECK(ok);
-    CHECK(expectedNext == ring.writePosition());
+    CHECK(expectedNext == ring.readEnd());
     CHECK(reads >= kMinChecks);
     CHECK(latestChecks >= kMinChecks);
     MESSAGE("reads: " << reads << ", frames skipped: " << skippedTotal);
+}
+
+TEST_CASE("the read delay holds the readers back") {
+    AudioRing ring(2, 64);
+    RampWriter writer;
+    float out[128] = {};
+
+    SUBCASE("nothing is readable until the delay has passed") {
+        ring.setReadDelay(10);
+        AudioRingReader reader(ring);
+        writer.write(ring, 8);
+        CHECK(ring.readEnd() == 0);
+        CHECK(reader.readNew(out, 64).frames == 0);
+        writer.write(ring, 8);
+        const auto r = reader.readNew(out, 64);
+        CHECK(r.frames == 6);
+        CHECK(r.skipped == 0);
+        CHECK(isRamp(out, 6, 0));
+    }
+    SUBCASE("latest() ends where the readers do") {
+        ring.setReadDelay(4);
+        writer.write(ring, 20);
+        REQUIRE(ring.latest(out, 8) == 8);
+        CHECK(isRamp(out, 8, 8));
+    }
+    SUBCASE("a longer delay repeats nothing") {
+        AudioRingReader newest(ring), all(ring);
+        writer.write(ring, 20);
+        CHECK(newest.readNew(out, 64).frames == 20);
+        CHECK(all.readNext(out, 64).frames == 20);
+        ring.setReadDelay(10);
+        writer.write(ring, 6);
+        CHECK(newest.readNew(out, 64).frames == 0);
+        CHECK(all.readNext(out, 64).frames == 0);
+        int pieces = 0;
+        all.readAll(out, 64, [&](size_t, uint64_t) { ++pieces; });
+        CHECK(pieces == 0);
+        writer.write(ring, 7);
+        auto r = newest.readNew(out, 64);
+        REQUIRE(r.frames == 3);
+        CHECK(r.skipped == 0);
+        CHECK(isRamp(out, 3, 20));
+        r = all.readNext(out, 64);
+        REQUIRE(r.frames == 3);
+        CHECK(r.skipped == 0);
+        CHECK(isRamp(out, 3, 20));
+    }
+    SUBCASE("a shorter delay moves the readers on") {
+        ring.setReadDelay(16);
+        AudioRingReader reader(ring);
+        writer.write(ring, 20);
+        CHECK(reader.readNew(out, 64).frames == 4);
+        ring.setReadDelay(0);
+        const auto r = reader.readNew(out, 64);
+        REQUIRE(r.frames == 16);
+        CHECK(isRamp(out, 16, 4));
+    }
+    SUBCASE("at most half the capacity") {
+        ring.setReadDelay(1000);
+        writer.write(ring, 64);
+        CHECK(ring.readEnd() == 32);
+    }
 }
