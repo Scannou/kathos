@@ -36,6 +36,8 @@ struct Look {
     // The mouse button held there, as a fraction of the size; none when negative.
     double holdX = -1, holdY = -1;
     bool linked = false;
+    double topDb = 1;   // where auto gain put the top; as set when positive
+    NSRect toolbar = NSZeroRect;
 };
 
 const std::vector<Look>& looks() {
@@ -55,6 +57,9 @@ const std::vector<Look>& looks() {
         {"large-text", {600, 260}, true, [](WaveformSettings& s) { s.textSize = 14; s.gridOpacity = 100; }},
         {"theme", {600, 260}, true, [](WaveformSettings& s) { applyTheme(s, 12); }},
         {"see-through", {600, 260}, true, [](WaveformSettings& s) { s.dark[ColorBackground] = 0x80402010; s.dark[ColorWave] = 0x80FF8000; }},
+        {"auto-gain", {600, 260}, true, [](WaveformSettings& s) { s.autoGain = true; }, -1, -1, false, -9},
+        {"auto-gain-moving", {600, 260}, false, [](WaveformSettings& s) { s.autoGain = true; }, -1, -1, false, -4.4, {{380, 8}, {180, 26}}},
+        {"auto-gain-decibels", {600, 260}, true, [](WaveformSettings& s) { s.autoGain = true; s.levelScale = ScaleDecibels; }, -1, -1, false, -7.3},
         {"narrow", {190, 300}, true, [](WaveformSettings&) {}},
         {"flat", {600, 48}, true, [](WaveformSettings&) {}},
         {"tiny", {30, 24}, true, [](WaveformSettings&) {}},
@@ -101,6 +106,8 @@ void waveform(const Take& take) {
                 if (++c % 3 == 0) waveform.flush(0.2);
             }
             waveform.applySettings(settings);
+            view.toolbarRect = look.toolbar;
+            if (look.topDb <= 0) waveform.setTopDb(look.topDb);
             waveform.flush(count ? 0.4 : 0.0);
             if (look.holdX >= 0) {
                 [view mouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown

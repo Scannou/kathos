@@ -6,6 +6,7 @@
 #include "kathos/render/WaveformPicture.h"
 
 #include "kathos/render/ColourMix.h"
+#include "kathos/render/CornerTag.h"
 #include "kathos/render/TextBox.h"
 
 #include <algorithm>
@@ -81,7 +82,15 @@ const char* laneName(int channels, int lane) {
 
 void WaveformPicture::applySettings(const WaveformSettings& settings) {
     _settings = settings.sanitized();
+    _topDb = _settings.topDb;
     _levels = LevelMap(_settings);
+}
+
+bool WaveformPicture::setTopDb(double topDb) {
+    if (topDb == _topDb) return false;
+    _topDb = topDb;
+    _levels = LevelMap(_settings, topDb);
+    return true;
 }
 
 void WaveformPicture::setSize(Size size, double scale) {
@@ -214,11 +223,14 @@ void WaveformPicture::drawLane(const WaveformStrip& strip, const WaveformStrip::
 
 // --- Over the wave ---
 
-void WaveformPicture::drawOverlay(Canvas& canvas, const WaveformStrip& strip, double phase) const {
+void WaveformPicture::drawOverlay(Canvas& canvas, const WaveformStrip& strip, double phase, const Rect& toolbar) const {
     if (_plot.w < 1.0 || _plot.h < 1.0) return;
     drawTimes(canvas);
     for (int lane = 0; lane < laneCount(_settings.channels); ++lane) drawLevels(canvas, laneRows(lane));
     if (_settings.showNames) drawNames(canvas);
+    if (_settings.autoGain && _settings.showAutoTag) {
+        ui::drawCornerTag(canvas, "AUTO", _plot, labelColour(kLabelAlpha), background(), toolbar);
+    }
     if (_probe) drawProbe(canvas, strip, phase);
 }
 
@@ -251,12 +263,17 @@ void WaveformPicture::drawTimes(Canvas& canvas) const {
 
 // Levels worth a line, the most useful first: a lane has room for a few only.
 std::vector<int> WaveformPicture::gridLevels() const {
-    const int top = _settings.topDb;
-    if (_settings.levelScale == ScaleLinear) return {top, top - 6, top - 12, top - 3};
-    std::vector<int> out{top};
+    if (_settings.levelScale == ScaleLinear) {
+        // Every step of the top, manual or automatic, is one of 3 dB.
+        const int top = 3 * static_cast<int>(std::floor((_topDb + 0.05) / 3.0));
+        return {top, top - 6, top - 12, top - 3};
+    }
+    std::vector<int> out;
+    const int top = static_cast<int>(std::lround(_topDb));
+    if (std::fabs(_topDb - top) < 0.05) out.push_back(top);   // not on its way to another
     for (int step : {20, 10}) {
-        for (int db = 0; db > top - _settings.rangeDb; db -= step) {
-            if (db < top && std::find(out.begin(), out.end(), db) == out.end()) out.push_back(db);
+        for (int db = 0; db > _topDb - _settings.rangeDb; db -= step) {
+            if (db < _topDb && std::find(out.begin(), out.end(), db) == out.end()) out.push_back(db);
         }
     }
     return out;

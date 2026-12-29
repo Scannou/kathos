@@ -20,6 +20,7 @@ using namespace kathos::waveform;
 
 @interface KathosWaveformView : KathosAnimatedView
 - (void)applySettings:(const WaveformSettings &)settings;
+- (void)setTopDb:(double)topDb;
 - (void)lineUp;
 - (const WaveformPicture &)picture;
 - (CGFloat)pixelsPerPoint;
@@ -139,6 +140,12 @@ using namespace kathos::waveform;
     if (_picture.pointsPerSecond() != speed) [self clear];
 }
 
+- (void)setTopDb:(double)topDb {
+    if (!_picture.setTopDb(topDb)) return;
+    _strip.redraw();
+    [_overlayView setNeedsDisplay:YES];
+}
+
 - (void)rightEdgeGroupChanged { [self layoutPlot]; }
 
 - (void)setFrameSize:(NSSize)newSize {
@@ -206,7 +213,8 @@ using namespace kathos::waveform;
 
 - (void)drawOverlay {
     kathos::ui::Canvas canvas([[NSGraphicsContext currentContext] CGContext]);
-    _picture.drawOverlay(canvas, _strip, _phase);
+    const NSRect t = self.toolbarRect;
+    _picture.drawOverlay(canvas, _strip, _phase, {t.origin.x, t.origin.y, t.size.width, t.size.height});
 }
 
 #pragma mark - Mouse
@@ -253,10 +261,12 @@ WaveformView::WaveformView(ui::Size size)
 WaveformView::~WaveformView() = default;
 
 void WaveformView::applySettings(const WaveformSettings& settings) { [_native->view applySettings:settings]; }
+void WaveformView::setTopDb(double topDb) { [_native->view setTopDb:topDb]; }
 void WaveformView::lineUp() { [_native->view lineUp]; }
 double WaveformView::columnsPerSecond() const {
     return [_native->view picture].pointsPerSecond() * [_native->view pixelsPerPoint];
 }
+double WaveformView::secondsShown() const { return [_native->view picture].secondsShown(); }
 double WaveformView::delay() const { return [_native->view picture].delay(); }
 double WaveformView::plotInsetRight() const { return [_native->view picture].insetRight(); }
 void WaveformView::append(const Column& column) { [_native->view append:column]; }

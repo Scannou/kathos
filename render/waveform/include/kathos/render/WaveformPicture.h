@@ -39,6 +39,9 @@ public:
     void layout();
 
     void setAppearance(bool dark) { _dark = dark; }
+    // The level at a lane's edge while auto gain moves it (the settings' Top level
+    // otherwise). Returns whether the wave changed, all of it.
+    bool setTopDb(double topDb);
     // The mouse button is held there, or nowhere.
     void setProbe(std::optional<ui::Point> at) { _probe = at; }
     bool probing() const { return _probe.has_value(); }
@@ -52,6 +55,7 @@ public:
     // The time axis's speed and delay (see ui::TimeAxis): the Spectrogram's when
     // lined up with one.
     double pointsPerSecond() const;
+    double secondsShown() const { return _plot.w / pointsPerSecond(); }
     // Where the plot ends short of that one's, the wave is as far behind as the
     // Spectrogram is there.
     double delay() const {
@@ -71,8 +75,9 @@ public:
     // 0xFFRRGGBB in the terms of `ink`. `out` holds count * rows() of them.
     void drawTile(const WaveformStrip& strip, const WaveformStrip::Tile& tile, const Ink& ink, uint32_t* out) const;
 
-    // Over the scrolling wave. `phase` as for WaveformStrip::from().
-    void drawOverlay(ui::Canvas& canvas, const WaveformStrip& strip, double phase) const;
+    // Over the scrolling wave. `phase` as for WaveformStrip::from(); `toolbar` is
+    // where the editor's hover toolbar is, empty while hidden.
+    void drawOverlay(ui::Canvas& canvas, const WaveformStrip& strip, double phase, const ui::Rect& toolbar) const;
 
 private:
     // A lane in pixels from the plot's top: its rows, and the middle and half the
@@ -97,6 +102,7 @@ private:
     void drawProbe(ui::Canvas& canvas, const WaveformStrip& strip, double phase) const;
 
     WaveformSettings _settings;
+    double _topDb = 0.0;
     LevelMap _levels;
     bool _dark = true;
     ui::Size _size;

@@ -194,6 +194,50 @@ TEST_CASE("Waveform: heights rise with the sample in either scale") {
     }
 }
 
+TEST_CASE("Waveform: auto gain fits the loudest peak, and never goes over 0 dBFS") {
+    WaveformSettings s;
+    const auto settle = [&](double amplitude) {
+        kathos::AutoTop top;
+        top.configure(autoTopSettings(s, 0.0));
+        top.reset(0.0f);
+        WaveformEngine e = engine();
+        for (const Column& c : columns(e, sine(200.0, amplitude, 48000 * 8), 400)) top.process(peakDb(c, 2), 400 / kRate);
+        return static_cast<double>(top.topDb());
+    };
+    CHECK(settle(1.0) == 0.0);
+    CHECK(settle(1.8) == 0.0);
+    CHECK(settle(0.1) == doctest::Approx(-12.0));   // -20 dBFS
+    CHECK(settle(0.12) == doctest::Approx(-12.0));
+    CHECK(settle(0.001) == doctest::Approx(-36.0));
+    CHECK(settle(0.0) == 0.0);                      // silence moves nothing
+    s.levelScale = ScaleDecibels;
+    CHECK(settle(0.1) == doctest::Approx(-10.0));
+}
+
+TEST_CASE("Waveform: auto gain stands still while peaks vary, and while louder ones are in view") {
+    const WaveformSettings s;
+    kathos::AutoTop top;
+    top.configure(autoTopSettings(s, 15.0));
+    top.reset(0.0f);
+    // Beats between -20 and -14 dBFS: down once, then no more.
+    const auto beats = [&](double seconds, float loudest) {
+        int moves = 0;
+        for (int i = 0; i < seconds * 2; ++i) {
+            const float before = top.targetDb();
+            top.process(loudest - static_cast<float>(i % 4) * 2.0f, 0.5);
+            moves += top.targetDb() != before;
+        }
+        return moves;
+    };
+    CHECK(beats(14.0, -14.0f) == 0);   // 15 seconds are in view
+    CHECK(beats(60.0, -14.0f) == 1);
+    CHECK(top.targetDb() == -6.0f);
+    CHECK(beats(60.0, -11.0f) == 0);
+    // A loud one: up at once.
+    top.process(-1.0f, 0.01);
+    CHECK(top.targetDb() == 0.0f);
+}
+
 TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     WaveformSettings bad;
     bad.channels = 17;

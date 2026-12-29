@@ -37,6 +37,7 @@ struct WaveformView::Native final : ui::WindowContent {
     std::vector<uint32_t> pixels;                  // of the tile on its way there
     WaveformPicture::Ink ink{};                    // in sRGB, as the window is taken for
     Frame frame;
+    ui::Rect toolbar;
     std::optional<ui::TimeAxis> axis;              // as last laid out for
     ui::CachedLayer overlay{false};
     bool changed = true;
@@ -122,7 +123,11 @@ struct WaveformView::Native final : ui::WindowContent {
         layOut();
     }
 
-    void setToolbar(const ui::Rect&) override {}
+    void setToolbar(const ui::Rect& box) override {
+        if (box == toolbar) return;
+        toolbar = box;
+        overlay.change();
+    }
 
     bool needsDrawing() const override { return changed || overlay.changed(); }
 
@@ -135,7 +140,7 @@ struct WaveformView::Native final : ui::WindowContent {
         for (size_t i = 0; picture.rows() > 0 && i < strip.tiles().size(); ++i) {
             if (strip.tiles()[i].changed) upload(i, surface.context());
         }
-        overlay.update(surface, frame, [this](ui::Canvas& canvas) { picture.drawOverlay(canvas, strip, phase); });
+        overlay.update(surface, frame, [this](ui::Canvas& canvas) { picture.drawOverlay(canvas, strip, phase, toolbar); });
     }
 
     void draw(ui::WindowSurface& surface) override {
@@ -186,8 +191,17 @@ WaveformView::WaveformView(ui::Size size) : _native(std::make_unique<Native>(siz
 WaveformView::~WaveformView() = default;
 
 void WaveformView::applySettings(const WaveformSettings& settings) { _native->apply(settings); }
+
+void WaveformView::setTopDb(double topDb) {
+    if (!_native->picture.setTopDb(topDb)) return;
+    _native->strip.redraw();
+    _native->changed = true;
+    _native->overlay.change();
+}
+
 void WaveformView::lineUp() { _native->lineUp(); }
 double WaveformView::columnsPerSecond() const { return _native->picture.pointsPerSecond() * _native->frame.scale; }
+double WaveformView::secondsShown() const { return _native->picture.secondsShown(); }
 double WaveformView::delay() const { return _native->picture.delay(); }
 double WaveformView::plotInsetRight() const { return _native->picture.insetRight(); }
 

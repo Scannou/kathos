@@ -11,6 +11,7 @@
 #include "WaveformEditor.h"
 
 #include <kathos/core/AudioRing.h>
+#include <kathos/core/AutoTop.h>
 #include <kathos/plugin/AnalyzerEditor.h>
 #include <kathos/render/WaveformView.h>
 #include <kathos/spectrogram/ColumnPacer.h>
@@ -18,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -45,6 +47,10 @@ std::vector<std::pair<std::string, WaveformSettings>> factoryPresets() {
     WaveformSettings quiet;
     quiet.levelScale = ScaleDecibels;
     out.emplace_back("Quiet detail (dB)", quiet);
+
+    WaveformSettings follows;
+    follows.autoGain = true;
+    out.emplace_back("Auto gain", follows);
 
     WaveformSettings headroom;
     headroom.topDb = 6;
@@ -76,6 +82,13 @@ private:
     void apply() override {
         applyLook(_settings.light[ColorWave], _settings.dark[ColorWave]);
         _view.applySettings(_settings);
+        // Auto gain starts from the Top level setting when it is switched on.
+        if (_settings.autoGain) {
+            _autoTop.configure(autoTopSettings(_settings, _view.secondsShown()));
+            if (!_autoTopOn) _autoTop.reset(static_cast<float>(_settings.topDb));
+            _view.setTopDb(_autoTop.topDb());
+        }
+        _autoTopOn = _settings.autoGain;
     }
 
     void resume() override { _pacer.restart(); }
@@ -129,6 +142,8 @@ private:
         const double hop = 1.0 / _view.columnsPerSecond();
         const auto hopFrames = std::max<int64_t>(1, std::llround(hop * sampleRate));
         const auto delay = static_cast<int64_t>(std::llround(_view.delay() * sampleRate));
+        float loudest = -std::numeric_limits<float>::infinity();
+        int drawn = 0;
         _pacer.columns(hop, [&](int64_t due) {
             const int64_t end = due - delay;
             // A gap, or another delay: the column does not follow the last one.
@@ -137,15 +152,24 @@ private:
                 _end = end - hopFrames;
             }
             readAudio(_end, end);
-            _view.append(_engine.process(_lr.data(), static_cast<size_t>(end - _end)));
+            const Column column = _engine.process(_lr.data(), static_cast<size_t>(end - _end));
             _end = end;
+            _view.append(column);
+            loudest = std::max(loudest, peakDb(column, laneCount(_settings.channels)));
+            ++drawn;
         });
+        if (_autoTopOn && drawn > 0) {
+            _autoTop.configure(autoTopSettings(_settings, _view.secondsShown()));   // the plot may have another width
+            _view.setTopDb(_autoTop.process(loudest, drawn * hop));
+        }
         // Every frame, so the sub-column phase keeps the picture moving evenly.
         _view.flush(_pacer.phase(hop));
     }
 
     WaveformEngine _engine;
     ColumnPacer _pacer;
+    kathos::AutoTop _autoTop;   // the top level while auto gain is on
+    bool _autoTopOn = false;
     std::vector<float> _lr;   // the audio of one column, interleaved L/R
     int64_t _end = 0;         // where the newest column's audio ends in the stream
 };
@@ -182,12 +206,25 @@ Form WaveformEditor::buildForm() {
     f.push_back(popup("Scale", {{"Linear", ScaleLinear}, {"Decibels", ScaleDecibels}}, [p] { return p->levelScale; },
                       [p](int v) { p->levelScale = v; },
                       "Linear shows the wave's true shape. Decibels makes room for quiet parts: tails, noise, breaths."));
+    f.push_back(checkbox("Auto gain", [p] { return p->autoGain; }, [p](bool v) { p->autoGain = v; },
+                         "The top level follows the loudest peaks, so that quiet and loud material both fill the lanes: "
+                         "up at once when a peak nears the edge, down only once nothing louder is in view. The "
+                         "levels shown stay exact, for the scale moves with it, and the whole wave is redrawn to it. It "
+                         "stays at 0 dBFS or below."));
+    {
+        Row r = checkbox("Show AUTO tag", [p] { return p->showAutoTag; }, [p](bool v) { p->showAutoTag = v; },
+                         "A small AUTO in the corner of the plot while auto gain moves the scale");
+        r.enabled = [p] { return p->autoGain; };
+        f.push_back(r);
+    }
     {
         std::vector<std::pair<std::string, int>> levels;
         for (int db : kTopLevels) levels.emplace_back((db > 0 ? "+" : db < 0 ? "−" : "") + std::to_string(std::abs(db)) + " dBFS", db);
-        f.push_back(popup("Top level", levels, [p] { return p->topDb; }, [p](int v) { p->topDb = v; },
-                          "The level at a lane's edge. Lower it to magnify quiet material, raise it to see how far a "
-                          "signal goes over 0 dBFS."));
+        Row r = popup("Top level", levels, [p] { return p->topDb; }, [p](int v) { p->topDb = v; },
+                      "The level at a lane's edge. Lower it to magnify quiet material, raise it to see how far a "
+                      "signal goes over 0 dBFS.");
+        r.enabled = [p] { return !p->autoGain; };
+        f.push_back(r);
     }
     {
         Row r = slider("Range", kMinRangeDb, kMaxRangeDb, [p] { return p->rangeDb; },

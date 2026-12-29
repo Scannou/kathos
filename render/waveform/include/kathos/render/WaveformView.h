@@ -30,11 +30,18 @@ public:
     // the wave already there.
     void applySettings(const WaveformSettings& settings);
 
+    // The level at a lane's edge while auto gain moves it (the settings' Top level
+    // otherwise): the wave already there is redrawn to it, unlike the
+    // Spectrogram's colours, so that its heights compare.
+    void setTopDb(double topDb);
+
     // Line up with the Spectrogram's time axis, if there is one (Kathos Suite), or
     // no longer. Call every frame, before what follows.
     void lineUp();
     // Columns to append per second of audio.
     double columnsPerSecond() const;
+    // How much of it the plot holds.
+    double secondsShown() const;
     // How far behind the newest audio the newest column is to be, in seconds.
     double delay() const;
     // Width of the labels right of the plot.

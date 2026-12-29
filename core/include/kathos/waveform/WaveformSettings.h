@@ -10,6 +10,7 @@
 #pragma once
 
 #include "kathos/core/Appearance.h"
+#include "kathos/core/AutoTop.h"
 #include "kathos/meter/MeterThemes.h"
 #include "kathos/scope/ScopeSettings.h"
 #include "kathos/waveform/WaveformEngine.h"
@@ -101,6 +102,8 @@ struct WaveformSettings {
     // Levels
     int levelScale = ScaleLinear;
     int topDb = 0;                // one of kTopLevels
+    bool autoGain = false;        // the top level follows the material instead
+    bool showAutoTag = true;      // "AUTO" in the plot's corner while auto gain is on
     int rangeDb = 60;             // from a lane's edge to its middle, in dB
     bool showRms = true;          // the wave dimmed outside its RMS level
     bool markOver = true;
@@ -154,6 +157,8 @@ void visitFields(WaveformSettings& s, Visitor&& v) {
     v("scroll_speed", s.scrollSpeed);
     v("level_scale", s.levelScale);
     v("top_db", s.topDb);
+    v("auto_gain", s.autoGain);
+    v("show_auto_tag", s.showAutoTag);
     v("range_db", s.rangeDb);
     v("show_rms", s.showRms);
     v("mark_over", s.markOver);
@@ -206,9 +211,11 @@ inline EngineSettings engineSettings(const WaveformSettings& settings) {
 class LevelMap {
 public:
     LevelMap() = default;
-    explicit LevelMap(const WaveformSettings& s)
-        : _decibels(s.levelScale == ScaleDecibels), _topDb(s.topDb), _rangeDb(s.rangeDb),
-          _gain(std::pow(10.0, -s.topDb / 20.0)) {}
+    // `topDb`: the level at a lane's edge, which auto gain moves.
+    LevelMap(const WaveformSettings& s, double topDb)
+        : _decibels(s.levelScale == ScaleDecibels), _topDb(topDb), _rangeDb(s.rangeDb),
+          _gain(std::pow(10.0, -topDb / 20.0)) {}
+    explicit LevelMap(const WaveformSettings& s) : LevelMap(s, s.topDb) {}
 
     double operator()(double sample) const {
         const double size = std::fabs(sample);
@@ -225,6 +232,31 @@ private:
     double _topDb = 0.0, _rangeDb = 60.0;
     double _gain = 1.0;
 };
+
+// How auto gain moves the top level, at most to 0 dBFS. It comes down only when
+// what is louder has left the plot, `secondsShown` wide: the whole wave is drawn
+// to the new level, which would cut that off.
+inline AutoTop::Settings autoTopSettings(const WaveformSettings& s, double secondsShown) {
+    AutoTop::Settings a = AutoTop::Settings::forDisplay(static_cast<float>(s.rangeDb));
+    if (s.levelScale == ScaleLinear) {
+        // A lane is only some 20 dB tall to the eye: less headroom, and larger
+        // steps for it, so that peaks have as much room to vary (7.5 dB) as in
+        // the other analyzers before the level moves. Not so far down that noise
+        // fills the lane.
+        a.headroomDb = 3.0f;
+        a.stepDb = 6.0f;
+        a.minTopDb = -36.0f;
+    }
+    a.holdSeconds = std::max(a.holdSeconds, secondsShown);
+    return a;
+}
+
+// The loudest peak of a column, in dBFS; -inf for silence.
+inline float peakDb(const Column& column, int lanes) {
+    float peak = 0.0f;
+    for (int i = 0; i < lanes; ++i) peak = std::max({peak, std::fabs(column.lanes[i].min), std::fabs(column.lanes[i].max)});
+    return 20.0f * std::log10(peak);
+}
 
 // --- Colour ---
 

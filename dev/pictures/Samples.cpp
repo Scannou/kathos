@@ -361,7 +361,7 @@ void waveform(const Take& take) {
         // them.
         take({name, size, false, [&](Canvas& c) {
             c.clear({0, 0, size.w, size.h}, picture.background());
-            picture.drawOverlay(c, strip, 0.0);
+            picture.drawOverlay(c, strip, 0.0, {});
         }});
     };
     WaveformSettings settings;
