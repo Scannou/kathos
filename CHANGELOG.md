@@ -27,8 +27,9 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ### Changed
 
-- Kathos Meter and Kathos Suite: LED bars take about half the CPU they did, the
-  more the longer the meter. At some text sizes the bars are sharper.
+- Kathos Meter and Kathos Suite: a meter with LED bars takes less CPU, down to
+  about half where it is as long as a screen. At some text sizes the bars are
+  sharper.
 
 ### Fixed
 
