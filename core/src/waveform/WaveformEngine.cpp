@@ -75,12 +75,12 @@ Column WaveformEngine::process(const float* lr, size_t frames) {
         Lane& lane = column.lanes[l];
         const size_t at = static_cast<size_t>(l);
         if (!_started && frames > 0) state.last = _signals[at];
-        lane.min = lane.max = state.last;
+        Part part{state.last, state.last, {}, seconds};
         double sum = 0.0;
         for (size_t i = 0; i < frames; ++i) {
             const float x = _signals[2 * i + at];
-            lane.min = std::min(lane.min, x);
-            lane.max = std::max(lane.max, x);
+            part.min = std::min(part.min, x);
+            part.max = std::max(part.max, x);
             sum += static_cast<double>(x) * x;
             state.highRun = x >= kFullScale ? state.highRun + 1 : 0;
             state.lowRun = x <= -kFullScale ? state.lowRun + 1 : 0;
@@ -97,9 +97,26 @@ Column WaveformEngine::process(const float* lr, size_t frames) {
                     const double x = _bandSignals[b][2 * i + at];
                     power += x * x;
                 }
-                state.bands[b] = std::max(power / count, state.bands[b] * fall);
+                part.bands[b] = power / count;
+            }
+            state.parts.push_back(part);
+            // Those that began before the time to hold.
+            double held = 0.0;
+            for (const Part& p : state.parts) held += p.seconds;
+            while (state.parts.size() > 1 && held - state.parts.front().seconds >= kHoldSeconds - 1e-9) {
+                held -= state.parts.front().seconds;
+                state.parts.pop_front();
             }
         }
+        lane.min = part.min;
+        lane.max = part.max;
+        double most[kBandCount] = {};
+        for (const Part& p : state.parts) {
+            lane.min = std::min(lane.min, p.min);
+            lane.max = std::max(lane.max, p.max);
+            for (int b = 0; b < kBandCount; ++b) most[b] = std::max(most[b], p.bands[b]);
+        }
+        for (int b = 0; b < kBandCount; ++b) state.bands[b] = std::max(most[b], state.bands[b] * fall);
         lane.rms = static_cast<float>(std::sqrt(state.power));
         for (int b = 0; b < kBandCount; ++b) lane.bands[b] = static_cast<float>(state.bands[b]);
     }

@@ -4,8 +4,9 @@
 //
 //  Kathos Waveform's analysis: turns the audio of one column of the picture into
 //  what is drawn there, per lane (left and right, mid and side, or one signal):
-//  the lowest and highest sample, the RMS level around it, how loud the lows,
-//  mids and highs are, and whether it reached full scale. Plain C++.
+//  the lowest and highest sample of the last moment, the RMS level around it,
+//  how loud the lows, mids and highs are, and whether it reached full scale.
+//  Plain C++.
 //
 
 #pragma once
@@ -13,6 +14,7 @@
 #include "kathos/scope/StereoAnalysis.h"
 
 #include <cstddef>
+#include <deque>
 #include <vector>
 
 namespace kathos::waveform {
@@ -33,11 +35,14 @@ inline int laneCount(int channels) { return channels == ChannelsLeftRight || cha
 enum Band { BandLow = 0, BandMid = 1, BandHigh = 2, kBandCount = 3 };
 
 struct Lane {
-    // The samples lie between these. The last one of the column before counts
-    // too, so that the columns of a slow wave join.
+    // The samples lie between these, and so do those of the kHoldSeconds before
+    // the column's end: a column of a bass note holds only a part of a period,
+    // and next to each other such parts are a comb that flickers as it scrolls.
+    // The last sample of the column before counts too, so that the columns of a
+    // slow wave join.
     float min = 0.0f, max = 0.0f;
     float rms = 0.0f;                  // over the last few hundredths of a second
-    float bands[kBandCount] = {};      // power; rises at once, falls smoothly
+    float bands[kBandCount] = {};      // power, the most in the same time; rises at once, falls smoothly
     bool overHigh = false, overLow = false;   // reached full scale, upwards or downwards
 };
 
@@ -57,6 +62,8 @@ public:
     // clip light has it: a peak normalised to full scale is not a clip.
     static constexpr int kFullScaleRun = 3;
     static constexpr float kFullScale = 0.99999f;
+    // A period of 40 Hz.
+    static constexpr double kHoldSeconds = 0.025;
 
     // Starts over when anything changes.
     void configure(const EngineSettings& settings, double sampleRate);
@@ -70,7 +77,15 @@ public:
     Column process(const float* lr, size_t frames);
 
 private:
+    // What one column holds by itself.
+    struct Part {
+        float min = 0.0f, max = 0.0f;
+        double bands[kBandCount] = {};
+        double seconds = 0.0;
+    };
+
     struct State {
+        std::deque<Part> parts;   // the columns of the last kHoldSeconds, the newest last
         float last = 0.0f;        // the last sample
         double power = 0.0;       // smoothed, for the RMS level
         double bands[kBandCount] = {};
