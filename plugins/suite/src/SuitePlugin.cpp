@@ -156,7 +156,10 @@ std::vector<std::pair<std::string, std::string>> SuitePlugin::factoryPresets() {
     return {
         {"Horizontal (Monokai)", kSuitePresetHorizontal},
         {"Vertical (P3 amber)", kSuitePresetVertical},
-        // Every panel, the tuner and the compass included.
+        // For a whole screen, with the waveform.
+        {"Vertical, Meter on Top (P3 amber)", std::string(kSuiteLayoutTopMeter) + kSuiteSettingsLongMeter},
+        {"Vertical, Meter at the Bottom (P3 amber)", std::string(kSuiteLayoutBottomMeter) + kSuiteSettingsLongMeter},
+        // The tuner and the compass too.
         {"Vertical, All Panels (P3 amber)", kSuitePresetVerticalAll},
         // The vectorscope over the tuner, the analyzer over the spectrogram,
         // the meter on the right.

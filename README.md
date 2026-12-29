@@ -41,6 +41,12 @@ width and speed) and the compass with its chord shape:
 
 ![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below, the tuner's history under the spectrogram](assets/screenshots/kathos-suite-vertical-full.png)
 
+Vertical, Meter on Top (P3 amber) preset, for a whole screen: the meter as a
+long strip, the waveform lined up with the spectrogram under it, the
+vectorscope and the analyzer beside them:
+
+![Kathos Suite, Vertical, Meter on Top (P3 amber) preset: the level meter across the top, the waveform over the spectrogram with every hit in the same place, the vectorscope over the analyzer](assets/screenshots/kathos-suite-meter-on-top.png)
+
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
 
@@ -72,9 +78,9 @@ Or with analog VU meters:
   own trace. A Waveform there does the same, so every hit sits under its own
   spectrum
 - Freeze, Gain and the standalone app's Source are shared by all panels
-- Suite presets keep a whole setup, window size included: six factory ones
-  (above, plus Vertical and Classic) and your own. Suite Theme puts every panel on one
-  theme
+- Suite presets keep a whole setup, window size included: eight factory ones
+  (above, plus Vertical, one with the meter at the bottom, and Classic) and your
+  own. Suite Theme puts every panel on one theme
 
 ## Kathos Analyzer
 
@@ -251,7 +257,7 @@ Or with analog VU meters:
 - A red mark where the signal clips (three samples in a row at 0 dBFS, as in
   Kathos Meter). With the top level above 0 dBFS, what goes over is red too
 - Linear or decibel scale; top level from +12 to −30 dBFS, to see headroom or to
-  magnify quiet material
+  magnify quiet material. Or auto gain, which sets it by the loudest peaks
 - Click and hold to read how long ago, and how loud each channel peaked there
 - Scroll speed from an overview (15 points per second) to single transients
   (240); levels, times and channel names each on or off
@@ -319,8 +325,9 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   setups (the arrangement and every panel's settings), say one for the studio
   and one for playing live, and has "Use Current Settings for New Instances".
   Factory presets: Horizontal (Monokai), which a new suite starts with,
-  Vertical (P3 amber), Vertical, All Panels (P3 amber) with the tuner and the
-  compass, Classic (P31 green) with the tuner, and two thin strips
+  Vertical (P3 amber), Vertical, Meter on Top and Vertical, Meter at the Bottom
+  (P3 amber) for a whole screen, with the waveform, Vertical, All Panels (P3
+  amber) with the tuner and the compass, Classic (P31 green) with the tuner, and two thin strips
   (Solarized, with an LED or an analog VU meter) to put along the top of the
   screen above the DAW.
   Right-click → Suite Theme puts every panel on one theme. Right-click →
