@@ -9,11 +9,18 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [0.3.4] - 2026-12-29
 
-A new plugin, Kathos Waveform, and a picture that keeps time with the sound on
-Bluetooth headphones.
+Kathos for Windows, as a beta; a new plugin, Kathos Waveform; and a picture that
+keeps time with the sound on Bluetooth headphones.
 
 ### Added
 
+- Windows 10 (1809 or later) and 11, 64-bit, as a beta: every plugin as VST3 and
+  CLAP, and the standalone apps, which show what the PC is playing. The installer
+  is not signed yet, so Windows warns before it runs. Not there on Windows: Audio
+  Units, hiding the apps' title bar, and finding the delay of Bluetooth headphones
+  by itself (Settings → Sync → Display delay sets it). Known issue: on one PC with
+  an NVIDIA card and a 240 Hz screen, the screen goes black for a few seconds when
+  an app opens.
 - Kathos Waveform, a new plugin and app: the scrolling wave, left over right, mid
   over side or one signal, colored by what dominates it (lows, mids or highs) or
   in one color. Brighter inside its RMS level, marked where it clips, in a
@@ -25,7 +32,7 @@ Bluetooth headphones.
 - Kathos Suite: two factory presets for a whole screen, Vertical, Meter on Top and
   Vertical, Meter at the Bottom (P3 amber): the waveform against the
   spectrogram, the analyzer, the vectorscope and the meter as a long strip.
-- All plugins and apps: the picture waits for the output device, so that it
+- All plugins and apps on the Mac: the picture waits for the output device, so that it
   matches what you hear on Bluetooth headphones too, which play up to a third of
   a second late. Settings → Sync switches it off or adjusts it for each output
   device (Kathos Suite: on the General tab).

@@ -41,14 +41,15 @@ body:
     attributes:
       label: Kathos version
       description: Right-click the plugin → About.
-      placeholder: 0.1.8
+      placeholder: 0.3.4
     validations:
       required: true
   - type: input
-    id: macos
+    id: system
     attributes:
-      label: macOS version and Mac
-      placeholder: macOS 15.1, Apple silicon
+      label: System
+      description: The version of macOS or Windows, and the Mac or the graphics card.
+      placeholder: macOS 15.1, Apple silicon / Windows 11 24H2, NVIDIA RTX 4080
     validations:
       required: true
   - type: textarea
@@ -71,6 +72,7 @@ body:
     attributes:
       label: Crash report
       description: >
-        If it crashed: the report from Console.app → Crash Reports (or the
+        If it crashed: on the Mac the report from Console.app → Crash Reports, on
+        Windows the error from Event Viewer → Windows Logs → Application (or the
         host's own crash log). Paste the first 100 lines or attach the file.
       render: text

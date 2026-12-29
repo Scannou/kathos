@@ -5,22 +5,24 @@
 </picture>
 </p>
 
-A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
-all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
-Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
+Seven audio analyzers for macOS and Windows: a spectrum analyzer, a
+vectorscope, a spectrogram, a level meter, a tuner with a pitch history, the
+twelve notes on a wheel (Compass) and a scrolling waveform colored by frequency.
+Together in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
+Audio Unit plugins (Audio Unit on the Mac only) and standalone apps.
+Audio passes through untouched, with zero latency.
+
+The first four were ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
-Also Kathos Tuner, a chromatic tuner with a pitch history, Kathos Compass,
-the twelve notes on a wheel, and Kathos Waveform, the scrolling wave colored by
-frequency: on their own or as panels of the suite.
-Audio passes through untouched, with zero latency. 
 
 Kathos was called P31 Plugins (p31-plugins) before 0.2.3, after P31, 
 the green phosphor of oscilloscope tubes. Another audio plugin project already 
 had that name, so it became Kathos, from the cathode-ray tube itself. 
 The phosphor names live on in the colour themes.
 
-Status: the latest release is 0.3.3; `main` is working toward 0.3.4. macOS 12+
-(Apple silicon and Intel). 
+Status: the latest release is 0.3.4, the first with an installer for Windows,
+which is a beta. macOS 12 or later (Apple silicon and Intel), Windows 10 (1809
+or later) and 11 (64-bit).
 Installers are on the [Releases](https://github.com/Scannou/kathos/releases) page.
 
 Kathos is free. If it is useful to you, you can
@@ -297,7 +299,8 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   the version and licenses.
 - **Presets**: the Presets button on the settings page (or the right-click
   menu) has factory presets, your own presets (saved in
-  `~/Library/Audio/Presets/Kathos/<plugin>/`) and "Use Current Settings for New
+  `~/Library/Audio/Presets/Kathos/<plugin>/`, on Windows in
+  `%APPDATA%\Kathos\<plugin>\Presets`) and "Use Current Settings for New
   Instances". Loading a preset keeps the instance's light / dark appearance.
 - **Parameters** (automatable): *Freeze* holds the picture still, *Gain*
   (±24 dB) changes the level the analyzer sees (in Kathos Meter it shifts every
@@ -310,6 +313,8 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   it by hand, for headphones that report it wrong, and is remembered for each
   output device in all Kathos plugins and apps. In Kathos Suite it is on the
   General tab. The audio is never delayed, and a bounce is measured without it.
+  On Windows, which does not tell the delay, set it by hand: Settings → Sync →
+  Display delay.
 - **Readout**: in Kathos Analyzer, hover over the spectrum for the frequency, the
   nearest note with its offset in cents, and the level; click to reset held
   peaks. In Kathos Spectrogram, click and hold for the frequency and nearest
@@ -334,8 +339,8 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   Panels has "Reset Layout". A panel's own presets (right-click → Analyzer
   Presets and so on) are those of its plugin: a preset saved in Kathos Analyzer
   shows up in the suite's Analyzer panel and the other way round.
-- **Standalone apps**: they show everything the Mac is playing (macOS 14.2 or
-  later; macOS asks once for permission to record system audio). The settings
+- **Standalone apps**: they show everything the computer is playing (on the Mac
+  from macOS 14.2; macOS asks once for permission to record system audio). The settings
   window's General tab (also the app menu's Settings…, ⌘,) has the Source:
   switch it to Input device to analyse an input instead, chosen there with its
   input channels (kept between launches, also while the device is not
@@ -346,7 +351,7 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   back to one of its inputs (on RME interfaces: Loopback in TotalMix FX) and
   pick that input's channels. On older macOS the apps show the input device.<br>
   ![How a standalone app gets the system audio: macOS sends the original, untouched, to the output driver, the audio interface's own mixer and the speakers, and a copy through a process tap to the Kathos app; the interface's loopback, chosen as Input device, is the other way in](assets/diagrams/system-audio.svg)
-- **Hidden title bar** (standalone apps): untick General → Show title bar and
+- **Hidden title bar** (standalone apps, macOS): untick General → Show title bar and
   the analyzers fill the whole window. Drag the window's top edge to move it,
   or hold ⌘ and drag anywhere; the close, minimize and zoom buttons appear
   while the pointer is over the top edge.
@@ -355,6 +360,8 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   DAW.
 
 ## Install
+
+### macOS
 
 Download `Kathos-Plugins-<version>.pkg` from the latest
 [release](https://github.com/Scannou/kathos/releases/latest) and run it.
@@ -379,14 +386,34 @@ To uninstall, delete `Kathos Analyzer.*`, `Kathos Vectorscope.*`, `Kathos Spectr
 `Kathos Meter.*`, `Kathos Suite.*`, `Kathos Tuner.*`, `Kathos Compass.*` and `Kathos Waveform.*` from those folders, then
 `pkgutil --pkgs | grep com.scannou.kathos | xargs -n1 sudo pkgutil --forget`.
 
+### Windows (beta)
+
+Download `Kathos-Plugins-<version>-Windows.exe` from the same
+[release](https://github.com/Scannou/kathos/releases/latest) and run it. It is not
+signed yet, so Windows may say "Windows protected your PC": click *More info*,
+then *Run anyway*. Choose the formats you want in the installer:
+
+| Format | Installs to |
+|---|---|
+| VST3 | `C:\Program Files\Common Files\VST3` |
+| CLAP | `C:\Program Files\Common Files\CLAP` |
+| Standalone apps | `C:\Program Files\Kathos` |
+
+Uninstall it in Windows Settings → Apps. Different from the Mac: no Audio Units,
+the title bar of the apps cannot be hidden, and the display delay for Bluetooth
+headphones is set by hand. Known issue: on one PC with an NVIDIA card and a
+240 Hz screen, the screen goes black for a few seconds when an app opens.
+
 ## Feedback
 
 Bugs and ideas: [GitHub Issues](https://github.com/Scannou/kathos/issues).
-Tested in Ableton Live and Bitwig; every build passes clap-validator, the VST3 validator,
-`auval` and pluginval, so other hosts should work too. Please report one that
+Tested in Ableton Live and Bitwig on the Mac, and in Ableton Live on Windows 11. Every build passes
+clap-validator and pluginval, on the Mac also the VST3 validator and `auval`, so other hosts should work too. Please report one that
 does not, with the host's name and version.
 
 ## Requirements
+
+To build it on the Mac (for Windows see [On Windows](#on-windows)):
 
 - macOS 12+ (builds universal arm64 + x86_64)
 - Xcode command line tools, CMake 3.25+, Ninja: `brew install cmake ninja`
@@ -431,8 +458,8 @@ ctest --test-dir build/core -C Release
 
 ### On Windows
 
-Every plugin builds as VST3, CLAP and app; not released yet. Presets go to
-`%APPDATA%\Kathos`. With Visual Studio 2022 and CMake, from Git Bash:
+Every plugin builds as VST3, CLAP and app. With Visual Studio 2022 and CMake,
+from Git Bash:
 
 ```sh
 git config --global core.autocrlf false     # before cloning: the patches need it
@@ -446,7 +473,8 @@ build/windows/dev/Release/kathos-snapshot.exe "<the .clap>" pictures
 scales it, uses its menu, settings and presets and saves a picture of each. CI does
 all this and keeps the plugins and apps (`Kathos-Windows-test`), the pictures
 (`Windows-editor`) and an installer (`Kathos-Windows-installer`, from
-`scripts/windows-installer.iss` with Inno Setup).
+`scripts/windows-installer.iss` with Inno Setup), each with the date and time of
+the build after its name.
 
 ## Look at an editor without a DAW
 
@@ -524,8 +552,11 @@ test the components that are installed, not those in `build-dir`: build with
 ## Releases
 
 ```sh
-scripts/package.sh            # Release build -> dist/Kathos-Plugins-<version>.pkg
+scripts/package.sh            # Release build -> dist/Kathos-Plugins-<version>_<date>_<time>.pkg
 ```
+
+The date and time (`_2026-12-29_20-33`) tell a build from a release;
+`KATHOS_STAMP= scripts/package.sh` leaves them out.
 
 Without signing variables the bundles are ad-hoc signed and the package is
 unsigned: fine on this Mac, not for anyone else. For a distributable package:
@@ -549,10 +580,11 @@ name has letters outside ASCII, which `codesign` fails to match.
 CI (`.github/workflows/ci.yml`) builds, tests, validates and packages every push
 and pull request, except pushes that only change documentation, screenshots or
 the website: the plugins and apps on macOS and on Windows, and the core on Linux
-and Windows. The unsigned Mac package is attached to each run
-(`Kathos-macOS-installer`). Pushing a tag
+and Windows. The unsigned installers are attached to each run
+(`Kathos-macOS-installer` and `Kathos-Windows-installer`), with the date and time
+(Prague) in their names. Pushing a tag
 `v<version>` (matching `project(... VERSION ...)` in CMakeLists.txt) also
-publishes a GitHub release. Before tagging, rename `## [Unreleased]` in
+publishes a GitHub release with both installers. Before tagging, rename `## [Unreleased]` in
 [CHANGELOG.md](CHANGELOG.md) to `## [<version>] - <date>`, open a new empty
 `## [Unreleased]` above it and update the compare links at the bottom; CI
 refuses a tag without that section. Then:
