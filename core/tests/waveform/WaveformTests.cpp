@@ -78,6 +78,38 @@ TEST_CASE("Waveform: the columns of a slow wave join") {
     CHECK(least > 0.7f * most);
 }
 
+TEST_CASE("Waveform: a bass note is a solid shape, not a comb") {
+    // Column widths of 60 to 480 per second, notes from 40 Hz up.
+    for (size_t hop : {800u, 400u, 300u, 200u, 100u}) {
+        for (double hz : {40.0, 50.0, 65.0, 90.0}) {
+            CAPTURE(hop);
+            CAPTURE(hz);
+            WaveformEngine e = engine();
+            const std::vector<Column> all = columns(e, sine(hz, 0.8, 48000), hop);
+            float leastBand = 1.0f, mostBand = 0.0f;
+            for (size_t i = all.size() / 2; i < all.size(); ++i) {
+                const Lane& lane = all[i].lanes[0];
+                CHECK(lane.max > 0.76f);
+                CHECK(lane.min < -0.76f);
+                leastBand = std::min(leastBand, lane.bands[BandLow]);
+                mostBand = std::max(mostBand, lane.bands[BandLow]);
+            }
+            CHECK(leastBand > 0.5f * mostBand);
+        }
+    }
+}
+
+TEST_CASE("Waveform: a hit begins in its own column and is soon over") {
+    WaveformEngine e = engine();
+    std::vector<float> lr(48000 * 2, 0.0f);
+    lr[2 * 24000] = 0.9f;
+    const std::vector<Column> all = columns(e, lr, 400);
+    CHECK(all[59].lanes[0].max == 0.0f);
+    CHECK(all[60].lanes[0].max == 0.9f);
+    CHECK(all[62].lanes[0].max == 0.9f);   // 25 ms
+    CHECK(all[63].lanes[0].max == 0.0f);
+}
+
 TEST_CASE("Waveform: the first column starts at its own first sample") {
     WaveformEngine e = engine();
     const std::vector<float> high(200, 0.5f);
@@ -85,6 +117,9 @@ TEST_CASE("Waveform: the first column starts at its own first sample") {
     // What follows joins on, also a column without audio.
     const std::vector<float> low(200, -0.25f);
     CHECK(e.process(low.data(), 100).lanes[0].max == 0.5f);
+    // The 0.5 is not long ago enough to be forgotten.
+    CHECK(e.process(nullptr, 0).lanes[0].max == 0.5f);
+    for (int i = 0; i < 12; ++i) e.process(low.data(), 100);
     CHECK(e.process(nullptr, 0).lanes[0].max == -0.25f);
     // After a gap it does not.
     e.reset();
