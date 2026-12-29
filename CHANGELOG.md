@@ -7,6 +7,11 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-29
+
+A new plugin, Kathos Waveform, and a picture that keeps time with the sound on
+Bluetooth headphones.
+
 ### Added
 
 - Kathos Waveform, a new plugin and app: the scrolling wave, left over right, mid
@@ -37,6 +42,9 @@ page on GitHub carries its section from here plus the list of its commits.
   longer switches the hidden needle between LINEAR and FINE.
 - Kathos Spectrogram on the Mac: faint, evenly spaced lines across the picture
   while it scrolled.
+- Kathos Suite: loading a preset or a project that hides a panel, while a number
+  was being edited in that panel's settings, put the panel's old settings back
+  over the loaded ones.
 
 ## [0.3.3] - 2026-12-27
 
@@ -695,7 +703,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/Scannou/kathos/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Scannou/kathos/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Scannou/kathos/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/Scannou/kathos/compare/v0.3.0...v0.3.1
