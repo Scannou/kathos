@@ -17,6 +17,7 @@
 #include <kathos/render/SpectrumPicture.h>
 #include <kathos/render/Toolbar.h>
 #include <kathos/render/TunerPicture.h>
+#include <kathos/render/WaveformPicture.h>
 
 #include <kathos/meter/MeterSettings.h>
 
@@ -343,6 +344,34 @@ void spectrogram(const Take& take) {
     add("spectrogram-inside-light", {500, 420}, false, settings, {350, 126});
 }
 
+void waveform(const Take& take) {
+    using namespace kathos::waveform;
+    const auto add = [&](const char* name, Size size, bool dark, const WaveformSettings& settings, ui::Point probe) {
+        WaveformPicture picture;
+        picture.setAppearance(dark);
+        picture.applySettings(settings);
+        picture.setSize(size, 1.0);
+        picture.layout();
+        picture.setProbe(probe);
+        WaveformEngine engine;
+        engine.configure(engineSettings(settings), kSampleRate);
+        WaveformStrip strip;
+        for (const Column& column : waveColumns(engine, 700, 400)) strip.append(column);
+        // The scrolling tiles are the system's: the background stands in for
+        // them.
+        take({name, size, false, [&](Canvas& c) {
+            c.clear({0, 0, size.w, size.h}, picture.background());
+            picture.drawOverlay(c, strip, 0.0);
+        }});
+    };
+    WaveformSettings settings;
+    add("waveform-default", {600, 260}, true, settings, {240, 90});
+    applyTheme(settings, 11);
+    settings.levelScale = ScaleDecibels;
+    settings.channels = ChannelsMid;
+    add("waveform-decibels-light", {500, 200}, false, settings, {420, 60});
+}
+
 } // namespace
 
 void samples(const Take& take) {
@@ -354,6 +383,7 @@ void samples(const Take& take) {
     scope(take);
     spectrum(take);
     spectrogram(take);
+    waveform(take);
 }
 
 } // namespace pictures

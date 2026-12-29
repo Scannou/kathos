@@ -1,0 +1,91 @@
+//
+//  WaveformEngine.h
+//  kathos-core
+//
+//  Kathos Waveform's analysis: turns the audio of one column of the picture into
+//  what is drawn there, per lane (left and right, mid and side, or one signal):
+//  the lowest and highest sample, the RMS level around it, how loud the lows,
+//  mids and highs are, and whether it reached full scale. Plain C++.
+//
+
+#pragma once
+
+#include "kathos/scope/StereoAnalysis.h"
+
+#include <cstddef>
+#include <vector>
+
+namespace kathos::waveform {
+
+// Which signals are drawn, one lane each.
+enum Channels {
+    ChannelsLeftRight = 0,
+    ChannelsMidSide = 1,    // (L + R) / 2 over (L - R) / 2
+    ChannelsMid = 2,
+    ChannelsLeft = 3,
+    ChannelsRight = 4,
+    ChannelsSide = 5,
+};
+
+constexpr int kMaxLanes = 2;
+inline int laneCount(int channels) { return channels == ChannelsLeftRight || channels == ChannelsMidSide ? 2 : 1; }
+
+enum Band { BandLow = 0, BandMid = 1, BandHigh = 2, kBandCount = 3 };
+
+struct Lane {
+    // The samples lie between these. The last one of the column before counts
+    // too, so that the columns of a slow wave join.
+    float min = 0.0f, max = 0.0f;
+    float rms = 0.0f;                  // over the last few hundredths of a second
+    float bands[kBandCount] = {};      // power; rises at once, falls smoothly
+    bool overHigh = false, overLow = false;   // reached full scale, upwards or downwards
+};
+
+struct Column {
+    Lane lanes[kMaxLanes];
+};
+
+struct EngineSettings {
+    int channels = ChannelsLeftRight;
+    double lowHz = 200.0;     // low / mid crossover
+    double highHz = 2000.0;   // mid / high crossover
+};
+
+class WaveformEngine {
+public:
+    // Full scale is reached with this many samples in a row, as Kathos Meter's
+    // clip light has it: a peak normalised to full scale is not a clip.
+    static constexpr int kFullScaleRun = 3;
+    static constexpr float kFullScale = 0.99999f;
+
+    // Starts over when anything changes.
+    void configure(const EngineSettings& settings, double sampleRate);
+    // Forget the audio so far: what comes next does not follow it.
+    void reset();
+
+    double sampleRate() const { return _sampleRate; }
+
+    // The column of these interleaved L/R frames, which follow those of the
+    // call before.
+    Column process(const float* lr, size_t frames);
+
+private:
+    struct State {
+        float last = 0.0f;        // the last sample
+        double power = 0.0;       // smoothed, for the RMS level
+        double bands[kBandCount] = {};
+        int highRun = 0, lowRun = 0;   // samples in a row at full scale
+    };
+
+    void laneSignals(const float* lr, size_t frames);
+
+    EngineSettings _settings;
+    double _sampleRate = 0.0;
+    stereo::ThreeBandSplitter _splitter;
+    State _states[kMaxLanes];
+    bool _started = false;                    // there is a last sample
+    std::vector<float> _signals;              // the lanes' samples, interleaved
+    std::vector<float> _bandSignals[kBandCount];
+};
+
+} // namespace kathos::waveform

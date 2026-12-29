@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <string>
 #include <utility>
 
 using namespace kathos::suite;
@@ -72,11 +73,12 @@ void checkTiles(const Layout& layout, double w, double h) {
 
 } // namespace
 
-TEST_CASE("SuiteLayout: the default shows every panel but the tuner and the compass") {
+TEST_CASE("SuiteLayout: the default leaves the tuner, the compass and the waveform hidden") {
     const Layout layout;
-    CHECK(layout.count() == kPanelCount - 2);
+    CHECK(layout.count() == kPanelCount - 3);
     CHECK_FALSE(layout.contains(PanelTuner));
     CHECK_FALSE(layout.contains(PanelCompass));
+    CHECK_FALSE(layout.contains(PanelWaveform));
     // The meter in the right 16 %; in the rest the scope in the left 30 %,
     // beside the spectrum over the spectrogram.
     CHECK(same(paneRect(layout, PanelMeter, 1500, 600), 1260, 0, 240, 600));
@@ -249,7 +251,7 @@ TEST_CASE("SuiteLayout: broken text is refused and changes nothing") {
     CHECK_FALSE(layout.decode("layout.count=3\nlayout.0.kind=2\nlayout.0.value=5000\nlayout.1.kind=0\nlayout.1.value=1\n"
                               "layout.2.kind=0\nlayout.2.value=1\n"));
     // Unknown panel and kind.
-    CHECK_FALSE(layout.decode("layout.count=1\nlayout.0.kind=0\nlayout.0.value=6\n"));
+    CHECK_FALSE(layout.decode("layout.count=1\nlayout.0.kind=0\nlayout.0.value=" + std::to_string(kPanelCount) + "\n"));
     CHECK_FALSE(layout.decode("layout.count=1\nlayout.0.kind=5\nlayout.0.value=0\n"));
     CHECK(layout == before);
 
@@ -259,10 +261,11 @@ TEST_CASE("SuiteLayout: broken text is refused and changes nothing") {
     CHECK(layout.arrange(1000, 600).panes[1].rect.w == kMinPanelWidth);
 }
 
-TEST_CASE("SuiteLayout: the tuner and the compass show, move and round trip like the others") {
+TEST_CASE("SuiteLayout: the panels hidden at first show, move and round trip like the others") {
     Layout layout;
     REQUIRE(layout.show(PanelTuner, 1500, 600));
     REQUIRE(layout.show(PanelCompass, 1500, 600));
+    REQUIRE(layout.show(PanelWaveform, 1500, 600));
     CHECK(layout.count() == kPanelCount);
     CHECK(layout.swap(PanelCompass, PanelSpectrum));
     checkTiles(layout, 1500, 600);
@@ -311,17 +314,36 @@ TEST_CASE("A panel dropped at a place goes where that place says") {
     CHECK_FALSE(layout.dropped(PanelScope, 5, kH / 2, kW, kH));
 }
 
-TEST_CASE("Stacked panels and a tuner over a spectrogram are found") {
+TEST_CASE("Stacked panels and what follows a spectrogram are found") {
     Layout layout;
     constexpr double kW = 1200, kH = 600;
     const auto columns = stackedColumns(layout.arrange(kW, kH));
     REQUIRE(columns.size() == 1);
     CHECK(columns[0].size() == 2);   // the spectrum and the spectrogram
-    CHECK_FALSE(tunerFollowsSpectrogram(layout.arrange(kW, kH)));
+    CHECK_FALSE(followsSpectrogram(layout.arrange(kW, kH), PanelTuner));
     CHECK(layout.insert(PanelTuner, PanelSpectrogram, Edge::Top));
-    CHECK(tunerFollowsSpectrogram(layout.arrange(kW, kH)));
+    CHECK(followsSpectrogram(layout.arrange(kW, kH), PanelTuner));
     CHECK(layout.move(PanelTuner, PanelSpectrogram, Edge::Left));
-    CHECK_FALSE(tunerFollowsSpectrogram(layout.arrange(kW, kH)));
+    CHECK_FALSE(followsSpectrogram(layout.arrange(kW, kH), PanelTuner));
     CHECK(layout.moveToEdge(PanelTuner, Edge::Bottom));   // wider than the spectrogram, and touching it
-    CHECK(tunerFollowsSpectrogram(layout.arrange(kW, kH)));
+    CHECK(followsSpectrogram(layout.arrange(kW, kH), PanelTuner));
+    // The waveform under the spectrogram, the tuner still at the bottom.
+    CHECK_FALSE(followsSpectrogram(layout.arrange(kW, kH), PanelWaveform));
+    CHECK(layout.insert(PanelWaveform, PanelSpectrogram, Edge::Bottom));
+    CHECK(followsSpectrogram(layout.arrange(kW, kH), PanelWaveform));
+    CHECK_FALSE(followsSpectrogram(layout.arrange(kW, kH), PanelTuner));
+
+    // Two rows whose dividers were set by hand to meet: 2 points apart at this
+    // width. Far apart they do not count as lined up.
+    const auto rows = [](int top, int bottom) {
+        Layout l;
+        REQUIRE(l.decode("layout.count=7\nlayout.0.kind=2\nlayout.0.value=3000\nlayout.1.kind=1\nlayout.1.value=" +
+                         std::to_string(top) + "\nlayout.2.kind=0\nlayout.2.value=6\nlayout.3.kind=0\nlayout.3.value=3\n" +
+                         "layout.4.kind=1\nlayout.4.value=" + std::to_string(bottom) +
+                         "\nlayout.5.kind=0\nlayout.5.value=2\nlayout.6.kind=0\nlayout.6.value=0\n"));
+        return l.arrange(2400, 1200);
+    };
+    CHECK(followsSpectrogram(rows(4000, 4010), PanelWaveform));
+    CHECK(followsSpectrogram(rows(4010, 4000), PanelWaveform));
+    CHECK_FALSE(followsSpectrogram(rows(4000, 4200), PanelWaveform));
 }

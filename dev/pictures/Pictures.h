@@ -23,6 +23,7 @@ void tuner(const Take& take);
 void scope(const Take& take);
 void spectrum(const Take& take);
 void spectrogram(const Take& take);
+void waveform(const Take& take);
 
 // What a click does at each place of an analyzer's views, as text.
 std::string meterClicks();

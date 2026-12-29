@@ -1,0 +1,235 @@
+//
+//  WaveformTests.cpp
+//  kathos-core-tests
+//
+//  Kathos Waveform: what a column holds, full scale, the bands and their colour
+//  shares, heights, and the settings.
+//
+
+#include <kathos/core/StateCodec.h>
+#include <kathos/waveform/WaveformEngine.h>
+#include <kathos/waveform/WaveformSettings.h>
+
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <string>
+#include <vector>
+
+using namespace kathos::waveform;
+
+namespace {
+
+constexpr double kRate = 48000.0;
+constexpr double kPi = 3.14159265358979323846;
+
+WaveformEngine engine(int channels = ChannelsLeftRight) {
+    WaveformEngine e;
+    e.configure({channels, 200.0, 2000.0}, kRate);
+    return e;
+}
+
+// Interleaved, the right side `right` times the left.
+std::vector<float> sine(double hz, double amplitude, size_t frames, double right = 1.0) {
+    std::vector<float> lr(frames * 2);
+    for (size_t i = 0; i < frames; ++i) {
+        const double x = amplitude * std::sin(2.0 * kPi * hz * static_cast<double>(i) / kRate);
+        lr[2 * i] = static_cast<float>(x);
+        lr[2 * i + 1] = static_cast<float>(x * right);
+    }
+    return lr;
+}
+
+// The columns of `hop` frames each.
+std::vector<Column> columns(WaveformEngine& e, const std::vector<float>& lr, size_t hop) {
+    std::vector<Column> out;
+    for (size_t at = 0; at + hop <= lr.size() / 2; at += hop) out.push_back(e.process(lr.data() + 2 * at, hop));
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("Waveform: a column holds the wave's extremes and its RMS level") {
+    WaveformEngine e = engine();
+    const Column c = columns(e, sine(1000.0, 0.5, 48000, 0.5), 200).back();
+    CHECK(c.lanes[0].max == doctest::Approx(0.5).epsilon(0.01));
+    CHECK(c.lanes[0].min == doctest::Approx(-0.5).epsilon(0.01));
+    CHECK(c.lanes[0].rms == doctest::Approx(0.5 / std::sqrt(2.0)).epsilon(0.02));
+    CHECK(c.lanes[1].max == doctest::Approx(0.25).epsilon(0.01));
+    CHECK_FALSE(c.lanes[0].overHigh);
+    CHECK_FALSE(c.lanes[0].overLow);
+}
+
+TEST_CASE("Waveform: the columns of a slow wave join") {
+    WaveformEngine e = engine();
+    const std::vector<Column> all = columns(e, sine(30.0, 0.8, 9600), 100);
+    for (size_t i = 1; i < all.size(); ++i) {
+        const Lane &a = all[i - 1].lanes[0], &b = all[i].lanes[0];
+        CHECK(std::max(a.min, b.min) <= std::min(a.max, b.max));
+    }
+    // The RMS level does not follow the wave up and down.
+    float least = 1.0f, most = 0.0f;
+    for (size_t i = all.size() / 2; i < all.size(); ++i) {
+        least = std::min(least, all[i].lanes[0].rms);
+        most = std::max(most, all[i].lanes[0].rms);
+    }
+    CHECK(least > 0.7f * most);
+}
+
+TEST_CASE("Waveform: the first column starts at its own first sample") {
+    WaveformEngine e = engine();
+    const std::vector<float> high(200, 0.5f);
+    CHECK(e.process(high.data(), 100).lanes[0].min == 0.5f);
+    // What follows joins on, also a column without audio.
+    const std::vector<float> low(200, -0.25f);
+    CHECK(e.process(low.data(), 100).lanes[0].max == 0.5f);
+    CHECK(e.process(nullptr, 0).lanes[0].max == -0.25f);
+    // After a gap it does not.
+    e.reset();
+    CHECK(e.process(high.data(), 100).lanes[0].min == 0.5f);
+}
+
+TEST_CASE("Waveform: the lanes are the channels asked for") {
+    const std::vector<float> lr{0.8f, 0.2f, 0.8f, 0.2f};
+    const auto lane = [&](int channels, int index) { return engine(channels).process(lr.data(), 2).lanes[index].max; };
+    CHECK(lane(ChannelsLeftRight, 0) == doctest::Approx(0.8));
+    CHECK(lane(ChannelsLeftRight, 1) == doctest::Approx(0.2));
+    CHECK(lane(ChannelsMidSide, 0) == doctest::Approx(0.5));
+    CHECK(lane(ChannelsMidSide, 1) == doctest::Approx(0.3));
+    CHECK(lane(ChannelsMid, 0) == doctest::Approx(0.5));
+    CHECK(lane(ChannelsLeft, 0) == doctest::Approx(0.8));
+    CHECK(lane(ChannelsRight, 0) == doctest::Approx(0.2));
+    CHECK(lane(ChannelsSide, 0) == doctest::Approx(0.3));
+    CHECK(laneCount(ChannelsMidSide) == 2);
+    CHECK(laneCount(ChannelsSide) == 1);
+}
+
+TEST_CASE("Waveform: full scale takes three samples in a row, on its own side") {
+    const auto of = [](std::vector<float> left) {
+        std::vector<float> lr;
+        for (float x : left) lr.insert(lr.end(), {x, 0.0f});
+        WaveformEngine e = engine();
+        return e.process(lr.data(), left.size()).lanes[0];
+    };
+    CHECK_FALSE(of({0.0f, 1.0f, 1.0f, 0.0f, 1.0f}).overHigh);
+    CHECK(of({0.0f, 1.0f, 1.0f, 1.0f, 0.0f}).overHigh);
+    CHECK_FALSE(of({0.0f, 1.0f, 1.0f, 1.0f, 0.0f}).overLow);
+    CHECK(of({-1.2f, -1.1f, -1.3f}).overLow);
+
+    // Across two columns too.
+    WaveformEngine e = engine();
+    const std::vector<float> loud(4, 1.0f);
+    CHECK_FALSE(e.process(loud.data(), 2).lanes[0].overHigh);
+    CHECK(e.process(loud.data(), 2).lanes[0].overHigh);
+}
+
+TEST_CASE("Waveform: the loudest band gives the colour") {
+    const auto shares = [](double hz) {
+        WaveformEngine e = engine();
+        return bandShares(columns(e, sine(hz, 0.3, 24000), 200).back().lanes[0].bands);
+    };
+    CHECK(shares(50.0)[BandLow] > 0.95);
+    CHECK(shares(700.0)[BandMid] > 0.95);
+    CHECK(shares(9000.0)[BandHigh] > 0.95);
+    const auto sum = shares(200.0);
+    CHECK(sum[0] + sum[1] + sum[2] == doctest::Approx(1.0));
+    // Silence has a colour as well.
+    const float silent[kBandCount] = {};
+    CHECK(bandShares(silent)[BandMid] == 1.0);
+}
+
+TEST_CASE("Waveform: broken samples leave nothing behind") {
+    WaveformEngine e = engine();
+    std::vector<float> lr = sine(440.0, 0.5, 4800);
+    lr[100] = std::numeric_limits<float>::quiet_NaN();
+    lr[202] = std::numeric_limits<float>::infinity();
+    columns(e, lr, 200);
+    const Column c = columns(e, sine(440.0, 0.5, 48000), 200).back();
+    CHECK(c.lanes[0].max == doctest::Approx(0.5).epsilon(0.01));
+    CHECK(std::isfinite(c.lanes[0].rms));
+    for (float power : c.lanes[0].bands) CHECK(std::isfinite(power));
+}
+
+TEST_CASE("Waveform: any sample rate has stable bands") {
+    for (double rate : {8000.0, 16000.0, 44100.0, 192000.0}) {
+        CAPTURE(rate);
+        WaveformEngine e;
+        e.configure({ChannelsLeftRight, 1000.0, 12000.0}, rate);
+        Column c;
+        const std::vector<float> lr = sine(3000.0, 0.5, 20000);
+        for (const Column& column : columns(e, lr, 100)) c = column;
+        for (float power : c.lanes[0].bands) {
+            CHECK(std::isfinite(power));
+            CHECK(power <= 1.0f);
+        }
+    }
+}
+
+TEST_CASE("Waveform: heights rise with the sample in either scale") {
+    WaveformSettings s;
+    LevelMap linear(s);
+    CHECK(linear(0.0) == 0.0);
+    CHECK(linear(0.5) == doctest::Approx(0.5));
+    CHECK(linear(-0.5) == doctest::Approx(-0.5));
+    CHECK(linear(2.0) == 1.0);
+    CHECK(linear.ofDb(-6.0) == doctest::Approx(0.501).epsilon(0.01));
+
+    s.topDb = 6;
+    CHECK(LevelMap(s)(1.0) == doctest::Approx(0.501).epsilon(0.01));
+
+    s = {};
+    s.levelScale = ScaleDecibels;
+    s.rangeDb = 60;
+    const LevelMap decibels(s);
+    CHECK(decibels(0.0) == 0.0);
+    CHECK(decibels(1.0) == doctest::Approx(1.0));
+    CHECK(decibels(-std::pow(10.0, -30.0 / 20.0)) == doctest::Approx(-0.5));
+    CHECK(decibels(1e-6) == 0.0);
+    double last = -1.0;
+    for (int i = -100; i <= 100; ++i) {
+        CHECK(decibels(i / 100.0) >= last);
+        last = decibels(i / 100.0);
+    }
+}
+
+TEST_CASE("Waveform settings: sanitizing, state text, themes") {
+    WaveformSettings bad;
+    bad.channels = 17;
+    bad.scrollSpeed = 7;
+    bad.topDb = 5;
+    bad.rangeDb = 1000;
+    bad.levelScale = -1;
+    bad.colorMode = 9;
+    bad.lowHz = -4;
+    bad.highHz = 1000000;
+    bad.textSize = 99;
+    bad.theme = 400;
+    const WaveformSettings s = bad.sanitized();
+    CHECK(s.channels == ChannelsLeftRight);
+    CHECK(s.scrollSpeed == 120);
+    CHECK(s.topDb == 0);
+    CHECK(s.rangeDb == kMaxRangeDb);
+    CHECK(s.levelScale == ScaleLinear);
+    CHECK(s.colorMode == ColorBands);
+    CHECK(s.lowHz == kMinLowHz);
+    CHECK(s.highHz == kMaxHighHz);
+    CHECK(s.textSize == 10);
+    CHECK(s.theme == 0);
+
+    WaveformSettings custom;
+    custom.channels = ChannelsMidSide;
+    custom.showRms = false;
+    custom.topDb = -12;
+    custom.dark[ColorHigh] = 0xFF123456;
+    WaveformSettings back;
+    kathos::decodeSettings(kathos::encodeSettings(custom), back);
+    CHECK(kathos::encodeSettings(back) == kathos::encodeSettings(custom));
+    CHECK(back.dark[ColorHigh] == 0xFF123456);
+    CHECK(themeMatching(custom) == 0);
+
+    // The defaults are the default theme's colours.
+    CHECK(themeMatching(WaveformSettings{}) == kDefaultTheme);
+    CHECK(std::string(waveformThemes()[kDefaultTheme].name) == "P7 blue");
+}

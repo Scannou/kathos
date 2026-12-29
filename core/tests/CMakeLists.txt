@@ -31,6 +31,7 @@ add_executable(kathos-core-tests
     suite/SuiteLayoutTests.cpp
     suite/SuiteThemeTests.cpp
     tuner/TunerTests.cpp
+    waveform/WaveformTests.cpp
 )
 target_link_libraries(kathos-core-tests PRIVATE kathos-core doctest::doctest kathos-warnings)
 kathos_cxx20(kathos-core-tests)

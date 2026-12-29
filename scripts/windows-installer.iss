@@ -57,4 +57,5 @@ Name: "{group}\Kathos Spectrogram"; Filename: "{app}\Kathos Spectrogram.exe"; Co
 Name: "{group}\Kathos Meter"; Filename: "{app}\Kathos Meter.exe"; Components: apps
 Name: "{group}\Kathos Tuner"; Filename: "{app}\Kathos Tuner.exe"; Components: apps
 Name: "{group}\Kathos Compass"; Filename: "{app}\Kathos Compass.exe"; Components: apps
+Name: "{group}\Kathos Waveform"; Filename: "{app}\Kathos Waveform.exe"; Components: apps
 Name: "{group}\Kathos Suite"; Filename: "{app}\Kathos Suite.exe"; Components: apps

@@ -79,7 +79,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     env:
-      WINDOWS_PLUGINS: Analyzer Vectorscope Spectrogram Meter Tuner Compass Suite
+      WINDOWS_PLUGINS: Analyzer Vectorscope Spectrogram Meter Tuner Compass Waveform Suite
     defaults:
       run:
         shell: bash

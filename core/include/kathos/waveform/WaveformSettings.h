@@ -1,0 +1,248 @@
+//
+//  WaveformSettings.h
+//  kathos-core
+//
+//  Every user setting of Kathos Waveform as one plain value, its ranges, the
+//  colour themes, how levels map to heights and how the bands mix into a colour.
+//  Nothing here touches any platform API.
+//
+
+#pragma once
+
+#include "kathos/core/Appearance.h"
+#include "kathos/meter/MeterThemes.h"
+#include "kathos/scope/ScopeSettings.h"
+#include "kathos/waveform/WaveformEngine.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <iterator>
+#include <string>
+
+namespace kathos::waveform {
+
+enum LevelScale {
+    ScaleLinear = 0,     // height as in the samples
+    ScaleDecibels = 1,   // even steps in dB, so that quiet parts show
+};
+
+enum ColorMode {
+    ColorSingle = 0,
+    ColorBands = 1,      // by what is loudest: lows, mids or highs
+};
+
+// --- Ranges ---
+constexpr int kScrollSpeeds[] = {15, 30, 60, 120, 240};             // points per second; from 30 on as Kathos Spectrogram
+constexpr int kTopLevels[] = {12, 6, 0, -6, -12, -18, -24, -30};    // dBFS at a lane's edge
+constexpr int kMinRangeDb = 24;
+constexpr int kMaxRangeDb = 96;
+constexpr int kMinLowHz = 40;
+constexpr int kMaxLowHz = 1000;
+constexpr int kMinHighHz = 1000;
+constexpr int kMaxHighHz = 12000;
+constexpr int kTextSizes[] = {9, 10, 12, 14};
+
+enum ColorIndex {
+    ColorBackground = 0,
+    ColorText = 1,    // labels and the grid
+    ColorWave = 2,    // the wave in one colour
+    ColorOver = 3,    // full scale reached
+    ColorLow = 4,
+    ColorMid = 5,
+    ColorHigh = 6,
+    kColorCount = 7,
+};
+constexpr const char* kColorNames[kColorCount] = {"Background", "Text", "Wave", "Over", "Lows", "Mids", "Highs"};
+
+// --- Themes ---
+//
+// The same names and order as the other plugins' themes: Kathos Meter's
+// background, text, level and over colours, and Kathos Vectorscope's bands.
+
+struct WaveformTheme {
+    const char* name;
+    uint32_t light[kColorCount];
+    uint32_t dark[kColorCount];
+};
+
+constexpr int kThemeCount = meter::kMeterThemeCount;
+static_assert(scope::kThemeCount == kThemeCount);
+
+// `meter` holds a meter theme's colours, or its settings' in the same order.
+inline void coloursFrom(const uint32_t* meter, const scope::ScopeColors& scope, uint32_t* out) {
+    out[ColorBackground] = meter[0];
+    out[ColorText] = meter[1];
+    out[ColorWave] = meter[2];
+    out[ColorOver] = meter[4];
+    std::copy(std::begin(scope.bands), std::end(scope.bands), out + ColorLow);
+}
+
+inline const std::array<WaveformTheme, kThemeCount>& waveformThemes() {
+    static const std::array<WaveformTheme, kThemeCount> themes = [] {
+        std::array<WaveformTheme, kThemeCount> t{};
+        for (int i = 0; i < kThemeCount; ++i) {
+            t[i].name = meter::kMeterThemes[i].name;
+            coloursFrom(meter::kMeterThemes[i].light, scope::kThemes[i].light, t[i].light);
+            coloursFrom(meter::kMeterThemes[i].dark, scope::kThemes[i].dark, t[i].dark);
+        }
+        return t;
+    }();
+    return themes;
+}
+
+constexpr int kDefaultTheme = 14;   // P7 blue
+
+struct WaveformSettings {
+    int channels = ChannelsLeftRight;
+    int scrollSpeed = 120;        // points per second
+
+    // Levels
+    int levelScale = ScaleLinear;
+    int topDb = 0;                // one of kTopLevels
+    int rangeDb = 60;             // from a lane's edge to its middle, in dB
+    bool showRms = true;          // the wave dimmed outside its RMS level
+    bool markOver = true;
+
+    // Colour
+    int colorMode = ColorBands;
+    int lowHz = 200;              // low / mid crossover
+    int highHz = 2000;            // mid / high crossover
+
+    // Labels
+    bool showLevels = true;       // dB beside the plot
+    bool showTimes = true;        // seconds below it
+    bool showNames = true;        // L, R, M, S
+    int gridOpacity = 15;         // 0-100
+    int textSize = 10;            // one of kTextSizes
+
+    // Appearance
+    int appearance = AppearanceAuto;
+    int theme = kDefaultTheme;    // index into waveformThemes(); 0 = custom colors
+    uint32_t light[kColorCount] = {0xFFF0F4F9, 0xFF2F3D52, 0xFF2D6CC0, 0xFFD70015, 0xFFB86A00, 0xFF1B8A3A, 0xFF2D6CC0};
+    uint32_t dark[kColorCount] = {0xFF0A0E15, 0xFFC4D6EC, 0xFF6FB7FF, 0xFFFF453A, 0xFFFFB000, 0xFF4CFF7C, 0xFF6FB7FF};
+
+    // A copy with every value inside the range the controls offer (state
+    // loaded from disk is untrusted).
+    WaveformSettings sanitized() const {
+        WaveformSettings s = *this;
+        const auto pick = [](int v, int lo, int hi, int fallback) { return v < lo || v > hi ? fallback : v; };
+        const auto oneOf = [](int v, const auto& choices, int fallback) {
+            return std::find(std::begin(choices), std::end(choices), v) != std::end(choices) ? v : fallback;
+        };
+        s.channels = pick(channels, ChannelsLeftRight, ChannelsSide, ChannelsLeftRight);
+        s.scrollSpeed = oneOf(scrollSpeed, kScrollSpeeds, 120);
+        s.levelScale = pick(levelScale, ScaleLinear, ScaleDecibels, ScaleLinear);
+        s.topDb = oneOf(topDb, kTopLevels, 0);
+        s.rangeDb = std::clamp(rangeDb, kMinRangeDb, kMaxRangeDb);
+        s.colorMode = pick(colorMode, ColorSingle, ColorBands, ColorBands);
+        s.lowHz = std::clamp(lowHz, kMinLowHz, kMaxLowHz);
+        s.highHz = std::clamp(highHz, kMinHighHz, kMaxHighHz);
+        s.gridOpacity = std::clamp(gridOpacity, 0, 100);
+        s.textSize = oneOf(textSize, kTextSizes, 10);
+        s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
+        s.theme = pick(theme, 0, kThemeCount - 1, 0);
+        return s;
+    }
+};
+
+// Every field with its state key, for StateWriter / StateReader.
+template <class Visitor>
+void visitFields(WaveformSettings& s, Visitor&& v) {
+    v("channels", s.channels);
+    v("scroll_speed", s.scrollSpeed);
+    v("level_scale", s.levelScale);
+    v("top_db", s.topDb);
+    v("range_db", s.rangeDb);
+    v("show_rms", s.showRms);
+    v("mark_over", s.markOver);
+    v("color_mode", s.colorMode);
+    v("low_hz", s.lowHz);
+    v("high_hz", s.highHz);
+    v("show_levels", s.showLevels);
+    v("show_times", s.showTimes);
+    v("show_names", s.showNames);
+    v("grid_opacity", s.gridOpacity);
+    v("text_size", s.textSize);
+    v("appearance", s.appearance);
+    v("theme", s.theme);
+    static constexpr const char* kColorKeys[kColorCount] = {"background", "text", "wave", "over", "low", "mid", "high"};
+    for (int i = 0; i < kColorCount; ++i) {
+        v(std::string("light.") + kColorKeys[i], s.light[i]);
+        v(std::string("dark.") + kColorKeys[i], s.dark[i]);
+    }
+}
+
+inline void applyTheme(WaveformSettings& s, int index) {
+    if (index <= 0 || index >= kThemeCount) return;
+    const WaveformTheme& t = waveformThemes()[index];
+    std::copy(std::begin(t.light), std::end(t.light), s.light);
+    std::copy(std::begin(t.dark), std::end(t.dark), s.dark);
+    s.theme = index;
+}
+
+// The preset whose colors all match `s`, or 0 (Custom) if none does.
+inline int themeMatching(const WaveformSettings& s) {
+    for (int i = 1; i < kThemeCount; ++i) {
+        const WaveformTheme& t = waveformThemes()[i];
+        if (std::equal(std::begin(s.light), std::end(s.light), t.light) &&
+            std::equal(std::begin(s.dark), std::end(s.dark), t.dark)) {
+            return i;
+        }
+    }
+    return 0;
+}
+
+inline EngineSettings engineSettings(const WaveformSettings& settings) {
+    const WaveformSettings s = settings.sanitized();
+    return {s.channels, static_cast<double>(s.lowHz), static_cast<double>(s.highHz)};
+}
+
+// --- Levels ---
+
+// How far from a lane's middle (0) to its edge (1, or -1 downwards) a sample is
+// drawn. Rises with the sample, so a column's lowest and highest stay so.
+class LevelMap {
+public:
+    LevelMap() = default;
+    explicit LevelMap(const WaveformSettings& s)
+        : _decibels(s.levelScale == ScaleDecibels), _topDb(s.topDb), _rangeDb(s.rangeDb),
+          _gain(std::pow(10.0, -s.topDb / 20.0)) {}
+
+    double operator()(double sample) const {
+        const double size = std::fabs(sample);
+        const double at = !_decibels ? size * _gain : size > 0.0 ? ofDb(20.0 * std::log10(size)) : 0.0;
+        return std::copysign(std::min(at, 1.0), sample);
+    }
+    // The same for a level in dBFS; over 1 beyond the edge.
+    double ofDb(double db) const {
+        return _decibels ? std::max(0.0, (db - _topDb) / _rangeDb + 1.0) : std::pow(10.0, db / 20.0) * _gain;
+    }
+
+private:
+    bool _decibels = false;
+    double _topDb = 0.0, _rangeDb = 60.0;
+    double _gain = 1.0;
+};
+
+// --- Colour ---
+
+// How much of each band's colour goes into a lane's, together 1. Music falls
+// off towards the highs, so those count for more; squared, so that the loudest
+// band gives the colour and an even mix stays rare.
+inline std::array<double, kBandCount> bandShares(const float* power) {
+    constexpr double kBoost[kBandCount] = {1.0, 3.0, 10.0};   // 0, 5 and 10 dB
+    std::array<double, kBandCount> shares{};
+    double sum = 0.0;
+    for (int b = 0; b < kBandCount; ++b) {
+        const double p = std::max(0.0, static_cast<double>(power[b])) * kBoost[b];
+        shares[b] = p * p;
+        sum += shares[b];
+    }
+    if (!(sum > 0.0)) return {0.0, 1.0, 0.0};
+    for (double& share : shares) share /= sum;
+    return shares;
+}
+
+} // namespace kathos::waveform

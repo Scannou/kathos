@@ -8,6 +8,7 @@ if (NOT KATHOS_BUILD_PLUGINS)
         ../spectrogram/src/SpectrogramEditor.cpp
         ../spectrum/src/SpectrumEditor.cpp
         ../tuner/src/TunerEditor.cpp
+        ../waveform/src/WaveformEditor.cpp
     )
     target_include_directories(kathos-editors-portable PRIVATE include "${PROJECT_SOURCE_DIR}/libs/clap/include")
     target_link_libraries(kathos-editors-portable PRIVATE kathos-pictures-portable kathos-core kathos-warnings)

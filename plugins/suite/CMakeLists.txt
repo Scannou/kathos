@@ -17,8 +17,9 @@ kathos_add_plugin(
         ../meter/src/MeterMeasurement.cpp
         ../tuner/src/TunerEditor.cpp
         ../compass/src/CompassEditor.cpp
+        ../waveform/src/WaveformEditor.cpp
     LINK kathos-render-suite kathos-render-spectrum kathos-render-scope kathos-render-spectrogram kathos-render-meter
-         kathos-render-tuner kathos-render-compass
+         kathos-render-tuner kathos-render-compass kathos-render-waveform
 )
 target_include_directories(kathos-suite-impl PRIVATE ../spectrum/src ../scope/src ../spectrogram/src ../meter/src
-                           ../tuner/src ../compass/src)
+                           ../tuner/src ../compass/src ../waveform/src)

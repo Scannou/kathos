@@ -21,6 +21,7 @@
 #include "SpectrumEditor.h"
 #include "SuitePlugin.h"
 #include "TunerEditor.h"
+#include "WaveformEditor.h"
 
 #include <kathos/render/PresetMenu.h>
 #include <kathos/render/SuiteShell.h>
@@ -52,6 +53,7 @@ constexpr std::array<PanelInfo, kPanelCount> kPanelInfos{{
     {PanelMeter, "Meter", "Peak, RMS and loudness, measured only while shown"},
     {PanelTuner, "Tuner", "The pitch of one note, and how it moved"},
     {PanelCompass, "Compass", "The notes of a chord or a whole mix on a wheel"},
+    {PanelWaveform, "Waveform", "The wave itself, scrolling, colored by frequency"},
 }};
 
 const char* panelName(int panel) {
@@ -155,6 +157,7 @@ private:
             case PanelSpectrogram: return makeSpectrogramEditor(_plugin.spectrogram(), width, height);
             case PanelTuner: return makeTunerEditor(_plugin.tuner(), width, height);
             case PanelCompass: return makeCompassEditor(_plugin.compass(), width, height);
+            case PanelWaveform: return makeWaveformEditor(_plugin.waveform(), width, height);
             default: return makeMeterEditor(_plugin.meter(), _plugin.meterMeasurement(), width, height);
         }
     }

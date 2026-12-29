@@ -23,10 +23,10 @@ set(pages Controls.cpp DialogPage.cpp SettingsPage.cpp Toolbar.cpp)
 list(TRANSFORM pages PREPEND "${PROJECT_SOURCE_DIR}/render/common/src/")
 add_executable(kathos-pictures ${pages} pictures/main.mm pictures/Data.cpp pictures/Samples.cpp pictures/Compass.mm pictures/Meter.mm
                pictures/Tuner.mm pictures/Scope.mm
-               pictures/Spectrum.mm pictures/Spectrogram.mm)
+               pictures/Spectrum.mm pictures/Spectrogram.mm pictures/Waveform.mm)
 target_link_libraries(kathos-pictures PRIVATE kathos-render-compass kathos-render-meter
                       kathos-render-tuner kathos-render-scope
-                      kathos-render-spectrum kathos-render-spectrogram kathos-warnings)
+                      kathos-render-spectrum kathos-render-spectrogram kathos-render-waveform kathos-warnings)
 target_compile_definitions(kathos-pictures PRIVATE KATHOS_OBJC_SUFFIX=pictures)
 target_compile_options(kathos-pictures PRIVATE -fobjc-arc)
 kathos_cxx20(kathos-pictures)

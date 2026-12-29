@@ -27,7 +27,7 @@ namespace {
     // One history for every panel: as long as the longest any of them needs.
     constexpr size_t kRingFrames =
         std::max({kSpectrumRingFrames, kScopeRingFrames, kSpectrogramRingFrames, kMeterRingFrames, kTunerRingFrames,
-                    kCompassRingFrames});
+                    kCompassRingFrames, kWaveformRingFrames});
 
     // The panels' settings share the state, each under its own key prefix.
     // The arrangement's keys ("layout.*") have none.
@@ -37,8 +37,9 @@ namespace {
     constexpr const char* kMeterKeys = "meter.";
     constexpr const char* kTunerKeys = "tuner.";
     constexpr const char* kCompassKeys = "compass.";
-    constexpr const char* kPanelKeys[] = {kSpectrumKeys, kScopeKeys, kSpectrogramKeys,
-                                          kMeterKeys,    kTunerKeys, kCompassKeys};
+    constexpr const char* kWaveformKeys = "waveform.";
+    constexpr const char* kPanelKeys[] = {kSpectrumKeys, kScopeKeys, kSpectrogramKeys, kMeterKeys,
+                                          kTunerKeys,    kCompassKeys, kWaveformKeys};
 
     // Whether `text` holds settings of any panel, not only an arrangement.
     // Defaults saved before suite presets existed hold the arrangement only.
@@ -86,6 +87,18 @@ namespace {
         return t;
     }
 
+    // Waveform settings in the other panels' colours: the meter's, and the
+    // vectorscope's for the bands.
+    kathos::waveform::WaveformSettings likeOthers(const kathos::meter::MeterSettings& meter,
+                                                  const kathos::scope::ScopeSettings& scope) {
+        kathos::waveform::WaveformSettings w;
+        kathos::waveform::coloursFrom(meter.light, scope.light, w.light);
+        kathos::waveform::coloursFrom(meter.dark, scope.dark, w.dark);
+        w.theme = kathos::waveform::themeMatching(w);
+        w.appearance = meter.appearance;
+        return w;
+    }
+
 }
 
 const clap_plugin_descriptor SuitePlugin::descriptor{
@@ -97,7 +110,7 @@ const clap_plugin_descriptor SuitePlugin::descriptor{
     .manual_url = "",
     .support_url = KATHOS_PROJECT_URL "/issues",
     .version = KATHOS_VERSION,
-    .description = "Spectrum analyzer, vectorscope, spectrogram, level meter, tuner and note wheel in one window",
+    .description = "Spectrum analyzer, vectorscope, spectrogram, level meter, tuner, note wheel and waveform in one window",
     .features = kFeatures,
 };
 
@@ -110,7 +123,8 @@ SuitePlugin::SuitePlugin(const clap_host* host)
       _meter(makeMeterModule(*this, _ring)),
       _meterMeasurement(_meter),
       _tuner(makeTunerModule(*this, _ring)),
-      _compass(makeCompassModule(*this, _ring)) {}
+      _compass(makeCompassModule(*this, _ring)),
+      _waveform(makeWaveformModule(*this, _ring)) {}
 
 void SuitePlugin::analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) {
     _ring.write(channels, channelCount, frames);
@@ -156,7 +170,8 @@ std::vector<std::pair<std::string, std::string>> SuitePlugin::factoryPresets() {
 void SuitePlugin::applySetup(std::string_view text, uint32_t maxWidth, uint32_t maxHeight) {
     const int appearance[] = {_spectrum.settings().appearance, _scope.settings().appearance,
                               _spectrogram.settings().appearance, _meter.settings().appearance,
-                              _tuner.settings().appearance, _compass.settings().appearance};
+                              _tuner.settings().appearance, _compass.settings().appearance,
+                              _waveform.settings().appearance};
     decodeSettings(text);
     const auto keep = [](auto& module, int value) {
         auto s = module.settings();
@@ -169,6 +184,7 @@ void SuitePlugin::applySetup(std::string_view text, uint32_t maxWidth, uint32_t 
     keep(_meter, appearance[3]);
     keep(_tuner, appearance[4]);
     keep(_compass, appearance[5]);
+    keep(_waveform, appearance[6]);
     _meterMeasurement.settingsChanged();
     applyEditorSize(text, maxWidth, maxHeight);
     settingsEdited();
@@ -176,7 +192,7 @@ void SuitePlugin::applySetup(std::string_view text, uint32_t maxWidth, uint32_t 
 
 int SuitePlugin::theme() const {
     return kathos::suite::sharedTheme(_spectrum.settings(), _scope.settings(), _spectrogram.settings(),
-                                   _meter.settings(), _tuner.settings(), _compass.settings());
+                                   _meter.settings(), _tuner.settings(), _compass.settings(), _waveform.settings());
 }
 
 void SuitePlugin::applyTheme(int index) {
@@ -186,13 +202,15 @@ void SuitePlugin::applyTheme(int index) {
     auto meter = _meter.settings();
     auto tuner = _tuner.settings();
     auto compass = _compass.settings();
-    kathos::suite::applyTheme(index, spectrum, scope, spectrogram, meter, tuner, compass);
+    auto waveform = _waveform.settings();
+    kathos::suite::applyTheme(index, spectrum, scope, spectrogram, meter, tuner, compass, waveform);
     _spectrum.setSettings(spectrum);
     _scope.setSettings(scope);
     _spectrogram.setSettings(spectrogram);
     _meter.setSettings(meter);
     _tuner.setSettings(tuner);
     _compass.setSettings(compass);
+    _waveform.setSettings(waveform);
     _meterMeasurement.settingsChanged();
 }
 
@@ -201,7 +219,8 @@ std::string SuitePlugin::encodeSettings() const {
            kathos::withKeyPrefix(_scope.encode(), kScopeKeys) +
            kathos::withKeyPrefix(_spectrogram.encode(), kSpectrogramKeys) +
            kathos::withKeyPrefix(_meter.encode(), kMeterKeys) + kathos::withKeyPrefix(_tuner.encode(), kTunerKeys) +
-           kathos::withKeyPrefix(_compass.encode(), kCompassKeys);
+           kathos::withKeyPrefix(_compass.encode(), kCompassKeys) +
+           kathos::withKeyPrefix(_waveform.encode(), kWaveformKeys);
 }
 
 void SuitePlugin::decodeSettings(std::string_view text) {
@@ -224,6 +243,9 @@ void SuitePlugin::decodeSettings(std::string_view text) {
     if (compass.empty()) {
         _compass.decode(kathos::encodeSettings(likeMeter<kathos::compass::CompassSettings>(_meter.settings())));
     }
+    // Nor did it always have a waveform.
+    const std::string waveform = kathos::withoutKeyPrefix(text, kWaveformKeys);
+    _waveform.decode(waveform.empty() ? kathos::encodeSettings(likeOthers(_meter.settings(), _scope.settings())) : waveform);
     // One reference for both: the tuner's, unless only the compass was saved.
     // State from before they shared it may hold two.
     if (!tuner.empty() || compass.empty()) {

@@ -35,6 +35,7 @@
 #define KathosPictureLayerView   KATHOS_OBJC_CLASS(KathosPictureLayerView)
 #define KathosTilesView          KATHOS_OBJC_CLASS(KathosTilesView)
 #define KathosTilesOverlayView   KATHOS_OBJC_CLASS(KathosTilesOverlayView)
+#define KathosWaveformView       KATHOS_OBJC_CLASS(KathosWaveformView)
 #define KathosSettingsPanel      KATHOS_OBJC_CLASS(KathosSettingsPanel)
 #define KathosSettingsWindow     KATHOS_OBJC_CLASS(KathosSettingsWindow)
 #define KathosSettingsWindowContent KATHOS_OBJC_CLASS(KathosSettingsWindowContent)

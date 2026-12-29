@@ -11,6 +11,7 @@
 #include <kathos/compass/CompassEngine.h>
 #include <kathos/meter/MeterEngine.h>
 #include <kathos/tuner/TunerEngine.h>
+#include <kathos/waveform/WaveformEngine.h>
 
 #include <cstddef>
 #include <memory>
@@ -46,6 +47,10 @@ kathos::meter::Snapshot monoReadings();
 
 // A mix-like slope with a few peaks, 0..1; `at` moves it.
 std::vector<float> spectrumLevels(size_t count, double at);
+
+// `count` columns of `frames` frames each: a kick every second, a bass, and a
+// burst of noise between the kicks that clips on the left.
+std::vector<kathos::waveform::Column> waveColumns(kathos::waveform::WaveformEngine& engine, int count, size_t frames);
 
 constexpr double kSampleRate = 48000.0;
 
