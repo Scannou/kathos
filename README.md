@@ -272,13 +272,15 @@ Suite one window has a tab per shown panel; here the Analyzer's:
 ![Kathos Suite settings, Analyzer tab](assets/screenshots/kathos-settings-analyzer.png)
 
 <details>
-<summary>The other tabs: General, Vectorscope, Spectrogram, Meter, Tuner, Compass</summary>
+<summary>The other tabs: General, Vectorscope, Spectrogram, Waveform, Meter, Tuner, Compass</summary>
 
 ![Kathos Suite settings, General tab](assets/screenshots/kathos-settings-general.png)
 
 ![Kathos Suite settings, Vectorscope tab](assets/screenshots/kathos-settings-vectorscope.png)
 
 ![Kathos Suite settings, Spectrogram tab](assets/screenshots/kathos-settings-spectrogram.png)
+
+![Kathos Suite settings, Waveform tab](assets/screenshots/kathos-settings-waveform.png)
 
 ![Kathos Suite settings, Meter tab](assets/screenshots/kathos-settings-meter.png)
 
@@ -391,7 +393,7 @@ To uninstall, delete `Kathos Analyzer.*`, `Kathos Vectorscope.*`, `Kathos Spectr
 Download `Kathos-Plugins-<version>-Windows.exe` from the same
 [release](https://github.com/Scannou/kathos/releases/latest) and run it. It is not
 signed yet, so Windows may say "Windows protected your PC": click *More info*,
-then *Run anyway*. Choose the formats you want in the installer:
+then *Run anyway*. It installs every plugin, in the formats you choose:
 
 | Format | Installs to |
 |---|---|
