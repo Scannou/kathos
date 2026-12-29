@@ -9,15 +9,34 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ### Added
 
+- Kathos Waveform, a new plugin and app: the scrolling wave, left over right, mid
+  over side or one signal, colored by what dominates it (lows, mids or highs) or
+  in one color. Brighter inside its RMS level, marked where it clips, in a
+  linear or decibel scale, with auto gain if you like. Click and hold to read the time and the peaks.
+- Kathos Suite: the waveform as a panel, hidden to begin with (Settings → General
+  → Panels, or right-click → Panels → Waveform). Right above or below a
+  Spectrogram that scrolls sideways it lines up with it: a hit is in the same
+  place in both.
+- Kathos Suite: two factory presets for a whole screen, Vertical, Meter on Top and
+  Vertical, Meter at the Bottom (P3 amber): the waveform against the
+  spectrogram, the analyzer, the vectorscope and the meter as a long strip.
 - All plugins and apps: the picture waits for the output device, so that it
   matches what you hear on Bluetooth headphones too, which play up to a third of
   a second late. Settings → Sync switches it off or adjusts it for each output
   device (Kathos Suite: on the General tab).
 
+### Changed
+
+- Kathos Meter and Kathos Suite: a meter with LED bars takes less CPU, down to
+  about half where it is as long as a screen. At some text sizes the bars are
+  sharper.
+
 ### Fixed
 
 - Kathos Tuner: with only the history shown, a click in the top-left corner no
   longer switches the hidden needle between LINEAR and FINE.
+- Kathos Spectrogram on the Mac: faint, evenly spaced lines across the picture
+  while it scrolled.
 
 ## [0.3.3] - 2026-12-27
 

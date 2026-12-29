@@ -37,6 +37,7 @@ add_library(kathos-core STATIC
     src/spectrum/Stft.cpp
     src/suite/SuiteLayout.cpp
     src/tuner/TunerEngine.cpp
+    src/waveform/WaveformEngine.cpp
 )
 target_include_directories(kathos-core PUBLIC include)
 target_link_libraries(kathos-core PRIVATE kathos-pffft kathos-warnings)

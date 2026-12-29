@@ -34,6 +34,10 @@ public:
     // colors.
     void setTopDb(double topDb);
 
+    // How far the sound a column shows lies behind the column's time, in seconds:
+    // for a panel that lines its own time axis up with this one.
+    void setDelay(double seconds);
+
     // Pixel rows each column must have: the plot's length along the frequency
     // axis in device pixels. Held at the previous value while a resize is in
     // progress (the existing image stretches meanwhile), so call this every

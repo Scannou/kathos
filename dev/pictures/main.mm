@@ -112,6 +112,7 @@ void everyPicture(const pictures::Take& take) {
     pictures::scope(take);
     pictures::spectrum(take);
     pictures::spectrogram(take);
+    pictures::waveform(take);
 }
 
 } // namespace

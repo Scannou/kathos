@@ -15,6 +15,7 @@ body:
         - Kathos Meter
         - Kathos Tuner
         - Kathos Compass
+        - Kathos Waveform
         - All of them
   - type: textarea
     id: idea

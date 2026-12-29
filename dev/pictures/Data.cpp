@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 using namespace kathos::compass;
 using namespace kathos::meter;
@@ -136,6 +137,27 @@ std::vector<float> spectrumLevels(size_t count, double at) {
         v += 0.4 * std::exp(-std::pow((x - 0.35) * 60, 2));
         if (x > 0.9) v = 0;   // nothing up there: the line leaves the floor out
         out[i] = static_cast<float>(std::clamp(v, 0.0, 1.05));
+    }
+    return out;
+}
+
+std::vector<kathos::waveform::Column> waveColumns(kathos::waveform::WaveformEngine& engine, int count, size_t frames) {
+    std::vector<kathos::waveform::Column> out;
+    std::vector<float> lr(frames * 2);
+    uint32_t seed = 1;
+    size_t n = 0;
+    for (int c = 0; c < count; ++c) {
+        for (size_t i = 0; i < frames; ++i, ++n) {
+            const double t = static_cast<double>(n) / kSampleRate, beat = std::fmod(t, 1.0);
+            seed = seed * 1664525u + 1013904223u;
+            const double noise = static_cast<double>(seed >> 8) / (1 << 23) - 1.0;
+            const double kick = 0.7 * std::exp(-beat * 9.0) * std::sin(2.0 * kPi * 50.0 * beat);
+            const double bass = 0.18 * std::sin(2.0 * kPi * 82.0 * t);
+            const double burst = beat > 0.5 ? std::exp(-(beat - 0.5) * 14.0) * noise : 0.0;
+            lr[2 * i] = static_cast<float>(std::clamp(kick + bass + 1.6 * burst, -1.0, 1.0));
+            lr[2 * i + 1] = static_cast<float>(kick + bass + 0.5 * burst);
+        }
+        out.push_back(engine.process(lr.data(), frames));
     }
     return out;
 }

@@ -79,6 +79,7 @@ if (KATHOS_BUILD_PLUGINS)
     add_subdirectory(plugins/meter)
     add_subdirectory(plugins/tuner)
     add_subdirectory(plugins/compass)
+    add_subdirectory(plugins/waveform)
     add_subdirectory(plugins/suite)
 endif()
 

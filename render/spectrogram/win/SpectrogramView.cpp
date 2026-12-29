@@ -50,6 +50,7 @@ struct SpectrogramView::Native final : ui::WindowContent {
     bool changed = true;
     int generation = 0;   // of the surface the images were made with
     double phase = 0.0;   // sub-column shift of the picture, 0..1
+    double delay = 0.0;   // see SpectrogramView::setDelay()
 
     int rows = 0;         // rows columns are rendered at
     int wantedRows = 0;   // rows the current plot height asks for
@@ -193,7 +194,7 @@ struct SpectrogramView::Native final : ui::WindowContent {
     std::optional<TimePlot> timePlot() const override {
         const ui::Rect& plot = picture.plot();
         if (picture.horizontal() || picture.settings().reverseScroll || plot.empty()) return std::nullopt;
-        return TimePlot{plot, static_cast<double>(picture.settings().scrollSpeed)};
+        return TimePlot{plot, static_cast<double>(picture.settings().scrollSpeed), delay};
     }
 
     // Hold the left button to read the frequency under the cursor; drag to scrub.
@@ -221,6 +222,8 @@ void SpectrogramView::applySettings(const SpectrogramSettings& settings) { _nati
 void SpectrogramView::setTopDb(double topDb) {
     if (_native->picture.setTopDb(topDb)) _native->overlay.change();
 }
+
+void SpectrogramView::setDelay(double seconds) { _native->delay = seconds; }
 
 int SpectrogramView::plotRows() { return _native->plotRows(); }
 double SpectrogramView::columnsPerPoint() const { return _native->frame.scale; }

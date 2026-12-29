@@ -9,8 +9,9 @@ A spectrum analyzer, a vectorscope, a spectrogram and a level meter for macOS,
 all four in one window as Kathos Suite, or each on its own; as CLAP, VST3 and
 Audio Unit plugins and standalone apps. Ported from the foobar2000 components in
 [fb2k-components-mac-suite](https://github.com/JendaT/fb2k-components-mac-suite).
-Also Kathos Tuner, a chromatic tuner with a pitch history, and Kathos Compass,
-the twelve notes on a wheel: on their own or as panels of the suite.
+Also Kathos Tuner, a chromatic tuner with a pitch history, Kathos Compass,
+the twelve notes on a wheel, and Kathos Waveform, the scrolling wave colored by
+frequency: on their own or as panels of the suite.
 Audio passes through untouched, with zero latency. 
 
 Kathos was called P31 Plugins (p31-plugins) before 0.2.3, after P31, 
@@ -40,6 +41,12 @@ width and speed) and the compass with its chord shape:
 
 ![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below, the tuner's history under the spectrogram](assets/screenshots/kathos-suite-vertical-full.png)
 
+Vertical, Meter on Top (P3 amber) preset, for a whole screen: the meter as a
+long strip, the waveform lined up with the spectrogram under it, the
+vectorscope and the analyzer beside them:
+
+![Kathos Suite, Vertical, Meter on Top (P3 amber) preset: the level meter across the top, the waveform over the spectrogram with every hit in the same place, the vectorscope over the analyzer](assets/screenshots/kathos-suite-meter-on-top.png)
+
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
 
@@ -51,9 +58,9 @@ Or with analog VU meters:
 
 - The analyzer, the vectorscope, the spectrogram and the meter as panels of
   one window, on the same audio; each panel is the plugin of that name, with
-  its own settings and presets. The tuner and the compass are panels too,
-  hidden to begin with: tick them in Settings → General → Panels, or
-  right-click → Panels. They share
+  its own settings and presets. The tuner, the compass and the waveform are
+  panels too, hidden to begin with: tick them in Settings → General → Panels, or
+  right-click → Panels. The tuner and the compass share
   one reference (A4): change it in either and both follow
 - Drag the line between two panels to resize them
 - Hover over a panel and drag its move handle (the arrows, top right) to put
@@ -68,11 +75,12 @@ Or with analog VU meters:
   same x, whatever labels each shows
 - A Tuner right above or below a Spectrogram lines its history up with it:
   the same plot edges and the same scroll speed, so a note sits under its
-  own trace
+  own trace. A Waveform there does the same, so every hit sits under its own
+  spectrum
 - Freeze, Gain and the standalone app's Source are shared by all panels
-- Suite presets keep a whole setup, window size included: six factory ones
-  (above, plus Vertical and Classic) and your own. Suite Theme puts every panel on one
-  theme
+- Suite presets keep a whole setup, window size included: eight factory ones
+  (above, plus Vertical, one with the meter at the bottom, and Classic) and your
+  own. Suite Theme puts every panel on one theme
 
 ## Kathos Analyzer
 
@@ -236,6 +244,24 @@ Or with analog VU meters:
 - Down to A0 (27.5 Hz), so an 808 or a sub bass counts; resolution for bass
   notes or for speed, release, reference A4, sharps or flats, text size
 
+## Kathos Waveform
+
+![Kathos Waveform: a drum loop, left over right, the kicks and the bass amber, the snares blue, red marks where they clip](assets/screenshots/kathos-waveform.png)
+
+- The wave itself, scrolling: left over right, mid over side, or one signal
+  (mid, left, right, side)
+- Colored by frequency: each moment in the color of what dominates it, lows,
+  mids or highs, with crossovers you can move. Or in one color
+- Brighter inside its RMS level, dimmer in the peaks beyond it, so punch and
+  density show at a glance
+- A red mark where the signal clips (three samples in a row at 0 dBFS, as in
+  Kathos Meter). With the top level above 0 dBFS, what goes over is red too
+- Linear or decibel scale; top level from +12 to −30 dBFS, to see headroom or to
+  magnify quiet material. Or auto gain, which sets it by the loudest peaks
+- Click and hold to read how long ago, and how loud each channel peaked there
+- Scroll speed from an overview (15 points per second) to single transients
+  (240); levels, times and channel names each on or off
+
 ## Settings
 
 Every setting with a short explanation under it, in cards by topic. In Kathos
@@ -287,7 +313,7 @@ Suite one window has a tab per shown panel; here the Analyzer's:
 - **Readout**: in Kathos Analyzer, hover over the spectrum for the frequency, the
   nearest note with its offset in cents, and the level; click to reset held
   peaks. In Kathos Spectrogram, click and hold for the frequency and nearest
-  note; drag to scrub.
+  note; in Kathos Waveform for the time and the peaks; drag to scrub.
 - **Themes**: P7 blue (Analyzer's default), P31 green, P3 amber and P4 white,
   named after CRT phosphors, Studio (neutral graphite), plus more colour presets. Theme and custom
   colours are drawn in Display P3, at full saturation on wide-gamut screens.
@@ -299,8 +325,9 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   setups (the arrangement and every panel's settings), say one for the studio
   and one for playing live, and has "Use Current Settings for New Instances".
   Factory presets: Horizontal (Monokai), which a new suite starts with,
-  Vertical (P3 amber), Vertical, All Panels (P3 amber) with the tuner and the
-  compass, Classic (P31 green) with the tuner, and two thin strips
+  Vertical (P3 amber), Vertical, Meter on Top and Vertical, Meter at the Bottom
+  (P3 amber) for a whole screen, with the waveform, Vertical, All Panels (P3
+  amber) with the tuner and the compass, Classic (P31 green) with the tuner, and two thin strips
   (Solarized, with an LED or an analog VU meter) to put along the top of the
   screen above the DAW.
   Right-click → Suite Theme puts every panel on one theme. Right-click →
@@ -349,7 +376,7 @@ Unit:
 | Standalone apps | `/Applications` |
 
 To uninstall, delete `Kathos Analyzer.*`, `Kathos Vectorscope.*`, `Kathos Spectrogram.*`,
-`Kathos Meter.*`, `Kathos Suite.*`, `Kathos Tuner.*` and `Kathos Compass.*` from those folders, then
+`Kathos Meter.*`, `Kathos Suite.*`, `Kathos Tuner.*`, `Kathos Compass.*` and `Kathos Waveform.*` from those folders, then
 `pkgutil --pkgs | grep com.scannou.kathos | xargs -n1 sudo pkgutil --forget`.
 
 ## Feedback
@@ -382,7 +409,7 @@ when you are done, or a later release can stay hidden behind an old build.
 
 In CLion: open the folder, enable the `dev` CMake preset, build `kathos-spectrum_all`,
 `kathos-scope_all`, `kathos-spectrogram_all`, `kathos-meter_all`, `kathos-tuner_all`,
-`kathos-compass_all` or `kathos-suite_all`.
+`kathos-compass_all`, `kathos-waveform_all` or `kathos-suite_all`.
 
 ## Test
 
@@ -441,7 +468,7 @@ window and saves that instead of the editor.
 | `KATHOS_STATE=<file>` | load settings text (`key=value` lines) as the plugin state first |
 | `KATHOS_TAB=<title>` | with `settings`: pick that tab of the settings window (Kathos Suite) |
 | `KATHOS_SELECT=<item>` | pick that item in a settings pop-up |
-| `KATHOS_HOVER=x,y` | put the mouse at that fraction of the editor (hover readout; held down on the spectrogram) |
+| `KATHOS_HOVER=x,y` | put the mouse at that fraction of the editor (hover readout; held down on the spectrogram and the waveform) |
 | `KATHOS_DRAG=dx,dy` | drag the resize grip, with the host resizing like a DAW |
 | `KATHOS_ABOUT=1` | save the About dialog instead of the editor |
 | `KATHOS_HOLD=1` | stop the audio a second before the capture, as a stopped DAW does |
@@ -455,7 +482,7 @@ The plugins themselves read three more, in any host: `KATHOS_ANALYZER_CPU=1` and
 `KATHOS_SCOPE_CPU=1` draw the Analyzer and the Vectorscope without Metal, and
 `KATHOS_IGNORE_OCCLUSION=1` keeps them drawing while their window is covered.
 
-For Kathos Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram`, `Meter`, `Tuner` or `Compass`:
+For Kathos Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram`, `Meter`, `Tuner`, `Compass` or `Waveform`:
 
 | Variable | Effect |
 |---|---|
@@ -566,6 +593,7 @@ plugins/spectrogram/
 plugins/meter/
 plugins/tuner/
 plugins/compass/
+plugins/waveform/
 plugins/suite/   the other plugins' editors as panels of one window
 dev/             developer tools (kathos-snapshot, kathos-pictures)
 cmake/ scripts/  build helpers; bootstrap, validate, package, notices, icons

@@ -13,6 +13,9 @@
 #import <Cocoa/Cocoa.h>
 
 #include "kathos/render/ObjCNames.h"
+#include "kathos/render/TimeAxis.h"
+
+#include <optional>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -36,6 +39,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSRect)timeAxisPlotInWindow;
 // Points the picture moves per second.
 - (double)timeAxisPointsPerSecond;
+// See TimeAxis::delay.
+- (double)timeAxisDelay;
 @end
 
 @interface KathosAnimatedView : NSView
@@ -67,6 +72,8 @@ NS_ASSUME_NONNULL_BEGIN
 // A plot above or below whose time axis this view's own lines up with (set
 // by Kathos Suite); nil on its own.
 @property (nonatomic, weak, nullable) id<KathosTimeAxisSource> timeAxisSource;
+// That axis in this view's coordinates, while there is one to line up with.
+- (std::optional<kathos::ui::TimeAxis>)timeAxis;
 
 @end
 

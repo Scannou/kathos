@@ -7,6 +7,7 @@
 
 #import "kathos/render/AnimatedView.h"
 #import "kathos/render/ThemeColor.h"
+#import "kathos/render/TilesView.h"
 
 #include "kathos/render/SpectrogramPicture.h"
 #include "kathos/render/SpectrogramStrip.h"
@@ -16,7 +17,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <deque>
 
 using namespace kathos::spectrogram;
 
@@ -24,10 +24,8 @@ namespace {
     // A new plot size along the frequency axis is adopted once it has held this long. Until then the
     // existing tiles stretch, instead of a new tile per resize step.
     const CFTimeInterval kResizeSettle = 0.25;
-
-    void releasePixels(void *, const void *data, size_t) {
-        free((void *)data);
-    }
+    // About a quarter of an hour at the default speed on a Retina screen.
+    constexpr double kMostSincePlaced = 200000.0;
 }
 
 // The columns move across the plot as Core Animation tile layers. A time-axis
@@ -36,6 +34,8 @@ namespace {
 @interface KathosSpectrogramView : KathosAnimatedView <KathosTimeAxisSource>
 - (void)applySettings:(const SpectrogramSettings &)settings;
 - (void)setTopDb:(double)topDb;
+// See SpectrogramView::setDelay().
+@property (nonatomic) double delay;
 - (NSInteger)plotRows;
 - (CGFloat)columnsPerPoint;
 - (CGFloat)plotInsetRight;
@@ -43,53 +43,14 @@ namespace {
 - (void)flushWithPhase:(CGFloat)phase;
 @end
 
-// Layer-hosting view holding the tile layers.
-@interface KathosSpectrogramPlotView : NSView
-@end
-
-@implementation KathosSpectrogramPlotView
-- (instancetype)initWithFrame:(NSRect)frameRect {
-    self = [super initWithFrame:frameRect];
-    if (self) {
-        CALayer *root = [CALayer layer];
-        root.masksToBounds = YES;
-        // Adding or removing a sublayer would otherwise cross-fade the whole
-        // picture for a quarter second each time a tile starts.
-        root.actions = @{ @"sublayers": [NSNull null] };
-        self.layer = root;
-        self.wantsLayer = YES;
-        // Views stopped clipping by default with the macOS 14 SDK, and the
-        // view's setting overrides the layer's: older tiles would draw over
-        // the labels beside or below the plot.
-        if (@available(macOS 14.0, *)) self.clipsToBounds = YES;
-    }
-    return self;
-}
-- (NSView *)hitTest:(NSPoint)point { return nil; }
-@end
-
-// Transparent view above the plot for what lies over the picture
-// (SpectrogramPicture).
-@interface KathosSpectrogramOverlayView : NSView
-@property (nonatomic, copy, nullable) void (^drawHandler)(void);
-@end
-
-@implementation KathosSpectrogramOverlayView
-- (BOOL)isOpaque { return NO; }
-- (NSView *)hitTest:(NSPoint)point { return nil; }
-- (void)drawRect:(NSRect)dirtyRect {
-    if (self.drawHandler) self.drawHandler();
-}
-@end
-
 @implementation KathosSpectrogramView {
-    KathosSpectrogramPlotView *_plotView;
-    KathosSpectrogramOverlayView *_overlayView;
+    KathosTilesView *_plotView;   // of _strip's tiles, in the same order
+    KathosTilesOverlayView *_overlayView;
 
     SpectrogramPicture _picture;
     SpectrogramStrip _strip;
-    std::deque<CALayer *> _tileLayers;   // of _strip's tiles, in the same order
     CGFloat  _phase;                // sub-column shift of the picture, 0..1
+    double   _placedAt;             // columns and phase when all the tiles were placed
     CGColorSpaceRef _colorSpace;    // the LUT's: Display P3 or sRGB (isDisplayP3Map)
     uint32_t _tileLut[kLutSize];    // the LUT matched to _tileColorSpace
     CGColorSpaceRef _tileColorSpace; // the window's, or _colorSpace without a window
@@ -104,10 +65,10 @@ namespace {
     if (self) {
         self.wantsLayer = YES;
 
-        _plotView = [[KathosSpectrogramPlotView alloc] initWithFrame:self.bounds];
+        _plotView = [[KathosTilesView alloc] initWithFrame:self.bounds];
         [self addSubview:_plotView];
 
-        _overlayView = [[KathosSpectrogramOverlayView alloc] initWithFrame:self.bounds];
+        _overlayView = [[KathosTilesOverlayView alloc] initWithFrame:self.bounds flipped:NO];
         __weak KathosSpectrogramView *weakSelf = self;
         _overlayView.drawHandler = ^{ [weakSelf drawOverlay]; };
         [self addSubview:_overlayView];
@@ -148,7 +109,7 @@ namespace {
     const uint32_t floor = _picture.lut()[0];
     const CGFloat rgba[] = {((floor >> 16) & 0xFF) / 255.0, ((floor >> 8) & 0xFF) / 255.0, (floor & 0xFF) / 255.0, 1.0};
     CGColorRef silence = CGColorCreate(_colorSpace, rgba);
-    _plotView.layer.backgroundColor = silence;
+    [_plotView setFill:silence];
     CGColorRelease(silence);
     [self setNeedsDisplay:YES];
 
@@ -174,36 +135,12 @@ namespace {
 }
 
 // Tiles are filled from the LUT matched once to the window's colour space and
-// tagged with it. A tile in any other space is colour-converted by Core
-// Animation, on the main thread, every time it is uploaded.
+// tagged with it.
 - (void)rebuildTileLut {
     const uint32_t *lut = _picture.lut();
     std::copy(lut, lut + kLutSize, _tileLut);
     if (_tileColorSpace) CGColorSpaceRelease(_tileColorSpace);
-    _tileColorSpace = CGColorSpaceRetain(_colorSpace);
-
-    CGColorSpaceRef target = self.window.colorSpace.CGColorSpace;
-    if (!target || !_colorSpace || CFEqual(target, _colorSpace)) return;
-
-    // Draw the LUT as a one-row image into a bitmap in the window's space:
-    // the same conversion Core Animation would apply to every tile.
-    const CGBitmapInfo info = (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little;
-    uint32_t matched[kLutSize];
-    CGContextRef ctx = CGBitmapContextCreate(matched, kLutSize, 1, 8, kLutSize * sizeof(uint32_t), target, info);
-    CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, lut, sizeof(_tileLut), NULL);
-    CGImageRef image = provider ? CGImageCreate(kLutSize, 1, 8, 32, kLutSize * sizeof(uint32_t), _colorSpace, info,
-                                                provider, NULL, false, kCGRenderingIntentDefault) : NULL;
-    if (ctx && image) {
-        CGContextSetBlendMode(ctx, kCGBlendModeCopy);
-        CGContextSetInterpolationQuality(ctx, kCGInterpolationNone);
-        CGContextDrawImage(ctx, CGRectMake(0, 0, kLutSize, 1), image);
-        for (int i = 0; i < kLutSize; ++i) _tileLut[i] = matched[i] | 0xFF000000u;
-        CGColorSpaceRelease(_tileColorSpace);
-        _tileColorSpace = CGColorSpaceRetain(target);
-    }
-    if (image) CGImageRelease(image);
-    if (provider) CGDataProviderRelease(provider);
-    if (ctx) CGContextRelease(ctx);
+    _tileColorSpace = kathos::ui::createMatchedColours(_tileLut, kLutSize, _colorSpace, self.window);
 }
 
 #pragma mark - Layout
@@ -241,6 +178,7 @@ namespace {
 }
 
 - (double)timeAxisPointsPerSecond { return _picture.settings().scrollSpeed; }
+- (double)timeAxisDelay { return _delay; }
 
 - (void)setFrameSize:(NSSize)newSize {
     [super setFrameSize:newSize];
@@ -287,18 +225,7 @@ namespace {
 #pragma mark - Tiles
 
 - (void)appendColumn:(const float *)levels rows:(NSInteger)rows {
-    if (!_strip.append(levels, (int)rows, _tileLut)) return;
-    CALayer *layer = [CALayer layer];
-    layer.anchorPoint = CGPointZero;
-    layer.opaque = YES;
-    layer.contentsGravity = kCAGravityResize;
-    layer.actions = @{ @"position": [NSNull null], @"bounds": [NSNull null], @"contents": [NSNull null],
-                       @"onOrderIn": [NSNull null], @"onOrderOut": [NSNull null] };
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    [_plotView.layer addSublayer:layer];
-    [CATransaction commit];
-    _tileLayers.push_back(layer);
+    if (_strip.append(levels, (int)rows, _tileLut)) [_plotView addTile];
 }
 
 // Hand the tile's filled columns to its layer as an image.
@@ -306,55 +233,60 @@ namespace {
     const SpectrogramStrip::Tile &tile = _strip.tiles()[index];
     const bool horizontal = _picture.horizontal();
     const size_t n = (size_t)tile.count, rows = (size_t)tile.rows;
-    const size_t w = horizontal ? rows : n, h = horizontal ? n : rows;
-    const size_t bytes = w * h * sizeof(uint32_t);
-    uint32_t *image = (uint32_t *)std::malloc(bytes);
+    uint32_t *image = (uint32_t *)std::malloc(n * rows * sizeof(uint32_t));
     if (!image) return;
     _strip.takeImage(index, horizontal, _picture.settings().reverseScroll, image);
-
-    CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, image, bytes, releasePixels);
-    CGImageRef cgImage = CGImageCreate(w, h, 8, 32, w * sizeof(uint32_t), _tileColorSpace,
-                                       (CGBitmapInfo)kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little,
-                                       provider, NULL, false, kCGRenderingIntentDefault);
-    CGDataProviderRelease(provider);
-    _tileLayers[index].contents = (__bridge id)cgImage;
-    CGImageRelease(cgImage);
+    [_plotView setTile:index pixels:image width:horizontal ? rows : n height:horizontal ? n : rows space:_tileColorSpace];
 }
 
 - (void)flushWithPhase:(CGFloat)phase {
     _phase = phase;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
+    // Now and then all of them, so that the places stay small numbers.
+    if ([self passedSincePlaced] > kMostSincePlaced) [self positionTiles];
+    [_plotView dropTiles:_strip.dropPassed([self timeColumns])];
+    // The tiles move together; one with new columns is placed for its new length.
+    const CGFloat moved = (_picture.settings().reverseScroll ? 1.0 : -1.0) * [self passedSincePlaced] / [self columnsPerPoint];
+    _plotView.shift = _picture.horizontal() ? CGPointMake(0.0, moved) : CGPointMake(moved, 0.0);
     for (size_t i = 0; i < _strip.tiles().size(); ++i) {
-        if (_strip.tiles()[i].changed) [self uploadTile:i];
+        if (!_strip.tiles()[i].changed) continue;
+        [self uploadTile:i];
+        [self placeTile:i];
     }
-    [self positionTiles];
     [CATransaction commit];
 }
 
-- (void)positionTiles {
+// The plot along the time axis.
+- (int64_t)timeColumns { return std::llround(_picture.timeLength() * [self columnsPerPoint]); }
+
+// How far the picture has moved since positionTiles, in columns.
+- (double)passedSincePlaced { return static_cast<double>(_strip.columns()) + _phase - _placedAt; }
+
+- (void)placeTile:(size_t)index {
     const CGFloat scale = [self columnsPerPoint];
-    const int64_t columns = std::llround(_picture.timeLength() * scale);
-    for (size_t passed = _strip.dropPassed(columns); passed > 0; --passed) {
-        [_tileLayers.front() removeFromSuperlayer];
-        _tileLayers.pop_front();
-    }
+    const SpectrogramStrip::Place at =
+        _strip.place(_strip.tiles()[index], [self timeColumns], _phase, _picture.settings().reverseScroll);
     const kathos::ui::Rect &plot = _picture.plot();
-    for (size_t i = 0; i < _tileLayers.size(); ++i) {
-        const SpectrogramStrip::Place at = _strip.place(_strip.tiles()[i], columns, _phase, _picture.settings().reverseScroll);
-        _tileLayers[i].frame = _picture.horizontal() ? CGRectMake(0.0, at.from / scale, plot.w, at.length / scale)
-                                                     : CGRectMake(at.from / scale, 0.0, at.length / scale, plot.h);
-    }
+    const CGRect frame = _picture.horizontal() ? CGRectMake(0.0, at.from / scale, plot.w, at.length / scale)
+                                               : CGRectMake(at.from / scale, 0.0, at.length / scale, plot.h);
+    const CGPoint shift = _plotView.shift;
+    [_plotView placeTile:index at:CGRectOffset(frame, -shift.x, -shift.y)];
+}
+
+// Place all of them, for a new size or scale.
+- (void)positionTiles {
+    [_plotView dropTiles:_strip.dropPassed([self timeColumns])];
+    _plotView.shift = CGPointZero;
+    _placedAt = static_cast<double>(_strip.columns()) + _phase;
+    for (size_t i = 0; i < _plotView.tileCount; ++i) [self placeTile:i];
 }
 
 - (void)clear {
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    for (CALayer *layer : _tileLayers) [layer removeFromSuperlayer];
-    [CATransaction commit];
-    _tileLayers.clear();
+    [_plotView clearTiles];
     _strip.clear();
     _phase = 0.0;
+    [self positionTiles];
 }
 
 #pragma mark - Drawing
@@ -411,6 +343,7 @@ SpectrogramView::~SpectrogramView() = default;
 
 void SpectrogramView::applySettings(const SpectrogramSettings& settings) { [_native->view applySettings:settings]; }
 void SpectrogramView::setTopDb(double topDb) { [_native->view setTopDb:topDb]; }
+void SpectrogramView::setDelay(double seconds) { _native->view.delay = seconds; }
 int SpectrogramView::plotRows() { return static_cast<int>([_native->view plotRows]); }
 double SpectrogramView::columnsPerPoint() const { return [_native->view columnsPerPoint]; }
 double SpectrogramView::plotInsetRight() const { return [_native->view plotInsetRight]; }

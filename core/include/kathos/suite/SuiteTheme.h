@@ -4,8 +4,8 @@
 //
 //  One theme for every panel of Kathos Suite. The panels list the same
 //  themes under the same indices (1 to kThemeCount - 1; 0 is Custom):
-//  Kathos Analyzer, Kathos Vectorscope, Kathos Meter, Kathos Tuner and Kathos
-//  Compass stamp their colours, Kathos Spectrogram switches to the theme's colour ramp and
+//  Kathos Analyzer, Kathos Vectorscope, Kathos Meter, Kathos Tuner, Kathos
+//  Compass and Kathos Waveform stamp their colours, Kathos Spectrogram switches to the theme's colour ramp and
 //  panel colours.
 //  Pure C++, no SDK.
 //
@@ -20,6 +20,7 @@
 #include "kathos/spectrogram/SpectrogramSettings.h"
 #include "kathos/spectrum/SpectrumSettings.h"
 #include "kathos/tuner/TunerSettings.h"
+#include "kathos/waveform/WaveformSettings.h"
 
 namespace kathos::suite {
 
@@ -28,6 +29,7 @@ static_assert(scope::kThemeCount == kThemeCount);
 static_assert(meter::kMeterThemeCount == kThemeCount);
 static_assert(tuner::kThemeCount == kThemeCount);
 static_assert(compass::kThemeCount == kThemeCount);
+static_assert(waveform::kThemeCount == kThemeCount);
 static_assert(spectrogram::kMapCount - spectrogram::kFirstThemeMap == kThemeCount - 1);
 
 // Menu order and names, as the panels list them.
@@ -42,7 +44,8 @@ inline int spectrogramMap(int theme) { return spectrogram::kFirstThemeMap + them
 // an invalid index.
 inline void applyTheme(int index, spectrum::SpectrumSettings& spectrum, scope::ScopeSettings& scope,
                        spectrogram::SpectrogramSettings& spectrogram, meter::MeterSettings& meter,
-                       tuner::TunerSettings& tuner, compass::CompassSettings& compass) {
+                       tuner::TunerSettings& tuner, compass::CompassSettings& compass,
+                       waveform::WaveformSettings& waveform) {
     if (index <= 0 || index >= kThemeCount) return;
     spectrum::applyTheme(spectrum, index);
     scope::applyTheme(scope, index);
@@ -50,6 +53,7 @@ inline void applyTheme(int index, spectrum::SpectrumSettings& spectrum, scope::S
     meter::applyTheme(meter, index);
     tuner::applyTheme(tuner, index);
     compass::applyTheme(compass, index);
+    waveform::applyTheme(waveform, index);
 }
 
 // The theme the analyzers' four panels show, or 0 when they differ or one
@@ -64,13 +68,15 @@ inline int sharedTheme(const spectrum::SpectrumSettings& spectrum, const scope::
     return theme;
 }
 
-// The theme every panel shows, the tuner and the compass too, or 0.
+// The theme every panel shows, or 0.
 inline int sharedTheme(const spectrum::SpectrumSettings& spectrum, const scope::ScopeSettings& scope,
                        const spectrogram::SpectrogramSettings& spectrogram, const meter::MeterSettings& meter,
-                       const tuner::TunerSettings& tuner, const compass::CompassSettings& compass) {
+                       const tuner::TunerSettings& tuner, const compass::CompassSettings& compass,
+                       const waveform::WaveformSettings& waveform) {
     const int theme = sharedTheme(spectrum, scope, spectrogram, meter);
     if (theme == 0 || tuner::themeMatching(tuner) != theme) return 0;
-    return compass::themeMatching(compass) == theme ? theme : 0;
+    if (compass::themeMatching(compass) != theme) return 0;
+    return waveform::themeMatching(waveform) == theme ? theme : 0;
 }
 
 } // namespace kathos::suite

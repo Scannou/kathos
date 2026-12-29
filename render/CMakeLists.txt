@@ -36,10 +36,12 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
         spectrum/src/SpectrumPicture.cpp
         tuner/src/TunerPicture.cpp
         tuner/src/TunerView.cpp
+        waveform/src/WaveformPicture.cpp
+        waveform/src/WaveformStrip.cpp
     )
     target_include_directories(kathos-pictures-portable PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
     target_include_directories(kathos-pictures-portable PUBLIC common/include compass/include meter/include
-                               scope/include spectrogram/include spectrum/include suite/include tuner/include)
+                               scope/include spectrogram/include spectrum/include suite/include tuner/include waveform/include)
     target_link_libraries(kathos-pictures-portable PUBLIC kathos-core PRIVATE kathos-warnings)
     kathos_cxx20(kathos-pictures-portable)
     if (WIN32)
@@ -63,11 +65,12 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
             spectrogram/win/SpectrogramView.cpp
             spectrum/win/SpectrumView.cpp
             suite/win/SuiteShell.cpp
+            waveform/win/WaveformView.cpp
         )
         target_include_directories(kathos-pictures-portable PUBLIC common/win)
         target_link_libraries(kathos-pictures-portable PUBLIC comdlg32 d2d1 d3d11 d3dcompiler dwmapi dwrite dxgi dxguid shell32)
         # What a plugin links (kathos_add_plugin), as on the Mac.
-        foreach(part compass meter scope spectrogram spectrum suite tuner)
+        foreach(part compass meter scope spectrogram spectrum suite tuner waveform)
             add_library(kathos-render-${part} ALIAS kathos-pictures-portable)
         endforeach()
     endif()
@@ -83,6 +86,7 @@ target_sources(kathos-render-common INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/Canvas.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/EditorShell.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/PictureView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/TilesView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/AnimatedView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/CardColumns.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/EditorRootView.mm
@@ -157,3 +161,12 @@ target_sources(kathos-render-compass INTERFACE
 )
 target_include_directories(kathos-render-compass INTERFACE compass/include)
 target_link_libraries(kathos-render-compass INTERFACE kathos-render-common kathos-core)
+
+add_library(kathos-render-waveform INTERFACE)
+target_sources(kathos-render-waveform INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/waveform/src/WaveformPicture.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/waveform/src/WaveformStrip.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/waveform/mac/WaveformView.mm
+)
+target_include_directories(kathos-render-waveform INTERFACE waveform/include)
+target_link_libraries(kathos-render-waveform INTERFACE kathos-render-common kathos-core)

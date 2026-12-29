@@ -15,6 +15,7 @@ body:
         - Kathos Meter
         - Kathos Tuner
         - Kathos Compass
+        - Kathos Waveform
     validations:
       required: true
   - type: dropdown

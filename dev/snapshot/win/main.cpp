@@ -557,7 +557,7 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
 // Kathos Suite: its panels, their toolbars, the gaps between them and the tabs of
 // the settings.
 void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, const std::string& name) {
-    const std::vector<std::wstring> all{L"Analyzer", L"Vectorscope", L"Spectrogram", L"Meter", L"Tuner", L"Compass"};
+    const std::vector<std::wstring> all{L"Analyzer", L"Vectorscope", L"Spectrogram", L"Meter", L"Tuner", L"Compass", L"Waveform"};
     const auto shown = [&all] { return std::count_if(all.begin(), all.end(), [](const auto& t) { return panelWindow(t) != nullptr; }); };
     const auto before = shown();
     require(before >= 3, "only " + std::to_string(before) + " panels");

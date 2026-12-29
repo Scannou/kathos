@@ -305,16 +305,17 @@ static KathosAnimatedView *analyzerViewIn(NSView *view) {
     [self lineUpTimeAxes];
 }
 
-// A Tuner that follows a Spectrogram draws its history along its time axis:
-// the same plot left and right edges and the same speed (KathosTimeAxisSource).
-// Whether the two then really line up (the Spectrogram scrolls sideways, the
-// history fits there) the Tuner decides as it lays out.
+// A Tuner that follows a Spectrogram draws its history along its time axis, and
+// a Waveform its wave: the same edges of the plot and the same speed
+// (KathosTimeAxisSource). Whether they then really line up (the Spectrogram
+// scrolls sideways, there is room) they decide as they lay out.
 - (void)lineUpTimeAxes {
-    KathosAnimatedView *tuner = analyzerViewIn(_panes[@(kathos::suite::PanelTuner)]);
     KathosAnimatedView *spectrogram = analyzerViewIn(_panes[@(kathos::suite::PanelSpectrogram)]);
-    const bool linked = kathos::suite::tunerFollowsSpectrogram(_arrangement) &&
-                        [spectrogram conformsToProtocol:@protocol(KathosTimeAxisSource)];
-    tuner.timeAxisSource = linked ? (id<KathosTimeAxisSource>)spectrogram : nil;
+    const bool source = [spectrogram conformsToProtocol:@protocol(KathosTimeAxisSource)];
+    for (int panel : {kathos::suite::PanelTuner, kathos::suite::PanelWaveform}) {
+        const bool linked = source && kathos::suite::followsSpectrogram(_arrangement, panel);
+        analyzerViewIn(_panes[@(panel)]).timeAxisSource = linked ? (id<KathosTimeAxisSource>)spectrogram : nil;
+    }
 }
 
 - (void)edit:(const Layout &)layout {

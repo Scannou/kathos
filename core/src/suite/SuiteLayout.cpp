@@ -327,17 +327,22 @@ std::vector<std::vector<int>> stackedColumns(const Layout::Arrangement& arrangem
     return out;
 }
 
-bool tunerFollowsSpectrogram(const Layout::Arrangement& arrangement) {
-    std::optional<Rect> tuner, spectrogram;
+bool followsSpectrogram(const Layout::Arrangement& arrangement, int panel) {
+    std::optional<Rect> follower, spectrogram;
     for (const Layout::Pane& p : arrangement.panes) {
-        if (p.panel == PanelTuner) tuner = p.rect;
+        if (p.panel == panel) follower = p.rect;
         if (p.panel == PanelSpectrogram) spectrogram = p.rect;
     }
-    if (!tuner || !spectrogram) return false;
-    const Rect &t = *tuner, &s = *spectrogram;
+    if (!follower || !spectrogram) return false;
+    const Rect &t = *follower, &s = *spectrogram;
     constexpr double kSlack = kGap + 1.0;
     const bool touching = std::fabs(t.y - (s.y + s.h)) <= kSlack || std::fabs(s.y - (t.y + t.h)) <= kSlack;
-    return touching && s.x >= t.x - 1.0 && s.x + s.w <= t.x + t.w + 1.0;
+    // Rows of panels have dividers of their own. Set to meet by hand, they part by
+    // a few points as the window grows.
+    constexpr double kByHand = 12.0;
+    const double left = std::max(s.x, t.x), right = std::min(s.x + s.w, t.x + t.w);
+    if (!touching || right - left < kMinPanelWidth / 2.0 || s.x + s.w > t.x + t.w + kByHand) return false;
+    return panel == PanelWaveform || s.x >= t.x - kByHand;
 }
 
 } // namespace kathos::suite

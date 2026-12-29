@@ -15,7 +15,7 @@
 #include <kathos/core/CleanSample.h>
 #include <kathos/plugin/AnalyzerEditor.h>
 #include <kathos/render/SpectrogramView.h>
-#include <kathos/spectrogram/SpectrogramClock.h>
+#include <kathos/spectrogram/ColumnPacer.h>
 #include <kathos/spectrogram/SpectrogramEngine.h>
 
 #include <algorithm>
@@ -28,13 +28,6 @@ namespace {
 using namespace kathos::spectrogram;
 using kathos::editor::fmt;
 using kathos::ui::Form;
-
-// No new audio for this long means the host stopped processing: the picture
-// holds, as it did in foobar2000 on pause and stop. Longer than any host
-// buffer the clock follows.
-constexpr double kStallSeconds = 0.6;
-// A display frame later than this says nothing about the host's buffer length.
-constexpr double kLateFrameSeconds = 0.1;
 
 int mapNamed(const char* name) {
     for (int m = 0; m < kMapCount; ++m) {
@@ -77,7 +70,7 @@ class SpectrogramEditor final : public kathos::editor::AnalyzerEditor<Spectrogra
 public:
     SpectrogramEditor(SpectrogramModule& module, uint32_t width, uint32_t height)
         : AnalyzerEditor(module, width, height, "Spectrogram", "Scrolling spectrogram"),
-          _written(module.ring().readEnd()) {
+          _pacer(module.ring().readEnd()) {
         apply();
     }
     ~SpectrogramEditor() override { close(); }
@@ -118,7 +111,7 @@ private:
         return out;
     }
 
-    void resume() override { _clock.reset(); }
+    void resume() override { _pacer.restart(); }
     void placeToolbar() override { keepToolbarLeftOf(_view.plotInsetRight()); }
 
     Form buildForm() override;
@@ -158,82 +151,49 @@ private:
     }
 
     // Columns sit on a fixed time grid (one per device pixel of travel). Each
-    // tick renders the grid points SpectrogramClock says the display has
-    // passed. The stream time is the audio readable from the ring so far.
+    // tick renders those ColumnPacer says are due. Frozen, or the host stopped
+    // processing: the picture holds, and continues from "now" afterwards.
     void tick(double now) override {
         const double sampleRate = _module.sampleRate();
-        const uint64_t written = _module.ring().readEnd();
-        const bool onTime = _lastTick > 0 && now - _lastTick < kLateFrameSeconds;
-        _lastTick = now;
-        // The read delay has grown: start over there. The columns already drawn
-        // are not drawn again.
-        if (written < _written) {
-            _clock.reset();
-            _written = written;
-            _lastAudio = now;
-        }
-        if (written != _written) {
-            // Audio arrives one host buffer at a time; the clock keeps the
-            // columns far enough behind for theirs to be there.
-            if (onTime && sampleRate > 0) _clock.noteStreamStep(static_cast<double>(written - _written) / sampleRate);
-            _written = written;
-            _lastAudio = now;
-        }
-
         const int rows = _view.plotRows();
-        // Frozen, or the host stopped processing: the picture holds, and
-        // continues from "now" afterwards.
-        if (_plugin.frozen() || rows <= 0 || sampleRate <= 0 || now - _lastAudio > kStallSeconds) {
-            _clock.reset();
+        const auto state = _pacer.frame(now, _module.ring().readEnd(), sampleRate, _plugin.frozen() || rows <= 0);
+        if (state != ColumnPacer::State::Runs) {
             // At rest the picture sits on whole pixels, not between two.
-            if (!_holding) _view.flush(0.0);
-            _holding = true;
+            if (state == ColumnPacer::State::Stops) _view.flush(0.0);
             return;
         }
-        _holding = false;
 
         const double hop = 1.0 / (_scrollSpeed * _view.columnsPerPoint());
-        const int due = _clock.due(now, true, static_cast<double>(written) / sampleRate, hop);
-
         _engine.setRows(rows);
         _engine.setSampleRate(sampleRate);
         _levels.resize(static_cast<size_t>(rows));
         const auto window = static_cast<size_t>(_engine.windowLength());
+        // The window ends at the column's time: the plugin has no audio ahead of
+        // "now" to centre it on, so the picture trails by half a window instead.
+        _view.setDelay(static_cast<double>(window) / 2.0 / sampleRate);
 
-        for (int i = 0; i < due; ++i) {
-            // The window ends at the column's time: the plugin has no audio
-            // ahead of "now" to centre it on, so the picture trails by half
-            // a window instead.
-            const auto end = static_cast<int64_t>(std::llround(_clock.next(hop) * sampleRate));
-            // The audio is not there yet; pick up next tick.
-            if (end > static_cast<int64_t>(written)) break;
-            // A restarted clock steps back a little: columns already drawn
-            // (and those before the stream began) are not drawn again.
-            if (end > _renderedEnd) {
-                readWindow(static_cast<uint64_t>(end), window);
-                _engine.renderColumn(_samples.data(), _levels.data());
-                // A louder column moves the top before it is drawn, so it
-                // already fits.
-                if (_autoTopOn) {
-                    const float top = _autoTop.process(_engine.loudestDb(), hop);
-                    if (top != _drawnTop) {
-                        _engine.setTopDb(top);
-                        _engine.remapColumn(_levels.data());
-                        _drawnTop = top;
-                    }
+        _pacer.columns(hop, [&](int64_t end) {
+            readWindow(static_cast<uint64_t>(end), window);
+            _engine.renderColumn(_samples.data(), _levels.data());
+            // A louder column moves the top before it is drawn, so it already
+            // fits.
+            if (_autoTopOn) {
+                const float top = _autoTop.process(_engine.loudestDb(), hop);
+                if (top != _drawnTop) {
+                    _engine.setTopDb(top);
+                    _engine.remapColumn(_levels.data());
+                    _drawnTop = top;
                 }
-                _view.appendColumn(_levels.data(), rows);
-                _renderedEnd = end;
             }
-            _clock.advance(hop);
-        }
+            _view.appendColumn(_levels.data(), rows);
+        });
         if (_autoTopOn) _view.setTopDb(_drawnTop);
         // Every frame, so the sub-column phase keeps the picture moving evenly.
-        _view.flush(_clock.phase(hop));
+        _view.flush(_pacer.phase(hop));
     }
 
     SpectrogramEngine _engine;
-    SpectrogramClock _clock;
+    ColumnPacer _pacer;
     kathos::AutoTop _autoTop;           // the top level while auto gain is on
     bool _autoTopOn = false;
     float _drawnTop = 0.0f;          // the top the newest column was drawn with
@@ -242,11 +202,6 @@ private:
     std::vector<float> _levels;      // one column
     int _channel = ChannelMid;
     int _scrollSpeed = 120;          // points per second
-    uint64_t _written = 0;           // the ring's readEnd() at the last tick
-    int64_t _renderedEnd = 0;        // ring position the newest column's window ends at
-    double _lastTick = 0.0;
-    double _lastAudio = 0.0;         // time of the last tick that found new audio
-    bool _holding = false;           // the picture is at rest (frozen, no audio)
 };
 
 Form SpectrogramEditor::buildForm() {

@@ -60,7 +60,11 @@ public:
         Settings s;
         decodeSettings(text, s);
         _settings = _normalize(s);
+        ++_loads;
     }
+    // Main thread. Counts the decodes: an editor tells by it whether what it
+    // shows is older than a load.
+    unsigned loads() const { return _loads; }
 
 private:
     PluginBase& _plugin;
@@ -68,6 +72,7 @@ private:
     const char* _name;
     Normalize _normalize;
     Settings _settings;
+    unsigned _loads = 0;
 };
 
 } // namespace kathos

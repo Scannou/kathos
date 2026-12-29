@@ -192,8 +192,8 @@ struct SuiteShell::Native {
         if (window) InvalidateRect(window, nullptr, TRUE);
     }
 
-    // Panels stacked in one column end their plots at the same x, and a Tuner
-    // next to a Spectrogram draws its history along the same time.
+    // Panels stacked in one column end their plots at the same x, and a Tuner's
+    // history or a Waveform next to a Spectrogram runs along the same time.
     void lineUp() {
         std::map<int, std::shared_ptr<RightEdge>> edges;
         for (const std::vector<int>& column : suite::stackedColumns(arrangement)) {
@@ -202,17 +202,21 @@ struct SuiteShell::Native {
         }
         for (const auto& [id, editor] : editors) editor->content().setRightEdge(edges[id]);
 
-        const auto tuner = editors.find(suite::PanelTuner), spectrogram = editors.find(suite::PanelSpectrogram);
-        if (tuner == editors.end()) return;
-        tuner->second->content().timeAxis = nullptr;
-        if (spectrogram == editors.end() || !suite::tunerFollowsSpectrogram(arrangement)) return;
-        const double apart = paneOf(suite::PanelSpectrogram)->x - paneOf(suite::PanelTuner)->x;
-        const WindowContent* source = &spectrogram->second->content();
-        tuner->second->content().timeAxis = [source, apart]() -> std::optional<TimeAxis> {
-            const auto plot = source->timePlot();
-            if (!plot) return std::nullopt;
-            return TimeAxis{std::round(plot->plot.x + apart), std::round(plot->plot.maxX() + apart), plot->pointsPerSecond};
-        };
+        const auto spectrogram = editors.find(suite::PanelSpectrogram);
+        for (const int id : {suite::PanelTuner, suite::PanelWaveform}) {
+            const auto follower = editors.find(id);
+            if (follower == editors.end()) continue;
+            follower->second->content().timeAxis = nullptr;
+            if (spectrogram == editors.end() || !suite::followsSpectrogram(arrangement, id)) continue;
+            const double apart = paneOf(suite::PanelSpectrogram)->x - paneOf(id)->x;
+            const WindowContent* source = &spectrogram->second->content();
+            follower->second->content().timeAxis = [source, apart]() -> std::optional<TimeAxis> {
+                const auto plot = source->timePlot();
+                if (!plot) return std::nullopt;
+                return TimeAxis{std::round(plot->plot.x + apart), std::round(plot->plot.maxX() + apart),
+                                plot->pointsPerSecond, plot->delay};
+            };
+        }
     }
 
     void setLayout(const Layout& wanted) {

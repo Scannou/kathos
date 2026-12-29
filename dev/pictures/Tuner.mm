@@ -22,6 +22,7 @@ using namespace kathos::tuner;
 @implementation PicturesTimeAxis
 - (NSRect)timeAxisPlotInWindow { return self.plot; }
 - (double)timeAxisPointsPerSecond { return 40.0; }
+- (double)timeAxisDelay { return 0.0; }
 @end
 
 namespace pictures {

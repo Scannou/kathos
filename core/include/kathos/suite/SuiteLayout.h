@@ -26,7 +26,8 @@ enum Panel {
     PanelMeter = 3,
     PanelTuner = 4,     // hidden in the default arrangement
     PanelCompass = 5,   // hidden in the default arrangement
-    kPanelCount = 6,
+    PanelWaveform = 6,  // hidden in the default arrangement
+    kPanelCount = 7,
 };
 
 enum class Edge { Left, Right, Top, Bottom };
@@ -128,8 +129,10 @@ private:
 // The panels stacked in one column (the same left and right edges), two or more
 // of them: their plots end at the same x.
 std::vector<std::vector<int>> stackedColumns(const Layout::Arrangement& arrangement);
-// The tuner is right above or below a spectrogram and spans at least its width:
-// its history can follow the spectrogram's time axis.
-bool tunerFollowsSpectrogram(const Layout::Arrangement& arrangement);
+// The panel (the tuner or the waveform) is right above or below the spectrogram
+// and can follow its time axis: the tuner where it spans at least the same width,
+// the waveform wherever it reaches as far right, where the newest sound is. Give
+// or take what two dividers placed by hand to meet are apart.
+bool followsSpectrogram(const Layout::Arrangement& arrangement, int panel);
 
 } // namespace kathos::suite

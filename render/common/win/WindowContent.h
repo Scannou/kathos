@@ -63,10 +63,11 @@ public:
     // coordinates; not set on its own.
     std::function<std::optional<TimeAxis>()> timeAxis;
     // This one's own, for others: its plot, while time runs sideways in it
-    // towards the right, and its speed in points per second.
+    // towards the right, its speed in points per second and its delay (TimeAxis).
     struct TimePlot {
         Rect plot;
         double pointsPerSecond = 0.0;
+        double delay = 0.0;
     };
     virtual std::optional<TimePlot> timePlot() const { return std::nullopt; }
 

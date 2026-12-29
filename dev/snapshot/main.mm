@@ -18,14 +18,15 @@
 //  down); the host side resizes the window like a DAW does. KATHOS_ABOUT=1 opens
 //  the About dialog and saves that instead of the editor. KATHOS_HOVER=x,y puts
 //  the mouse over the editor at that fraction of its width and height (0,0 is
-//  bottom left), for hover readouts (held down on the spectrogram).
+//  bottom left), for hover readouts (held down on the spectrogram and the
+//  waveform).
 //  KATHOS_HOLD=1 stops the audio shortly before the capture, as a stopped DAW
 //  does (a spectrogram then rests on whole pixels).
 //  KATHOS_CLICK=x,y clicks the editor at that fraction of its width and height
 //  (0,0 is top left) just before the capture, after KATHOS_HOLD's stop: on Kathos
 //  Meter's bars or figures it resets them.
-//  For Kathos Suite, where a panel is named Spectrum, Scope, Spectrogram, Meter, Tuner or
-//  Compass:
+//  For Kathos Suite, where a panel is named Spectrum, Scope, Spectrogram, Meter, Tuner,
+//  Compass or Waveform:
 //  KATHOS_TOOLBAR=1 shows every panel's toolbar, as with the mouse over it.
 //  KATHOS_DIVIDER=n,dx,dy drags the n-th divider by that many points.
 //  KATHOS_MOVE=panel,x,y drags the panel by its handle to that fraction of the
@@ -539,7 +540,8 @@ int main(int argc, const char* argv[]) {
         // window change), so the simulated one is sent again before capture.
         NSView* hoverTarget = nil;
         NSEvent* hoverMove = nil;
-        // The spectrogram reads out while the mouse button is held instead.
+        // The spectrogram and the waveform read out while the mouse button is held
+        // instead.
         bool hoverPress = false;
         if (const char* hover = std::getenv("KATHOS_HOVER")) {
             double fx = 0, fy = 0;
@@ -547,6 +549,7 @@ int main(int argc, const char* argv[]) {
             if (!target) target = findViewOfClass(window.contentView, @"KathosScopeView");
             if (!target) {
                 target = findViewOfClass(window.contentView, @"KathosSpectrogramView");
+                if (!target) target = findViewOfClass(window.contentView, @"KathosWaveformView");
                 hoverPress = target != nil;
             }
             if (std::sscanf(hover, "%lf,%lf", &fx, &fy) != 2 || !target) {
