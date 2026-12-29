@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Build the macOS installer: dist/Kathos-Plugins-<version>.pkg. It has one box
+# Build the macOS installer: dist/Kathos-Plugins-<version><stamp>.pkg. It has one box
 # per plugin and one per format (CLAP, VST3, Audio Unit, standalone app), all
 # on one list, and installs the ticked plugins in the ticked formats.
 #
 #   scripts/package.sh [--skip-build] [--build-dir DIR]
+#
+# The stamp, "_2026-12-29_20-33", tells a build from a release. KATHOS_STAMP
+# sets another, or none when it is empty, as CI does for a release.
 #
 # Signing and notarization are optional; without them the bundles are
 # ad-hoc signed and the package is unsigned (fine for local testing only).
@@ -42,7 +45,7 @@ fi
 VERSION=$(sed -n 's/^project(kathos VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
 DIST=dist
 STAGE=$DIST/stage
-PKG=$DIST/Kathos-Plugins-$VERSION.pkg
+PKG=$DIST/Kathos-Plugins-$VERSION${KATHOS_STAMP-$(date +_%Y-%m-%d_%H-%M)}.pkg
 
 # What the installer offers. Each plugin x format is its own component
 # package (com.scannou.kathos.<plugin>.<format>).

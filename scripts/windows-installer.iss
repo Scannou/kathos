@@ -2,11 +2,16 @@
 ;
 ;   iscc /DVersion=0.3.4 /DSource=<folder with the files> /DOutput=<folder> scripts\windows-installer.iss
 ;
+; /DStamp=_2026-12-29_20-33 goes after the version in the file name, for a build
+; that is not a release.
 ; <Source> holds the plugins, the apps in "apps", LICENSE.txt and
 ; THIRD_PARTY_NOTICES.txt. Not signed yet: Windows warns before it runs.
 
 #ifndef Version
   #error Version is not given
+#endif
+#ifndef Stamp
+  #define Stamp ""
 #endif
 
 [Setup]
@@ -22,7 +27,7 @@ DefaultGroupName=Kathos
 DisableProgramGroupPage=yes
 LicenseFile={#Source}\LICENSE.txt
 OutputDir={#Output}
-OutputBaseFilename=Kathos-{#Version}-Windows
+OutputBaseFilename=Kathos-Plugins-{#Version}-Windows{#Stamp}
 ; VST3 and CLAP plugins have their folders in Program Files.
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible

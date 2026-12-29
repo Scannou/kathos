@@ -1,8 +1,9 @@
 # Build, test and validate every push, except of documentation and the website
 # alone; package every build. A v* tag (that matches the project version) also
-# publishes a GitHub release: signed and notarized when the Apple signing
-# secrets are set (see "Releases" in README.md), otherwise unsigned, with
-# install notes for Gatekeeper.
+# publishes a GitHub release: the Mac installer signed and notarized when the
+# Apple signing secrets are set (see "Releases" in README.md), otherwise
+# unsigned, with install notes for Gatekeeper; the Windows one as a beta, not
+# signed yet.
 name: CI
 
 on:
@@ -35,11 +36,28 @@ env:
   PLUGINVAL_VERSION: v1.0.4
 
 jobs:
+  # What tells the files of a build from a release's: "_2026-12-29_20-33", after
+  # the name and before the extension; nothing on a tag. One job, so that the
+  # Mac's and the Windows files of a run have the same, re-run or not.
+  stamp:
+    name: Date and time for the file names
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      stamp: ${{ steps.stamp.outputs.stamp }}
+    steps:
+      - id: stamp
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        env:
+          TZ: Europe/Prague
+        run: echo "stamp=$(date +_%Y-%m-%d_%H-%M)" >> "$GITHUB_OUTPUT"
+
   # The analysis code with its tests, the pictures and the portable editors,
   # without the plugins, so that they stay portable. A release does not wait
   # for it.
   core:
     name: Core tests (${{ matrix.system }})
+    needs: stamp
     strategy:
       fail-fast: false
       matrix:
@@ -73,14 +91,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
-          name: Windows-samples
+          name: Windows-samples${{ needs.stamp.outputs.stamp }}
           path: build/samples/*.png
           if-no-files-found: error
 
-  # The plugins and apps for Windows, with their installer. A release does not
-  # wait for them, nor carry them, yet.
+  # The plugins and apps for Windows, with their installer, which a release
+  # carries as a beta: not signed yet.
   windows:
     name: Windows plugins and apps
+    needs: stamp
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -116,14 +135,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kathos-Windows-test
+          name: Kathos-Windows-test${{ needs.stamp.outputs.stamp }}
           path: dist/windows/**
           if-no-files-found: error
 
       # To read the crash reports of these builds with.
       - uses: actions/upload-artifact@v4
         with:
-          name: Kathos-Windows-symbols
+          name: Kathos-Windows-symbols${{ needs.stamp.outputs.stamp }}
           path: |
             build/windows/plugins/CLAP/**/*.pdb
             build/windows/plugins/VST3/**/*.pdb
@@ -144,7 +163,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kathos-Windows-check
+          name: Kathos-Windows-check${{ needs.stamp.outputs.stamp }}
           path: dist/check/*
           if-no-files-found: error
 
@@ -187,11 +206,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Windows-editor
+          name: Windows-editor${{ needs.stamp.outputs.stamp }}
           path: build/windows-editor/**/*.png
           if-no-files-found: ignore
 
       - name: Installer
+        env:
+          STAMP: ${{ needs.stamp.outputs.stamp }}
         run: |
           iscc=$(command -v iscc || ls '/c/Program Files (x86)/Inno Setup 6/ISCC.exe' 2>/dev/null || true)
           if [[ -z "$iscc" ]]; then
@@ -199,13 +220,13 @@ jobs:
             iscc='/c/Program Files (x86)/Inno Setup 6/ISCC.exe'
           fi
           version=$(sed -n 's/^project(kathos VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Q "/DVersion=$version" "/DSource=$(cygpath -w "$PWD/dist/windows")" \
+          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Q "/DVersion=$version" "/DStamp=$STAMP" "/DSource=$(cygpath -w "$PWD/dist/windows")" \
             "/DOutput=$(cygpath -w "$PWD/dist/installer")" "$(cygpath -w scripts/windows-installer.iss)"
           ls -l dist/installer
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kathos-Windows-installer
+          name: Kathos-Windows-installer${{ needs.stamp.outputs.stamp }}
           path: dist/installer/*.exe
           if-no-files-found: error
 
@@ -241,12 +262,14 @@ jobs:
   # carries, signed and notarized there.
   macos:
     name: macOS plugins and apps
+    needs: stamp
     runs-on: macos-15
     timeout-minutes: 60
     outputs:
       signed: ${{ steps.flags.outputs.signed }}
     env:
       RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+      KATHOS_STAMP: ${{ needs.stamp.outputs.stamp }}
       # Signing needs a paid Apple Developer account; without its secrets a
       # release is built unsigned.
       SIGNING: ${{ secrets.DEVELOPER_ID_APP_P12_BASE64 != '' && secrets.DEVELOPER_ID_INSTALLER_P12_BASE64 != '' }}
@@ -348,14 +371,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Kathos-macOS-installer
+          name: Kathos-macOS-installer${{ needs.stamp.outputs.stamp }}
           path: dist/*.pkg
           if-no-files-found: error
 
-  # A v* tag only: the Mac installer on a GitHub release page.
+  # A v* tag only: both installers on a GitHub release page.
   release:
     name: Publish the release
-    needs: macos
+    needs: [macos, windows]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -369,6 +392,10 @@ jobs:
         with:
           name: Kathos-macOS-installer
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: Kathos-Windows-installer
+          path: dist
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -379,7 +406,7 @@ jobs:
           {
             printf '## Changes\n\n'
             scripts/release-notes.sh "$GITHUB_REF_NAME" summary
-            printf '\n## Install\n\n'
+            printf '\n## Install\n\n### macOS\n\n'
           } > "$notes"
           if [[ "$SIGNED" == true ]]; then
             echo "Signed and notarized installer for macOS 12 or later (Apple silicon and Intel)." >> "$notes"
@@ -394,6 +421,14 @@ jobs:
           The installed plugins then load normally in your DAW.
           EOF
           fi
+          cat >> "$notes" <<'EOF'
+
+          ### Windows (beta)
+
+          For Windows 10 (1809 or later) and 11, 64-bit: VST3 and CLAP plugins and the standalone apps.
+
+          The installer is **not signed yet**, so Windows may say "Windows protected your PC". Click *More info*, then *Run anyway*. Download it only from this page.
+          EOF
           { echo; scripts/release-notes.sh "$GITHUB_REF_NAME" commits; } >> "$notes"
-          gh release create "$GITHUB_REF_NAME" dist/*.pkg --repo "$GITHUB_REPOSITORY" \
+          gh release create "$GITHUB_REF_NAME" dist/*.pkg dist/*.exe --repo "$GITHUB_REPOSITORY" \
             --title "Kathos Plugins ${GITHUB_REF_NAME#v}" --notes-file "$notes"
