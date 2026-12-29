@@ -200,6 +200,7 @@ void SystemAudioCapture::Impl::deliver(const AudioBufferList* input) {
         }
     }
 
+    const double age = inputAge.load(std::memory_order_relaxed) / 1e6;
     float loudest = 0.0f;
     for (uint32_t done = 0; done < total;) {
         const uint32_t n = std::min(kChunkFrames, total - done);
@@ -216,7 +217,7 @@ void SystemAudioCapture::Impl::deliver(const AudioBufferList* input) {
             for (uint32_t c = 0; c < channels; ++c) out[c] = planar[c] + done;
         }
         for (uint32_t i = 0; i < n; ++i) loudest = std::max(loudest, std::fabs(out[0][i]));
-        sink(context, out, channels, n, sampleRate);
+        sink(context, out, channels, n, sampleRate, age);
         done += n;
     }
 

@@ -22,6 +22,7 @@ public:
 
 private:
     void analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) override;
+    kathos::AudioRing* history() override { return &_ring; }
     std::unique_ptr<kathos::Editor> createEditor(uint32_t width, uint32_t height) override;
     bool hasEditor() const override { return true; }
     kathos::EditorSizeLimits editorSizeLimits() const override;

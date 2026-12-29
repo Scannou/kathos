@@ -16,6 +16,7 @@
 
 #include "kathos/plugin/AppSettings.h"
 #include "kathos/plugin/Editor.h"
+#include "kathos/plugin/OutputLatency.h"
 #include "kathos/plugin/SystemAudio.h"
 
 #include <clap/clap.h>
@@ -30,6 +31,7 @@
 
 namespace kathos {
 
+class AudioRing;
 class StateReader;
 class StateWriter;
 
@@ -83,6 +85,32 @@ public:
     // Channels of the audio analyze() last received: 1 for a mono source
     // (the ring repeats it on both sides), else 2. Safe from any thread.
     uint32_t analysisChannels() const { return _analysisChannels.load(std::memory_order_relaxed); }
+
+    // --- Display delay ---
+    //
+    // The displays show the audio when it is heard: Bluetooth headphones play
+    // it a quarter of a second after it was analysed. The audio itself is never
+    // delayed.
+    static constexpr int kDelayOffsetMaxMs = 500;
+    static constexpr double kDisplayDelayMax = 1.0;   // seconds
+
+    // The system says how late the output device is.
+    bool outputLatencyAvailable() const { return OutputLatency::available(); }
+    // What is analysed is on its way to an output device: not in an app that
+    // listens to an input. Any thread.
+    bool analysesOutput() const { return !_standalone || inputSource() == SourceSystemAudio; }
+    // Main thread. Whether the displays follow that, and milliseconds more (or
+    // less) than it: kept for the output device while it is followed and known,
+    // else with the project.
+    bool followsOutputLatency() const { return _followOutput.load(std::memory_order_relaxed); }
+    void setFollowsOutputLatency(bool follow);
+    int delayOffsetMs() const {
+        return correctsOutput() ? _outputLatency.correctionMs() : _delayOffsetMs.load(std::memory_order_relaxed);
+    }
+    // Limited to what leaves a delay of 0 or more.
+    void setDelayOffsetMs(int milliseconds);
+    // How far the displays are behind the analysed audio, in seconds. Any thread.
+    double displayDelay() const { return _displayDelay.load(std::memory_order_relaxed); }
 
     // --- The standalone app ---
     //
@@ -183,6 +211,9 @@ protected:
     virtual void analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) {
         (void)channels; (void)channelCount; (void)frames;
     }
+    // The audio history analyze() writes to: its readers get the audio
+    // displayDelay() late.
+    virtual AudioRing* history() { return nullptr; }
     // Offline rendering only, right after analyze() and on the same thread:
     // take the block in here if the main thread might not get to it in time.
     // May lock and allocate.
@@ -260,7 +291,12 @@ private:
     // source
     void updateSystemAudio();
     static void systemAudioSink(void* context, const float* const* channels, uint32_t channelCount, uint32_t frames,
-                                double sampleRate);
+                                double sampleRate, double age);
+
+    // display delay
+    // Before analyze(), on its thread; `age` as SystemAudioCapture gives it.
+    void updateDisplayDelay(double sampleRate, double age);
+    bool correctsOutput() const { return analysesOutput() && followsOutputLatency() && _outputLatency.hasDevice(); }
 
     static PluginBase* self(const clap_plugin* plugin);
 
@@ -284,6 +320,12 @@ private:
     std::atomic<double> _systemRate{0.0};   // 0 unless system audio is arriving
     std::atomic<uint32_t> _analysisChannels{2};
     std::unique_ptr<SystemAudioCapture> _systemAudio;
+
+    OutputLatency _outputLatency;   // watched while there is an editor
+    std::atomic<bool> _followOutput{true};
+    std::atomic<int> _delayOffsetMs{0};
+    std::atomic<double> _displayDelay{0.0};
+    std::atomic<double> _followedDelay{0.0};   // analyze()'s thread: the output's part of it
 
     std::atomic<bool> _offline{false};   // CLAP_RENDER_OFFLINE
 

@@ -75,6 +75,7 @@ public:
 
 private:
     void analyze(const float* const* channels, uint32_t channelCount, uint32_t frames) override;
+    kathos::AudioRing* history() override { return &_ring; }
     // Only the meter must not miss a block; it does nothing while hidden.
     void analyzeOffline() override { _meterMeasurement.update(); }
     std::unique_ptr<kathos::Editor> createEditor(uint32_t width, uint32_t height) override;

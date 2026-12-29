@@ -74,13 +74,47 @@ inline ui::Row freezeRow(PluginBase& plugin) {
     return r;
 }
 
-// Input gain and Freeze display under an "Input" heading. A single
-// plugin shows them on its own tab; Kathos Suite, where one value serves every
-// panel, shows them once on the General tab instead.
+// When the displays show the audio, under a "Sync" heading.
+inline void addSyncSection(ui::Form& f, PluginBase& plugin) {
+    PluginBase* p = &plugin;
+    f.push_back(ui::section("Sync"));
+    if (p->outputLatencyAvailable()) {
+        ui::Row follow = ui::checkbox(
+            "Follow the output device", [p] { return p->followsOutputLatency(); },
+            [p](bool v) { p->setFollowsOutputLatency(v); },
+            "The picture waits as long as the output device takes to play the audio, so that you see it when "
+            "you hear it: hardly at all on an audio interface, up to a third of a second on Bluetooth "
+            "headphones. The audio is never delayed.");
+        follow.enabled = [p] { return p->analysesOutput(); };
+        f.push_back(std::move(follow));
+    }
+    // Without a figure from the system there is nothing to take away from.
+    const double least = p->outputLatencyAvailable() ? -PluginBase::kDelayOffsetMaxMs : 0;
+    ui::Row r = ui::slider(
+        p->outputLatencyAvailable() ? "Adjust" : "Display delay", least, PluginBase::kDelayOffsetMaxMs,
+        [p] { return p->delayOffsetMs(); }, [p](double v) { p->setDelayOffsetMs(static_cast<int>(std::lround(v))); },
+        [p](double v) {
+            if (!p->outputLatencyAvailable()) return fmt("%.0f ms", v);
+            return fmt("%+.0f", v) + fmt(" (now %.0f ms)", p->displayDelay() * 1000.0);
+        },
+        p->outputLatencyAvailable()
+            ? "Milliseconds on top of that, when the picture is still early (to the right) or late (to the left). "
+              "Judge it by single hits: with a steady beat, a whole beat off looks right too. "
+              "Remembered for each output device, in all Kathos plugins and apps."
+            : "Raise it until the picture and the sound agree: Bluetooth headphones play 150 to 300 ms late.");
+    r.step = 5.0;
+    f.push_back(std::move(r));
+}
+
+// Input gain and Freeze display under an "Input" heading, and the sync
+// with the output. A single plugin shows them on its own tab; Kathos Suite,
+// where one value serves every panel, shows them once on the General tab
+// instead.
 inline void addInputSection(ui::Form& f, PluginBase& plugin) {
     f.push_back(ui::section("Input"));
     f.push_back(inputGainRow(plugin));
     f.push_back(freezeRow(plugin));
+    addSyncSection(f, plugin);
 }
 
 // A checkbox per panel of an editor that has several, hidden ones too: a
@@ -163,16 +197,20 @@ inline ui::Row textSizeRow(int& textSize, const int (&sizes)[4], std::string hel
                      std::move(help));
 }
 
-// Gain and freeze as last seen, to notice host automation once per frame.
+// Gain and freeze as last seen, to notice host automation once per frame, and
+// the display delay, which the settings page shows.
 struct ParamWatch {
     double gain = 0.0;
     bool frozen = false;
+    long delayMs = 0;
 
-    // True when either changed since the last call.
+    // True when any of them changed since the last call.
     bool changed(const PluginBase& plugin) {
         const double g = plugin.paramValue(PluginBase::kParamGain);
         const bool f = plugin.frozen();
-        const bool c = g != gain || f != frozen;
+        const long d = std::lround(plugin.displayDelay() * 1000.0);
+        const bool c = g != gain || f != frozen || d != delayMs;
+        delayMs = d;
         gain = g;
         frozen = f;
         return c;
