@@ -346,4 +346,17 @@ TEST_CASE("Stacked panels and what follows a spectrogram are found") {
     CHECK(followsSpectrogram(rows(4000, 4010), PanelWaveform));
     CHECK(followsSpectrogram(rows(4010, 4000), PanelWaveform));
     CHECK_FALSE(followsSpectrogram(rows(4000, 4200), PanelWaveform));
+
+    // Beside the scope, over a part of the spectrogram: its right end will do for
+    // the waveform, not for the tuner. Its left end will not.
+    const auto beside = [](int first, int second) {
+        Layout l;
+        REQUIRE(l.decode("layout.count=5\nlayout.0.kind=2\nlayout.0.value=4000\nlayout.1.kind=1\nlayout.1.value=5000\n"
+                         "layout.2.kind=0\nlayout.2.value=" + std::to_string(first) + "\nlayout.3.kind=0\nlayout.3.value=" +
+                         std::to_string(second) + "\nlayout.4.kind=0\nlayout.4.value=2\n"));
+        return l.arrange(1600, 900);
+    };
+    CHECK(followsSpectrogram(beside(PanelScope, PanelWaveform), PanelWaveform));
+    CHECK_FALSE(followsSpectrogram(beside(PanelWaveform, PanelScope), PanelWaveform));
+    CHECK_FALSE(followsSpectrogram(beside(PanelScope, PanelTuner), PanelTuner));
 }

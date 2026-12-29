@@ -130,8 +130,9 @@ private:
 // of them: their plots end at the same x.
 std::vector<std::vector<int>> stackedColumns(const Layout::Arrangement& arrangement);
 // The panel (the tuner or the waveform) is right above or below the spectrogram
-// and spans at least its width, give or take what two dividers placed by hand to
-// meet are apart: it can follow the spectrogram's time axis.
+// and can follow its time axis: the tuner where it spans at least the same width,
+// the waveform wherever it reaches as far right, where the newest sound is. Give
+// or take what two dividers placed by hand to meet are apart.
 bool followsSpectrogram(const Layout::Arrangement& arrangement, int panel);
 
 } // namespace kathos::suite

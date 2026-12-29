@@ -340,7 +340,9 @@ bool followsSpectrogram(const Layout::Arrangement& arrangement, int panel) {
     // Rows of panels have dividers of their own. Set to meet by hand, they part by
     // a few points as the window grows.
     constexpr double kByHand = 12.0;
-    return touching && s.x >= t.x - kByHand && s.x + s.w <= t.x + t.w + kByHand;
+    const double left = std::max(s.x, t.x), right = std::min(s.x + s.w, t.x + t.w);
+    if (!touching || right - left < kMinPanelWidth / 2.0 || s.x + s.w > t.x + t.w + kByHand) return false;
+    return panel == PanelWaveform || s.x >= t.x - kByHand;
 }
 
 } // namespace kathos::suite
