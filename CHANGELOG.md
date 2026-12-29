@@ -18,6 +18,8 @@ page on GitHub carries its section from here plus the list of its commits.
 
 - Kathos Tuner: with only the history shown, a click in the top-left corner no
   longer switches the hidden needle between LINEAR and FINE.
+- Kathos Spectrogram on the Mac: faint, evenly spaced lines across the picture
+  while it scrolled.
 
 ## [0.3.3] - 2026-12-27
 

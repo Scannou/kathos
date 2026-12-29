@@ -83,6 +83,7 @@ target_sources(kathos-render-common INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/Canvas.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/EditorShell.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/PictureView.mm
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/mac/TilesView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/AnimatedView.mm
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/CardColumns.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/common/src/EditorRootView.mm

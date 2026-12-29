@@ -106,6 +106,16 @@ namespace {
     for (NSView *v in self.subviews) [v setNeedsDisplay:YES];
 }
 
+- (std::optional<kathos::ui::TimeAxis>)timeAxis {
+    id<KathosTimeAxisSource> source = _timeAxisSource;
+    if (!source || !self.window) return std::nullopt;
+    const NSRect plot = [source timeAxisPlotInWindow];
+    if (NSIsEmptyRect(plot)) return std::nullopt;
+    const NSRect mine = [self convertRect:plot fromView:nil];
+    return kathos::ui::TimeAxis{std::round(NSMinX(mine)), std::round(NSMaxX(mine)), [source timeAxisPointsPerSecond],
+                                [source timeAxisDelay]};
+}
+
 - (void)setToolbarRect:(NSRect)rect {
     if (NSEqualRects(rect, _toolbarRect)) return;
     _toolbarRect = rect;

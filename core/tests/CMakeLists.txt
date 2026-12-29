@@ -18,6 +18,7 @@ add_executable(kathos-core-tests
     scope/ScopeLayoutTests.cpp
     scope/ScopeSettingsTests.cpp
     scope/StereoAnalysisTests.cpp
+    spectrogram/ColumnPacerTests.cpp
     spectrogram/SpectrogramClockTests.cpp
     spectrogram/SpectrogramColormapsTests.cpp
     spectrogram/SpectrogramEngineTests.cpp

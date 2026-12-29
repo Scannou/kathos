@@ -33,7 +33,6 @@ using namespace kathos::ui;
 - (void)redraw;
 - (void)redrawStill;
 - (void)redrawLive;
-- (std::optional<TimeAxis>)timeAxis;
 @end
 
 @implementation KathosPictureView {
@@ -116,15 +115,6 @@ using namespace kathos::ui;
     if (!_picture) return;
     Canvas canvas([[NSGraphicsContext currentContext] CGContext]);
     _picture->drawOverlay(canvas, [self pictureSize], _dark);
-}
-
-- (std::optional<TimeAxis>)timeAxis {
-    id<KathosTimeAxisSource> source = self.timeAxisSource;
-    if (!source || !self.window) return std::nullopt;
-    const NSRect plot = [source timeAxisPlotInWindow];
-    if (NSIsEmptyRect(plot)) return std::nullopt;
-    const NSRect mine = [self convertRect:plot fromView:nil];
-    return TimeAxis{std::round(NSMinX(mine)), std::round(NSMaxX(mine)), [source timeAxisPointsPerSecond]};
 }
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return _mouse != PictureView::Mouse::Unused; }

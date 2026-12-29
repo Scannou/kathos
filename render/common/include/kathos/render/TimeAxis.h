@@ -13,6 +13,7 @@ namespace kathos::ui {
 struct TimeAxis {
     double left = 0, right = 0;
     double pointsPerSecond = 0;
+    double delay = 0;   // seconds the sound at the right edge lies behind the newest audio
 
     bool operator==(const TimeAxis&) const = default;
 };
