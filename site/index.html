@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kathos: audio analyzers for macOS</title>
-<meta name="description" content="Spectrum analyzer, vectorscope, spectrogram, level meter, tuner and compass for macOS. Free, as CLAP, VST3 and Audio Unit plugins and standalone apps.">
+<title>Kathos: audio analyzers for macOS and Windows</title>
+<meta name="description" content="Spectrum analyzer, vectorscope, spectrogram, waveform, level meter, tuner and compass for macOS and Windows. Free, as CLAP, VST3 and Audio Unit plugins and standalone apps.">
 <meta name="theme-color" content="#0b0d0f">
 <link rel="canonical" href="https://scannou.github.io/kathos/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Kathos: audio analyzers for macOS">
-<meta property="og:description" content="Spectrum analyzer, vectorscope, spectrogram, level meter, tuner and compass, in one window or each on its own. Free.">
+<meta property="og:title" content="Kathos: audio analyzers for macOS and Windows">
+<meta property="og:description" content="Spectrum analyzer, vectorscope, spectrogram, waveform, level meter, tuner and compass, in one window or each on its own. Free.">
 <meta property="og:url" content="https://scannou.github.io/kathos/">
 <meta property="og:image" content="https://scannou.github.io/kathos/img/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -36,15 +36,16 @@
 
 <div class="hero wrap">
   <div class="hero-text">
-    <h1>Six audio analyzers for macOS, in one window</h1>
+    <h1>Seven audio analyzers in one window</h1>
     <div>
-      <p>Spectrum, vectorscope, spectrogram, level meter, tuner and compass. Use them together as Kathos Suite or one at a time, in your DAW or as standalone apps. Free and open source.</p>
+      <p>Spectrum, vectorscope, spectrogram, waveform, level meter, tuner and compass, for macOS and Windows. Use them together as Kathos Suite or one at a time, in your DAW or as standalone apps. Free and open source.</p>
       <div class="actions">
         <a class="button" id="download" href="https://github.com/Scannou/kathos/releases/latest">Download for macOS</a>
+        <a class="button second" id="download-windows" href="https://github.com/Scannou/kathos/releases/latest">Download for Windows (beta)</a>
         <a href="https://www.youtube.com/watch?v=TRax4PbpRt8">Watch it with sound</a>
         <button type="button" class="link" id="news-toggle" aria-expanded="false" aria-controls="news" hidden>What's new</button>
       </div>
-      <p class="note"><span id="version"></span>macOS 12 or later, Apple silicon and Intel.<br>Plugin formats: CLAP, VST3, Audio Unit.</p>
+      <p class="note"><span id="version"></span>macOS 12 or later, Apple silicon and Intel: CLAP, VST3, Audio Unit.<br>Windows 10 (1809 or later) and 11, 64-bit: CLAP, VST3. <a href="#windows">Not signed yet</a>.<br><a href="#earlier">Earlier versions</a></p>
     </div>
   </div>
   <div id="news" class="news" role="region" aria-label="What's new" tabindex="0" hidden>
@@ -53,9 +54,9 @@
   </div>
   <div class="screens">
     <figure>
-      <figcaption>The <strong>Vertical, All Panels</strong> preset shows all six: spectrogram, analyzer, vectorscope and meter above, tuner and compass below.</figcaption>
+      <figcaption>The <strong>Vertical, All Panels</strong> preset: spectrogram, analyzer, vectorscope and meter above, tuner and compass below.</figcaption>
       <div class="screen clip">
-        <video class="shot" src="video/suite-all.mp4" width="1920" height="1080" poster="img/suite-all.webp" muted loop playsinline preload="metadata" aria-label="Kathos Suite running with all six panels in amber: spectrogram, analyzer, vectorscope and meter above, tuner and compass below"></video>
+        <video class="shot" src="video/suite-all.mp4" width="1920" height="1080" poster="img/suite-all.webp" muted loop playsinline preload="metadata" aria-label="Kathos Suite running with six panels in amber: spectrogram, analyzer, vectorscope and meter above, tuner and compass below"></video>
         <div class="under"><button type="button" hidden></button></div>
       </div>
     </figure>
@@ -70,13 +71,18 @@
   <h2>Kathos Suite: one window, arranged your way</h2>
   <div class="points">
     <p><strong>Move the panels.</strong> Drag a panel to any side of another, or drag the line between two to resize them. Hidden panels do no work.</p>
-    <p><strong>Save the whole setup.</strong> A suite preset keeps the layout, the window size and every panel's settings. Six come with it.</p>
-    <p><strong>Use it without a DAW.</strong> The standalone apps show whatever your Mac is playing (macOS 14.2 or later), or an audio input. They can stay on top of other windows.</p>
+    <p><strong>Save the whole setup.</strong> A suite preset keeps the layout, the window size and every panel's settings. Eight come with it.</p>
+    <p><strong>Use it without a DAW.</strong> The standalone apps show whatever your computer is playing (on a Mac, from macOS 14.2), or an audio input. They can stay on top of other windows.</p>
+    <p><strong>See it when you hear it.</strong> Bluetooth headphones play up to a third of a second late. On the Mac the picture waits for them by itself; on Windows you set the delay.</p>
   </div>
   <div class="strips">
     <figure>
       <figcaption>The <strong>Horizontal</strong> preset is what a new suite starts with: the spectrogram above the analyzer's LED bars, the vectorscope above the meter.</figcaption>
       <div class="clip"><video class="shot" src="video/suite.mp4" width="1800" height="982" poster="img/suite.webp" muted loop playsinline preload="none" aria-label="Kathos Suite in the Horizontal preset: a spectrogram above LED spectrum bars, a vectorscope above the level meter"></video><button type="button" hidden></button></div>
+    </figure>
+    <figure>
+      <figcaption>The <strong>Vertical, Meter on Top</strong> preset fills a whole screen. The waveform is lined up with the spectrogram, so every hit is in the same place in both.</figcaption>
+      <img class="shot" src="img/suite-meter-on-top.webp" width="1766" height="972" loading="lazy" alt="Kathos Suite in amber: the level meter as a long strip across the top, the waveform above the spectrogram, the vectorscope above the analyzer">
     </figure>
     <figure>
       <figcaption>The <strong>Thin Strip</strong> preset sits along the top of the screen, above your DAW.</figcaption>
@@ -117,6 +123,14 @@
     </article>
   </div>
 
+  <article class="plugin p-blue">
+    <div class="intro">
+      <div class="name"><img src="img/icon-waveform.svg" width="56" height="56" alt=""><h3>Waveform</h3></div>
+      <p>The wave itself, scrolling, in the colour of what dominates each moment: lows, mids or highs. It is brighter inside its RMS level, so punch and density show at a glance, and a red mark shows where it clips. Left over right, mid over side or one signal, from a slow overview to single transients. Hold the mouse button to read the time and the peaks.</p>
+    </div>
+    <div class="wide clip"><video class="shot" src="video/waveform.mp4" width="1920" height="640" poster="img/waveform.webp" muted loop playsinline preload="none" aria-label="Kathos Waveform: a drum loop, left over right, the kicks and the bass amber, the snares and hats blue"></video><button type="button" hidden></button></div>
+  </article>
+
   <article class="plugin split meter p-white">
     <div class="clip"><video class="shot" src="video/meter.mp4" width="640" height="1200" poster="img/meter.webp" muted loop playsinline preload="none" aria-label="Kathos Meter, vertical: peak and loudness bars, integrated loudness, loudness range, true peak, PLR, correlation and balance"></video><button type="button" hidden></button></div>
     <div class="side">
@@ -156,6 +170,7 @@
 
 <section id="install" class="wrap">
   <h2>Install</h2>
+  <h3 id="macos">macOS</h3>
   <div class="columns">
     <div>
       <ol class="steps">
@@ -177,6 +192,36 @@
       <tr><th scope="row">Apps</th><td><code>/Applications</code></td></tr>
     </table>
   </div>
+  <h3 id="windows">Windows (beta)</h3>
+  <div class="columns">
+    <div>
+      <ol class="steps">
+        <li><strong>Download the installer</strong> from the <a href="https://github.com/Scannou/kathos/releases/latest">latest release</a>: the file ending in <code>.exe</code>.</li>
+        <li><strong>Get past the warning.</strong> The installer is not signed yet, so Windows may say "Windows protected your PC". Click <em>More info</em>, then <em>Run anyway</em>.</li>
+        <li><strong>Pick the formats you want</strong>, then rescan plugins in your DAW, or open a standalone app from the Start menu.</li>
+      </ol>
+      <details>
+        <summary>What is different on Windows</summary>
+        <p>The installer lets you choose the formats but always installs every plugin. There are no Audio Units, the apps' title bar cannot be hidden, and you set the delay for Bluetooth headphones yourself (Settings, Sync, Display delay).</p>
+        <p>Known issue: on one PC with an NVIDIA card and a 240 Hz screen, the screen goes black for a few seconds when an app opens. If you see it too, please <a href="https://github.com/Scannou/kathos/issues">tell me</a>.</p>
+      </details>
+      <details>
+        <summary>Uninstall</summary>
+        <p>Remove Kathos in Windows Settings, under Apps.</p>
+      </details>
+    </div>
+    <table>
+      <caption>Where things go</caption>
+      <tr><th scope="row">VST3</th><td><code>C:\Program Files\Common Files\VST3</code></td></tr>
+      <tr><th scope="row">CLAP</th><td><code>C:\Program Files\Common Files\CLAP</code></td></tr>
+      <tr><th scope="row">Apps</th><td><code>C:\Program Files\Kathos</code></td></tr>
+    </table>
+  </div>
+  <h3 id="earlier">Earlier versions</h3>
+  <div class="earlier">
+    <!-- earlier versions: filled in by scripts/build-site.py -->
+    <p>The ones before 0.3.0 are not signed. They are on GitHub, with all the others: <a href="https://github.com/Scannou/kathos/releases">all releases</a>.</p>
+  </div>
 </section>
 
 <section id="about" class="wrap about">
@@ -185,7 +230,7 @@
     <p>I was curious how far an analysis-only toolkit for macOS could go with the tools we have today. It started with the components I developed for foobar2000 on the Mac, part of <a href="https://jendat.github.io/fb2k-components-mac-suite/">Jenda's component suite</a>.</p>
     <p>I wanted it as optimized as I could make it, with as few third-party libraries as possible.</p>
     <p>The name is from the cathode-ray tube, the screen of old oscilloscopes. The colour themes are named after its phosphors: P31 green, P3 amber, P7 blue and P4 white.</p>
-    <p>Tested in Ableton Live and Bitwig, and every build passes the CLAP, VST3 and Audio Unit validators.<br>If your host has trouble with it, or you have an idea, please <a href="https://github.com/Scannou/kathos/issues">open an issue</a>.</p>
+    <p>Tested in Ableton Live and Bitwig on the Mac and in Ableton Live on Windows 11, and every build passes the plugin validators.<br>If your host has trouble with it, or you have an idea, please <a href="https://github.com/Scannou/kathos/issues">open an issue</a>.</p>
     <p>Kathos is free. If it is useful to you, you can <a href="https://ko-fi.com/scannou">support it on Ko-fi</a>.</p>
   </div>
 </section>
@@ -240,16 +285,26 @@
     newsToggle.setAttribute('aria-expanded', String(!news.hidden));
   });
 
-  // Point the button at the latest installer itself. The file name carries the version, so ask
-  // GitHub for it; without an answer the button still opens the release page.
+  // On Windows its button is the filled one.
+  const mac = document.getElementById('download'), windows = document.getElementById('download-windows');
+  if (/Windows/.test(navigator.userAgent)) {
+    mac.classList.add('second');
+    windows.classList.remove('second');
+    mac.before(windows);
+  }
+
+  // Point the buttons at the latest installers themselves. The file names carry the version, so ask
+  // GitHub for them; without an answer the buttons still open the release page.
   fetch('https://api.github.com/repos/Scannou/kathos/releases/latest')
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(release => {
-      const pkg = release.assets.find(a => a.name.endsWith('.pkg'));
-      if (!pkg) return;
-      document.getElementById('download').href = pkg.browser_download_url;
-      document.getElementById('version').textContent =
-        `Version ${release.tag_name.replace(/^v/, '')}, ${Math.round(pkg.size / 1e6)} MB installer. `;
+      for (const [button, ending] of [[mac, '.pkg'], [windows, '.exe']]) {
+        const file = release.assets.find(a => a.name.endsWith(ending));
+        if (!file) continue;
+        button.href = file.browser_download_url;
+        button.title = `${Math.round(file.size / 1e6)} MB`;
+      }
+      document.getElementById('version').textContent = `Version ${release.tag_name.replace(/^v/, '')}. `;
     })
     .catch(() => {});
 </script>
