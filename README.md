@@ -592,7 +592,7 @@ publishes a GitHub release with both installers. Before tagging, rename `## [Unr
 refuses a tag without that section. Then:
 
 ```sh
-git tag v0.3.4 && git push origin v0.3.4
+git tag v0.3.5 && git push origin v0.3.5
 ```
 
 The release notes are that section, the install notes and every commit since
