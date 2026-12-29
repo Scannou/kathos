@@ -109,6 +109,8 @@ figcaption { margin-top: 0.8rem; font-size: 0.875rem; max-width: 70ch; }
 /* Clips: the button is in the corner, shown when stopped, hovered or focused */
 .clip { position: relative; }
 .clip video { width: 100%; cursor: pointer; }
+.still { position: absolute; top: 0; left: 0; width: 100%; height: auto; border-radius: 10px; pointer-events: none; }
+.still[hidden] { display: none; }
 .clip > button {
   position: absolute;
   right: 0.75rem;

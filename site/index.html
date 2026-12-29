@@ -284,6 +284,36 @@
     const wanted = !clips.some(clip => clip.wanted);
     for (const clip of clips) clip.want(wanted);
   });
+  // Firefox on Android shows nothing for a moment while a clip goes back to its start. There the
+  // last frame stays over it until the first new one is on screen.
+  const holdLastFrame = (video, restart) => {
+    const still = document.createElement('canvas');
+    still.className = 'still';
+    still.hidden = true;
+    video.after(still);
+    video.loop = false;
+    video.addEventListener('ended', () => {
+      still.width = Math.min(video.videoWidth, Math.round(video.clientWidth * devicePixelRatio));
+      still.height = Math.round(still.width * video.videoHeight / video.videoWidth);
+      still.getContext('2d').drawImage(video, 0, 0, still.width, still.height);
+      still.hidden = false;
+      const show = () => { still.hidden = true; };
+      if (video.requestVideoFrameCallback) {
+        // The frame after the first: by then the first is there to be seen.
+        video.requestVideoFrameCallback(() => video.requestVideoFrameCallback(show));
+      } else {
+        const started = () => {
+          if (video.currentTime < 0.05 || video.ended) return;
+          video.removeEventListener('timeupdate', started);
+          show();
+        };
+        video.addEventListener('timeupdate', started);
+      }
+      video.currentTime = 0;
+      restart();
+    });
+  };
+
   for (const clip of document.querySelectorAll('.clip')) {
     const video = clip.querySelector('video');
     const button = clip.querySelector('button');
@@ -306,6 +336,7 @@
     clips.push({ get wanted() { return wanted; }, want(on) { wanted = on; update(); } });
     video.addEventListener('click', flip);
     button.addEventListener('click', flip);
+    if (/Android/.test(navigator.userAgent)) holdLastFrame(video, update);
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }, { threshold: 0.25 }).observe(video);
   }
   updateAll();
