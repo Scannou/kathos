@@ -548,8 +548,9 @@ name has letters outside ASCII, which `codesign` fails to match.
 
 CI (`.github/workflows/ci.yml`) builds, tests, validates and packages every push
 and pull request, except pushes that only change documentation, screenshots or
-the website; the unsigned package is attached to each run. The core is also built
-and tested on Linux and Windows. Pushing a tag
+the website: the plugins and apps on macOS and on Windows, and the core on Linux
+and Windows. The unsigned Mac package is attached to each run
+(`Kathos-macOS-installer`). Pushing a tag
 `v<version>` (matching `project(... VERSION ...)` in CMakeLists.txt) also
 publishes a GitHub release. Before tagging, rename `## [Unreleased]` in
 [CHANGELOG.md](CHANGELOG.md) to `## [<version>] - <date>`, open a new empty
