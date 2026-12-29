@@ -24,6 +24,8 @@ namespace {
     // A new plot size along the frequency axis is adopted once it has held this long. Until then the
     // existing tiles stretch, instead of a new tile per resize step.
     const CFTimeInterval kResizeSettle = 0.25;
+    // About a quarter of an hour at the default speed on a Retina screen.
+    constexpr double kMostSincePlaced = 200000.0;
 }
 
 // The columns move across the plot as Core Animation tile layers. A time-axis
@@ -48,6 +50,7 @@ namespace {
     SpectrogramPicture _picture;
     SpectrogramStrip _strip;
     CGFloat  _phase;                // sub-column shift of the picture, 0..1
+    double   _placedAt;             // columns and phase when all the tiles were placed
     CGColorSpaceRef _colorSpace;    // the LUT's: Display P3 or sRGB (isDisplayP3Map)
     uint32_t _tileLut[kLutSize];    // the LUT matched to _tileColorSpace
     CGColorSpaceRef _tileColorSpace; // the window's, or _colorSpace without a window
@@ -240,30 +243,50 @@ namespace {
     _phase = phase;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
+    // Now and then all of them, so that the places stay small numbers.
+    if ([self passedSincePlaced] > kMostSincePlaced) [self positionTiles];
+    [_plotView dropTiles:_strip.dropPassed([self timeColumns])];
+    // The tiles move together; one with new columns is placed for its new length.
+    const CGFloat moved = (_picture.settings().reverseScroll ? 1.0 : -1.0) * [self passedSincePlaced] / [self columnsPerPoint];
+    _plotView.shift = _picture.horizontal() ? CGPointMake(0.0, moved) : CGPointMake(moved, 0.0);
     for (size_t i = 0; i < _strip.tiles().size(); ++i) {
-        if (_strip.tiles()[i].changed) [self uploadTile:i];
+        if (!_strip.tiles()[i].changed) continue;
+        [self uploadTile:i];
+        [self placeTile:i];
     }
-    [self positionTiles];
     [CATransaction commit];
 }
 
-- (void)positionTiles {
+// The plot along the time axis.
+- (int64_t)timeColumns { return std::llround(_picture.timeLength() * [self columnsPerPoint]); }
+
+// How far the picture has moved since positionTiles, in columns.
+- (double)passedSincePlaced { return static_cast<double>(_strip.columns()) + _phase - _placedAt; }
+
+- (void)placeTile:(size_t)index {
     const CGFloat scale = [self columnsPerPoint];
-    const int64_t columns = std::llround(_picture.timeLength() * scale);
-    [_plotView dropTiles:_strip.dropPassed(columns)];
+    const SpectrogramStrip::Place at =
+        _strip.place(_strip.tiles()[index], [self timeColumns], _phase, _picture.settings().reverseScroll);
     const kathos::ui::Rect &plot = _picture.plot();
-    for (size_t i = 0; i < _plotView.tileCount; ++i) {
-        const SpectrogramStrip::Place at = _strip.place(_strip.tiles()[i], columns, _phase, _picture.settings().reverseScroll);
-        [_plotView placeTile:i
-                          at:_picture.horizontal() ? CGRectMake(0.0, at.from / scale, plot.w, at.length / scale)
-                                                   : CGRectMake(at.from / scale, 0.0, at.length / scale, plot.h)];
-    }
+    const CGRect frame = _picture.horizontal() ? CGRectMake(0.0, at.from / scale, plot.w, at.length / scale)
+                                               : CGRectMake(at.from / scale, 0.0, at.length / scale, plot.h);
+    const CGPoint shift = _plotView.shift;
+    [_plotView placeTile:index at:CGRectOffset(frame, -shift.x, -shift.y)];
+}
+
+// Place all of them, for a new size or scale.
+- (void)positionTiles {
+    [_plotView dropTiles:_strip.dropPassed([self timeColumns])];
+    _plotView.shift = CGPointZero;
+    _placedAt = static_cast<double>(_strip.columns()) + _phase;
+    for (size_t i = 0; i < _plotView.tileCount; ++i) [self placeTile:i];
 }
 
 - (void)clear {
     [_plotView clearTiles];
     _strip.clear();
     _phase = 0.0;
+    [self positionTiles];
 }
 
 #pragma mark - Drawing

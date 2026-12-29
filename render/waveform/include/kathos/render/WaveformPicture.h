@@ -71,8 +71,10 @@ public:
     using Ink = std::array<uint32_t, kColorCount>;
     Ink ink() const;
 
-    // The tile's pixels from the top left, a column each, rows() high:
-    // 0xFFRRGGBB in the terms of `ink`. `out` holds count * rows() of them.
+    // The tile's pixels from the top left, kTileColumns wide and rows() high,
+    // 0xFFRRGGBB in the terms of `ink`: the columns it has beyond those taken
+    // already. Before the first, all of `out` becomes the background, as the
+    // columns to come stay.
     void drawTile(const WaveformStrip& strip, const WaveformStrip::Tile& tile, const Ink& ink, uint32_t* out) const;
 
     // Over the scrolling wave. `phase` as for WaveformStrip::from(); `toolbar` is

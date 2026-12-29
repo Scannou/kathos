@@ -33,6 +33,9 @@ NS_ASSUME_NONNULL_BEGIN
 // malloc; the view frees them.
 - (void)setTile:(size_t)index pixels:(uint32_t *)pixels width:(size_t)width height:(size_t)height space:(CGColorSpaceRef)space;
 - (void)placeTile:(size_t)index at:(CGRect)frame;
+// Moves every tile by that much from where it was placed, at the cost of one:
+// a frame that scrolls places only the tile that is new.
+@property (nonatomic) CGPoint shift;
 @end
 
 // A transparent view over the tiles that draws what lies over the picture.

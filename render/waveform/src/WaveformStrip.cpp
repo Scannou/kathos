@@ -9,10 +9,9 @@ namespace kathos::waveform {
 
 bool WaveformStrip::append(const Column& column) {
     const bool begins = _tiles.empty() || _tiles.back().count == kTileColumns;
-    if (begins) _tiles.push_back({end(), 0, false});
+    if (begins) _tiles.push_back({end(), 0, 0});
     _columns.push_back(column);
     ++_tiles.back().count;
-    _tiles.back().changed = true;
     return begins;
 }
 
@@ -35,7 +34,7 @@ void WaveformStrip::clear() {
 }
 
 void WaveformStrip::redraw() {
-    for (Tile& tile : _tiles) tile.changed = true;
+    for (Tile& tile : _tiles) tile.taken = 0;
 }
 
 const Column* WaveformStrip::column(int64_t index) const {

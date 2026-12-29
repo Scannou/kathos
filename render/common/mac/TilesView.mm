@@ -23,6 +23,7 @@ constexpr CGBitmapInfo kPixels = static_cast<CGBitmapInfo>(kCGImageAlphaNoneSkip
 } // namespace
 
 @implementation KathosTilesView {
+    CALayer *_strip;   // holds the tiles, and moves
     std::deque<CALayer *> _tiles;
 }
 
@@ -31,9 +32,12 @@ constexpr CGBitmapInfo kPixels = static_cast<CGBitmapInfo>(kCGImageAlphaNoneSkip
     if (self) {
         CALayer *root = [CALayer layer];
         root.masksToBounds = YES;
+        _strip = [CALayer layer];
+        _strip.anchorPoint = CGPointZero;
         // Adding or removing a sublayer would otherwise cross-fade the whole
         // picture for a quarter second each time a tile starts.
-        root.actions = @{ @"sublayers": [NSNull null] };
+        _strip.actions = @{ @"sublayers": [NSNull null], @"position": [NSNull null] };
+        [root addSublayer:_strip];
         self.layer = root;
         self.wantsLayer = YES;
         // Views stopped clipping by default with the macOS 14 SDK, and the
@@ -62,7 +66,7 @@ constexpr CGBitmapInfo kPixels = static_cast<CGBitmapInfo>(kCGImageAlphaNoneSkip
                        @"onOrderIn": [NSNull null], @"onOrderOut": [NSNull null] };
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    [self.layer addSublayer:layer];
+    [_strip addSublayer:layer];
     [CATransaction commit];
     _tiles.push_back(layer);
 }
@@ -89,6 +93,9 @@ constexpr CGBitmapInfo kPixels = static_cast<CGBitmapInfo>(kCGImageAlphaNoneSkip
     _tiles[index].contents = (__bridge id)image;
     CGImageRelease(image);
 }
+
+- (CGPoint)shift { return _strip.position; }
+- (void)setShift:(CGPoint)shift { _strip.position = shift; }
 
 - (void)placeTile:(size_t)index at:(CGRect)frame { _tiles[index].frame = frame; }
 

@@ -153,7 +153,9 @@ WaveformPicture::Ink WaveformPicture::ink() const {
 }
 
 void WaveformPicture::drawTile(const WaveformStrip& strip, const WaveformStrip::Tile& tile, const Ink& ink, uint32_t* out) const {
-    std::fill_n(out, static_cast<size_t>(tile.count) * static_cast<size_t>(_rows), ink[ColorBackground]);
+    if (tile.taken == 0) {
+        std::fill_n(out, static_cast<size_t>(WaveformStrip::kTileColumns) * static_cast<size_t>(_rows), ink[ColorBackground]);
+    }
     for (int lane = 0; lane < laneCount(_settings.channels); ++lane) drawLane(strip, tile, lane, ink, out);
 }
 
@@ -161,14 +163,14 @@ void WaveformPicture::drawLane(const WaveformStrip& strip, const WaveformStrip::
                                uint32_t* out) const {
     const LaneRows at = laneRows(index);
     if (at.half <= 0.0) return;
-    const auto stride = static_cast<size_t>(tile.count);
+    constexpr auto stride = static_cast<size_t>(WaveformStrip::kTileColumns);
     const int markRows = static_cast<int>(std::lround(kMarkHeight * _scale));
     const int markColumns = static_cast<int>(std::lround(kMarkWidth * _scale));
     // Where full scale is, for what lies beyond.
     const double full = _levels.ofDb(0.0);
     const double fullTop = at.middle - full * at.half, fullBottom = at.middle + full * at.half;
 
-    for (int c = 0; c < tile.count; ++c) {
+    for (int c = tile.taken; c < tile.count; ++c) {
         const Column* column = strip.column(tile.start + c);
         if (!column) continue;
         const Lane& lane = column->lanes[index];

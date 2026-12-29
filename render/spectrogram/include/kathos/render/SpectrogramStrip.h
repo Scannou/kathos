@@ -51,6 +51,9 @@ public:
     // Oldest first; the last one is being filled.
     const std::deque<Tile>& tiles() const { return _tiles; }
 
+    // Columns appended since the last clear.
+    int64_t columns() const { return _columns; }
+
     // The newest column sits at the edge where new audio enters, less `phase`
     // (0..1 columns): the far end of the time axis, or the near one when
     // `reverse`. Everything else follows from its distance.

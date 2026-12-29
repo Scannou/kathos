@@ -101,8 +101,9 @@ struct WaveformView::Native final : ui::WindowContent {
     // The tile's columns as an image of its own.
     void upload(size_t index, ID2D1DeviceContext* context) {
         const WaveformStrip::Tile& tile = strip.tiles()[index];
-        const D2D1_SIZE_U size{static_cast<UINT32>(tile.count), static_cast<UINT32>(picture.rows())};
-        pixels.resize(size_t{size.width} * size.height);
+        const D2D1_SIZE_U size{WaveformStrip::kTileColumns, static_cast<UINT32>(picture.rows())};
+        // Kept from frame to frame for the newest tile, the only one that grows.
+        if (tile.taken == 0) pixels.resize(size_t{size.width} * size.height);
         picture.drawTile(strip, tile, ink, pixels.data());
         D2D1_BITMAP_PROPERTIES1 properties{};
         properties.pixelFormat = {DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE};
@@ -138,7 +139,7 @@ struct WaveformView::Native final : ui::WindowContent {
         }
         for (size_t passed = strip.dropPassed(picture.columns()); passed > 0; --passed) images.pop_front();
         for (size_t i = 0; picture.rows() > 0 && i < strip.tiles().size(); ++i) {
-            if (strip.tiles()[i].changed) upload(i, surface.context());
+            if (strip.tiles()[i].taken != strip.tiles()[i].count) upload(i, surface.context());
         }
         overlay.update(surface, frame, [this](ui::Canvas& canvas) { picture.drawOverlay(canvas, strip, phase, toolbar); });
     }
@@ -158,7 +159,7 @@ struct WaveformView::Native final : ui::WindowContent {
                 if (!images[i]) continue;
                 const WaveformStrip::Tile& tile = strip.tiles()[i];
                 const double from = plot.x + strip.from(tile, picture.columns(), phase) / frame.scale;
-                const D2D1_RECT_F box{f(from), f(plot.y), f(from + tile.count / frame.scale), f(plot.maxY())};
+                const D2D1_RECT_F box{f(from), f(plot.y), f(from + WaveformStrip::kTileColumns / frame.scale), f(plot.maxY())};
                 context->DrawBitmap(images[i].Get(), &box, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR);
             }
             context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);

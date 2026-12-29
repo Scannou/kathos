@@ -26,7 +26,7 @@ public:
     struct Tile {
         int64_t start = 0;     // index of the first column
         int count = 0;         // columns written
-        bool changed = false;  // since its image was last taken
+        int taken = 0;         // of them in its image, as last drawn; 0: draw it all
     };
 
     // Returns whether it began a new tile, the last of tiles().
@@ -38,7 +38,7 @@ public:
     // Every tile's image is out of date.
     void redraw();
     // The tile's image has been taken.
-    void taken(size_t index) { _tiles[index].changed = false; }
+    void taken(size_t index) { _tiles[index].taken = _tiles[index].count; }
 
     // Oldest first; the last one is being filled.
     const std::deque<Tile>& tiles() const { return _tiles; }

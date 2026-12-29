@@ -15,8 +15,15 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include <cstdlib>
+#include <cstring>
+#include <vector>
 
 using namespace kathos::waveform;
+
+namespace {
+    // About a quarter of an hour at the default speed on a Retina screen.
+    constexpr int64_t kMostFromOrigin = 200000;
+}
 
 @interface KathosWaveformView : KathosAnimatedView
 - (void)applySettings:(const WaveformSettings &)settings;
@@ -35,6 +42,8 @@ using namespace kathos::waveform;
     WaveformPicture _picture;
     WaveformStrip _strip;
     double _phase;   // sub-column shift of the picture, 0..1
+    int64_t _origin;                // the column at the tiles' own x = 0
+    std::vector<uint32_t> _pixels;  // of the newest tile
     std::optional<kathos::ui::TimeAxis> _axis;   // as last laid out for
     WaveformPicture::Ink _ink;    // the colours matched to _inkSpace
     CGColorSpaceRef _inkSpace;    // the window's, or Display P3 without a window
@@ -182,26 +191,38 @@ using namespace kathos::waveform;
     if (_picture.probing()) [_overlayView setNeedsDisplay:YES];
 }
 
-// Draw the tiles that changed and put all of them where they belong.
+// Draw the tiles that changed and put all of them where they belong: each stays
+// where it was placed, counted from `_origin`, and they move together.
 - (void)showTiles {
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     const int64_t columns = _picture.columns();
-    [_plotView dropTiles:_strip.dropPassed(columns)];
     const CGFloat scale = [self pixelsPerPoint];
-    const size_t rows = static_cast<size_t>(_picture.rows());
+    const auto rows = static_cast<size_t>(_picture.rows());
+    constexpr auto width = static_cast<size_t>(WaveformStrip::kTileColumns);
+    [_plotView dropTiles:_strip.dropPassed(columns)];
+    // Now and then from a new origin, so that the places stay small numbers.
+    const bool all = _strip.end() - _origin > kMostFromOrigin || _strip.end() < _origin;
+    if (all) _origin = _strip.end();
     for (size_t i = 0; i < _strip.tiles().size(); ++i) {
         const WaveformStrip::Tile &tile = _strip.tiles()[i];
-        const size_t count = static_cast<size_t>(tile.count);
-        if (tile.changed && rows > 0) {
-            if (auto *pixels = static_cast<uint32_t *>(std::malloc(count * rows * sizeof(uint32_t)))) {
-                _picture.drawTile(_strip, tile, _ink, pixels);
-                [_plotView setTile:i pixels:pixels width:count height:rows space:_inkSpace];
+        const bool whole = tile.taken == 0;
+        if (tile.taken != tile.count && rows > 0) {
+            // Kept from frame to frame for the newest tile, the only one that grows.
+            if (whole) _pixels.resize(width * rows);
+            _picture.drawTile(_strip, tile, _ink, _pixels.data());
+            const size_t bytes = _pixels.size() * sizeof(uint32_t);
+            if (auto *copy = static_cast<uint32_t *>(std::malloc(bytes))) {
+                std::memcpy(copy, _pixels.data(), bytes);
+                [_plotView setTile:i pixels:copy width:width height:rows space:_inkSpace];
                 _strip.taken(i);
             }
         }
-        [_plotView placeTile:i at:CGRectMake(_strip.from(tile, columns, _phase) / scale, 0.0, tile.count / scale, _picture.plot().h)];
+        if (all || whole) {
+            [_plotView placeTile:i at:CGRectMake(static_cast<CGFloat>(tile.start - _origin) / scale, 0.0, width / scale, _picture.plot().h)];
+        }
     }
+    _plotView.shift = CGPointMake((static_cast<double>(columns - (_strip.end() - _origin)) - _phase) / scale, 0.0);
     [CATransaction commit];
 }
 
@@ -209,6 +230,7 @@ using namespace kathos::waveform;
     [_plotView clearTiles];
     _strip.clear();
     _phase = 0.0;
+    _origin = 0;
 }
 
 - (void)drawOverlay {
