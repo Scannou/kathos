@@ -8,14 +8,23 @@
 //  editor as one does with mouse and keyboard, and saves pictures of its menu,
 //  settings and dialogs. Fails when a size, a picture or what came of a click is
 //  not what it should be. The user's presets are left alone: they go to
-//  <folder>/AppData.
+//  <folder>/AppData. Then every slider of the settings is dragged to and fro while
+//  loud and restless music plays. If the plugin crashes or hangs it prints where.
 //
 //  kathos-snapshot <plugin.clap> <folder>
+//
+//  Or it measures how many frames a second the editor shows, and how long each
+//  takes:
+//
+//  kathos-snapshot frames <plugin.clap>
 //
 
 #include "../../win/Png.h"
 
 #include <clap/clap.h>
+
+#include <dbghelp.h>
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -24,6 +33,8 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <map>
+#include <random>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -44,6 +55,32 @@ void require(bool ok, const std::string& what) {
 }
 
 HWND g_window = nullptr;
+
+// Counts on while messages are dealt with: watch() looks at it.
+std::atomic<uint64_t> g_alive{0};
+
+// How long the windows took over their frames, while that is measured.
+constexpr UINT kFrameMessage = WM_APP + 1;   // EditorWindow's
+bool g_measuring = false;
+using Milliseconds = std::chrono::duration<double, std::milli>;
+struct Frames {
+    std::vector<double> took, apart;   // milliseconds
+    std::chrono::steady_clock::time_point last{};
+};
+std::map<HWND, Frames> g_frames;
+
+// Sees the windows' frames also while the system deals with the messages itself, as
+// it does while a window is moved.
+LRESULT CALLBACK seeFrames(int code, WPARAM removed, LPARAM message) {
+    const auto& m = *reinterpret_cast<const MSG*>(message);
+    if (code == HC_ACTION && removed == PM_REMOVE && g_measuring && m.message == kFrameMessage) {
+        Frames& frames = g_frames[m.hwnd];
+        const auto now = std::chrono::steady_clock::now();
+        if (frames.last.time_since_epoch().count() != 0) frames.apart.push_back(Milliseconds(now - frames.last).count());
+        frames.last = now;
+    }
+    return CallNextHookEx(nullptr, code, removed, message);
+}
 
 void resizeWindowTo(uint32_t width, uint32_t height) {
     RECT r{0, 0, static_cast<LONG>(width), static_cast<LONG>(height)};
@@ -75,12 +112,37 @@ const void* hostExtension(const clap_host*, const char* id) {
 void pump(double seconds) {
     const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
     while (std::chrono::steady_clock::now() < end) {
+        ++g_alive;
         MSG m;
-        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+        while (std::chrono::steady_clock::now() < end && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
             TranslateMessage(&m);
+            const auto before = std::chrono::steady_clock::now();
             DispatchMessageW(&m);
+            if (g_measuring && m.message == kFrameMessage) {
+                g_frames[m.hwnd].took.push_back(Milliseconds(std::chrono::steady_clock::now() - before).count());
+            }
         }
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 5, QS_ALLINPUT);
+    }
+}
+
+// While set, play() plays noise that jumps about in level and place, falls silent
+// and goes over full scale.
+std::atomic<bool> g_restless{false};
+
+void makeRestless(std::vector<float>& left, std::vector<float>& right, std::mt19937& random) {
+    static float level = 0.5f, side = 0.0f;
+    static int blocks = 0;
+    std::uniform_real_distribution<float> any(-1.0f, 1.0f);
+    if (blocks-- <= 0) {
+        blocks = 4 + static_cast<int>(random() % 20);
+        level = random() % 5 == 0 ? 0.0f : std::pow(10.0f, 1.5f * any(random) - 1.0f);
+        side = any(random);
+    }
+    for (size_t i = 0; i < left.size(); ++i) {
+        const float same = any(random), other = any(random), mix = std::fabs(side);
+        left[i] = level * same;
+        right[i] = level * ((side < 0.0f ? -same : same) * (1.0f - mix) + other * mix);
     }
 }
 
@@ -95,6 +157,7 @@ void play(const clap_plugin* plugin, const std::atomic<bool>& stop) {
     const clap_output_events ignored{nullptr, [](const clap_output_events*, const clap_event_header*) { return true; }};
     plugin->start_processing(plugin);
     uint64_t frame = 0;
+    std::mt19937 random;   // the same noise every time
     auto next = std::chrono::steady_clock::now();
     while (!stop.load()) {
         for (uint32_t i = 0; i < kBlock; ++i, ++frame) {
@@ -109,6 +172,7 @@ void play(const clap_plugin* plugin, const std::atomic<bool>& stop) {
             left[i] = static_cast<float>(l);
             right[i] = static_cast<float>(r);
         }
+        if (g_restless.load()) makeRestless(left, right, random);
         clap_audio_buffer input{in, nullptr, 2, 0, 0}, output{out, nullptr, 2, 0, 0};
         clap_process process{};
         process.frames_count = kBlock;
@@ -285,6 +349,148 @@ SIZE sizeOf(HWND window) {
     return {r.right, r.bottom};
 }
 
+// Drag every slider of the open settings from end to end and back. They are found
+// by trying: pressed and moved, a slider changes the plugin's state.
+void dragSliders(const clap_plugin* plugin) {
+    const HWND page = pageWindow();
+    require(page != nullptr, "no settings to drag sliders in");
+    // Popups open their menu when pressed; this closes it.
+    std::atomic<bool> done{false};
+    std::thread closer([&] {
+        while (!done.load()) {
+            if (FindWindowW(L"#32768", nullptr)) {
+                PostMessageW(page, WM_KEYDOWN, VK_ESCAPE, 0);
+                for (int i = 0; i < 100 && FindWindowW(L"#32768", nullptr); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+    });
+    g_restless.store(true);
+    const SIZE size = sizeOf(page);
+    const auto at = [](int x, int y) { return MAKELPARAM(x, y); };
+    using Clock = std::chrono::steady_clock;
+    const auto since = [](Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); };
+    const Clock::time_point began = Clock::now();
+    int found = 0, menus = 0;
+    double inMenus = 0.0;
+    for (int part = 0; part < 3; ++part) {
+        std::vector<POINT> used;   // sliders and popups
+        for (int x = 60; x < size.cx - 40; x += 90) {
+            for (int y = 84; y < size.cy - 4; y += 9) {
+                // The same one, further on.
+                if (std::any_of(used.begin(), used.end(), [&](POINT p) { return x - p.x < 300 && std::abs(y - p.y) < 25; })) continue;
+                ++g_alive;
+                const Clock::time_point pressed = Clock::now();
+                SendMessageW(page, WM_LBUTTONDOWN, MK_LBUTTON, at(x, y));
+                if (const double took = since(pressed); took > 0.03) {
+                    ++menus;
+                    inMenus += took;
+                    used.push_back({x, y});
+                }
+                const std::string before = stateOf(plugin);
+                SendMessageW(page, WM_MOUSEMOVE, MK_LBUTTON, at(x + 45, y));
+                if (stateOf(plugin) != before) {
+                    ++found;
+                    used.push_back({x, y});
+                    for (int i = 0; i <= 40; ++i) {
+                        const int step = std::abs(20 - i) * 18;   // out to the right end, over the left one and back
+                        SendMessageW(page, WM_MOUSEMOVE, MK_LBUTTON, at(x + 180 - step, y));
+                        pump(0.016);
+                    }
+                    SendMessageW(page, WM_MOUSEMOVE, MK_LBUTTON, at(x, y));
+                }
+                // Let go elsewhere, so that nothing else is clicked.
+                SendMessageW(page, WM_LBUTTONUP, 0, at(-1, -1));
+            }
+        }
+        SendMessageW(page, WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(-WHEEL_DELTA * 9)), 0);
+        pump(0.1);
+    }
+    g_restless.store(false);
+    done.store(true);
+    closer.join();
+    std::printf("sliders dragged: %d in %.0f seconds, %.0f of them in %d menus\n", found, since(began), inMenus, menus);
+    std::fflush(stdout);
+    require(found > 0, "no sliders in the settings");
+}
+
+// The frames each window of the editor shows in `seconds`.
+void measureFrames(const std::string& name, double seconds = 5.0) {
+    g_frames.clear();
+    const HHOOK hook = SetWindowsHookExW(WH_GETMESSAGE, seeFrames, nullptr, GetCurrentThreadId());
+    g_measuring = true;
+    pump(seconds);
+    g_measuring = false;
+    UnhookWindowsHookEx(hook);
+    DWM_TIMING_INFO timing{};
+    timing.cbSize = sizeof timing;
+    if (SUCCEEDED(DwmGetCompositionTimingInfo(nullptr, &timing)) && timing.rateRefresh.uiDenominator > 0) {
+        std::printf("frames: the screen shows %.1f a second\n",
+                    static_cast<double>(timing.rateRefresh.uiNumerator) / timing.rateRefresh.uiDenominator);
+    }
+    for (auto& [window, frames] : g_frames) {
+        auto& [took, apart, last] = frames;
+        if (apart.empty()) continue;
+        if (took.empty()) took.push_back(0.0);
+        std::sort(took.begin(), took.end());
+        std::sort(apart.begin(), apart.end());
+        wchar_t title[64] = {};
+        GetWindowTextW(window, title, 64);
+        std::printf("frames: %s %ls: %.1f a second, %.1f ms apart (5%%: %.1f, 95%%: %.1f, most: %.1f), drawn in %.1f ms (95%%: %.1f, most: %.1f)\n",
+                    name.c_str(), title, static_cast<double>(apart.size() + 1) / seconds, apart[apart.size() / 2],
+                    apart[apart.size() * 5 / 100], apart[apart.size() * 95 / 100], apart.back(), took[took.size() / 2],
+                    took[took.size() * 95 / 100], took.back());
+    }
+    std::fflush(stdout);
+}
+
+// The frames while the settings are moved about by their title bar.
+void measureWhileMoving(const std::string& name) {
+    const HWND page = pageWindow();
+    SetForegroundWindow(page);
+    pump(0.3);
+    RECT before{};
+    GetWindowRect(page, &before);
+    const POINT grab{before.left + 120, before.top + 14};
+    POINT mouse{};
+    GetCursorPos(&mouse);
+    SetCursorPos(grab.x, grab.y);
+    if (WindowFromPoint(grab) != page) {
+        std::printf("frames: something is over the settings, which are not moved\n");
+        return;
+    }
+    const auto button = [](DWORD flags) {
+        INPUT input{};
+        input.type = INPUT_MOUSE;
+        input.mi.dwFlags = flags;
+        SendInput(1, &input, sizeof input);
+    };
+    // As on every PC; a server shows only an outline until the window is let go.
+    BOOL whole = TRUE;
+    SystemParametersInfoW(SPI_GETDRAGFULLWINDOWS, 0, &whole, 0);
+    if (!whole) SystemParametersInfoW(SPI_SETDRAGFULLWINDOWS, TRUE, nullptr, 0);
+    LONG furthest = 0;
+    std::thread user([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        button(MOUSEEVENTF_LEFTDOWN);
+        const auto began = std::chrono::steady_clock::now();
+        for (double t = 0.0; t < 3.0; t = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count()) {
+            SetCursorPos(grab.x + static_cast<int>(120.0 * std::sin(4.0 * t)), grab.y + static_cast<int>(40.0 * std::sin(7.0 * t)));
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            RECT now{};
+            GetWindowRect(page, &now);
+            furthest = std::max(furthest, std::abs(now.left - before.left));
+        }
+        button(MOUSEEVENTF_LEFTUP);
+    });
+    measureFrames(name + " (settings moving)", 3.3);
+    user.join();
+    pump(0.3);
+    SetCursorPos(mouse.x, mouse.y);
+    if (!whole) SystemParametersInfoW(SPI_SETDRAGFULLWINDOWS, FALSE, nullptr, 0);
+    std::printf("frames: the settings moved by up to %ld\n", furthest);
+}
+
 bool frozen(const clap_plugin* plugin) { return stateOf(plugin).find("param.freeze=1") != std::string::npos; }
 
 // The toolbar, the menu, the settings and the presets of an editor that is open.
@@ -343,6 +549,8 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     pump(0.5);
     saveWindow(pageWindow(), folder / (name + "-11-settings-dark.png"));
     saveWindow(g_window, folder / (name + "-12-dark.png"));
+    measureWhileMoving(name);
+    dragSliders(plugin);
     // It stays open: the editor may go with it.
 }
 
@@ -395,8 +603,16 @@ void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, co
     click(meter, buttonX(meter, 0), kButtonY);
     require(pageWindow() != nullptr, "the settings do not open");
     saveWindow(pageWindow(), folder / (name + "-7-settings.png"));
+    measureWhileMoving(name);
+    dragSliders(plugin);
     PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
     pump(0.4);
+    if (const HWND scope = panelWindow(L"Vectorscope")) {
+        click(scope, buttonX(scope, 0), kButtonY);
+        dragSliders(plugin);
+        PostMessageW(pageWindow(), WM_KEYDOWN, VK_ESCAPE, 0);
+        pump(0.4);
+    }
 
     click(meter, buttonX(meter, 2), kButtonY);
     require(panelWindow(L"Meter") == nullptr && shown() == before - 1, "Hide does not hide the Meter");
@@ -431,7 +647,9 @@ struct Editor {
     }
 };
 
-void snapshot(const std::filesystem::path& path, const std::filesystem::path& folder) {
+// The plugin of `path`, playing: use(plugin, editor) is called with it.
+template <class Use>
+void withPlugin(const std::filesystem::path& path, Use&& use) {
     const HMODULE module = LoadLibraryW(std::filesystem::absolute(path).wstring().c_str());
     require(module != nullptr, "LoadLibrary: error " + std::to_string(GetLastError()));
     const auto* entry = reinterpret_cast<const clap_plugin_entry*>(reinterpret_cast<void*>(GetProcAddress(module, "clap_entry")));
@@ -449,55 +667,9 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
     try {
         Editor editor{plugin, static_cast<const clap_plugin_gui*>(plugin->get_extension(plugin, CLAP_EXT_GUI))};
         require(editor.gui != nullptr, "no editor");
-        const std::string name = path.stem().string();
-        editor.open(1.0);
-        uint32_t width = 0, height = 0;
-        editor.size(width, height);
-        save(width, height, folder / (name + "-1-opened.png"));
-
-        // The Suite does not get that small.
-        const bool suite = editorWindow() != panelWindow(L"Analyzer") && panelWindow(L"Analyzer") != nullptr;
-        const uint32_t w = suite ? 1000 : 600, h = suite ? 600 : 450;
-        resizeWindowTo(w, h);
-        require(editor.gui->set_size(plugin, w, h), "set_size");
-        editor.expect(w, h, "resized");
-        pump(0.5);
-        save(w, h, folder / (name + "-2-resized.png"));
-
-        // Moved to a finer screen: as many points, more pixels.
-        require(editor.gui->set_scale(plugin, 1.5), "set_scale");
-        editor.expect(w * 3 / 2, h * 3 / 2, "at 150 %");
-        pump(0.5);
-        save(w * 3 / 2, h * 3 / 2, folder / (name + "-3-scaled.png"));
-
-        editor.gui->destroy(plugin);
-        pump(0.2);
-        editor.open(1.0);
-        editor.expect(w, h, "opened again");
-        save(w, h, folder / (name + "-4-again.png"));
-
-        if (suite) useSuite(plugin, folder, name);
-        else use(plugin, folder, name);
-        editor.gui->destroy(plugin);
-        pump(0.2);
-        require(pageWindow() == nullptr, "the settings outlive the editor");
-        editor.open(1.0);
-
-        // The host's window can go first.
-        DestroyWindow(g_window);
-        pump(0.2);
-        editor.gui->destroy(plugin);
+        use(plugin, editor);
     } catch (const std::exception& e) {
         failure = e.what();
-        // What was there instead.
-        try {
-            if (pageWindow()) saveWindow(pageWindow(), folder / (path.stem().string() + "-failed.png"));
-            for (const auto& file : std::filesystem::recursive_directory_iterator(folder)) {
-                std::printf("  %s\n", reinterpret_cast<const char*>(file.path().u8string().c_str()));
-            }
-        } catch (const std::exception& e2) {
-            std::printf("%s\n", e2.what());
-        }
     }
     stop.store(true);
     audio.join();
@@ -508,13 +680,148 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
     FreeLibrary(module);
 }
 
+void snapshot(const std::filesystem::path& path, const std::filesystem::path& folder) {
+    withPlugin(path, [&](const clap_plugin* plugin, Editor& editor) {
+        try {
+            const std::string name = path.stem().string();
+            editor.open(1.0);
+            uint32_t width = 0, height = 0;
+            editor.size(width, height);
+            save(width, height, folder / (name + "-1-opened.png"));
+
+            // The Suite does not get that small.
+            const bool suite = editorWindow() != panelWindow(L"Analyzer") && panelWindow(L"Analyzer") != nullptr;
+            const uint32_t w = suite ? 1000 : 600, h = suite ? 600 : 450;
+            resizeWindowTo(w, h);
+            require(editor.gui->set_size(plugin, w, h), "set_size");
+            editor.expect(w, h, "resized");
+            pump(0.5);
+            save(w, h, folder / (name + "-2-resized.png"));
+
+            // Moved to a finer screen: as many points, more pixels.
+            require(editor.gui->set_scale(plugin, 1.5), "set_scale");
+            editor.expect(w * 3 / 2, h * 3 / 2, "at 150 %");
+            pump(0.5);
+            save(w * 3 / 2, h * 3 / 2, folder / (name + "-3-scaled.png"));
+
+            editor.gui->destroy(plugin);
+            pump(0.2);
+            editor.open(1.0);
+            editor.expect(w, h, "opened again");
+            save(w, h, folder / (name + "-4-again.png"));
+
+            measureFrames(name);
+            if (suite) useSuite(plugin, folder, name);
+            else use(plugin, folder, name);
+            editor.gui->destroy(plugin);
+            pump(0.2);
+            require(pageWindow() == nullptr, "the settings outlive the editor");
+            editor.open(1.0);
+
+            // The host's window can go first.
+            DestroyWindow(g_window);
+            pump(0.2);
+            editor.gui->destroy(plugin);
+        } catch (const std::exception&) {
+            // What was there instead.
+            try {
+                if (pageWindow()) saveWindow(pageWindow(), folder / (path.stem().string() + "-failed.png"));
+                for (const auto& file : std::filesystem::recursive_directory_iterator(folder)) {
+                    std::printf("  %s\n", reinterpret_cast<const char*>(file.path().u8string().c_str()));
+                }
+            } catch (const std::exception& e2) {
+                std::printf("%s\n", e2.what());
+            }
+            throw;
+        }
+    });
+}
+
+void frames(const std::filesystem::path& path) {
+    withPlugin(path, [&](const clap_plugin*, Editor& editor) {
+        editor.open(1.0);
+        measureFrames(path.stem().string());
+        editor.gui->destroy(editor.plugin);
+        pump(0.2);
+    });
+}
+
+// The functions `thread` is in, by name where there is a .pdb.
+void printStack(HANDLE thread, CONTEXT context) {
+    const HANDLE process = GetCurrentProcess();
+    SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
+    SymInitialize(process, nullptr, TRUE);
+    STACKFRAME64 at{};
+    at.AddrPC = {context.Rip, 0, AddrModeFlat};
+    at.AddrFrame = {context.Rbp, 0, AddrModeFlat};
+    at.AddrStack = {context.Rsp, 0, AddrModeFlat};
+    for (int i = 0; i < 60 && StackWalk64(IMAGE_FILE_MACHINE_AMD64, process, thread, &at, &context, nullptr,
+                                          SymFunctionTableAccess64, SymGetModuleBase64, nullptr); ++i) {
+        const DWORD64 address = at.AddrPC.Offset;
+        IMAGEHLP_MODULE64 module{};
+        module.SizeOfStruct = sizeof module;
+        SymGetModuleInfo64(process, address, &module);
+        alignas(SYMBOL_INFO) char room[sizeof(SYMBOL_INFO) + 512] = {};
+        auto* symbol = reinterpret_cast<SYMBOL_INFO*>(room);
+        symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+        symbol->MaxNameLen = 511;
+        IMAGEHLP_LINE64 line{};
+        line.SizeOfStruct = sizeof line;
+        DWORD64 into = 0;
+        DWORD column = 0;
+        const bool named = SymFromAddr(process, address, &into, symbol);
+        const bool placed = SymGetLineFromAddr64(process, address, &column, &line);
+        std::printf("  %s+%llx %s %s:%lu\n", module.ModuleName, static_cast<unsigned long long>(address - module.BaseOfImage),
+                    named ? symbol->Name : "", placed ? line.FileName : "", placed ? line.LineNumber : 0ul);
+    }
+    std::fflush(stdout);
+}
+
+// Called at once, as windows' procedures may swallow it.
+LONG WINAPI crashed(EXCEPTION_POINTERS* what) {
+    const DWORD code = what->ExceptionRecord->ExceptionCode;
+    const std::set<DWORD> fatal{EXCEPTION_ACCESS_VIOLATION, EXCEPTION_ILLEGAL_INSTRUCTION, EXCEPTION_INT_DIVIDE_BY_ZERO,
+                                EXCEPTION_STACK_OVERFLOW, EXCEPTION_BREAKPOINT, 0xC0000374, 0xC0000409};
+    if (fatal.count(code) == 0) return EXCEPTION_CONTINUE_SEARCH;
+    std::printf("crashed: %08lx\n", code);
+    printStack(GetCurrentThread(), *what->ContextRecord);
+    TerminateProcess(GetCurrentProcess(), 3);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// Ends the program when `thread`, the one with the windows, has dealt with no
+// message for this long, and prints where it is: three times, a second apart.
+void watch(HANDLE thread) {
+    constexpr int kPatience = 20;
+    uint64_t last = 0;
+    for (int still = 0;; ++still) {
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+        const uint64_t now = g_alive.load();
+        if (now != last) still = 0;
+        last = now;
+        if (still < kPatience) continue;
+        std::printf("hangs\n");
+        CONTEXT context{};
+        context.ContextFlags = CONTEXT_FULL;
+        SuspendThread(thread);
+        const bool known = GetThreadContext(thread, &context);
+        if (known) printStack(thread, context);
+        ResumeThread(thread);
+        if (still >= kPatience + 2) TerminateProcess(GetCurrentProcess(), 4);
+    }
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
     if (argc != 3) {
-        std::fprintf(stderr, "usage: kathos-snapshot <plugin.clap> <folder>\n");
+        std::fprintf(stderr, "usage: kathos-snapshot <plugin.clap> <folder>\n       kathos-snapshot frames <plugin.clap>\n");
         return 2;
     }
+    AddVectoredExceptionHandler(1, crashed);
+    HANDLE windows = nullptr;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &windows, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    std::thread(watch, windows).detach();
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1;
     WNDCLASSEXW c{};
@@ -527,6 +834,10 @@ int main(int argc, char* argv[]) {
                                nullptr, nullptr, c.hInstance, nullptr);
     ShowWindow(g_window, SW_SHOWNORMAL);
     try {
+        if (std::strcmp(argv[1], "frames") == 0) {
+            frames(argv[2]);
+            return 0;
+        }
         const std::filesystem::path folder(argv[2]);
         const std::filesystem::path data = std::filesystem::absolute(folder) / "AppData";
         std::filesystem::remove_all(data);

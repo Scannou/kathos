@@ -11,7 +11,6 @@
 
 #include <windowsx.h>
 
-#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -21,10 +20,6 @@ namespace {
 
 constexpr UINT kFrameMessage = WM_APP + 1;
 constexpr double kAppearanceCheckSeconds = 1.0;
-
-double seconds() {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
 
 } // namespace
 
@@ -91,7 +86,7 @@ void EditorWindow::showWindow() {
     if (!_window) return;
     ShowWindow(_window, _visible ? SW_SHOWNA : SW_HIDE);
     if (!_visible) _clock.reset();
-    else if (!_clock) _clock = std::make_unique<FrameClock>(_window, kFrameMessage);
+    else if (!_clock && !_pane) _clock = std::make_unique<FrameClock>(_window, kFrameMessage);
 }
 
 void EditorWindow::setVisible(bool visible) {
@@ -122,6 +117,7 @@ void EditorWindow::resizeWindow() {
     SetWindowPos(_window, nullptr, _corner.x, _corner.y, pixels(_size.w), pixels(_size.h), SWP_NOZORDER | SWP_NOACTIVATE);
     // At once, or the window shows the old picture at the new size.
     draw();
+    showFrame();
 }
 
 // --- Appearance ---
@@ -160,20 +156,22 @@ void EditorWindow::setAppearance(int appearance) {
 
 // --- Drawing ---
 
-void EditorWindow::frame() {
-    if (IsWindowVisible(_window) && !IsIconic(GetAncestor(_window, GA_ROOT))) {
-        const double now = seconds();
-        followSystem(now);
-        _content.followAlignment();
-        {
-            // The analyzers' filters and averages run down in here during
-            // silence.
-            const DenormalGuard denormals;
-            _client.frame(now);
-        }
-        if (_stale || _content.needsDrawing()) draw();
+void EditorWindow::frame(double now) {
+    if (!_window || !IsWindowVisible(_window) || IsIconic(GetAncestor(_window, GA_ROOT))) return;
+    followSystem(now);
+    _content.followAlignment();
+    {
+        // The analyzers' filters and averages run down in here during silence.
+        const DenormalGuard denormals;
+        _client.frame(now);
     }
-    if (_clock) _clock->done();
+    if ((!_surface || _surface->show()) && (_stale || _content.needsDrawing())) draw();
+}
+
+void EditorWindow::showFrame() {
+    if (!_surface) return;
+    _surface->show();
+    if (_surface->failed()) _stale = true;
 }
 
 void EditorWindow::draw() {
@@ -192,7 +190,7 @@ void EditorWindow::draw() {
         if (!_pane || _inCorner) drawGrip(canvas, _size, dark(), _overGrip || _drag);
         if (toolbarShown()) _toolbar.draw(canvas, PageColours(dark(), brand()), _client.isFrozen(), _overButton);
     }
-    _stale = !_surface->show(_surface->canvas().end());
+    _stale = !_surface->finish(_surface->canvas().end());
 }
 
 // --- Toolbar ---
@@ -231,6 +229,7 @@ void EditorWindow::act(Toolbar::Button button) {
 
 void EditorWindow::setPane(EditorPane pane) {
     _pane = std::move(pane);
+    _clock.reset();
     _toolbar.setPanel(true, true);
     makeSettingsPage();
     placeContent();
@@ -380,11 +379,17 @@ void EditorWindow::showMenu() {
 
 bool EditorWindow::receive(UINT message, LPARAM lParam) {
     switch (message) {
-        case kFrameMessage: frame(); return true;
+        case kFrameMessage:
+            if (!_clock) return true;   // hidden since it was sent
+            frame(_clock->time());
+            showFrame();
+            if (_clock) _clock->done();
+            return true;
         case WM_ERASEBKGND: return true;
         case WM_PAINT:
             ValidateRect(_window, nullptr);
             draw();
+            showFrame();
             return true;
         case WM_LBUTTONDOWN: press(pointAt(lParam)); return true;
         case WM_MOUSEMOVE: move(pointAt(lParam)); return true;

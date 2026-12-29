@@ -73,8 +73,8 @@ jobs:
           path: build/samples/*.png
           if-no-files-found: error
 
-  # The plugins for Windows, as VST3 and CLAP. A release does not wait for it,
-  # nor carry it, until there are the apps too.
+  # The plugins and apps for Windows, with their installer. A release does not
+  # wait for them, nor carry them, yet.
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
@@ -98,29 +98,86 @@ jobs:
         run: |
           cmake -B build/windows -DKATHOS_BUILD_PLUGINS=ON -DKATHOS_BUILD_TESTS=OFF -DKATHOS_COPY_AFTER_BUILD=OFF
           cmake --build build/windows --config Release --parallel
-          mkdir -p dist/windows
+          mkdir -p dist/windows/apps
           find build/windows/plugins \( -name 'Kathos*.vst3' -o -name 'Kathos*.clap' \) -type f -exec cp {} dist/windows/ \;
-          ls -l dist/windows
+          find build/windows/plugins -name 'Kathos*.exe' -type f -exec cp {} dist/windows/apps/ \;
+          cp LICENSE dist/windows/LICENSE.txt
+          scripts/notices.sh windows dist/windows/THIRD_PARTY_NOTICES.txt
+          ls -l dist/windows dist/windows/apps
           for name in $WINDOWS_PLUGINS; do
             test -f "dist/windows/Kathos $name.vst3" && test -f "dist/windows/Kathos $name.clap"
+            test -f "dist/windows/apps/Kathos $name.exe"
           done
 
       - uses: actions/upload-artifact@v4
         with:
           name: Kathos-Windows-test
-          path: dist/windows/*
+          path: dist/windows/**
+          if-no-files-found: error
+
+      # To read the crash reports of these builds with.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kathos-Windows-symbols
+          path: |
+            build/windows/plugins/CLAP/**/*.pdb
+            build/windows/plugins/VST3/**/*.pdb
+            build/windows/plugins/Standalone*/**/*.pdb
+          if-no-files-found: error
+
+      # The next step, for a PC with a graphics card and a screen of its own.
+      - name: Check to run on a PC
+        run: |
+          mkdir -p dist/check
+          cp scripts/windows-check.cmd dist/check/check.cmd
+          cp build/windows/dev/Release/kathos-snapshot.exe dist/check/
+          for name in Vectorscope Suite; do
+            cp "dist/windows/Kathos $name.clap" dist/check/
+            find build/windows/plugins/CLAP -name "Kathos $name.pdb" -exec cp {} dist/check/ \;
+            test -f "dist/check/Kathos $name.pdb"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kathos-Windows-check
+          path: dist/check/*
           if-no-files-found: error
 
       # Opens each editor in a window, plays a chord into it, uses it with mouse
-      # and keyboard and takes pictures.
+      # and keyboard, drags its settings' sliders and takes pictures.
       - name: Use the editors
         run: |
           failed=
+          _NT_SYMBOL_PATH=$(cygpath -w "$(dirname "$(find "$PWD/build/windows/plugins/CLAP" -name 'Kathos Suite.pdb')")")
+          export _NT_SYMBOL_PATH
           for name in $WINDOWS_PLUGINS; do
             echo "== $name"
             build/windows/dev/Release/kathos-snapshot.exe "dist/windows/Kathos $name.clap" "build/windows-editor/$name" || failed="$failed $name"
           done
           [[ -z "$failed" ]] || { echo "failed:$failed"; exit 1; }
+
+      # There is no sound device here: what shows is the window, and that the app
+      # goes on without one.
+      - name: Start the apps
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force build/windows-editor/apps | Out-Null
+          foreach ($name in $env:WINDOWS_PLUGINS.Split(' ')) {
+            $app = Start-Process "dist/windows/apps/Kathos $name.exe" -PassThru
+            Start-Sleep 5
+            $all = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $picture = New-Object System.Drawing.Bitmap $all.Width, $all.Height
+            [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($all.Location, [System.Drawing.Point]::Empty, $all.Size)
+            $picture.Save("$PWD/build/windows-editor/apps/$name.png")
+            if ($app.HasExited) { throw "Kathos $name ended with $($app.ExitCode)" }
+            $app.CloseMainWindow() | Out-Null
+            if (-not $app.WaitForExit(5000)) {
+              $app.Refresh()
+              Write-Host "Kathos $name does not close by itself; its window: '$($app.MainWindowTitle)'"
+              $app.Kill()
+            }
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -128,6 +185,38 @@ jobs:
           name: Windows-editor
           path: build/windows-editor/**/*.png
           if-no-files-found: ignore
+
+      - name: Installer
+        run: |
+          iscc=$(command -v iscc || ls '/c/Program Files (x86)/Inno Setup 6/ISCC.exe' 2>/dev/null || true)
+          if [[ -z "$iscc" ]]; then
+            choco install innosetup --no-progress -y > /dev/null
+            iscc='/c/Program Files (x86)/Inno Setup 6/ISCC.exe'
+          fi
+          version=$(sed -n 's/^project(kathos VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          MSYS2_ARG_CONV_EXCL='*' "$iscc" /Q "/DVersion=$version" "/DSource=$(cygpath -w "$PWD/dist/windows")" \
+            "/DOutput=$(cygpath -w "$PWD/dist/installer")" "$(cygpath -w scripts/windows-installer.iss)"
+          ls -l dist/installer
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kathos-Windows-installer
+          path: dist/installer/*.exe
+          if-no-files-found: error
+
+      - name: Install and uninstall
+        shell: pwsh
+        run: |
+          $setup = (Get-Item dist/installer/*.exe).FullName
+          $common = $env:CommonProgramFiles; $apps = "$env:ProgramFiles\Kathos"
+          $files = foreach ($name in $env:WINDOWS_PLUGINS.Split(' ')) {
+            "$common\VST3\Kathos $name.vst3"; "$common\CLAP\Kathos $name.clap"; "$apps\Kathos $name.exe"
+          }
+          Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          $files | Where-Object { -not (Test-Path $_) } | ForEach-Object { throw "not installed: $_" }
+          Start-Process "$apps\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          Start-Sleep 3
+          $files | Where-Object { Test-Path $_ } | ForEach-Object { throw "still there: $_" }
 
       - name: Validate (clap-validator, pluginval)
         run: |

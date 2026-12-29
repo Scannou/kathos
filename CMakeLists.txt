@@ -32,6 +32,13 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # The C++ runtime inside each plugin, so that a PC needs nothing installed.
 # clap-wrapper does the same.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+# A .pdb beside each one, to read a crash report with. The code stays the same,
+# and only the .pdb's name goes into it.
+if (MSVC)
+    add_compile_options($<$<CONFIG:Release>:/Zi>)
+    add_link_options($<$<CONFIG:Release>:/DEBUG> $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>
+                     $<$<CONFIG:Release>:/INCREMENTAL:NO> $<$<CONFIG:Release>:/PDBALTPATH:%_PDB%>)
+endif()
 
 option(KATHOS_COPY_AFTER_BUILD "Copy built plugins into ~/Library/Audio/Plug-Ins" ON)
 option(KATHOS_BUILD_TESTS "Build unit tests" ON)
@@ -47,6 +54,7 @@ endif()
 set(CLAP_SDK_ROOT      "${CMAKE_SOURCE_DIR}/libs/clap"         CACHE PATH "")
 set(VST3_SDK_ROOT      "${CMAKE_SOURCE_DIR}/libs/vst3sdk"      CACHE PATH "")
 set(AUDIOUNIT_SDK_ROOT "${CMAKE_SOURCE_DIR}/libs/AudioUnitSDK" CACHE PATH "")
+set(WIL_SDK_ROOT       "${CMAKE_SOURCE_DIR}/libs/wil"          CACHE PATH "")   # the Windows apps'
 set(CLAP_WRAPPER_DOWNLOAD_DEPENDENCIES OFF CACHE BOOL "" FORCE)
 
 if (KATHOS_BUILD_PLUGINS)

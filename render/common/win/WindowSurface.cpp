@@ -23,6 +23,7 @@ bool WindowSurface::prepare(UINT width, UINT height) {
 
     _context->SetTarget(nullptr);
     _image.Reset();
+    _waiting = false;
     if (_chain) {
         _device->flush();
         check(_chain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0));
@@ -48,12 +49,22 @@ bool WindowSurface::makeImage() {
     return SUCCEEDED(_context->CreateBitmapFromDxgiSurface(surface.Get(), &properties, &_image));
 }
 
-bool WindowSurface::show(HRESULT drawn) {
+bool WindowSurface::finish(HRESULT drawn) {
     _context->SetTarget(nullptr);
-    // Whoever draws keeps to the screen's pace (FrameClock); no waiting here.
-    const HRESULT shown = SUCCEEDED(drawn) ? _chain->Present(0, 0) : drawn;
+    check(drawn);
+    _waiting = SUCCEEDED(drawn);
+    return _waiting;
+}
+
+// Whoever draws keeps to the screen's pace (FrameClock); this is the host's main
+// thread, which is never to stop here.
+bool WindowSurface::show() {
+    if (!_waiting) return true;
+    const HRESULT shown = _chain->Present(0, DXGI_PRESENT_DO_NOT_WAIT);
+    _waiting = shown == DXGI_ERROR_WAS_STILL_DRAWING;
+    _failed = FAILED(shown) && !_waiting;
     check(shown);
-    return SUCCEEDED(shown);
+    return !_waiting;
 }
 
 void WindowSurface::check(HRESULT result) {
@@ -66,6 +77,7 @@ void WindowSurface::drop() {
     if (_context) _context->SetTarget(nullptr);
     _image.Reset();
     _chain.Reset();
+    _waiting = false;
     _canvas.reset();
     _context.Reset();
     // A window takes a new swap chain only once the old one is really gone.

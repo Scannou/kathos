@@ -23,6 +23,8 @@ namespace kathos::ui {
 namespace {
 
 constexpr UINT kCloseMessage = WM_APP + 1;
+constexpr UINT_PTR kCatchUpTimer = 1;
+constexpr UINT kCatchUpMilliseconds = 10;
 constexpr DWORD kExtendedStyle = WS_EX_TOOLWINDOW;
 constexpr double kGapToOwner = 12.0, kLinePoints = 18.0;
 
@@ -115,7 +117,7 @@ void PageWindow::open(Page& page, HWND owner, Size size) {
     if (!_window) return;
     _surface = std::make_unique<WindowSurface>(_window, WindowSurface::Kind::WithChildWindows);
     _scale = scaleOf(_window);
-    setDark(_dark);
+    showDark();
     resized();
     ShowWindow(_window, SW_SHOWNORMAL);
     SetFocus(_window);
@@ -155,16 +157,20 @@ void PageWindow::closed() {
     SetWindowLongPtrW(_window, GWLP_USERDATA, 0);
     _surface.reset();
     _window = nullptr;
-    _hovering = _dragging = false;
+    _hovering = _dragging = _paintLater = false;
     // A copy: it may destroy this, and itself with it.
     if (const auto tell = onClosed) tell();
 }
 
+// Asked for at every edit: the system draws the title bar again each time.
 void PageWindow::setDark(bool dark) {
-    _dark = dark;
+    if (std::exchange(_dark, dark) != dark) showDark();
+}
+
+void PageWindow::showDark() {
     if (!_window) return;
     constexpr DWORD kUseImmersiveDarkMode = 20;   // DWMWA_USE_IMMERSIVE_DARK_MODE
-    const BOOL on = dark;
+    const BOOL on = _dark;
     DwmSetWindowAttribute(_window, kUseImmersiveDarkMode, &on, sizeof on);
     redraw();
 }
@@ -185,6 +191,15 @@ void PageWindow::resized() {
     redraw();
 }
 
+// Edits can come faster than the card draws them.
+void PageWindow::paint() {
+    if (!_surface) return;
+    _paintLater = !_surface->show();
+    if (!_paintLater) draw();
+    if (!_surface->show()) SetTimer(_window, kCatchUpTimer, kCatchUpMilliseconds, nullptr);
+    else if (_surface->failed()) redraw();
+}
+
 void PageWindow::draw() {
     RECT area{};
     GetClientRect(_window, &area);
@@ -195,7 +210,7 @@ void PageWindow::draw() {
         Canvas canvas(&_surface->canvas());
         _page->draw(canvas, _dark);
     }
-    if (!_surface->show(_surface->canvas().end())) redraw();
+    if (!_surface->finish(_surface->canvas().end())) redraw();
 }
 
 // --- What the page asks for ---
@@ -339,7 +354,13 @@ bool PageWindow::receive(UINT message, WPARAM wParam, LPARAM lParam, LRESULT& re
         case WM_ERASEBKGND: result = 1; return true;
         case WM_PAINT:
             ValidateRect(_window, nullptr);
-            draw();
+            paint();
+            return true;
+        case WM_TIMER:
+            if (wParam != kCatchUpTimer) return false;
+            if (!_surface || !_surface->show()) return true;
+            KillTimer(_window, kCatchUpTimer);
+            if (std::exchange(_paintLater, false)) redraw();
             return true;
         case WM_SIZE:
             if (wParam != SIZE_MINIMIZED && _page) resized();

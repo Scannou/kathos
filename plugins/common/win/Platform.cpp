@@ -22,6 +22,11 @@ bool editorsSizedInPixels() { return true; }
 // Windows.
 double systemScale() { return GetDpiForSystem() / 96.0; }
 
+// The wrapper offers it on every system, but only its Mac app does it.
+bool appsHideTitleBar() { return false; }
+const char* thisComputer() { return "this PC"; }
+const char* soundSettings() { return "Settings > System > Sound"; }
+
 void appStarts(const char*) {}
 
 } // namespace kathos::platform

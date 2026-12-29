@@ -36,11 +36,17 @@ public:
     // Changes when all that was made with these has to be made again.
     int generation() const { return _generation; }
 
-    // Have what is drawn from here on go to the window, and show it. Between the
-    // two: canvas().begin() and end(), whose result show() takes.
+    // Have what is drawn from here on go to the window. Between the two:
+    // canvas().begin() and end(), whose result finish() takes. False when it was
+    // lost on the way and has to be drawn again.
     void drawToWindow() { _context->SetTarget(_image.Get()); }
-    // False when it was lost on the way and has to be drawn again.
-    bool show(HRESULT drawn);
+    bool finish(HRESULT drawn);
+    // Show the picture finished last, if it is not shown yet. The card may still
+    // be at an earlier one, and nothing here waits for the card: false while the
+    // picture has to wait, and no other should be drawn.
+    bool show();
+    // Showing it failed: draw it again.
+    bool failed() const { return _failed; }
     // A drawing pass somewhere else ended with `result`.
     void check(HRESULT result);
 
@@ -56,6 +62,8 @@ private:
     ComPtr<IDXGISwapChain1> _chain;
     ComPtr<ID2D1Bitmap1> _image;   // the swap chain's, as a target
     UINT _width = 0, _height = 0;
+    bool _waiting = false;         // a picture is finished and not shown yet
+    bool _failed = false;
     int _generation = 0;
 };
 

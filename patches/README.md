@@ -129,3 +129,13 @@ window still up: it stayed empty until it was closed and opened again (seen in L
 The editor now stays until its view or the instance goes.
 
 Upstream: free-audio/clap-wrapper, affects v0.18.0.
+
+### 0010-windows-standalone-as-the-plugin-asks
+
+What 0004 and 0005 do on the Mac, for the Windows app:
+
+- the audio setup the plugin asks for from `init()` or with its state is what opens
+  first, not the defaults, which would open a microphone for a moment;
+- Audio/MIDI Settings in the window's menu opens the plugin's own settings.
+
+Upstream: free-audio/clap-wrapper; the first part affects v0.18.0.

@@ -12,6 +12,7 @@
 #endif
 #include <windows.h>
 
+#include <functional>
 #include <string>
 
 namespace kathos::ui {
@@ -27,6 +28,9 @@ std::string utf8(const std::wstring& wide);
 
 // Apps are to be dark, as the user set it for all of Windows.
 bool systemIsDark();
+// Run `work` on this thread after so many seconds, while it looks at its
+// messages.
+void callLater(double seconds, std::function<void()> work);
 // Open a web address in the browser, or a folder in Explorer.
 void openInSystem(const std::wstring& target);
 

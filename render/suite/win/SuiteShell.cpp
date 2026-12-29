@@ -10,6 +10,7 @@
 #include "kathos/render/SuiteShell.h"
 
 #include <EditorWindow.h>
+#include <FrameClock.h>
 
 #include "kathos/render/Controls.h"
 
@@ -28,7 +29,8 @@ namespace {
 
 using suite::Layout;
 
-constexpr UINT kWorkMessage = WM_APP + 1;
+constexpr UINT kFrameMessage = WM_APP + 1;
+constexpr UINT kWorkMessage = WM_APP + 2;
 constexpr double kDividerGrab = 7.0;   // width of the strip that takes the mouse
 constexpr double kHighlightInset = 4.0;
 constexpr double kTitleBarRoom = 40.0;
@@ -106,6 +108,7 @@ struct SuiteShell::Native {
     DropMark mark;
 
     std::deque<std::function<void()>> work;
+    std::unique_ptr<FrameClock> clock;   // while the window shows
 
     Native(SuiteClient& c, Size s, const EditorInfo& i)
         : client(c), info(i), size(s), settings("Kathos " + i.title + " Settings"),
@@ -128,9 +131,26 @@ struct SuiteShell::Native {
         for (const auto& [id, editor] : editors) {
             if (!editor->window()) editor->attach(window);
         }
-        ShowWindow(window, visible ? SW_SHOWNA : SW_HIDE);
+        showWindow();
         if (!work.empty()) PostMessageW(window, kWorkMessage, 0, 0);
         return true;
+    }
+
+    void showWindow() {
+        if (!window) return;
+        ShowWindow(window, visible ? SW_SHOWNA : SW_HIDE);
+        if (!visible) clock.reset();
+        else if (!clock) clock = std::make_unique<FrameClock>(window, kFrameMessage);
+    }
+
+    // All panels are drawn first and then shown together, so that they reach the
+    // screen in the same refresh.
+    void frame() {
+        if (!clock) return;   // hidden since it was sent
+        const double now = clock->time();
+        for (const auto& [id, editor] : editors) editor->frame(now);
+        for (const auto& [id, editor] : editors) editor->showFrame();
+        if (clock) clock->done();
     }
 
     void closeWindow() {
@@ -345,10 +365,12 @@ struct SuiteShell::Native {
         switch (message) {
             case WM_DESTROY:
                 SetWindowLongPtrW(window, GWLP_USERDATA, 0);
+                self->clock.reset();
                 self->window = nullptr;
                 self->holds = Holds::Nothing;
                 self->mark.hide();
                 break;
+            case kFrameMessage: self->frame(); return 0;
             case kWorkMessage: self->doWork(); return 0;
             case WM_ERASEBKGND: {
                 RECT all{};
@@ -413,7 +435,7 @@ void SuiteShell::setScale(double scale) {
 
 void SuiteShell::setVisible(bool visible) {
     _native->visible = visible;
-    if (_native->window) ShowWindow(_native->window, visible ? SW_SHOWNA : SW_HIDE);
+    _native->showWindow();
 }
 
 void* SuiteShell::view() const { return _native->window; }

@@ -1,0 +1,31 @@
+diff --git a/src/detail/standalone/windows/windows_standalone.cpp b/src/detail/standalone/windows/windows_standalone.cpp
+index b80d21f..c7032da 100644
+--- a/src/detail/standalone/windows/windows_standalone.cpp
++++ b/src/detail/standalone/windows/windows_standalone.cpp
+@@ -1477,6 +1477,9 @@ Plugin::Plugin(int nCmdShow) : showCommand{nCmdShow == SW_HIDE ? SW_SHOWNORMAL :
+                {
+                  case Menu::Identifier::AudioMidiSettings:
+                  {
++                   // the plugin's own settings window shows them, if it says so
++                   if (sah && sah->pluginShowsSettings()) return 0;
++
+                    settings.isVisible() ? cancelSettings() : showSettings();
+ 
+                    return 0;
+@@ -3374,6 +3377,16 @@ void Plugin::showRestoreLastSession(::HMENU systemMenu)
+ 
+ void Plugin::startAudio()
+ {
++  // what the plugin asked for before now, from init() or with its state, is what opens
++  // first (standalone_features.h): the defaults would open devices it does not want
++  if (sah->pendingAudioConfig)
++  {
++    const auto request{*sah->pendingAudioConfig};
++    sah->pendingAudioConfig.reset();
++    sah->applyAudioConfigRequest(request);
++    return;
++  }
++
+   sah->startAudioThreadOn(sah->audioInputDevice, sah->deviceInputChannels, sah->audioInputUsed,
+                           sah->audioOutputDevice, sah->deviceOutputChannels, sah->audioOutputUsed,
+                           sah->currentSampleRate);

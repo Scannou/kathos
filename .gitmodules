@@ -18,3 +18,6 @@
 [submodule "libs/pffft"]
 	path = libs/pffft
 	url = https://github.com/marton78/pffft.git
+[submodule "libs/wil"]
+	path = libs/wil
+	url = https://github.com/microsoft/wil.git

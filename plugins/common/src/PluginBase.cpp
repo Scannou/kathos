@@ -168,7 +168,7 @@ PluginBase* PluginBase::self(const clap_plugin* plugin) {
 bool PluginBase::init() {
     _standalone = _host->name != nullptr && std::strcmp(_host->name, kStandaloneHostName) == 0;
     if (_standalone) platform::appStarts(_plugin.desc->id);
-    // The apps show what the Mac is playing unless told otherwise. The
+    // The apps show what the computer is playing unless told otherwise. The
     // stream starts with the first activation or editor, after any saved
     // choice has been loaded.
     if (systemAudioAvailable()) _source.store(SourceSystemAudio);
@@ -177,7 +177,7 @@ bool PluginBase::init() {
     _hostGui = static_cast<const clap_host_gui*>(_host->get_extension(_host, CLAP_EXT_GUI));
     if (_standalone) {
         _hostApp = _host->get_extension(_host, CLAP_WRAPPER_STANDALONE_FEATURES);
-        _hostWindow = _host->get_extension(_host, kExtStandaloneWindow);
+        if (platform::appsHideTitleBar()) _hostWindow = _host->get_extension(_host, kExtStandaloneWindow);
         // Before the app opens its audio, which it then does as asked here or
         // by the saved state.
         requestAudio();
