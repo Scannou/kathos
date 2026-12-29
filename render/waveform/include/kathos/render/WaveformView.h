@@ -53,6 +53,9 @@ public:
     // `phase` columns (0..1): how far time has moved past the newest column.
     // Call every frame, also when no column was added, for even motion.
     void flush(double phase);
+    // Put another top level or other settings on screen where no frame follows:
+    // the wave stays where it is.
+    void flush();
 
     // The system's view, for EditorShell.
     void* native() const;

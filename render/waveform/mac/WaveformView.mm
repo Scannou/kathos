@@ -293,6 +293,7 @@ double WaveformView::delay() const { return [_native->view picture].delay(); }
 double WaveformView::plotInsetRight() const { return [_native->view picture].insetRight(); }
 void WaveformView::append(const Column& column) { [_native->view append:column]; }
 void WaveformView::flush(double phase) { [_native->view flushWithPhase:phase]; }
+void WaveformView::flush() { [_native->view showTiles]; }
 void* WaveformView::native() const { return (__bridge void*)_native->view; }
 
 } // namespace kathos::waveform

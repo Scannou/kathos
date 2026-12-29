@@ -217,6 +217,8 @@ void WaveformView::flush(double phase) {
     if (_native->picture.probing()) _native->overlay.change();
 }
 
+void WaveformView::flush() { _native->changed = true; }
+
 void* WaveformView::native() const { return static_cast<ui::WindowContent*>(_native.get()); }
 
 } // namespace kathos::waveform

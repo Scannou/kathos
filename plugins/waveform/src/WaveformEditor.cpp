@@ -87,6 +87,7 @@ private:
             _autoTop.configure(autoTopSettings(_settings, _view.secondsShown()));
             if (!_autoTopOn) _autoTop.reset(static_cast<float>(_settings.topDb));
             _view.setTopDb(_autoTop.topDb());
+            _view.flush();   // no frame does it while the picture rests
         }
         _autoTopOn = _settings.autoGain;
     }
