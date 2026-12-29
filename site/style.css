@@ -204,6 +204,30 @@ figcaption { margin-top: 0.8rem; font-size: 0.875rem; max-width: 70ch; }
 }
 .link[aria-expanded="true"]::after { transform: rotate(-135deg); margin-bottom: 0; }
 
+/* Starts and stops every clip, from the corner of the window */
+.all-clips {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--p4);
+  background: var(--tile-high);
+  border: 1px solid #6d7880;
+  border-radius: 8px;
+  box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 0.6);
+  cursor: pointer;
+}
+.all-clips[hidden] { display: none; }
+.all-clips:hover { border-color: currentColor; }
+.all-clips::before { content: ""; box-sizing: border-box; width: 0.65em; height: 0.8em; border: solid currentColor; border-width: 0 0.2em; }
+.all-clips.stopped::before { width: 0; height: 0; border-color: transparent transparent transparent currentColor; border-width: 0.5em 0 0.5em 0.8em; }
+
 section { padding-top: var(--section); }
 .lead { margin-top: 1rem; }
 
@@ -279,7 +303,7 @@ pre { margin: 0.75rem 0 0; padding: 0.9rem 1rem; overflow-x: auto; background: v
 footer {
   margin-top: var(--section);
   border-top: 1px solid var(--line);
-  padding-block: 2rem 3rem;
+  padding-block: 2rem 5rem;   /* room for the button in the corner */
   font-size: 0.9rem;
 }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; }
@@ -298,6 +322,9 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
   .release time, .release > div { grid-column: 1; grid-row: auto; }
   .release > div { margin-top: 0.75rem; }
   .pair, .vu, .downloads { grid-template-columns: minmax(0, 1fr); }
+  /* Only the icon; the words are still there for screen readers. */
+  .all-clips { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; gap: 0; border-radius: 50%; }
+  .all-clips span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

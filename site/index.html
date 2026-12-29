@@ -266,10 +266,24 @@
   </div>
 </footer>
 
+<button type="button" id="all-clips" class="all-clips" hidden></button>
+
 <script>
   // Each clip plays while it is on screen, unless the visitor stopped it or prefers less motion.
-  // Its button, or a click on the picture, starts and stops it.
+  // Its button, or a click on the picture, starts and stops it; the one in the corner of the window,
+  // all of them.
   const lessMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const allClips = document.getElementById('all-clips');
+  const clips = [];
+  const updateAll = () => {
+    const wanted = clips.some(clip => clip.wanted);
+    allClips.classList.toggle('stopped', !wanted);
+    allClips.innerHTML = `<span>${wanted ? 'Pause' : 'Play'} all clips</span>`;
+  };
+  allClips.addEventListener('click', () => {
+    const wanted = !clips.some(clip => clip.wanted);
+    for (const clip of clips) clip.want(wanted);
+  });
   for (const clip of document.querySelectorAll('.clip')) {
     const video = clip.querySelector('video');
     const button = clip.querySelector('button');
@@ -286,12 +300,16 @@
       if (large) button.textContent = wanted ? 'Pause the video' : 'See it in motion';
       else button.setAttribute('aria-label', (wanted ? 'Pause: ' : 'Play: ') + video.getAttribute('aria-label'));
       button.hidden = false;
+      updateAll();
     };
     const flip = () => { wanted = !wanted; update(); };
+    clips.push({ get wanted() { return wanted; }, want(on) { wanted = on; update(); } });
     video.addEventListener('click', flip);
     button.addEventListener('click', flip);
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }, { threshold: 0.25 }).observe(video);
   }
+  updateAll();
+  allClips.hidden = false;
 
   // What's new: closed until asked for. The releases are only there in the built page.
   const news = document.getElementById('news');
