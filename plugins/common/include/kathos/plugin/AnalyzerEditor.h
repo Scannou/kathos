@@ -143,7 +143,12 @@ private:
         return {static_cast<double>(width), static_cast<double>(height)};
     }
 
-    void formEdited() final { edited(); }
+    void formEdited() final {
+        // A text field in the settings can still be edited when the editor
+        // closes: it hands over its value while the shell goes.
+        if (_shell) edited();
+        else _module.setSettings(_settings);
+    }
     bool isFrozen() const final { return _plugin.frozen(); }
     void toggleFreeze() final { editor::toggleFreeze(_plugin); }
     bool requestResize(ui::Size size) final {
