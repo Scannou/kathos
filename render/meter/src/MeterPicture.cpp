@@ -36,6 +36,13 @@ constexpr double kPi = 3.14159265358979323846;
 
 Rect toUi(const meter_layout::Rect &r) { return { r.x, r.y, r.w, r.h }; }
 
+// On whole points: sharp, and what is drawn over a bar covers it to the edge.
+Rect barRect(const meter_layout::Rect &r) {
+    if (r.empty()) return {};
+    const double x = std::round(r.x), y = std::round(r.y);
+    return { x, y, std::max(1.0, std::round(r.x + r.w) - x), std::max(1.0, std::round(r.y + r.h) - y) };
+}
+
 void fillRounded(Canvas &canvas, const Rect &r, double radius, Colour c) {
     if (r.empty()) return;
     canvas.addRoundedRect(r, std::min({ radius, r.w / 2.0, r.h / 2.0 }));
@@ -161,23 +168,85 @@ struct BarPositions {
     double headroom;   // tint from here to the end (the overs above 0 dBFS); >= 1 for none
 };
 
-void drawBar(Canvas &canvas, const Rect &bar, bool vertical, const BarPositions &v, const Zones &z,
-             const DisplaySettings &s) {
-    const Palette &p = s.palette;
+// The empty bar, within its rounded outline.
+void drawTrack(Canvas &canvas, const Rect &bar, bool vertical, double headroom, const Palette &p) {
+    canvas.fillRect(bar, { p.text, p.dark ? 0.05 : 0.08 });
+    if (headroom < 1.0) canvas.fillRect(slice(bar, vertical, headroom, 1.0), { p.over, 0.16 });
+}
+
+// The peak: a thin bar, about 36% of the thickness, behind the RMS.
+Rect peakColumn(const Rect &bar, bool vertical) {
+    return vertical ? bar.inset(std::floor(bar.w * 0.32), 0) : bar.inset(0, std::floor(bar.h * 0.32));
+}
+
+// LED bars are drawn the other way round: lit from end to end in the still
+// layer, and what is not lit is covered in the live one. Their gaps, hundreds
+// of rectangles on a long bar, are then not drawn again every frame. Covering
+// takes an opaque background.
+bool coversUnlit(const DisplaySettings &s) { return s.segments && (s.palette.background >> 24) == 0xFF; }
+
+void drawLitBar(Canvas &canvas, const Rect &bar, bool vertical, const Zones &z, const DisplaySettings &s) {
     const Canvas::Scope scope(canvas);
     canvas.addRoundedRect(bar, 2.0);
     canvas.clip();
+    fillZones(canvas, bar, vertical, 0.0, 1.0, z);
+    drawSegmentGaps(canvas, bar, vertical, 1.0, { s.palette.background });
+}
 
-    canvas.fillRect(bar, { p.text, p.dark ? 0.05 : 0.08 });
-    if (v.headroom < 1.0) canvas.fillRect(slice(bar, vertical, v.headroom, 1.0), { p.over, 0.16 });
-    // Peak: a thin bar (about 36% of the thickness) behind the RMS.
-    const Rect column = vertical ? bar.inset(std::floor(bar.w * 0.32), 0) : bar.inset(0, std::floor(bar.h * 0.32));
-    if (v.light > v.solid) fillZones(canvas, column, vertical, 0.0, v.light, z);
-    if (v.solid > 0) fillZones(canvas, bar, vertical, 0.0, v.solid, z);
-    if (s.segments) {
-        const Colour bg { p.background | 0xFF000000u };
-        drawSegmentGaps(canvas, bar, vertical, v.solid, bg);
-        if (v.light > v.solid) drawSegmentGaps(canvas, column, vertical, v.light, bg);
+// Over drawLitBar(): what drawBar() would leave to be seen.
+void coverUnlit(Canvas &canvas, const Rect &bar, bool vertical, const BarPositions &v, const DisplaySettings &s) {
+    const Rect column = peakColumn(bar, vertical);
+    const double solid = std::clamp(v.solid, 0.0, 1.0), light = std::clamp(std::max(v.light, v.solid), 0.0, 1.0);
+    // Past the peak, and beside it from where the RMS ends.
+    const Rect past = slice(bar, vertical, light, 1.0), unlit = slice(bar, vertical, solid, 1.0);
+    Rect sides[2] = { unlit, unlit };
+    if (vertical) {
+        sides[0].w = column.x - bar.x;
+        sides[1].x = column.maxX();
+        sides[1].w = bar.maxX() - column.maxX();
+    } else {
+        sides[0].h = column.y - bar.y;
+        sides[1].y = column.maxY();
+        sides[1].h = bar.maxY() - column.maxY();
+    }
+    // The background first, over the outline's corners too. The two overlap where
+    // the peak ends, between two points mostly: soft edges side by side would let
+    // the lit bar through.
+    const Colour background { s.palette.background };
+    if (light > solid) canvas.fillRects(sides, 2, background);
+    canvas.fillRect(past, background);
+
+    // Then the empty bar, there only.
+    const Canvas::Scope scope(canvas);
+    canvas.addRoundedRect(bar, 2.0);
+    canvas.clip();
+    const Rect beside = slice(bar, vertical, solid, light);
+    Rect parts[3] = { past, sides[0], sides[1] };
+    for (int i = 1; i < 3; ++i) {
+        if (vertical) { parts[i].y = beside.y; parts[i].h = beside.h; }
+        else { parts[i].w = beside.w; }
+    }
+    canvas.clip(parts, 3);
+    drawTrack(canvas, bar, vertical, v.headroom, s.palette);
+}
+
+void drawBar(Canvas &canvas, const Rect &bar, bool vertical, const BarPositions &v, const Zones &z,
+             const DisplaySettings &s) {
+    const Palette &p = s.palette;
+    if (coversUnlit(s)) coverUnlit(canvas, bar, vertical, v, s);
+    const Canvas::Scope scope(canvas);
+    canvas.addRoundedRect(bar, 2.0);
+    canvas.clip();
+    if (!coversUnlit(s)) {
+        drawTrack(canvas, bar, vertical, v.headroom, p);
+        const Rect column = peakColumn(bar, vertical);
+        if (v.light > v.solid) fillZones(canvas, column, vertical, 0.0, v.light, z);
+        if (v.solid > 0) fillZones(canvas, bar, vertical, 0.0, v.solid, z);
+        if (s.segments) {
+            const Colour bg { p.background | 0xFF000000u };
+            drawSegmentGaps(canvas, bar, vertical, v.solid, bg);
+            if (v.light > v.solid) drawSegmentGaps(canvas, column, vertical, v.light, bg);
+        }
     }
     if (v.hold > 0) drawMarker(canvas, bar, vertical, v.hold, 2.0, { p.text });
 }
@@ -421,8 +490,19 @@ void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const S
     const BarScale levelScale(s.floorDb, s.spacing, s.kReference(), dbfs ? 3.0 : 0.0);
     const LoudnessScale loudScale(s.loudnessTarget);
 
+    const double headroom = dbfs ? levelScale.position(0.0) : 2.0;
+    const Zones levelZones { levelScale.position(s.warnStart()), levelScale.position(s.overStart()), p.safe, p.warn, p.over };
+    // Loudness bars: their own colour up to the target, warning colour above.
+    const double targetPos = loudScale.position(s.loudnessTarget);
+    const Zones loudZones { targetPos, 2.0, p.loudness, p.warn, p.over };
+
     if (pass == Pass::Static) {
         const Colour faint { p.text, 0.6 };
+        if (coversUnlit(s)) {
+            for (int i = 0; i < BarCount; ++i) {
+                if (!L.bar[i].empty()) drawLitBar(canvas, barRect(L.bar[i]), vertical, i <= BarR ? levelZones : loudZones, s);
+            }
+        }
         if (!L.scale.empty()) drawScaleTicks(canvas, toUi(L.scale), vertical, levelScale, s, true);
         if (!L.loudnessScale.empty()) drawLoudnessTicks(canvas, toUi(L.loudnessScale), vertical, loudScale, s);
         if (!L.divider.empty()) canvas.fillRect(toUi(L.divider), { p.text, p.dark ? 0.10 : 0.14 });
@@ -461,12 +541,6 @@ void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const S
         return;
     }
 
-    const double headroom = dbfs ? levelScale.position(0.0) : 2.0;
-    const Zones levelZones { levelScale.position(s.warnStart()), levelScale.position(s.overStart()), p.safe, p.warn, p.over };
-    // Loudness bars: their own colour up to the target, warning colour above.
-    const double targetPos = loudScale.position(s.loudnessTarget);
-    const Zones loudZones { targetPos, 2.0, p.loudness, p.warn, p.over };
-
     // Level bars: thick RMS, thin peak behind it, white hold marker.
     for (int c = 0; c < 2; ++c) {
         if (L.bar[c].empty()) continue;
@@ -477,15 +551,15 @@ void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const S
             case BarMode::Rms:  v.solid = levelScale.position(r.rmsDb); v.hold = 0.0; break;
             default:            v.solid = levelScale.position(r.rmsDb); v.light = levelScale.position(r.peakDb); break;
         }
-        drawBar(canvas, toUi(L.bar[c]), vertical, v, levelZones, s);
+        drawBar(canvas, barRect(L.bar[c]), vertical, v, levelZones, s);
     }
     // Loudness bars with the target line.
     for (int i = BarM; i <= BarS; ++i) {
         if (L.bar[i].empty()) continue;
         const double lufs = i == BarM ? snap.momentary : snap.shortTerm;
         const BarPositions v { std::isfinite(lufs) ? loudScale.position(lufs) : 0.0, 0.0, 0.0, 2.0 };
-        drawBar(canvas, toUi(L.bar[i]), vertical, v, loudZones, s);
-        drawMarker(canvas, toUi(L.bar[i]), vertical, targetPos, 1.0, { p.text, 0.7 });
+        drawBar(canvas, barRect(L.bar[i]), vertical, v, loudZones, s);
+        drawMarker(canvas, barRect(L.bar[i]), vertical, targetPos, 1.0, { p.text, 0.7 });
     }
 
     // Clip pips: latched until clicked.

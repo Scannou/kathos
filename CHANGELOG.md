@@ -25,6 +25,11 @@ page on GitHub carries its section from here plus the list of its commits.
   a second late. Settings → Sync switches it off or adjusts it for each output
   device (Kathos Suite: on the General tab).
 
+### Changed
+
+- Kathos Meter and Kathos Suite: LED bars take about half the CPU they did, the
+  more the longer the meter. At some text sizes the bars are sharper.
+
 ### Fixed
 
 - Kathos Tuner: with only the history shown, a click in the top-left corner no
