@@ -58,6 +58,7 @@ public:
 
     void settingsChanged() override {
         _settings = _module.settings();
+        _loads = _module.loads();
         apply();
         _shell->reloadSettings();
     }
@@ -66,6 +67,7 @@ protected:
     // `title` and `description` as ui::EditorInfo has them.
     AnalyzerEditor(Module<S>& module, uint32_t width, uint32_t height, const char* title, const char* description)
         : _module(module), _plugin(module.plugin()), _settings(module.settings()), _view(sizeOf(width, height)),
+          _loads(module.loads()),
           _shell(std::make_unique<ui::EditorShell>(
               static_cast<ui::EditorClient&>(*this), _view.native(), sizeOf(width, height),
               ui::EditorInfo{title, KATHOS_VERSION, description, KATHOS_PROJECT_URL})) {
@@ -145,9 +147,11 @@ private:
 
     void formEdited() final {
         // A text field in the settings can still be edited when the editor
-        // closes: it hands over its value while the shell goes.
+        // closes: it hands over its value while the shell goes. Not when a load
+        // closes it (Kathos Suite, a preset without this panel): what was
+        // loaded stays.
         if (_shell) edited();
-        else _module.setSettings(_settings);
+        else if (_loads == _module.loads()) _module.setSettings(_settings);
     }
     bool isFrozen() const final { return _plugin.frozen(); }
     void toggleFreeze() final { editor::toggleFreeze(_plugin); }
@@ -176,6 +180,7 @@ private:
         settingsChanged();
     }
 
+    unsigned _loads;                           // the module's, when _settings was read
     std::unique_ptr<ui::EditorShell> _shell;   // until close()
     ParamWatch _params;
 };
