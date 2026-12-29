@@ -77,7 +77,10 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
   align-items: end;
   margin-bottom: clamp(2rem, 4vw, 3rem);
 }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 1.5rem; }
+.pitch { margin-top: 1.25rem; max-width: 54ch; }
+.downloads { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 1.25rem 1.5rem; }
+.platform .note { margin-top: 0.7rem; line-height: 1.55; }
+.meta { margin-top: 1.5rem; font-size: 0.875rem; }
 .button {
   display: inline-block;
   padding: 0.8rem 1.4rem;
@@ -88,8 +91,8 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
   text-decoration: none;
 }
 .button:hover { background: #fff; }
-.button.second { padding: calc(0.8rem - 1px) calc(1.4rem - 1px); color: var(--p4); background: none; border: 1px solid #6d7880; }
-.button.second:hover { border-color: currentColor; }
+.button.secondary { background: none; color: var(--p4); box-shadow: inset 0 0 0 1px #6d7880; }
+.button.secondary:hover { background: none; box-shadow: inset 0 0 0 1px var(--p4); }
 .note { margin-top: 0.9rem; font-size: 0.875rem; }
 
 .screen {
@@ -205,8 +208,9 @@ section { padding-top: var(--section); }
 .lead { margin-top: 1rem; }
 
 /* Suite */
-.points { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem); margin-top: 2rem; }
+.points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem); margin-top: 2rem; }
 .points strong, .steps strong, figcaption strong { color: var(--p4); font-weight: 700; }
+.points.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .strips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; margin-top: 2.5rem; }
 .strips figcaption, .screens figcaption { margin: 0 0 0.9rem; font-size: 1rem; max-width: none; }
 .strip-scroll { overflow-x: auto; border-radius: 10px; }
@@ -227,7 +231,10 @@ section { padding-top: var(--section); }
 .intro p { padding-top: 0.75rem; }
 
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: 1.75rem; }
-.wide { margin-top: 1.75rem; }
+/* What the waveform's colours mean */
+.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 1.75rem 0 0.9rem; padding: 0; list-style: none; font-size: 0.9rem; }
+.legend li { display: flex; align-items: center; gap: 0.55rem; }
+.legend span { width: 0.85rem; height: 0.85rem; border-radius: 3px; background: var(--c); }
 .split { display: grid; gap: clamp(3rem, 5vw, 4rem) clamp(2rem, 5vw, 4rem); }
 /* Column widths in the ratio of the two clips' shapes, so they come out equally tall. */
 .scope-spectrogram { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3526fr); }
@@ -279,7 +286,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 
 @media (max-width: 56rem) {
-  .hero-text, .points, .intro, .scope-spectrogram, .meter, .tuner, .columns { grid-template-columns: minmax(0, 1fr); }
+  .hero-text, .points, .points.four, .intro, .scope-spectrogram, .meter, .tuner, .columns { grid-template-columns: minmax(0, 1fr); }
   .meter > .clip, .tuner > .clip { max-width: 320px; }
   .meter .side { order: -1; }
   .compass { grid-template-columns: 1fr 1fr; }
@@ -290,7 +297,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
   .release { grid-template-columns: minmax(0, 1fr); }
   .release time, .release > div { grid-column: 1; grid-row: auto; }
   .release > div { margin-top: 0.75rem; }
-  .pair, .vu { grid-template-columns: minmax(0, 1fr); }
+  .pair, .vu, .downloads { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
