@@ -77,7 +77,10 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
   align-items: end;
   margin-bottom: clamp(2rem, 4vw, 3rem);
 }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 1.5rem; }
+.pitch { margin-top: 1.25rem; max-width: 54ch; }
+.downloads { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 1.25rem 1.5rem; }
+.platform .note { margin-top: 0.7rem; line-height: 1.55; }
+.meta { margin-top: 1.5rem; font-size: 0.875rem; }
 .button {
   display: inline-block;
   padding: 0.8rem 1.4rem;
@@ -88,6 +91,8 @@ p { margin: 0; max-width: 62ch; text-wrap: pretty; }
   text-decoration: none;
 }
 .button:hover { background: #fff; }
+.button.secondary { background: none; color: var(--p4); box-shadow: inset 0 0 0 1px #6d7880; }
+.button.secondary:hover { background: none; box-shadow: inset 0 0 0 1px var(--p4); }
 .note { margin-top: 0.9rem; font-size: 0.875rem; }
 
 .screen {
@@ -104,6 +109,8 @@ figcaption { margin-top: 0.8rem; font-size: 0.875rem; max-width: 70ch; }
 /* Clips: the button is in the corner, shown when stopped, hovered or focused */
 .clip { position: relative; }
 .clip video { width: 100%; cursor: pointer; }
+.still { position: absolute; top: 0; left: 0; width: 100%; height: auto; border-radius: 10px; pointer-events: none; }
+.still[hidden] { display: none; }
 .clip > button {
   position: absolute;
   right: 0.75rem;
@@ -199,12 +206,37 @@ figcaption { margin-top: 0.8rem; font-size: 0.875rem; max-width: 70ch; }
 }
 .link[aria-expanded="true"]::after { transform: rotate(-135deg); margin-bottom: 0; }
 
+/* Starts and stops every clip, from the corner of the window */
+.all-clips {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--p4);
+  background: var(--tile-high);
+  border: 1px solid #6d7880;
+  border-radius: 8px;
+  box-shadow: 0 0.2rem 1rem rgb(0 0 0 / 0.6);
+  cursor: pointer;
+}
+.all-clips[hidden] { display: none; }
+.all-clips:hover { border-color: currentColor; }
+.all-clips::before { content: ""; box-sizing: border-box; width: 0.65em; height: 0.8em; border: solid currentColor; border-width: 0 0.2em; }
+.all-clips.stopped::before { width: 0; height: 0; border-color: transparent transparent transparent currentColor; border-width: 0.5em 0 0.5em 0.8em; }
+
 section { padding-top: var(--section); }
 .lead { margin-top: 1rem; }
 
 /* Suite */
 .points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 3.5rem); margin-top: 2rem; }
 .points strong, .steps strong, figcaption strong { color: var(--p4); font-weight: 700; }
+.points.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .strips { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; margin-top: 2.5rem; }
 .strips figcaption, .screens figcaption { margin: 0 0 0.9rem; font-size: 1rem; max-width: none; }
 .strip-scroll { overflow-x: auto; border-radius: 10px; }
@@ -225,6 +257,10 @@ section { padding-top: var(--section); }
 .intro p { padding-top: 0.75rem; }
 
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: 1.75rem; }
+/* What the waveform's colours mean */
+.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.75rem; margin: 1.75rem 0 0.9rem; padding: 0; list-style: none; font-size: 0.9rem; }
+.legend li { display: flex; align-items: center; gap: 0.55rem; }
+.legend span { width: 0.85rem; height: 0.85rem; border-radius: 3px; background: var(--c); }
 .split { display: grid; gap: clamp(3rem, 5vw, 4rem) clamp(2rem, 5vw, 4rem); }
 /* Column widths in the ratio of the two clips' shapes, so they come out equally tall. */
 .scope-spectrogram { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3526fr); }
@@ -243,6 +279,12 @@ section { padding-top: var(--section); }
 .compass .text { padding-right: 1rem; }
 
 /* Install */
+#install h3 { margin-top: 3rem; }
+#install h2 + h3 { margin-top: 2rem; }
+#install h3 + .columns { margin-top: 1.25rem; }
+details + details { margin-top: 0.75rem; }
+.earlier { max-width: 40rem; margin-top: 1.25rem; }
+.earlier p { margin-top: 1rem; }
 .columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2.5rem clamp(2rem, 6vw, 5rem); margin-top: 2rem; align-items: start; }
 .steps { margin: 0; padding-left: 1.4rem; display: grid; gap: 1rem; }
 .steps li { padding-left: 0.4rem; max-width: 58ch; }
@@ -263,14 +305,14 @@ pre { margin: 0.75rem 0 0; padding: 0.9rem 1rem; overflow-x: auto; background: v
 footer {
   margin-top: var(--section);
   border-top: 1px solid var(--line);
-  padding-block: 2rem 3rem;
+  padding-block: 2rem 5rem;   /* room for the button in the corner */
   font-size: 0.9rem;
 }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; }
 footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 
 @media (max-width: 56rem) {
-  .hero-text, .points, .intro, .scope-spectrogram, .meter, .tuner, .columns { grid-template-columns: minmax(0, 1fr); }
+  .hero-text, .points, .points.four, .intro, .scope-spectrogram, .meter, .tuner, .columns { grid-template-columns: minmax(0, 1fr); }
   .meter > .clip, .tuner > .clip { max-width: 320px; }
   .meter .side { order: -1; }
   .compass { grid-template-columns: 1fr 1fr; }
@@ -281,7 +323,10 @@ footer nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
   .release { grid-template-columns: minmax(0, 1fr); }
   .release time, .release > div { grid-column: 1; grid-row: auto; }
   .release > div { margin-top: 0.75rem; }
-  .pair, .vu { grid-template-columns: minmax(0, 1fr); }
+  .pair, .vu, .downloads { grid-template-columns: minmax(0, 1fr); }
+  /* Only the icon; the words are still there for screen readers. */
+  .all-clips { justify-content: center; width: 2.75rem; height: 2.75rem; padding: 0; gap: 0; border-radius: 50%; }
+  .all-clips span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
