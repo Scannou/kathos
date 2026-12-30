@@ -31,3 +31,6 @@ DerivedData/
 # Downloaded dev tools (scripts/bootstrap.sh)
 tools/
 dist/
+
+# Mistral/Vibe local instructions
+.mistral/AGENTS.md
