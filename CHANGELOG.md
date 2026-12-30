@@ -15,7 +15,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Meter, horizontal: drag the divider between the bars and the figures to
   the left or right, for example in line with the Vectorscope below it in Kathos
   Suite. It is saved with the settings; Reset Divider in the right-click menu puts
-  it back.
+  it back. In the Suite presets Vertical, Meter on Top and Meter at the Bottom it
+  stands in line with the middle of the Vectorscope's diamond.
 
 ### Changed
 
