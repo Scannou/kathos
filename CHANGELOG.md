@@ -7,6 +7,11 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-30
+
+Two new looks and sharper hits for Kathos Waveform, more to read in Kathos Meter,
+and installers that let you choose each plugin in each format.
+
 ### Added
 
 - Kathos Meter: PSR, the recent peak over the short-term loudness, and the
@@ -31,6 +36,8 @@ page on GitHub carries its section from here plus the list of its commits.
   packages use the latest `pkgbuild` compression with macOS 12 as the minimum.
 - Kathos Waveform: hits are drawn sharper. Only the bass is still held long enough
   for a low note to be a solid shape; mids and highs over it are as short as they are.
+- Kathos Waveform: redrawing the whole wave, as auto gain does when its level
+  moves, takes about a third of the time.
 
 ### Fixed
 
@@ -740,7 +747,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/Scannou/kathos/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/Scannou/kathos/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Scannou/kathos/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/Scannou/kathos/compare/v0.3.1...v0.3.2
