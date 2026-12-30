@@ -555,7 +555,9 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
     require(pageWindow() == nullptr, "Escape does not close About");
 
     // Dark, with the settings open while the project's state comes in.
-    useMenu("s");
+    // The fourth item, after About, Freeze and Presets: its letter may be another's too.
+    useMenu({kDown, kDown, kDown, kDown, kEnter});
+    require(pageWindow() != nullptr, "Settings in the menu does not open them");
     loadState(plugin, "appearance=2\n");
     pump(0.5);
     saveWindow(pageWindow(), folder / (name + "-11-settings-dark.png"));
