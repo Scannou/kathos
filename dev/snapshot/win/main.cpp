@@ -18,10 +18,19 @@
 //
 //  kathos-snapshot frames <plugin.clap>
 //
+//  Or, for Kathos Suite, the same for each of its presets, and for one of them in
+//  other themes and without each of its panels, which tells what is slow:
+//
+//  kathos-snapshot presets <Kathos Suite.clap>
+//
 
+#include "../../../plugins/suite/src/FactoryPresets.h"
 #include "../../win/Png.h"
 
 #include <clap/clap.h>
+#include <kathos/core/StateCodec.h>
+#include <kathos/suite/SuiteLayout.h>
+#include <kathos/suite/SuiteTheme.h>
 
 #include <dbghelp.h>
 #include <dwmapi.h>
@@ -36,9 +45,11 @@
 #include <map>
 #include <random>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #ifndef PW_RENDERFULLCONTENT
@@ -811,11 +822,104 @@ void watch(HANDLE thread) {
     }
 }
 
+// A Suite preset's text with every panel in theme `index`, as Suite Theme does it.
+std::string inTheme(const std::string& text, int index) {
+    using namespace kathos;
+    const char* const keys[] = {"spectrum.", "scope.", "spectrogram.", "meter.", "tuner.", "compass.", "waveform."};
+    spectrum::SpectrumSettings spectrum;
+    scope::ScopeSettings scope;
+    spectrogram::SpectrogramSettings spectrogram;
+    meter::MeterSettings meter;
+    tuner::TunerSettings tuner;
+    compass::CompassSettings compass;
+    waveform::WaveformSettings waveform;
+    const auto read = [&text](auto& settings, const char* key) { decodeSettings(withoutKeyPrefix(text, key), settings); };
+    read(spectrum, keys[0]);
+    read(scope, keys[1]);
+    read(spectrogram, keys[2]);
+    read(meter, keys[3]);
+    read(tuner, keys[4]);
+    read(compass, keys[5]);
+    read(waveform, keys[6]);
+    suite::applyTheme(index, spectrum, scope, spectrogram, meter, tuner, compass, waveform);
+    // The window's size and the arrangement stay.
+    std::string out;
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+        if (std::none_of(std::begin(keys), std::end(keys), [&](const char* key) { return line.rfind(key, 0) == 0; })) out += line + "\n";
+    }
+    return out + withKeyPrefix(encodeSettings(spectrum), keys[0]) + withKeyPrefix(encodeSettings(scope), keys[1]) +
+           withKeyPrefix(encodeSettings(spectrogram), keys[2]) + withKeyPrefix(encodeSettings(meter), keys[3]) +
+           withKeyPrefix(encodeSettings(tuner), keys[4]) + withKeyPrefix(encodeSettings(compass), keys[5]) +
+           withKeyPrefix(encodeSettings(waveform), keys[6]);
+}
+
+// The preset without `panel`.
+std::string without(const std::string& text, int panel) {
+    kathos::suite::Layout layout;
+    layout.decode(text);
+    layout.remove(panel);
+    std::string out = layout.encode();
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);) {
+        if (line.rfind("layout.", 0) != 0) out += line + "\n";
+    }
+    return out;
+}
+
+void presets(const std::filesystem::path& path) {
+    withPlugin(path, [&](const clap_plugin* plugin, Editor& editor) {
+        editor.open(1.0);
+        const auto show = [&](const std::string& name, const std::string& text, double seconds) {
+            loadState(plugin, text);
+            const auto size = [&text](const char* key, uint32_t otherwise) {
+                const size_t at = text.find(key);
+                return at == std::string::npos ? otherwise : static_cast<uint32_t>(std::stoul(text.substr(at + std::strlen(key))));
+            };
+            const uint32_t width = size("editor_width=", 1600), height = size("editor_height=", 900);
+            resizeWindowTo(width, height);
+            require(editor.gui->set_size(plugin, width, height), "set_size");
+            pump(2.0);
+            measureFrames(name, seconds);
+        };
+        const std::string bottom = std::string(kSuiteLayoutBottomMeter) + kSuiteSettingsLongMeter;
+        const std::pair<const char*, std::string> all[] = {
+            {"Horizontal", kSuitePresetHorizontal},
+            {"Vertical", kSuitePresetVertical},
+            {"Meter on Top", std::string(kSuiteLayoutTopMeter) + kSuiteSettingsLongMeter},
+            {"Meter at the Bottom", bottom},
+            {"All Panels", kSuitePresetVerticalAll},
+            {"Classic", kSuitePresetClassic},
+            {"Thin Strip", kSuitePresetThin},
+            {"Thin Strip, Analog VU", kSuitePresetThinVu},
+        };
+        for (const auto& [name, text] : all) show(name, text, 5.0);
+
+        // Twice each, in turns: what comes and goes by itself is not the theme's.
+        constexpr int kAmber = 12, kGreen = 2;
+        for (const int theme : {kAmber, kGreen, kAmber, kGreen}) {
+            show(std::string("Meter at the Bottom in ") + kathos::suite::themeName(theme), inTheme(bottom, theme), 5.0);
+        }
+        // Long enough for auto gain to move.
+        show("Meter at the Bottom for longer", bottom, 25.0);
+        const std::pair<const char*, int> panels[] = {
+            {"Analyzer", kathos::suite::PanelSpectrum},       {"Vectorscope", kathos::suite::PanelScope},
+            {"Spectrogram", kathos::suite::PanelSpectrogram}, {"Meter", kathos::suite::PanelMeter},
+            {"Waveform", kathos::suite::PanelWaveform}};
+        for (const auto& [name, panel] : panels) {
+            show(std::string("Meter at the Bottom without the ") + name, without(bottom, panel), 5.0);
+        }
+        editor.gui->destroy(plugin);
+        pump(0.2);
+    });
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
     if (argc != 3) {
-        std::fprintf(stderr, "usage: kathos-snapshot <plugin.clap> <folder>\n       kathos-snapshot frames <plugin.clap>\n");
+        std::fprintf(stderr, "usage: kathos-snapshot <plugin.clap> <folder>\n       kathos-snapshot frames <plugin.clap>\n"
+                             "       kathos-snapshot presets <Kathos Suite.clap>\n");
         return 2;
     }
     AddVectoredExceptionHandler(1, crashed);
@@ -836,6 +940,10 @@ int main(int argc, char* argv[]) {
     try {
         if (std::strcmp(argv[1], "frames") == 0) {
             frames(argv[2]);
+            return 0;
+        }
+        if (std::strcmp(argv[1], "presets") == 0) {
+            presets(argv[2]);
             return 0;
         }
         const std::filesystem::path folder(argv[2]);
