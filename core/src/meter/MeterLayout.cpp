@@ -243,6 +243,9 @@ Result horizontal(const Input &in) {
     if (loudBars && hl < 4.0) { loudBars = false; lufsScale = false; fit(); }
     hl = std::floor(std::max(hl, 1.0));
     const double hm = loudBars ? std::max(1.0, std::floor(hl * kLoudRatio)) : 0.0;
+    // A number is taller than a thin bar: MOM and ST keep theirs only when
+    // they clear each other. NOW must stay with those numbers.
+    const bool loudReadouts = hm + kPairGap >= m.readoutHeight - 2.0;
     const double blockH = fixed() + 2 * hl + 2 * hm;
 
     // Bars and figures share a top edge; the pair is centred in the panel.
@@ -270,7 +273,7 @@ Result horizontal(const Input &in) {
         y += kGroupGap;
         if (headers) {
             r.header[1] = { barsX, y, barsW, m.headerHeight };
-            if (readouts) r.columnHeader[1] = { numX, y, m.readoutWidth, m.headerHeight };
+            if (readouts && loudReadouts) r.columnHeader[1] = { numX, y, m.readoutWidth, m.headerHeight };
             y += m.headerHeight + kHeaderGap;
         }
         ys[BarM] = y;
@@ -279,10 +282,6 @@ Result horizontal(const Input &in) {
         y += hm;
         if (lufsScale) r.loudnessScale = { barsX, y + 2.0, barsW, m.scaleHeight };
     }
-    // A number is taller than a thin bar: MOM and ST keep theirs only when
-    // they clear each other.
-    const bool loudReadouts = hm + kPairGap >= m.readoutHeight - 2.0;
-
     const int bars = loudBars ? 4 : 2;
     for (int i = 0; i < bars; ++i) {
         r.bar[i] = { barsX, ys[i], barsW, hs[i] };

@@ -104,6 +104,21 @@ void testOrientation() {
     EXPECT(!layout(input(300, 300, meter::Orientation::Horizontal)).vertical, "forced horizontal");
 }
 
+void testHorizontalReadoutHeaders() {
+    for (double text : { 0.5, 0.9, 1.0, 1.4, 2.0 }) {
+        for (double h = 40; h <= 300; h += 1) {
+            g_context = "horizontal readout headers text=" + std::to_string(text) +
+                        " height=" + std::to_string((int)h);
+            Input in = input(760, h, meter::Orientation::Horizontal);
+            in.text = text;
+            const Result r = layout(in);
+            const bool loudNumbers = !r.readout[BarM].empty() && !r.readout[BarS].empty();
+            EXPECT(r.columnHeader[1].empty() || loudNumbers,
+                   "NOW is drawn only with MOM and ST numbers");
+        }
+    }
+}
+
 void testDegrade() {
     g_context = "full vertical";
     Result full = layout(input(260, 420));
@@ -211,6 +226,7 @@ void testRedesign() {
 }
 
 TEST_CASE("Meter layout: sizes") { testSizes(); }
+TEST_CASE("Meter layout: horizontal readout headers") { testHorizontalReadoutHeaders(); }
 TEST_CASE("Meter layout: redesign") { testRedesign(); }
 TEST_CASE("Meter layout: text size") { testTextSize(); }
 TEST_CASE("Meter layout: orientation") { testOrientation(); }
