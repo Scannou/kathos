@@ -23,6 +23,10 @@ const double kPipWidth = 7.0;       // horizontal clip pip
 const double kFigureGap = 10.0;     // between the blocks of the large figures
 const double kStereoGap = 8.0;      // between the stereo rows of the large figures
 const double kCornerRoom = 6.0;     // extra bottom margin: the window's resize grip sits in the corner
+const double kHistoryRowGap = 3.0;  // between BAL, PSR and the trace
+const double kHistoryMinWidth = 120.0;
+const double kHistoryMinHeight = 45.0; // 40 pt is the absolute hiding threshold; 45 pt stays legible
+const double kHistoryMaxHeight = 50.0;
 
 // Height of the compact figures: two rows of four.
 double compactStatsHeight(const Metrics &m) { return 2 * m.statsRow + 4.0; }
@@ -73,6 +77,25 @@ void placeFigures(Result &r, Figures f, bool correlation, bool balance, double x
     }
     if (correlation) { r.correlation = { x, yy, w, m.stereoRow }; yy += m.stereoRow + 3.0; }
     if (balance) r.balance = { x, yy, w, m.stereoRow };
+}
+
+// PSR and the history use only space left below the existing figures. They
+// never participate in the degradation order or move an existing part.
+void placeHistory(Result &r, double x, double w, double bottom) {
+    if (r.figures == Figures::None) return;
+    const Rect *anchor = !r.balance.empty() ? &r.balance
+                          : !r.correlation.empty() ? &r.correlation
+                          : !r.stats.empty() ? &r.stats : nullptr;
+    if (!anchor) return;
+
+    const double psrY = anchor->maxY() + kHistoryRowGap;
+    if (psrY + r.m.stereoRow > bottom + 0.5) return;
+    r.psr = { x, psrY, w, r.m.stereoRow };
+
+    const double traceY = r.psr.maxY() + kHistoryRowGap;
+    const double available = bottom - traceY;
+    if (w < kHistoryMinWidth || available < kHistoryMinHeight) return;
+    r.history = { x, traceY, w, std::min(kHistoryMaxHeight, available) };
 }
 
 Result vertical(const Input &in) {
@@ -176,6 +199,7 @@ Result vertical(const Input &in) {
         r.divider = { kPad, std::round(y + 5.0), W, 1.0 };
         y += 12.0;
         placeFigures(r, fig, correlation, balance, kPad, y, W, kPad + H - y);
+        if (in.loudness) placeHistory(r, kPad, W, kPad + H);
     }
     return r;
 }
@@ -318,6 +342,7 @@ Result horizontal(const Input &in) {
         const double sx = kPad + W - sideW();
         r.divider = { std::round(sx - kSideGap / 2.0), y0, 1.0, groupH };
         placeFigures(r, fig, correlation, balance, sx, y0, sideW(), groupH);
+        if (in.loudness) placeHistory(r, sx, sideW(), kPad + H);
     }
     return r;
 }

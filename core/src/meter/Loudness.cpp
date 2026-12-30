@@ -139,12 +139,18 @@ LoudnessMeter::LoudnessMeter() : _integrated(kNegInf) {
 void LoudnessMeter::configure(double sampleRate, int channels) {
     channels = channels == 1 ? 1 : 2;
     if (sampleRate == _sampleRate && channels == _channels) return;
+    const bool rateChanged = sampleRate != _sampleRate;
     _sampleRate = sampleRate;
     _channels = channels;
     for (int c = 0; c < 2; ++c) kWeightingFilters(sampleRate, _shelf[c], _highPass[c]);
     _subBlockLength = (size_t)std::max(1L, std::lround(sampleRate / 100.0));
     _subBlockFill = 0;
     _subBlockSum = 0.0;
+    if (rateChanged) {
+        _historySlotLength = (size_t)std::max(1L, std::lround(sampleRate * 0.1));
+        _historyFrameFill = 0;
+        _historyDue = 0;
+    }
 }
 
 void LoudnessMeter::reset() {
@@ -157,6 +163,9 @@ void LoudnessMeter::reset() {
     _sinceStep = 0;
     _subBlockFill = 0;
     _subBlockSum = 0.0;
+    _historyFrameFill = 0;
+    _historyDue = 0;
+    _history.reset();
     _silenceCarry = 0.0;
     _gating.clear();
     _shortTermValues.clear();
@@ -168,6 +177,11 @@ void LoudnessMeter::reset() {
 void LoudnessMeter::process(const float *lr, size_t frames) {
     if (_sampleRate <= 0) return;
     for (size_t i = 0; i < frames; ++i) {
+        ++_historyFrameFill;
+        while (_historyFrameFill >= _historySlotLength) {
+            _historyFrameFill -= _historySlotLength;
+            ++_historyDue;
+        }
         double sum = 0.0;
         for (int c = 0; c < _channels; ++c) {
             const double y = _highPass[c].process(_shelf[c].process((double)lr[2 * i + c]));
@@ -188,6 +202,17 @@ void LoudnessMeter::closeSubBlock() {
     _subBlockFill = 0;
     ++_contiguous;
 
+    // A due sample is taken at the next closed sub-block. The frame counter
+    // above includes partial sub-blocks, so a gap does not change the 100 ms
+    // cadence or add a wall-clock gap to the trace.
+    if (_historyDue > 0) {
+        const double value = shortTerm();
+        while (_historyDue > 0) {
+            --_historyDue;
+            _history.push(value);
+        }
+    }
+
     if (++_sinceStep < kSubBlocksPerStep) return;
     _sinceStep = 0;
     if (_contiguous >= kSubBlocksMomentary) {
@@ -202,6 +227,7 @@ void LoudnessMeter::closeSubBlock() {
 
 void LoudnessMeter::pushSilence(double seconds) {
     if (seconds <= 0) return;
+    _history.freeze();
     // A partly filled sub-block is dropped: it would mix audio and silence.
     _subBlockFill = 0;
     _subBlockSum = 0.0;
@@ -222,6 +248,7 @@ void LoudnessMeter::pushSilence(double seconds) {
 }
 
 void LoudnessMeter::gap() {
+    _history.freeze();
     // A partly filled sub-block is dropped, and the filters start afresh: what
     // rings in them belongs to the audio before. The momentary and short-term
     // windows keep theirs, being the last audio received.

@@ -10,6 +10,7 @@
 #include <kathos/meter/MeterScale.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <initializer_list>
@@ -417,6 +418,118 @@ void drawFigure(Canvas &canvas, const Rect &cell, const std::string &name, const
     }
 }
 
+// PSR uses the same label and number styling as the stereo rows, but has no
+// bar and no plus sign: it is a difference in LU, not a level to max out.
+void drawPsrRow(Canvas &canvas, const Rect &row, const Snapshot &snap, const DisplaySettings &s) {
+    const Palette &p = s.palette;
+    const double t = s.textScale;
+    const Colour dim { p.text, 0.6 };
+    const double nameW = 34.0 * t, valueW = 56.0 * t;
+    drawIfFits(canvas, { labelRun("PSR", t, dim) }, { row.x, row.y, nameW, row.h }, Align::Left);
+    const double value = std::fabs(snap.psrDb) < 0.05 ? 0.0 : snap.psrDb;
+    const std::string text = snap.psrValid ? ui::numberText(value, 1) + " LU" : kNoValue;
+    drawInBox(canvas, text, { row.maxX() - valueW, row.y, valueW, row.h },
+              numberFont(12.0 * t, Weight::Semibold), { p.text, 0.95 }, Align::Right);
+}
+
+struct HistoryPoint {
+    double x = 0, y = 0, value = 0;
+};
+using HistoryPoints = std::array<HistoryPoint, LoudnessHistory::kCapacity + 1>;
+
+double historyY(double value, double target, const Rect &area) {
+    const double low = target - 14.0, high = target + 10.0;
+    const double v = std::clamp(value, low, high);
+    return area.maxY() - (v - low) / (high - low) * area.h;
+}
+
+// Right-align the fixed 60 s window. The current ST value is an additional
+// endpoint at the right edge; while frozen it is the last valid value.
+size_t makeHistoryPoints(const Snapshot &snap, const Rect &area, double target, HistoryPoints &out) {
+    const LoudnessHistory &history = snap.history;
+    const size_t n = history.size();
+    if (n == 0 && !history.hasCurrent()) return 0;
+    const double step = area.w / static_cast<double>(LoudnessHistory::kCapacity);
+    size_t count = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const double value = history.at(i);
+        out[count++] = { area.maxX() - static_cast<double>(n - i) * step,
+                         historyY(value, target, area), value };
+    }
+    if (history.hasCurrent() || n > 0) {
+        const double value = history.hasCurrent() ? history.current() : history.at(n - 1);
+        out[count++] = { area.maxX(), historyY(value, target, area), value };
+    }
+    return count;
+}
+
+void drawHistoryTrace(Canvas &canvas, const Rect &area, const Snapshot &snap, const DisplaySettings &s) {
+    if (area.empty()) return;
+    const Palette &p = s.palette;
+    const double target = s.loudnessTarget;
+    const double targetY = historyY(target, target, area);
+    HistoryPoints points;
+    const size_t count = makeHistoryPoints(snap, area, target, points);
+
+    const Canvas::Scope scope(canvas);
+    canvas.clip(area);
+    // Visit each segment in two parts when it crosses the target. The split
+    // is interpolated, rather than assigned to the nearest sample.
+    auto eachPart = [&](auto &&fn) {
+        for (size_t i = 1; i < count; ++i) {
+            const HistoryPoint &a = points[i - 1], &b = points[i];
+            const bool aAbove = a.value > target, bAbove = b.value > target;
+            if (aAbove == bAbove) {
+                fn(a, b, aAbove);
+                continue;
+            }
+            const double t = std::clamp((target - a.value) / (b.value - a.value), 0.0, 1.0);
+            const HistoryPoint cross { a.x + (b.x - a.x) * t, targetY, target };
+            if (aAbove) {
+                fn(a, cross, true);
+                fn(cross, b, false);
+            } else {
+                fn(a, cross, false);
+                fn(cross, b, true);
+            }
+        }
+    };
+
+    // One path per colour avoids darker seams where adjacent fill polygons
+    // meet. The fill is the area between the trace and the target line.
+    auto fillParts = [&](bool above) {
+        eachPart([&](const HistoryPoint &a, const HistoryPoint &b, bool partAbove) {
+            if (partAbove != above) return;
+            canvas.moveTo({ a.x, a.y });
+            canvas.lineTo({ b.x, b.y });
+            canvas.lineTo({ b.x, targetY });
+            canvas.lineTo({ a.x, targetY });
+            canvas.closePath();
+        });
+        canvas.fill({ above ? p.warn : p.loudness, 0.16 });
+    };
+    fillParts(false);
+    fillParts(true);
+
+    canvas.fillRect({ area.x, std::round(targetY) - 0.5, area.w, 1.0 }, { p.text, 0.35 });
+    auto strokeParts = [&](bool above) {
+        eachPart([&](const HistoryPoint &a, const HistoryPoint &b, bool partAbove) {
+            if (partAbove != above) return;
+            canvas.moveTo({ a.x, a.y });
+            canvas.lineTo({ b.x, b.y });
+        });
+        canvas.stroke({ { above ? p.warn : p.loudness }, 1.4, ui::Cap::Round, ui::Join::Round });
+    };
+    strokeParts(false);
+    strokeParts(true);
+
+    if (count == 1) {
+        const HistoryPoint &point = points[0];
+        canvas.fillEllipse({ point.x - 1.5, point.y - 1.5, 3.0, 3.0 },
+                           { point.value > target ? p.warn : p.loudness });
+    }
+}
+
 // The reset button: a rounded square with a circular arrow.
 void drawResetButton(Canvas &canvas, const Rect &r, const Palette &p) {
     const Rect edge = r.inset(0.5, 0.5);
@@ -460,7 +573,8 @@ HitArea MeterPicture::hitTest(Point p) const {
     const auto in = [&](const meter_layout::Rect &r) { return !r.empty() && toUi(r).inset(-3, -3).contains(p); };
     if (in(_layout.reset)) return HitArea::Reset;
     if (in(_layout.clip[0]) || in(_layout.clip[1])) return HitArea::Peaks;
-    if (in(_layout.stats) || in(_layout.bar[BarM]) || in(_layout.bar[BarS]) ||
+    if (in(_layout.stats) || in(_layout.psr) || in(_layout.history) ||
+        in(_layout.bar[BarM]) || in(_layout.bar[BarS]) ||
         in(_layout.readout[BarM]) || in(_layout.readout[BarS])) return HitArea::Loudness;
     if (in(_layout.bar[BarL]) || in(_layout.bar[BarR]) || in(_layout.readout[BarL]) ||
         in(_layout.readout[BarR]) || in(_layout.scale)) return HitArea::Peaks;
@@ -631,6 +745,8 @@ void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const S
         drawStereoRow(canvas, toUi(L.correlation), snap.correlation, snap.stereoSilent && snap.channels != 1, false, s);
     }
     if (!L.balance.empty()) drawStereoRow(canvas, toUi(L.balance), snap.balanceDb, snap.stereoSilent, true, s);
+    if (!L.psr.empty()) drawPsrRow(canvas, toUi(L.psr), snap, s);
+    if (!L.history.empty()) drawHistoryTrace(canvas, toUi(L.history), snap, s);
 }
 
 // --- Analog ---

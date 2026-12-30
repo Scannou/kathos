@@ -98,6 +98,8 @@ struct Result {
     Rect grid[3];             // full form: LRA, TP MAX, PLR
     Rect correlation;         // whole row: name, bar, value
     Rect balance;
+    Rect psr;                 // optional row in the space below BAL
+    Rect history;             // optional 60 s short-term trace, below PSR
     Rect divider;             // line between the bars and the figures
     Metrics m;                // the text-dependent sizes used
 };

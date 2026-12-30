@@ -311,6 +311,76 @@ void testSettled() {
     EXPECT(ts > 40.0 && ts < 50.0, "settles once the slowest fall reaches the bottom");
 }
 
+void testPsrCalculation() {
+    g_context = "PSR calculation";
+    // A peak of -1.6 dBFS and ST of -13.2 LUFS cannot produce 6.4 LU.
+    EXPECT_FLOAT_EQ(psrDifferenceDb(-1.6f, -13.2), 11.6, "peak minus short-term");
+    EXPECT(psrDifferenceDb(-1.6f, -13.2) >= 11.6, "the mockup's impossible value is excluded");
+    EXPECT_FLOAT_EQ(psrDifferenceDb(-20.0f, -std::numeric_limits<double>::infinity()), kFloorDb,
+                    "invalid short-term has no PSR");
+}
+
+void testHistory() {
+    const double amp = std::pow(10.0, -23.0 / 20.0);
+    MeterEngine e;
+    e.configure(EngineSettings());
+    run(e, 5.0, amp, amp);
+    const Snapshot initial = e.snapshot();
+    EXPECT(initial.history.size() > 0, "audio fills the history");
+    EXPECT(initial.history.hasCurrent() && !initial.history.frozen(), "recording is live");
+    EXPECT_FLOAT_EQ(initial.history.current(), initial.shortTerm, "right end is current ST");
+
+    const size_t beforeStall = initial.history.size();
+    const float oldest = initial.history.at(0);
+    const float frozenCurrent = initial.history.current();
+    idleFor(e, 2.0);
+    const Snapshot stalled = e.snapshot();
+    EXPECT_EQ(stalled.history.size(), beforeStall, "a stall adds no samples");
+    EXPECT_FLOAT_EQ(stalled.history.current(), frozenCurrent, "a stall freezes the right end");
+    EXPECT(stalled.history.frozen(), "stall freezes recording");
+
+    run(e, 1.0, amp, amp);
+    const Snapshot resumed = e.snapshot();
+    EXPECT(resumed.history.size() > beforeStall, "audio resumes the history");
+    EXPECT(resumed.history.size() - beforeStall <= 11, "resume adds no wall-clock gap");
+    EXPECT_FLOAT_EQ(resumed.history.at(0), oldest, "resume does not clear old history");
+    EXPECT(!resumed.history.frozen(), "resume unfreezes");
+    EXPECT_FLOAT_EQ(resumed.history.current(), resumed.shortTerm, "resumed right end is current ST");
+
+    const size_t beforePeakReset = resumed.history.size();
+    const float beforePeakCurrent = resumed.history.current();
+    e.resetPeaks();
+    EXPECT_EQ(e.snapshot().history.size(), beforePeakReset, "peak reset keeps the trace");
+    EXPECT_FLOAT_EQ(e.snapshot().history.current(), beforePeakCurrent, "peak reset keeps its endpoint");
+    e.gap();
+    EXPECT_EQ(e.snapshot().history.size(), beforePeakReset, "a gap keeps the trace");
+    EXPECT(e.snapshot().history.frozen(), "a gap freezes the endpoint");
+
+    e.resetLoudness();
+    EXPECT_EQ(e.snapshot().history.size(), 0, "I/LRA reset clears the trace");
+    EXPECT(!e.snapshot().history.hasCurrent(), "I/LRA reset clears the endpoint");
+    EXPECT(e.snapshot().history.frozen(), "a cleared trace starts frozen");
+    EXPECT(!e.snapshot().psrValid, "I/LRA reset clears PSR validity");
+
+    g_context = "history below the absolute gate";
+    MeterEngine q;
+    q.configure(EngineSettings());
+    run(q, 5.0, amp, amp);
+    run(q, 5.0, 0.000001, 0.000001);
+    const Snapshot quiet = q.snapshot();
+    EXPECT(quiet.shortTerm < -70.0 || !std::isfinite(quiet.shortTerm), "quiet audio is below the gate");
+    EXPECT(quiet.history.frozen(), "below-gate audio freezes the trace");
+    const size_t frozenSize = quiet.history.size();
+    const float quietCurrent = quiet.history.current();
+    run(q, 2.0, 0.000001, 0.000001);
+    EXPECT_EQ(q.snapshot().history.size(), frozenSize, "below-gate audio adds no samples");
+    EXPECT_FLOAT_EQ(q.snapshot().history.current(), quietCurrent, "below-gate audio keeps the frozen end");
+    run(q, 4.0, amp, amp);
+    EXPECT(q.snapshot().history.size() > frozenSize, "loud audio resumes after the gate");
+    EXPECT(!q.snapshot().history.frozen(), "resume above the gate unfreezes");
+    EXPECT_FLOAT_EQ(q.snapshot().history.current(), q.snapshot().shortTerm, "resumed gate endpoint is ST");
+}
+
 } // namespace
 
 TEST_CASE("Meter engine: levels") { testLevels(); }
@@ -318,6 +388,8 @@ TEST_CASE("Meter engine: fall and hold") { testFallAndHold(); }
 TEST_CASE("Meter engine: clip and true peak") { testClipAndTruePeak(); }
 TEST_CASE("Meter engine: needle") { testNeedle(); }
 TEST_CASE("Meter engine: loudness and stereo") { testLoudnessAndStereo(); }
+TEST_CASE("Meter engine: PSR calculation") { testPsrCalculation(); }
+TEST_CASE("Meter engine: loudness history") { testHistory(); }
 TEST_CASE("Meter engine: sample rate change") { testSampleRateChange(); }
 TEST_CASE("Meter engine: non-finite samples") { testNonFinite(); }
 TEST_CASE("Meter engine: settled") { testSettled(); }
