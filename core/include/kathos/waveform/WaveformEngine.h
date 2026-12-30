@@ -35,14 +35,17 @@ inline int laneCount(int channels) { return channels == ChannelsLeftRight || cha
 enum Band { BandLow = 0, BandMid = 1, BandHigh = 2, kBandCount = 3 };
 
 struct Lane {
-    // The samples lie between these, and so do those of the kHoldSeconds before
-    // the column's end: a column of a bass note holds only a part of a period,
-    // and next to each other such parts are a comb that flickers as it scrolls.
-    // The last sample of the column before counts too, so that the columns of a
-    // slow wave join.
+    // The samples lie between these. A column of a bass note holds only a part of
+    // a period, and next to each other such parts are a comb that flickers as it
+    // scrolls. So each band reaches as far as in the last periods of its lowest
+    // frequency: the bass is held, a hi-hat over it is as short as it is. Never
+    // beyond what the samples of the last kHoldSeconds reached. The last sample of
+    // the column before counts too, so that the columns of a slow wave join.
     float min = 0.0f, max = 0.0f;
-    float rms = 0.0f;                  // over the last few hundredths of a second
-    float bands[kBandCount] = {};      // power, the most in the same time; rises at once, falls smoothly
+    float rms = 0.0f;                  // each band over a little longer than it is held
+    float bands[kBandCount] = {};      // power, the most while held; rises at once, falls smoothly
+    // How far each band reaches by itself, held as above.
+    float bandMin[kBandCount] = {}, bandMax[kBandCount] = {};
     bool overHigh = false, overLow = false;   // reached full scale, upwards or downwards
 };
 
@@ -62,8 +65,11 @@ public:
     // clip light has it: a peak normalised to full scale is not a clip.
     static constexpr int kFullScaleRun = 3;
     static constexpr float kFullScale = 0.99999f;
-    // A period of 40 Hz.
+    // A period of 40 Hz: how long the lows are held. The mids and highs are held
+    // for two periods of the crossover below them: with one, notes that beat
+    // against each other within a band still ripple.
     static constexpr double kHoldSeconds = 0.025;
+    static constexpr double kHoldPeriods = 2.0;
 
     // Starts over when anything changes.
     void configure(const EngineSettings& settings, double sampleRate);
@@ -80,6 +86,7 @@ private:
     // What one column holds by itself.
     struct Part {
         float min = 0.0f, max = 0.0f;
+        float bandMin[kBandCount] = {}, bandMax[kBandCount] = {};
         double bands[kBandCount] = {};
         double seconds = 0.0;
     };
@@ -87,7 +94,8 @@ private:
     struct State {
         std::deque<Part> parts;   // the columns of the last kHoldSeconds, the newest last
         float last = 0.0f;        // the last sample
-        double power = 0.0;       // smoothed, for the RMS level
+        double power = 0.0;       // smoothed over kHoldSeconds, for the RMS level
+        double slow[kBandCount] = {}, fast[kBandCount] = {};   // of each band: as long, and as it is held
         double bands[kBandCount] = {};
         int highRun = 0, lowRun = 0;   // samples in a row at full scale
     };
@@ -96,6 +104,7 @@ private:
 
     EngineSettings _settings;
     double _sampleRate = 0.0;
+    double _hold[kBandCount] = {};   // seconds
     stereo::ThreeBandSplitter _splitter;
     State _states[kMaxLanes];
     bool _started = false;                    // there is a last sample

@@ -40,6 +40,18 @@ std::vector<std::pair<std::string, WaveformSettings>> factoryPresets() {
     plain.colorMode = ColorSingle;
     out.emplace_back("One color", plain);
 
+    WaveformSettings glow;
+    glow.colorMode = ColorSingle;
+    glow.fill = FillGlow;
+    out.emplace_back("Glow", glow);
+
+    WaveformSettings layers;
+    layers.fill = FillLayers;
+    out.emplace_back("Layers", layers);
+
+    layers.colorMode = ColorSingle;
+    out.emplace_back("Layers in one color", layers);
+
     WaveformSettings sides;
     sides.channels = ChannelsMidSide;
     out.emplace_back("Mid and side", sides);
@@ -103,6 +115,10 @@ private:
             choice("Mid (Mono)", &WaveformSettings::channels, ChannelsMid),
             kathos::ui::menuLine(),
             {"Color by Frequency", [this] { toggleBands(); }, _settings.colorMode == ColorBands},
+            kathos::ui::menuLine(),
+            choice("Solid", &WaveformSettings::fill, FillSolid),
+            choice("Glow", &WaveformSettings::fill, FillGlow),
+            choice("Layers", &WaveformSettings::fill, FillLayers),
         };
     }
 
@@ -234,9 +250,13 @@ Form WaveformEditor::buildForm() {
         r.enabled = [p] { return p->levelScale == ScaleDecibels; };
         f.push_back(r);
     }
-    f.push_back(checkbox("Show RMS level", [p] { return p->showRms; }, [p](bool v) { p->showRms = v; },
+    {
+        Row r = checkbox("Show RMS level", [p] { return p->showRms; }, [p](bool v) { p->showRms = v; },
                          "The wave is brighter inside its RMS level, about how loud it sounds, than in the peaks "
-                         "beyond it."));
+                         "beyond it. Where its fill is solid; a glow always follows that level.");
+        r.enabled = [p] { return p->fill == FillSolid; };
+        f.push_back(r);
+    }
     f.push_back(checkbox("Mark full scale", [p] { return p->markOver; }, [p](bool v) { p->markOver = v; },
                          "A mark at the lane's edge where the signal clips (3 samples in a row at 0 dBFS, as in Kathos "
                          "Meter), and what goes over 0 dBFS in the same color."));
@@ -262,7 +282,11 @@ Form WaveformEditor::buildForm() {
                       [p](int v) { p->colorMode = v; },
                       "By frequency: each moment in the color of what dominates it, lows, mids or highs, so that a kick, "
                       "a voice and a hi-hat look different."));
-    const auto bands = [p] { return p->colorMode == ColorBands; };
+    f.push_back(popup("Fill", {{"Solid", FillSolid}, {"Glow", FillGlow}, {"Layers", FillLayers}}, [p] { return p->fill; },
+                      [p](int v) { p->fill = v; },
+                      "Glow is brightest in the middle and fades towards the peaks. Layers draws the lows, mids and "
+                      "highs as waves of their own, one inside the other: in their colors, or in shades of the one."));
+    const auto bands = [p] { return p->colorMode == ColorBands || p->fill == FillLayers; };
     {
         Row low = number("Lows below (Hz)", kMinLowHz, kMaxLowHz, [p] { return p->lowHz; }, [p](int v) { p->lowHz = v; });
         low.enabled = bands;

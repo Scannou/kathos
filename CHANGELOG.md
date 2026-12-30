@@ -17,6 +17,10 @@ page on GitHub carries its section from here plus the list of its commits.
   Suite. It is saved with the settings; Reset Divider in the right-click menu puts
   it back. In the Suite presets Vertical, Meter on Top and Meter at the Bottom it
   stands in line with the middle of the Vectorscope's diamond.
+- Kathos Waveform: two more ways to fill the wave, each by frequency or in one
+  color. Glow is brightest in the middle and fades towards the peaks; Layers draws
+  the lows, mids and highs as waves of their own, one inside the other. In the
+  settings under Appearance, in the right-click menu and as presets.
 
 ### Changed
 
@@ -25,6 +29,8 @@ page on GitHub carries its section from here plus the list of its commits.
   installed stay on the PC.
 - macOS installer: plugins are grouped inside four format choices, and component
   packages use the latest `pkgbuild` compression with macOS 12 as the minimum.
+- Kathos Waveform: hits are drawn sharper. Only the bass is still held long enough
+  for a low note to be a solid shape; mids and highs over it are as short as they are.
 
 ### Fixed
 

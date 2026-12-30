@@ -50,6 +50,39 @@ uint32_t blend(uint32_t from, uint32_t to, double share) {
     return out;
 }
 
+// Shades of a colour, from the background (0) through the colour itself (0.5) to
+// white, or to black on a light background (1).
+uint32_t shade(const WaveformPicture::Ink& ink, uint32_t colour, double at) {
+    if (at <= 0.5) return blend(ink[ColorBackground], colour, 2.0 * at);
+    return blend(colour, ui::luminance(Colour(ink[ColorBackground])) < 0.5 ? 0xFFFFFFFFu : 0xFF000000u, 2.0 * at - 1.0);
+}
+
+// The layers from the back to the front, lows, mids and highs: how much each
+// covers of what is behind it, and its shade where all are of one colour.
+constexpr double kLayerShare[kBandCount] = {1.0, 0.75, 0.85};
+constexpr double kLayerShade[kBandCount] = {0.36, 0.52, 0.86};
+// The whole wave behind them.
+constexpr double kOutlineShade = 0.18;
+
+// The shades of a glow, by the distance from the middle: that many steps, up to
+// kGlowReach RMS levels.
+constexpr size_t kGlowSteps = 128;
+constexpr double kGlowReach = 4.0;
+constexpr double kGlowPeaks = 0.13;    // the shade far out ...
+constexpr double kGlowMiddle = 0.74;   // ... and in the middle
+
+const std::array<double, kGlowSteps>& glowShades() {
+    static const std::array<double, kGlowSteps> shades = [] {
+        std::array<double, kGlowSteps> out{};
+        for (size_t i = 0; i < kGlowSteps; ++i) {
+            const double x = kGlowReach * static_cast<double>(i) / static_cast<double>(kGlowSteps - 1);
+            out[i] = kGlowPeaks + (kGlowMiddle - kGlowPeaks) * std::exp(-0.9 * x * x);
+        }
+        return out;
+    }();
+    return shades;
+}
+
 uint32_t waveColour(const Lane& lane, const WaveformPicture::Ink& ink, int mode) {
     if (mode != ColorBands) return ink[ColorWave];
     const auto shares = bandShares(lane.bands);
@@ -188,20 +221,67 @@ void WaveformPicture::drawLane(const WaveformStrip& strip, const WaveformStrip::
             top = middle - 0.5;
             bottom = middle + 0.5;
         }
-        const double rms = _settings.showRms ? _levels(lane.rms) * at.half : at.count;
-        // The line of a quiet wave is not dimmed away.
-        const double bodyTop = std::max(top, at.middle - std::max(rms, 0.5));
-        const double bodyBottom = std::min(bottom, at.middle + std::max(rms, 0.5));
         const uint32_t colour = waveColour(lane, ink, _settings.colorMode);
-
         const int first = std::max(at.first, static_cast<int>(std::floor(top)));
         const int last = std::min(at.first + at.count, static_cast<int>(std::ceil(bottom)));
+
+        // What the column is made of, from the back to the front.
+        struct Shape {
+            double top, bottom;
+            uint32_t colour;
+            double share;   // how much it covers of what is behind it
+        };
+        std::array<Shape, 1 + kBandCount> shapes;
+        size_t count = 0;
+        // A glow instead has a colour for every row.
+        std::array<uint32_t, kGlowSteps> glow;
+        double glowStep = 0.0;   // per row from the middle
+
+        if (_settings.fill == FillGlow) {
+            for (size_t i = 0; i < kGlowSteps; ++i) glow[i] = shade(ink, colour, glowShades()[i]);
+            // The line of a quiet wave is not dimmed away.
+            const double rms = std::max(_levels(lane.rms) * at.half, 1.0);
+            glowStep = static_cast<double>(kGlowSteps - 1) / (kGlowReach * rms);
+        } else if (_settings.fill == FillLayers) {
+            shapes[count++] = {top, bottom, shade(ink, colour, kOutlineShade), 1.0};
+            for (size_t b = 0; b < kBandCount; ++b) {
+                float bandHigh = lane.bandMax[b], bandLow = lane.bandMin[b];
+                if (_settings.levelScale == ScaleDecibels) {
+                    bandHigh = std::max(std::fabs(bandHigh), std::fabs(bandLow));
+                    bandLow = -bandHigh;
+                }
+                // Within the wave, which the filters may take a band's peak beyond.
+                // The lows are always there, for the line of a quiet wave.
+                const double least = b == BandLow ? 0.5 : 0.0;
+                const double bandTop = std::max(top, at.middle - std::max(_levels(bandHigh) * at.half, least));
+                const double bandBottom = std::min(bottom, at.middle + std::max(-_levels(bandLow) * at.half, least));
+                if (bandBottom <= bandTop) continue;
+                shapes[count++] = {bandTop, bandBottom,
+                                   _settings.colorMode == ColorBands ? ink[static_cast<size_t>(ColorLow) + b]
+                                                                     : shade(ink, colour, kLayerShade[b]),
+                                   kLayerShare[b]};
+            }
+        } else {
+            const double rms = _settings.showRms ? _levels(lane.rms) * at.half : at.count;
+            // The line of a quiet wave is not dimmed away.
+            const double bodyTop = std::max(top, at.middle - std::max(rms, 0.5));
+            const double bodyBottom = std::min(bottom, at.middle + std::max(rms, 0.5));
+            shapes[count++] = {top, bottom, blend(ink[ColorBackground], colour, kDimmed), 1.0};
+            if (bodyBottom > bodyTop) shapes[count++] = {bodyTop, bodyBottom, colour, 1.0};
+        }
+
         for (int row = first; row < last; ++row) {
-            const bool over = _settings.markOver && (row + 0.5 < fullTop || row + 0.5 > fullBottom);
             uint32_t& pixel = out[static_cast<size_t>(row) * stride + static_cast<size_t>(c)];
-            const uint32_t strong = over ? ink[ColorOver] : colour;
-            pixel = blend(pixel, blend(ink[ColorBackground], strong, over ? 1.0 : kDimmed), covered(row, top, bottom));
-            if (bodyBottom > bodyTop) pixel = blend(pixel, strong, covered(row, bodyTop, bodyBottom));
+            if (_settings.markOver && (row + 0.5 < fullTop || row + 0.5 > fullBottom)) {
+                pixel = blend(pixel, ink[ColorOver], covered(row, top, bottom));
+            } else if (_settings.fill == FillGlow) {
+                const double step = std::min(std::fabs(row + 0.5 - at.middle) * glowStep, static_cast<double>(kGlowSteps - 1));
+                pixel = blend(pixel, glow[static_cast<size_t>(step)], covered(row, top, bottom));
+            } else {
+                for (size_t i = 0; i < count; ++i) {
+                    pixel = blend(pixel, shapes[i].colour, shapes[i].share * covered(row, shapes[i].top, shapes[i].bottom));
+                }
+            }
         }
 
         // Full scale reached here or just before: a mark wide enough to see.
