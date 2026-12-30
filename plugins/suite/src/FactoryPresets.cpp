@@ -681,7 +681,9 @@ meter.dark.loudness=4280716242
 
 // Two for a whole screen, with the meter as a long LED strip along one edge, all
 // its figures beside it; the waveform against the spectrogram, the vectorscope
-// against the analyzer; all P3 amber. They differ in the arrangement only.
+// against the analyzer; all P3 amber. They differ in the arrangement, and in the
+// width of the meter's figures: at this size its divider is in line with the middle
+// of the vectorscope's diamond.
 // Above the rest, the waveform over the spectrogram:
 const char* const kSuiteLayoutTopMeter = R"kathos(
 editor_width=2560
@@ -705,6 +707,7 @@ layout.7.kind=0
 layout.7.value=2
 layout.8.kind=0
 layout.8.value=0
+meter.figures_width=359
 )kathos";
 
 // Below the rest, the spectrogram over the waveform:
@@ -730,6 +733,7 @@ layout.7.kind=0
 layout.7.value=1
 layout.8.kind=0
 layout.8.value=3
+meter.figures_width=378
 )kathos";
 
 // Their panels' settings.

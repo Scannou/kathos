@@ -75,7 +75,7 @@ void EditorWindow::forgetWindow() {
     SetWindowLongPtrW(_window, GWLP_USERDATA, 0);
     _window = nullptr;
     _drag.reset();
-    _mouseInside = _overGrip = _contentPressed = false;
+    _mouseInside = _overGrip = _contentPressed = _overDragged = false;
     _overButton.reset();
     _pressedButton.reset();
 }
@@ -302,6 +302,7 @@ void EditorWindow::hover(Point at) {
     _paneCursor = _pane ? _pane->cursorAt(onScreen(at)) : nullptr;
     const auto button = _paneCursor ? std::nullopt : _toolbar.at(at);
     const bool grip = !button && onGrip(at);
+    _overDragged = !button && !grip && !_paneCursor && _content.draggedAt(at);
     _content.hover(button || _paneCursor ? std::nullopt : std::optional<Point>(at));
     if (grip == _overGrip && button == _overButton) return;
     _overGrip = grip;
@@ -310,7 +311,7 @@ void EditorWindow::hover(Point at) {
 }
 
 void EditorWindow::mouseGone() {
-    _mouseInside = _overGrip = false;
+    _mouseInside = _overGrip = _overDragged = false;
     _overButton.reset();
     _paneCursor = nullptr;
     _content.hover(std::nullopt);
@@ -404,7 +405,8 @@ bool EditorWindow::receive(UINT message, LPARAM lParam) {
         case WM_MOUSELEAVE: mouseGone(); return true;
         case WM_SETCURSOR: {
             const LPCWSTR shape = _paneCursor ? _paneCursor
-                                  : _overGrip || _drag ? reinterpret_cast<LPCWSTR>(IDC_SIZENWSE) : nullptr;
+                                  : _overGrip || _drag ? reinterpret_cast<LPCWSTR>(IDC_SIZENWSE)
+                                  : _overDragged ? reinterpret_cast<LPCWSTR>(IDC_SIZEWE) : nullptr;
             if (LOWORD(lParam) != HTCLIENT || !shape) return false;
             SetCursor(LoadCursorW(nullptr, shape));
             return true;

@@ -16,6 +16,7 @@ const double kPairGap = 3.0;        // between MOM and ST
 const double kMinBarsLength = 60.0;
 const double kMinFullBars = 120.0;  // vertical: bars keep this much before the large figures shrink
 const double kMinHorizontalBars = 80.0;
+const double kMinFiguresShare = 0.85;   // horizontal: the figures column can be dragged this much narrower
 const double kSideGap = 17.0;       // horizontal: clip pips to the figures column
 const double kLoudRatio = 0.82;     // horizontal: loudness bar height to level bar height
 const double kHeaderGap = 3.0;      // header to the first row
@@ -219,7 +220,9 @@ Result horizontal(const Input &in) {
     const double pipCol = 4.0 + kPipWidth;
 
     // The figures column on the right.
+    double dragged = 0.0;
     auto sideW = [&] {
+        if (dragged > 0) return dragged;
         if (fig == Figures::Full) return m.fullWidth;
         return fig == Figures::Compact || correlation || balance ? m.statsWidth : 0.0;
     };
@@ -238,6 +241,16 @@ Result horizontal(const Input &in) {
     }
     if (barsLength() < kMinHorizontalBars) readouts = false;
     if (barsLength() < 20.0) labelW = 0.0;   // last resort: the names go
+    // As wide as the user made it, once it is settled what is shown: dragging
+    // moves the divider and nothing comes or goes.
+    if (sideW() > 0) {
+        const double natural = sideW();
+        const double least = kMinHorizontalBars * (fig == Figures::Full ? 2.5 : 2.0);
+        r.minFiguresWidth = std::ceil(natural * kMinFiguresShare);
+        r.maxFiguresWidth = std::max(natural, std::floor(natural + barsLength() - least));
+        dragged = in.figuresWidth > 0 ? std::clamp(in.figuresWidth, r.minFiguresWidth, r.maxFiguresWidth) : natural;
+        r.figuresWidth = dragged;
+    }
     const double barsW = std::max(1.0, barsLength());
     const bool side = sideW() > 0;
 

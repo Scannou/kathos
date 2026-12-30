@@ -37,6 +37,8 @@ constexpr int kMaxPeakHoldMs = 5000;
 constexpr int kMinReferenceDb = -24;
 constexpr int kMaxReferenceDb = -6;
 constexpr int kMinPeakLedDb = -20;
+constexpr int kMinFiguresWidth = 100;      // points; the layout keeps it within what fits
+constexpr int kMaxFiguresWidth = 4000;
 constexpr int kOverSampleChoices[] = {1, 2, 3, 4, 5, 8, 10};   // clip light: samples in a row at full scale
 
 // The six colours of one appearance, in the order the themes list them.
@@ -70,6 +72,7 @@ struct MeterSettings {
     bool showCorrelation = true;
     bool showBalance = true;
     bool showElapsed = false;      // measurement time beside the integrated loudness
+    int  figuresWidth = 0;         // horizontal: the figures column as dragged, points; 0 = automatic
 
     // Levels
     bool truePeak = true;          // 4x oversampled peaks (BS.1770)
@@ -117,6 +120,7 @@ struct MeterSettings {
         s.scale = pick(scale, 0, static_cast<int>(ScaleType::K12), 0);
         s.spacing = pick(spacing, 0, static_cast<int>(ScaleSpacing::Extended), static_cast<int>(ScaleSpacing::Extended));
         s.floorDb = oneOf(floorDb, kFloorChoices, -60);
+        s.figuresWidth = figuresWidth <= 0 ? 0 : std::clamp(figuresWidth, kMinFiguresWidth, kMaxFiguresWidth);
         s.rmsMs = std::clamp(rmsMs, kMinRmsMs, kMaxRmsMs);
         s.peakFallTenths = std::clamp(peakFallTenths, kMinPeakFallTenths, kMaxPeakFallTenths);
         s.peakHoldMs = std::clamp(peakHoldMs, 0, kMaxPeakHoldMs);
@@ -151,6 +155,7 @@ void visitFields(MeterSettings& s, Visitor&& v) {
     v("show_correlation", s.showCorrelation);
     v("show_balance", s.showBalance);
     v("show_elapsed", s.showElapsed);
+    v("figures_width", s.figuresWidth);
     v("true_peak", s.truePeak);
     v("rms_ms", s.rmsMs);
     v("rms_sine_reads_peak", s.rmsSinePeak);
@@ -234,6 +239,7 @@ inline DisplaySettings displaySettings(const MeterSettings& settings, bool dark)
     d.showCorrelation = m.showCorrelation;
     d.showBalance = m.showBalance;
     d.showElapsed = m.showElapsed;
+    d.figuresWidth = m.figuresWidth;
     d.truePeak = m.truePeak;
     d.loudnessTarget = m.targetLufs;
     d.warnDb = m.warnDb;

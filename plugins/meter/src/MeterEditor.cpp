@@ -58,6 +58,10 @@ public:
           _measurement(measurement) {
         _view.onResetPeaks = [this] { resetPeaks(); };
         _view.onResetLoudness = [this] { resetLoudness(); };
+        _view.onFiguresWidth = [this](int width) {
+            _settings.figuresWidth = width;
+            edited();
+        };
         apply();
     }
     ~MeterEditor() override { close(); }
@@ -87,10 +91,17 @@ private:
     }
 
     kathos::ui::Menu menuItems() override {
+        const bool dragged = _settings.figuresWidth != 0;
         return {
             kathos::ui::menuLine(),
             {"Reset Peaks", [this] { resetPeaks(); }},
             {"Reset Loudness", [this] { resetLoudness(); }},
+            {"Reset Divider",
+             [this] {
+                 _settings.figuresWidth = 0;
+                 editedInView();
+             },
+             false, dragged},
             kathos::ui::menuLine(),
             choice("Digital", &MeterSettings::style, static_cast<int>(MeterStyle::Digital)),
             choice("Analog VU", &MeterSettings::style, static_cast<int>(MeterStyle::Analog)),

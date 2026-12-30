@@ -28,6 +28,11 @@ public:
 
     // The mouse button went down at `at`. Returns whether that did something.
     virtual bool press(Point at) { (void)at; return false; }
+    // Where the mouse can take hold of something and move it left and right,
+    // empty for nothing. A press there is followed by drag() until the button
+    // is up.
+    virtual Rect dragArea() const { return {}; }
+    virtual void drag(Point at) { (void)at; }
 
 protected:
     ~LayeredPicture() = default;

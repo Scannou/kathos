@@ -40,6 +40,7 @@ struct Input {
     bool correlation = true;
     bool balance = true;
     double text = 1.0;        // text size relative to the default (10 pt setting)
+    double figuresWidth = 0;  // horizontal: the figures column as the user dragged it; 0: automatic
 };
 
 // Sizes of the parts that hold text; they grow with the text size.
@@ -101,6 +102,8 @@ struct Result {
     Rect psr;                 // optional row in the space below BAL
     Rect history;             // optional 60 s short-term trace, below PSR
     Rect divider;             // line between the bars and the figures
+    // Horizontal, with a figures column: how wide it is, and can be made here.
+    double figuresWidth = 0, minFiguresWidth = 0, maxFiguresWidth = 0;
     Metrics m;                // the text-dependent sizes used
 };
 

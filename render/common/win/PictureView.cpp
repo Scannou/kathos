@@ -63,9 +63,14 @@ struct PictureView::Native final : WindowContent {
     }
 
     bool press(Point at) override {
-        if (options.mouse != Mouse::Unused) picture.press(at);
-        return false;
+        if (options.mouse == Mouse::Unused) return false;
+        const bool drags = draggedAt(at);
+        picture.press(at);
+        return drags;
     }
+
+    void drag(Point at) override { picture.drag(at); }
+    bool draggedAt(Point at) const override { return picture.dragArea().contains(at); }
 };
 
 PictureView::PictureView(LayeredPicture& picture, Size size, Options options)

@@ -139,6 +139,7 @@ private:
     bool _mouseInside = false, _frozenShown = false;
     std::optional<Toolbar::Button> _overButton, _pressedButton;
     bool _contentPressed = false;   // the content follows the mouse until the button is up
+    bool _overDragged = false;      // the mouse is over something in the content that moves left and right
 
     std::optional<EditorPane> _pane;
     bool _inCorner = false;
