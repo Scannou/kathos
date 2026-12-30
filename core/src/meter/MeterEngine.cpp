@@ -25,6 +25,11 @@ const float kRmsRestDb = -120.0f;
 
 Snapshot::Snapshot() : momentary(kNegInf), shortTerm(kNegInf), integrated(kNegInf) {}
 
+float psrDifferenceDb(float peakDb, double shortTerm) {
+    if (!std::isfinite(peakDb) || !std::isfinite(shortTerm)) return kFloorDb;
+    return static_cast<float>(peakDb - shortTerm);
+}
+
 MeterEngine::MeterEngine() {
     std::fill(std::begin(_psrSlot), std::end(_psrSlot), 0.0f);
     setSampleRate(48000.0);
@@ -129,10 +134,13 @@ void MeterEngine::process(const float *lr, size_t frames, double sampleRate, int
     runDetectors(lr, frames);
     _loudness.process(lr, frames);
     _gotAudio = true;
+    _stalled = false;
 }
 
 void MeterEngine::gap() {
+    _stalled = true;
     _loudness.gap();
+    _snap.history = _loudness.history();
     for (int c = 0; c < 2; ++c) {
         _tp[c].gap();
         _fullScaleRun[c] = 0;
@@ -141,6 +149,9 @@ void MeterEngine::gap() {
 
 void MeterEngine::idle(double dt) {
     if (dt <= 0 || _sampleRate <= 0) return;
+    _stalled = true;
+    _loudness.history().freeze();
+    _snap.history = _loudness.history();
     // Silence changes nothing more once the detectors are at rest; the
     // bars fall in advance().
     if (detectorsSettled()) return;
@@ -196,6 +207,15 @@ void MeterEngine::advance(double dt) {
     _snap.integrated = _loudness.integrated();
     _snap.range = _loudness.range();
     _snap.measuredSeconds = _loudness.measuredSeconds();
+
+    // The ring advances only from processed audio in LoudnessMeter. The
+    // separate endpoint follows ST while recording and stays put on a stall
+    // or below the absolute gate.
+    const bool recordHistory = !_stalled && std::isfinite(_snap.shortTerm) &&
+                               _snap.shortTerm >= LoudnessHistogram::kMinLufs;
+    _loudness.history().setCurrent(_snap.shortTerm, !recordHistory);
+    _snap.history = _loudness.history();
+
     // Only real audio counts towards the measurement's peak.
     if (_gotAudio) {
         for (int c = 0; c < 2; ++c) {
@@ -207,8 +227,8 @@ void MeterEngine::advance(double dt) {
 
     float recentPeak = 0.0f;
     for (float p : _psrSlot) recentPeak = std::max(recentPeak, p);
-    _snap.psrDb = std::isfinite(_snap.shortTerm) && recentPeak > 0
-        ? (float)(linearToDb(recentPeak) - _snap.shortTerm) : 0.0f;
+    _snap.psrValid = std::isfinite(_snap.shortTerm) && recentPeak > 0;
+    _snap.psrDb = _snap.psrValid ? psrDifferenceDb(linearToDb(recentPeak), _snap.shortTerm) : 0.0f;
 
     _snap.stereoSilent = _stereo.silent() || _channels == 1;
     _snap.correlation = _channels == 1 ? 1.0f : _stereo.correlation();
@@ -252,11 +272,18 @@ void MeterEngine::resetPeaks() {
 
 void MeterEngine::resetLoudness() {
     _loudness.reset();
+    std::fill(std::begin(_psrSlot), std::end(_psrSlot), 0.0f);
+    _psrPos = 0;
+    _psrFill = 0;
+    _stalled = true;
     _measurementPeakDb = kFloorDb;
     _snap.truePeakMaxDb = kFloorDb;
     _snap.momentary = _snap.shortTerm = _snap.integrated = kNegInf;
     _snap.range = 0.0;
     _snap.measuredSeconds = 0.0;
+    _snap.psrDb = 0.0f;
+    _snap.psrValid = false;
+    _snap.history = _loudness.history();
 }
 
 } // namespace kathos::meter

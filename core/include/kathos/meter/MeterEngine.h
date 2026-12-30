@@ -55,12 +55,18 @@ struct Snapshot {
     double measuredSeconds = 0;
     float truePeakMaxDb = kFloorDb;   // max of both channels over the loudness measurement
     float psrDb = 0;                  // recent peak (3 s) minus short-term
+    bool psrValid = false;
+    LoudnessHistory history;           // fixed 60 s ring; no dynamic allocation
     float correlation = 0;
     float balanceDb = 0;
     bool  stereoSilent = true;
     bool  active = false;             // audio arrived in the last frame
     Snapshot();
 };
+
+// Peak-to-short-term difference in LU. The peak is in dBFS; invalid inputs
+// produce the meter's floor value. Kept pure so the calculation is testable.
+float psrDifferenceDb(float peakDb, double shortTerm);
 
 class MeterEngine {
 public:
@@ -124,6 +130,7 @@ private:
     int   _fullScaleRun[2] = {0, 0};   // samples in a row at full scale, across blocks
     bool  _overSeen[2] = {false, false};   // a long enough run since the last advance()
     bool  _gotAudio = false;
+    bool  _stalled = true;              // idle()/gap(): freeze the history endpoint
     double _holdTimer[2] = {0, 0};
     float _measurementPeakDb = kFloorDb;   // reset with the loudness measurement
 

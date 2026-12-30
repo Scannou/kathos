@@ -45,6 +45,8 @@ void checkSane(const Input &in, const char *what) {
     if (r.figures != Figures::Full) parts.push_back(r.stats);
     parts.push_back(r.correlation);
     parts.push_back(r.balance);
+    parts.push_back(r.psr);
+    parts.push_back(r.history);
     for (const Rect &h : r.header) parts.push_back(h);
     for (const Rect &h : r.columnHeader) parts.push_back(h);
     for (const Rect &g : r.grid) parts.push_back(g);
@@ -197,6 +199,63 @@ void testDegrade() {
     EXPECT(none.bar[BarL].empty(), "nothing in a zero panel");
 }
 
+void testCompactReadouts() {
+    struct Case { double w, h, text; bool correlation, balance; } cases[] = {
+        { 1800, 120, 1.2, false, true }, { 1800, 125, 1.2, false, true },
+        { 1800, 140, 1.2, false, true }, { 760, 145, 1.0, true, true }
+    };
+    for (const auto &c : cases) {
+        g_context = "compact readouts " + std::to_string((int)c.w) + "x" + std::to_string((int)c.h);
+        Input in = input(c.w, c.h, meter::Orientation::Horizontal);
+        in.text = c.text; in.correlation = c.correlation; in.balance = c.balance;
+        const Result r = layout(in);
+        EXPECT(r.figures == Figures::Compact, "compact figures");
+        EXPECT(!r.readout[BarM].empty() && !r.readout[BarS].empty(), "MOM and ST values stay in compact layout");
+        EXPECT(r.columnHeader[1].empty() || (!r.readout[BarM].empty() && !r.readout[BarS].empty()),
+               "NOW header only with MOM and ST values");
+    }
+}
+
+void testHistoryLayout() {
+    bool sawPsr = false, sawHistory = false;
+    for (double h = 100; h <= 400; h += 5) {
+        g_context = "history layout height=" + std::to_string((int)h);
+        Input in = input(1800, h, meter::Orientation::Horizontal);
+        in.text = 1.2;
+        in.correlation = false;
+        in.balance = true;
+        const Result r = layout(in);
+        if (!r.psr.empty()) {
+            sawPsr = true;
+            const Rect *anchor = !r.balance.empty() ? &r.balance
+                                  : !r.correlation.empty() ? &r.correlation : &r.stats;
+            EXPECT(r.psr.y >= anchor->maxY(), "PSR is below the existing figures");
+            EXPECT(r.psr.w == r.balance.w || r.balance.empty(), "PSR uses the figures column width");
+        }
+        if (!r.history.empty()) {
+            sawHistory = true;
+            EXPECT(!r.psr.empty(), "the trace follows PSR");
+            EXPECT(r.history.w >= 120.0, "trace minimum width");
+            EXPECT(r.history.h >= 45.0 && r.history.h <= 50.0, "trace height");
+            EXPECT(r.history.y >= r.psr.maxY(), "trace is below PSR");
+            EXPECT(r.history.maxY() <= h, "trace stays inside the panel");
+        }
+    }
+    EXPECT(sawPsr, "compact panels get a PSR row in spare space");
+    EXPECT(sawHistory, "taller compact panels get the trace");
+
+    g_context = "history hidden in a short compact panel";
+    Input compact = input(1800, 120, meter::Orientation::Horizontal);
+    compact.text = 1.2;
+    compact.correlation = false;
+    compact.balance = true;
+    EXPECT(layout(compact).history.empty(), "no trace when the spare block is too short");
+
+    g_context = "history hidden below minimum width";
+    Input narrow = input(130, 900, meter::Orientation::Vertical);
+    EXPECT(layout(narrow).history.empty(), "narrow panels keep only the row");
+}
+
 } // namespace
 
 void testRedesign() {
@@ -231,3 +290,5 @@ TEST_CASE("Meter layout: redesign") { testRedesign(); }
 TEST_CASE("Meter layout: text size") { testTextSize(); }
 TEST_CASE("Meter layout: orientation") { testOrientation(); }
 TEST_CASE("Meter layout: degrade") { testDegrade(); }
+TEST_CASE("Meter layout: compact readouts") { testCompactReadouts(); }
+TEST_CASE("Meter layout: history") { testHistoryLayout(); }

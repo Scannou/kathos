@@ -31,6 +31,21 @@ ChannelReading reading(float peak, float hold, float rms, float needle, bool cli
     return r;
 }
 
+// Deterministic readings for the offscreen picture gallery. The real plugins
+// fill this through MeterEngine; these samples only make the new row and trace
+// visible in layout and colour checks.
+void finishMeterReadings(Snapshot &s) {
+    s.psrValid = std::isfinite(s.shortTerm) && s.truePeakMaxDb > -99;
+    s.psrDb = s.psrValid ? static_cast<float>(s.truePeakMaxDb - s.shortTerm) : 0.0f;
+    if (s.history.empty()) {
+        for (size_t i = 0; i < LoudnessHistory::kCapacity; ++i) {
+            const double x = static_cast<double>(i);
+            s.history.push(-16.0 + 4.0 * std::sin(x * 0.071) + 2.0 * std::sin(x * 0.019));
+        }
+    }
+    s.history.setCurrent(s.shortTerm, !s.psrValid);
+}
+
 } // namespace
 
 void play(CompassEngine& engine, const std::vector<CompassNote>& notes, double seconds) {
@@ -90,6 +105,7 @@ Snapshot musicReadings() {
     s.balanceDb = -1.8f;
     s.stereoSilent = false;
     s.active = true;
+    finishMeterReadings(s);
     return s;
 }
 
@@ -104,6 +120,7 @@ Snapshot overReadings() {
     s.truePeakMaxDb = 2.2f;
     s.correlation = -0.42f;
     s.balanceDb = 9.5f;
+    finishMeterReadings(s);
     return s;
 }
 
@@ -117,6 +134,7 @@ Snapshot quietReadings() {
     s.truePeakMaxDb = 0.04f;
     s.correlation = 0.003f;
     s.balanceDb = 0.02f;
+    finishMeterReadings(s);
     return s;
 }
 
@@ -126,6 +144,7 @@ Snapshot monoReadings() {
     s.ch[1] = s.ch[0];
     s.correlation = 1.0f;
     s.balanceDb = 0.0f;
+    finishMeterReadings(s);
     return s;
 }
 

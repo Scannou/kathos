@@ -165,6 +165,9 @@ Or with analog VU meters:
   takes in a whole bounce however fast it runs (when the host says that it
   renders offline)
 - Phase correlation and balance bars with their values
+- Where there is room below them: PSR (the recent peak over the short-term
+  loudness) and a trace of the short-term loudness over the last 60 seconds,
+  blue below the target and amber above it
 - One meaning per colour: green level, amber near full scale or over the
   loudness target, red only for clipping
 - Vertical or horizontal (or whichever fits the panel); on small panels the

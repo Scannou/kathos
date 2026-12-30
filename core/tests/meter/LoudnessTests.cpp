@@ -200,6 +200,26 @@ void testHistogram() {
     EXPECT(std::fabs(h.gatedLoudness(-10) + 23.0) < 0.01, "single block");
 }
 
+void testHistoryRing() {
+    g_context = "history ring";
+    LoudnessHistory h;
+    for (int i = 0; i <= 600; ++i) h.push(-20.0 + i * 0.01);
+    EXPECT_EQ(h.size(), LoudnessHistory::kCapacity, "600 samples are 60 seconds");
+    EXPECT_EQ(h.pushed(), 601, "samples no longer kept are counted");
+    EXPECT_FLOAT_EQ(h.at(0), -19.99, "oldest sample wraps");
+    EXPECT_FLOAT_EQ(h.at(599), -14.0, "newest sample is last");
+    EXPECT_FLOAT_EQ(h.current(), -14.0, "current endpoint follows the newest sample");
+    h.push(-80.0);
+    EXPECT_EQ(h.size(), LoudnessHistory::kCapacity, "quiet audio does not add a sample");
+    EXPECT(h.frozen(), "quiet audio freezes the trace");
+    EXPECT_FLOAT_EQ(h.current(), -14.0, "quiet audio keeps the frozen endpoint");
+    h.setCurrent(-13.0, false);
+    EXPECT(!h.frozen() && h.hasCurrent(), "a valid reading resumes");
+    EXPECT_FLOAT_EQ(h.current(), -13.0, "live endpoint updates without a ring allocation");
+    h.reset();
+    EXPECT(h.empty() && !h.hasCurrent() && h.frozen(), "reset clears the whole trace");
+}
+
 } // namespace
 
 TEST_CASE("Meter loudness: coefficients") { testCoefficients(); }
@@ -209,6 +229,7 @@ TEST_CASE("Meter loudness: range") { testRange(); }
 TEST_CASE("Meter loudness: windows") { testWindows(); }
 TEST_CASE("Meter loudness: gap") { testGap(); }
 TEST_CASE("Meter loudness: histogram") { testHistogram(); }
+TEST_CASE("Meter loudness: history ring") { testHistoryRing(); }
 
 // The measurement goes on over a sample-rate change, its time as well.
 TEST_CASE("Loudness: the measured time survives a sample-rate change") {
