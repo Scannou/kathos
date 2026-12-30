@@ -393,7 +393,9 @@ To uninstall, delete `Kathos Analyzer.*`, `Kathos Vectorscope.*`, `Kathos Spectr
 Download `Kathos-Plugins-<version>-Windows.exe` from the same
 [release](https://github.com/Scannou/kathos/releases/latest) and run it. It is not
 signed yet, so Windows may say "Windows protected your PC": click *More info*,
-then *Run anyway*. It installs every plugin, in the formats you choose:
+then *Run anyway*. The Installation Type step groups plugins by format and has
+a box per plugin, all ticked to begin with. Untick what you do not want. When
+updating, unticked plugins that are already installed stay on the PC:
 
 | Format | Installs to |
 |---|---|

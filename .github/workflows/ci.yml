@@ -230,19 +230,49 @@ jobs:
           path: dist/installer/*.exe
           if-no-files-found: error
 
-      - name: Install and uninstall
+      - name: Install, select components, and uninstall
         shell: pwsh
         run: |
           $setup = (Get-Item dist/installer/*.exe).FullName
           $common = $env:CommonProgramFiles; $apps = "$env:ProgramFiles\Kathos"
-          $files = foreach ($name in $env:WINDOWS_PLUGINS.Split(' ')) {
+          $files = @(foreach ($name in $env:WINDOWS_PLUGINS.Split(' ')) {
             "$common\VST3\Kathos $name.vst3"; "$common\CLAP\Kathos $name.clap"; "$apps\Kathos $name.exe"
-          }
-          Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+          })
+          $selected = @(
+            "$common\VST3\Kathos Analyzer.vst3"
+            "$common\CLAP\Kathos Analyzer.clap"
+            "$apps\Kathos Analyzer.exe"
+          )
+          $components = 'vst3,vst3/analyzer,clap,clap/analyzer,apps,apps/analyzer'
+          $selective = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /COMPONENTS=$components"
+
+          # Full install.
+          $process = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "full install failed: $($process.ExitCode)" }
           $files | Where-Object { -not (Test-Path $_) } | ForEach-Object { throw "not installed: $_" }
-          Start-Process "$apps\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait
+
+          # Update with only Analyzer selected. Every omitted plugin must remain.
+          $process = Start-Process $setup $selective -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "selective update failed: $($process.ExitCode)" }
+          $files | Where-Object { -not (Test-Path $_) } | ForEach-Object { throw "not preserved: $_" }
+
+          # Uninstall the updated installation.
+          $process = Start-Process "$apps\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "uninstall failed: $($process.ExitCode)" }
           Start-Sleep 3
           $files | Where-Object { Test-Path $_ } | ForEach-Object { throw "still there: $_" }
+
+          # A fresh selective install must contain only Analyzer.
+          $process = Start-Process $setup $selective -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "selective install failed: $($process.ExitCode)" }
+          $selected | Where-Object { -not (Test-Path $_) } | ForEach-Object { throw "not installed: $_" }
+          $files | Where-Object { $selected -notcontains $_ -and (Test-Path $_) } | ForEach-Object { throw "unexpectedly installed: $_" }
+
+          # Uninstall the selective installation.
+          $process = Start-Process "$apps\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "selective uninstall failed: $($process.ExitCode)" }
+          Start-Sleep 3
+          $files | Where-Object { Test-Path $_ } | ForEach-Object { throw "still there after selective uninstall: $_" }
 
       - name: Validate (clap-validator, pluginval)
         run: |

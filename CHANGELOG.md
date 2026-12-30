@@ -7,6 +7,12 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- Windows installer: plugins can be chosen individually within the VST3, CLAP
+  and standalone app groups. When updating, unticked plugins that are already
+  installed stay on the PC.
+
 ## [0.3.4] - 2026-12-29
 
 Kathos for Windows, as a beta; a new plugin, Kathos Waveform; and a picture that
