@@ -5,9 +5,10 @@ if (NOT APPLE OR NOT KATHOS_BUILD_PLUGINS)
         target_link_libraries(kathos-samples PRIVATE kathos-pictures-portable kathos-warnings ole32 windowscodecs)
         kathos_cxx20(kathos-samples)
 
-        add_executable(kathos-snapshot snapshot/win/main.cpp win/Png.cpp)
+        add_executable(kathos-snapshot snapshot/win/main.cpp win/Png.cpp
+                       "${PROJECT_SOURCE_DIR}/plugins/suite/src/FactoryPresets.cpp")
         target_include_directories(kathos-snapshot PRIVATE "${PROJECT_SOURCE_DIR}/libs/clap/include")
-        target_link_libraries(kathos-snapshot PRIVATE kathos-warnings dbghelp dwmapi ole32 windowscodecs)
+        target_link_libraries(kathos-snapshot PRIVATE kathos-core kathos-warnings dbghelp dwmapi ole32 windowscodecs)
         kathos_cxx20(kathos-snapshot)
     endif()
     return()

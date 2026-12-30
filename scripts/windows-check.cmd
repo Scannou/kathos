@@ -7,6 +7,9 @@ cd /d "%~dp0"
 set _NT_SYMBOL_PATH=%~dp0
 echo Leave the mouse and the keyboard alone until this says it is done: a few minutes.
 echo Kathos check > report.txt
+echo Kathos Suite's presets...
+echo == presets>> report.txt
+kathos-snapshot.exe presets "Kathos Suite.clap" >> report.txt 2>&1
 for %%n in (Vectorscope Suite) do (
     echo Kathos %%n...
     echo == %%n>> report.txt
