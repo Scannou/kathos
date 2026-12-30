@@ -106,8 +106,50 @@ TEST_CASE("Waveform: a hit begins in its own column and is soon over") {
     const std::vector<Column> all = columns(e, lr, 400);
     CHECK(all[59].lanes[0].max == 0.0f);
     CHECK(all[60].lanes[0].max == 0.9f);
-    CHECK(all[62].lanes[0].max == 0.9f);   // 25 ms
-    CHECK(all[63].lanes[0].max == 0.0f);
+    CHECK(all[61].lanes[0].max < 0.2f);   // not held as long as a bass note
+    CHECK(std::fabs(all[63].lanes[0].max) < 0.02f);
+}
+
+TEST_CASE("Waveform: a hit over a bass note is as short as without it") {
+    WaveformEngine e = engine();
+    std::vector<float> lr = sine(50.0, 0.4, 48000 * 2);
+    for (size_t i = 0; i < 96; ++i) {   // 2 ms of 8 kHz
+        const float x = 0.4f * static_cast<float>(std::sin(2.0 * kPi * 8000.0 * static_cast<double>(i) / kRate));
+        lr[2 * (48000 + i)] += x;
+        lr[2 * (48000 + i) + 1] += x;
+    }
+    const std::vector<Column> all = columns(e, lr, 200);
+    const auto height = [&](size_t i) { return all[i].lanes[0].max - all[i].lanes[0].min; };
+    CHECK(height(239) < 0.82f);
+    CHECK(height(240) > 0.95f);
+    for (size_t i = 242; i < 260; ++i) {
+        CAPTURE(i);
+        CHECK(height(i) < 0.85f);
+        CHECK(height(i) > 0.75f);
+    }
+}
+
+TEST_CASE("Waveform: a chord is a solid shape as well") {
+    // Bands whose peaks the crossovers have shifted against each other. All are
+    // multiples of 40 Hz: the sum repeats within the time the bass is held.
+    constexpr double kNotes[][2] = {{80.0, 6.0}, {280.0, 6.0}, {600.0, 5.0}, {880.0, 3.0}, {1160.0, 6.0}};   // Hz, phase
+    std::vector<float> lr(48000 * 2);
+    for (size_t i = 0; i < lr.size() / 2; ++i) {
+        double x = 0.0;
+        for (const auto& [hz, phase] : kNotes) x += 0.12 * std::sin(2.0 * kPi * hz * static_cast<double>(i) / kRate + phase);
+        lr[2 * i] = lr[2 * i + 1] = static_cast<float>(x);
+    }
+    for (size_t hop : {400u, 200u, 100u}) {
+        CAPTURE(hop);
+        WaveformEngine e = engine();
+        const std::vector<Column> all = columns(e, lr, hop);
+        float least = 9.0f, most = 0.0f;
+        for (size_t i = all.size() / 2; i < all.size(); ++i) {
+            least = std::min(least, all[i].lanes[0].max);
+            most = std::max(most, all[i].lanes[0].max);
+        }
+        CHECK(least > 0.85f * most);
+    }
 }
 
 TEST_CASE("Waveform: the first column starts at its own first sample") {
@@ -173,6 +215,20 @@ TEST_CASE("Waveform: the loudest band gives the colour") {
     // Silence has a colour as well.
     const float silent[kBandCount] = {};
     CHECK(bandShares(silent)[BandMid] == 1.0);
+}
+
+TEST_CASE("Waveform: each band reaches as far as its own part of the wave") {
+    std::vector<float> lr = sine(50.0, 0.5, 48000);
+    const std::vector<float> mid = sine(700.0, 0.2, 48000), high = sine(9000.0, 0.1, 48000);
+    for (size_t i = 0; i < lr.size(); ++i) lr[i] += mid[i] + high[i];
+    WaveformEngine e = engine();
+    const Lane lane = columns(e, lr, 200).back().lanes[0];
+    const double expected[kBandCount] = {0.5, 0.2, 0.1};
+    for (int b = 0; b < kBandCount; ++b) {
+        CAPTURE(b);
+        CHECK(lane.bandMax[b] == doctest::Approx(expected[b]).epsilon(0.05));
+        CHECK(lane.bandMin[b] == doctest::Approx(-expected[b]).epsilon(0.05));
+    }
 }
 
 TEST_CASE("Waveform: broken samples leave nothing behind") {
@@ -281,6 +337,7 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     bad.rangeDb = 1000;
     bad.levelScale = -1;
     bad.colorMode = 9;
+    bad.fill = 3;
     bad.lowHz = -4;
     bad.highHz = 1000000;
     bad.textSize = 99;
@@ -292,6 +349,7 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     CHECK(s.rangeDb == kMaxRangeDb);
     CHECK(s.levelScale == ScaleLinear);
     CHECK(s.colorMode == ColorBands);
+    CHECK(s.fill == FillSolid);
     CHECK(s.lowHz == kMinLowHz);
     CHECK(s.highHz == kMaxHighHz);
     CHECK(s.textSize == 10);
@@ -300,6 +358,7 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     WaveformSettings custom;
     custom.channels = ChannelsMidSide;
     custom.showRms = false;
+    custom.fill = FillLayers;
     custom.topDb = -12;
     custom.dark[ColorHigh] = 0xFF123456;
     WaveformSettings back;

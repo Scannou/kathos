@@ -34,6 +34,12 @@ enum ColorMode {
     ColorBands = 1,      // by what is loudest: lows, mids or highs
 };
 
+enum Fill {
+    FillSolid = 0,       // dimmed outside the RMS level
+    FillGlow = 1,        // brightest in the middle, fading out over the RMS level
+    FillLayers = 2,      // the lows, mids and highs as waves of their own, one inside the other
+};
+
 // --- Ranges ---
 constexpr int kScrollSpeeds[] = {15, 30, 60, 120, 240};             // points per second; from 30 on as Kathos Spectrogram
 constexpr int kTopLevels[] = {12, 6, 0, -6, -12, -18, -24, -30};    // dBFS at a lane's edge
@@ -105,11 +111,12 @@ struct WaveformSettings {
     bool autoGain = false;        // the top level follows the material instead
     bool showAutoTag = true;      // "AUTO" in the plot's corner while auto gain is on
     int rangeDb = 60;             // from a lane's edge to its middle, in dB
-    bool showRms = true;          // the wave dimmed outside its RMS level
+    bool showRms = true;          // the wave dimmed outside its RMS level, where its fill is solid
     bool markOver = true;
 
     // Colour
     int colorMode = ColorBands;
+    int fill = FillSolid;
     int lowHz = 200;              // low / mid crossover
     int highHz = 2000;            // mid / high crossover
 
@@ -140,6 +147,7 @@ struct WaveformSettings {
         s.topDb = oneOf(topDb, kTopLevels, 0);
         s.rangeDb = std::clamp(rangeDb, kMinRangeDb, kMaxRangeDb);
         s.colorMode = pick(colorMode, ColorSingle, ColorBands, ColorBands);
+        s.fill = pick(fill, FillSolid, FillLayers, FillSolid);
         s.lowHz = std::clamp(lowHz, kMinLowHz, kMaxLowHz);
         s.highHz = std::clamp(highHz, kMinHighHz, kMaxHighHz);
         s.gridOpacity = std::clamp(gridOpacity, 0, 100);
@@ -163,6 +171,7 @@ void visitFields(WaveformSettings& s, Visitor&& v) {
     v("show_rms", s.showRms);
     v("mark_over", s.markOver);
     v("color_mode", s.colorMode);
+    v("fill", s.fill);
     v("low_hz", s.lowHz);
     v("high_hz", s.highHz);
     v("show_levels", s.showLevels);

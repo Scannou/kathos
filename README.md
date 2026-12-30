@@ -258,8 +258,9 @@ Or with analog VU meters:
   (mid, left, right, side)
 - Colored by frequency: each moment in the color of what dominates it, lows,
   mids or highs, with crossovers you can move. Or in one color
-- Brighter inside its RMS level, dimmer in the peaks beyond it, so punch and
-  density show at a glance
+- Solid, brighter inside its RMS level and dimmer in the peaks beyond it, so punch
+  and density show at a glance. Or a glow that fades towards the peaks. Or in
+  layers: lows, mids and highs as waves of their own, one inside the other
 - A red mark where the signal clips (three samples in a row at 0 dBFS, as in
   Kathos Meter). With the top level above 0 dBFS, what goes over is red too
 - Linear or decibel scale; top level from +12 to −30 dBFS, to see headroom or to
