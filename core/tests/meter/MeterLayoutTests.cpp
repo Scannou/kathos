@@ -197,6 +197,23 @@ void testDegrade() {
     EXPECT(none.bar[BarL].empty(), "nothing in a zero panel");
 }
 
+void testCompactReadouts() {
+    struct Case { double w, h, text; bool correlation, balance; } cases[] = {
+        { 1800, 120, 1.2, false, true }, { 1800, 125, 1.2, false, true },
+        { 1800, 140, 1.2, false, true }, { 760, 145, 1.0, true, true }
+    };
+    for (const auto &c : cases) {
+        g_context = "compact readouts " + std::to_string((int)c.w) + "x" + std::to_string((int)c.h);
+        Input in = input(c.w, c.h, meter::Orientation::Horizontal);
+        in.text = c.text; in.correlation = c.correlation; in.balance = c.balance;
+        const Result r = layout(in);
+        EXPECT(r.figures == Figures::Compact, "compact figures");
+        EXPECT(!r.readout[BarM].empty() && !r.readout[BarS].empty(), "MOM and ST values stay in compact layout");
+        EXPECT(r.columnHeader[1].empty() || (!r.readout[BarM].empty() && !r.readout[BarS].empty()),
+               "NOW header only with MOM and ST values");
+    }
+}
+
 } // namespace
 
 void testRedesign() {
@@ -231,3 +248,4 @@ TEST_CASE("Meter layout: redesign") { testRedesign(); }
 TEST_CASE("Meter layout: text size") { testTextSize(); }
 TEST_CASE("Meter layout: orientation") { testOrientation(); }
 TEST_CASE("Meter layout: degrade") { testDegrade(); }
+TEST_CASE("Meter layout: compact readouts") { testCompactReadouts(); }

@@ -235,11 +235,25 @@ Result horizontal(const Input &in) {
         hl = std::min(kMaxBarHeight, (H - fixed()) / share);
     };
     fit();
+    auto loudReadoutsFit = [&] {
+        const double level = std::floor(std::max(hl, 1.0));
+        const double loud = loudBars ? std::max(1.0, std::floor(level * kLoudRatio)) : 0.0;
+        return !loudBars || loud + kPairGap >= m.readoutHeight - 2.0;
+    };
     // Short panels: drop the headers, then the LUFS scale, then tighten the
     // level scale (ticks may then touch the numbers) before the bars get thin.
     if (hl < 12.0 && headers) { headers = false; fit(); }
+    // Compact panels give up the LUFS scale before dropping MOM and ST numbers.
+    if (fig == Figures::Compact && readouts && loudBars && !loudReadoutsFit() && lufsScale) {
+        lufsScale = false; fit();
+    }
     if (hl < 9.0 && lufsScale) { lufsScale = false; fit(); }
     if (hl < 9.0) { m.scaleHeight = 12.0 * m.text; fit(); }
+    // The shortest compact panels tighten the level scale once more rather
+    // than losing the loudness numbers.
+    if (fig == Figures::Compact && readouts && loudBars && !loudReadoutsFit() && m.scaleHeight > 12.0) {
+        m.scaleHeight = 12.0; fit();
+    }
     if (loudBars && hl < 4.0) { loudBars = false; lufsScale = false; fit(); }
     hl = std::floor(std::max(hl, 1.0));
     const double hm = loudBars ? std::max(1.0, std::floor(hl * kLoudRatio)) : 0.0;
