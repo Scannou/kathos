@@ -86,6 +86,7 @@ public:
         _values.fill(0.0f);
         _position = 0;
         _size = 0;
+        _pushed = 0;
         _current = 0.0f;
         _hasCurrent = false;
         _frozen = true;
@@ -101,6 +102,7 @@ public:
         _values[_position] = static_cast<float>(lufs);
         _position = (_position + 1) % kCapacity;
         if (_size < kCapacity) ++_size;
+        ++_pushed;
         _current = static_cast<float>(lufs);
         _hasCurrent = true;
         _frozen = false;
@@ -121,6 +123,10 @@ public:
     void freeze() { _frozen = true; }
 
     size_t size() const { return _size; }
+    // Samples added since the reset, those no longer kept too: the oldest kept
+    // is number pushed() - size(), so a sample can be told from its neighbours
+    // while the trace moves on.
+    uint64_t pushed() const { return _pushed; }
     bool empty() const { return _size == 0; }
     bool hasCurrent() const { return _hasCurrent; }
     bool frozen() const { return _frozen; }
@@ -137,6 +143,7 @@ private:
     std::array<float, kCapacity> _values{};
     size_t _position = 0;
     size_t _size = 0;
+    uint64_t _pushed = 0;
     float _current = 0.0f;
     bool _hasCurrent = false;
     bool _frozen = true;

@@ -432,10 +432,7 @@ void drawPsrRow(Canvas &canvas, const Rect &row, const Snapshot &snap, const Dis
               numberFont(12.0 * t, Weight::Semibold), { p.text, 0.95 }, Align::Right);
 }
 
-struct HistoryPoint {
-    double x = 0, y = 0, value = 0;
-};
-using HistoryPoints = std::array<HistoryPoint, LoudnessHistory::kCapacity + 1>;
+using HistoryPoints = std::array<Point, LoudnessHistory::kCapacity + 1>;
 
 double historyY(double value, double target, const Rect &area) {
     const double low = target - 14.0, high = target + 10.0;
@@ -445,88 +442,72 @@ double historyY(double value, double target, const Rect &area) {
 
 // Right-align the fixed 60 s window. The current ST value is an additional
 // endpoint at the right edge; while frozen it is the last valid value.
-size_t makeHistoryPoints(const Snapshot &snap, const Rect &area, double target, HistoryPoints &out) {
-    const LoudnessHistory &history = snap.history;
+size_t makeHistoryPoints(const LoudnessHistory &history, const Rect &area, double target, HistoryPoints &out) {
     const size_t n = history.size();
     if (n == 0 && !history.hasCurrent()) return 0;
     const double step = area.w / static_cast<double>(LoudnessHistory::kCapacity);
+    // About one per point of width: more cannot be seen, a loudness over 3 s
+    // moves slowly. Always the same samples, or the trace would shimmer as it
+    // moves on.
+    const auto every = static_cast<uint64_t>(std::max(1.0, std::floor(1.0 / step + 1e-9)));
+    const uint64_t oldest = history.pushed() - n;
     size_t count = 0;
     for (size_t i = 0; i < n; ++i) {
-        const double value = history.at(i);
-        out[count++] = { area.maxX() - static_cast<double>(n - i) * step,
-                         historyY(value, target, area), value };
+        if (i > 0 && (oldest + i) % every != 0) continue;
+        out[count++] = { area.maxX() - static_cast<double>(n - i) * step, historyY(history.at(i), target, area) };
     }
-    if (history.hasCurrent() || n > 0) {
-        const double value = history.hasCurrent() ? history.current() : history.at(n - 1);
-        out[count++] = { area.maxX(), historyY(value, target, area), value };
-    }
+    out[count++] = { area.maxX(), historyY(history.hasCurrent() ? history.current() : history.latest(), target, area) };
     return count;
 }
 
+// The line is drawn whole, once for each side of the target and clipped there:
+// this is done on every frame, and a path of hundreds of pieces, one per sample,
+// cost several times all the rest of the meter.
 void drawHistoryTrace(Canvas &canvas, const Rect &area, const Snapshot &snap, const DisplaySettings &s) {
     if (area.empty()) return;
     const Palette &p = s.palette;
-    const double target = s.loudnessTarget;
-    const double targetY = historyY(target, target, area);
+    const double targetY = std::round(historyY(s.loudnessTarget, s.loudnessTarget, area));
     HistoryPoints points;
-    const size_t count = makeHistoryPoints(snap, area, target, points);
+    const size_t count = makeHistoryPoints(snap.history, area, s.loudnessTarget, points);
+    const auto end = points.begin() + static_cast<std::ptrdiff_t>(count);
+    const auto [top, bottom] = std::minmax_element(points.begin(), end, [](Point a, Point b) { return a.y < b.y; });
 
-    const Canvas::Scope scope(canvas);
-    canvas.clip(area);
-    // Visit each segment in two parts when it crosses the target. The split
-    // is interpolated, rather than assigned to the nearest sample.
-    auto eachPart = [&](auto &&fn) {
-        for (size_t i = 1; i < count; ++i) {
-            const HistoryPoint &a = points[i - 1], &b = points[i];
-            const bool aAbove = a.value > target, bAbove = b.value > target;
-            if (aAbove == bAbove) {
-                fn(a, b, aAbove);
-                continue;
-            }
-            const double t = std::clamp((target - a.value) / (b.value - a.value), 0.0, 1.0);
-            const HistoryPoint cross { a.x + (b.x - a.x) * t, targetY, target };
-            if (aAbove) {
-                fn(a, cross, true);
-                fn(cross, b, false);
-            } else {
-                fn(a, cross, false);
-                fn(cross, b, true);
-            }
+    struct Side {
+        Rect clip;
+        uint32_t colour;
+        bool reached;
+    };
+    const Side sides[2] = {
+        { { area.x, targetY, area.w, area.maxY() - targetY }, p.loudness, count > 0 && bottom->y >= targetY },
+        { { area.x, area.y, area.w, targetY - area.y }, p.warn, count > 0 && top->y < targetY },
+    };
+    const auto line = [&] {
+        canvas.moveTo(points[0]);
+        for (size_t i = 1; i < count; ++i) canvas.lineTo(points[i]);
+    };
+
+    // Between the trace and the target.
+    for (const Side &side : sides) {
+        if (!side.reached || count < 2) continue;
+        const Canvas::Scope scope(canvas);
+        canvas.clip(side.clip);
+        line();
+        canvas.lineTo({ points[count - 1].x, targetY });
+        canvas.lineTo({ points[0].x, targetY });
+        canvas.closePath();
+        canvas.fill({ side.colour, 0.16 });
+    }
+    canvas.fillRect({ area.x, targetY - 0.5, area.w, 1.0 }, { p.text, 0.35 });
+    for (const Side &side : sides) {
+        if (!side.reached) continue;
+        const Canvas::Scope scope(canvas);
+        canvas.clip(side.clip);
+        if (count == 1) {
+            canvas.fillEllipse({ points[0].x - 1.5, points[0].y - 1.5, 3.0, 3.0 }, { side.colour });
+            continue;
         }
-    };
-
-    // One path per colour avoids darker seams where adjacent fill polygons
-    // meet. The fill is the area between the trace and the target line.
-    auto fillParts = [&](bool above) {
-        eachPart([&](const HistoryPoint &a, const HistoryPoint &b, bool partAbove) {
-            if (partAbove != above) return;
-            canvas.moveTo({ a.x, a.y });
-            canvas.lineTo({ b.x, b.y });
-            canvas.lineTo({ b.x, targetY });
-            canvas.lineTo({ a.x, targetY });
-            canvas.closePath();
-        });
-        canvas.fill({ above ? p.warn : p.loudness, 0.16 });
-    };
-    fillParts(false);
-    fillParts(true);
-
-    canvas.fillRect({ area.x, std::round(targetY) - 0.5, area.w, 1.0 }, { p.text, 0.35 });
-    auto strokeParts = [&](bool above) {
-        eachPart([&](const HistoryPoint &a, const HistoryPoint &b, bool partAbove) {
-            if (partAbove != above) return;
-            canvas.moveTo({ a.x, a.y });
-            canvas.lineTo({ b.x, b.y });
-        });
-        canvas.stroke({ { above ? p.warn : p.loudness }, 1.4, ui::Cap::Round, ui::Join::Round });
-    };
-    strokeParts(false);
-    strokeParts(true);
-
-    if (count == 1) {
-        const HistoryPoint &point = points[0];
-        canvas.fillEllipse({ point.x - 1.5, point.y - 1.5, 3.0, 3.0 },
-                           { point.value > target ? p.warn : p.loudness });
+        line();
+        canvas.stroke({ { side.colour }, 1.4, ui::Cap::Butt, ui::Join::Round });
     }
 }
 

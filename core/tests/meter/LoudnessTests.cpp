@@ -205,6 +205,7 @@ void testHistoryRing() {
     LoudnessHistory h;
     for (int i = 0; i <= 600; ++i) h.push(-20.0 + i * 0.01);
     EXPECT_EQ(h.size(), LoudnessHistory::kCapacity, "600 samples are 60 seconds");
+    EXPECT_EQ(h.pushed(), 601, "samples no longer kept are counted");
     EXPECT_FLOAT_EQ(h.at(0), -19.99, "oldest sample wraps");
     EXPECT_FLOAT_EQ(h.at(599), -14.0, "newest sample is last");
     EXPECT_FLOAT_EQ(h.current(), -14.0, "current endpoint follows the newest sample");

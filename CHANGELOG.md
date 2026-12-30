@@ -7,6 +7,12 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Meter: PSR, the recent peak over the short-term loudness, and the
+  short-term loudness of the last 60 seconds as a small trace around the target.
+  Both show under the balance where the panel has room to spare.
+
 ### Changed
 
 - Windows installer: plugins can be chosen individually within the VST3, CLAP
@@ -14,6 +20,11 @@ page on GitHub carries its section from here plus the list of its commits.
   installed stay on the PC.
 - macOS installer: plugins are grouped inside four format choices, and component
   packages use the latest `pkgbuild` compression with macOS 12 as the minimum.
+
+### Fixed
+
+- Kathos Meter, horizontal: at some heights the momentary and short-term numbers
+  were missing under their NOW header.
 
 ## [0.3.4] - 2026-12-29
 
