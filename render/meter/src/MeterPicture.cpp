@@ -562,6 +562,11 @@ HitArea MeterPicture::hitTest(Point p) const {
     return HitArea::None;
 }
 
+Rect MeterPicture::dividerArea() const {
+    if (_analog || _layout.vertical || _layout.divider.empty() || _layout.maxFiguresWidth <= _layout.minFiguresWidth) return {};
+    return toUi(_layout.divider).inset(-5.0, 0.0);
+}
+
 // --- Digital ---
 
 void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const Snapshot &snap, Pass pass) {
@@ -575,6 +580,7 @@ void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const S
     in.correlation = s.showCorrelation;
     in.balance = s.showBalance;
     in.text = s.textScale;
+    in.figuresWidth = s.figuresWidth;
     _layout = layout(in);
     const Result &L = _layout;
     const bool vertical = L.vertical;

@@ -284,6 +284,38 @@ void testRedesign() {
     EXPECT(!s.label[BarM].empty() && s.label[BarM].maxY() <= s.label[BarS].y + 0.5, "MOM and ST names do not overlap");
 }
 
+// The divider goes where it is dragged; what is shown stays the same.
+void testDraggedDivider() {
+    for (double text : { 0.9, 1.0, 1.4 }) {
+        for (double h : { 100.0, 145.0, 185.0, 223.0, 300.0 }) {
+            for (double w : { 300.0, 460.0, 600.0, 760.0, 1400.0, 2560.0 }) {
+                Input in = input(w, h, meter::Orientation::Horizontal);
+                in.text = text;
+                const Result natural = layout(in);
+                for (double wanted : { 1.0, 230.0, 262.0, 400.0, 4000.0 }) {
+                    g_context = "divider text=" + std::to_string(text) + " " + std::to_string((int)w) + "x" +
+                                std::to_string((int)h) + " figures=" + std::to_string((int)wanted);
+                    in.figuresWidth = wanted;
+                    checkSane(in, "dragged divider");
+                    const Result r = layout(in);
+                    EXPECT(r.figures == natural.figures, "the same figures");
+                    EXPECT(r.divider.empty() == natural.divider.empty(), "the same column");
+                    EXPECT(r.readout[BarL].empty() == natural.readout[BarL].empty(), "the same numbers");
+                    EXPECT(r.correlation.empty() == natural.correlation.empty(), "the same rows");
+                    if (natural.divider.empty()) continue;
+                    EXPECT(r.figuresWidth >= r.minFiguresWidth && r.figuresWidth <= r.maxFiguresWidth, "within bounds");
+                    if (wanted >= r.minFiguresWidth && wanted <= r.maxFiguresWidth) {
+                        EXPECT_FLOAT_EQ(r.figuresWidth, wanted, "as wide as asked for");
+                    }
+                    const double moved = natural.divider.x - r.divider.x, grown = r.figuresWidth - natural.figuresWidth;
+                    EXPECT(std::fabs(moved - grown) <= 1.0, "the divider moves with the mouse");
+                    EXPECT(std::fabs((natural.bar[BarL].w - r.bar[BarL].w) - grown) < 0.01, "the bars give or take it");
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("Meter layout: sizes") { testSizes(); }
 TEST_CASE("Meter layout: horizontal readout headers") { testHorizontalReadoutHeaders(); }
 TEST_CASE("Meter layout: redesign") { testRedesign(); }
@@ -291,4 +323,5 @@ TEST_CASE("Meter layout: text size") { testTextSize(); }
 TEST_CASE("Meter layout: orientation") { testOrientation(); }
 TEST_CASE("Meter layout: degrade") { testDegrade(); }
 TEST_CASE("Meter layout: compact readouts") { testCompactReadouts(); }
+TEST_CASE("Meter layout: dragged divider") { testDraggedDivider(); }
 TEST_CASE("Meter layout: history") { testHistoryLayout(); }

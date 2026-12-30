@@ -12,6 +12,10 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Meter: PSR, the recent peak over the short-term loudness, and the
   short-term loudness of the last 60 seconds as a small trace around the target.
   Both show under the balance where the panel has room to spare.
+- Kathos Meter, horizontal: drag the divider between the bars and the figures to
+  the left or right, for example in line with the Vectorscope below it in Kathos
+  Suite. It is saved with the settings; Reset Divider in the right-click menu puts
+  it back.
 
 ### Changed
 

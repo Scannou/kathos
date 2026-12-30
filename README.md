@@ -171,7 +171,8 @@ Or with analog VU meters:
 - One meaning per colour: green level, amber near full scale or over the
   loudness target, red only for clipping
 - Vertical or horizontal (or whichever fits the panel); on small panels the
-  headers, the LUFS scale and the large figures give way to the bars
+  headers, the LUFS scale and the large figures give way to the bars. Horizontal,
+  the divider before the figures can be dragged to either side
 - Analog VU style: Vintage, Dark or theme-coloured needle faces, VU ballistics
   or DIN / BBC / Nordic style PPM, adjustable reference level, peak LED
 - The reset button starts a new loudness measurement and clears the clip

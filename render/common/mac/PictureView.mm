@@ -38,6 +38,8 @@ using namespace kathos::ui;
 @implementation KathosPictureView {
     PictureView::Mouse _mouse;
     BOOL _dark;
+    BOOL _dragging;           // the picture follows the mouse
+    NSRect _dragArea;         // as last drawn: where the cursor says so
     KathosPictureLayerView *_liveView;
     KathosPictureLayerView *_overlayView;   // nil without an overlay
 }
@@ -103,6 +105,16 @@ using namespace kathos::ui;
     if (!_picture) return;
     Canvas canvas([[NSGraphicsContext currentContext] CGContext]);
     _picture->drawStill(canvas, [self pictureSize], _dark);
+    const kathos::ui::Rect drag = _picture->dragArea();
+    const NSRect area = NSMakeRect(drag.x, drag.y, drag.w, drag.h);
+    if (NSEqualRects(area, _dragArea)) return;
+    _dragArea = area;
+    [self.window invalidateCursorRectsForView:self];
+}
+
+- (void)resetCursorRects {
+    [super resetCursorRects];
+    if (!NSIsEmptyRect(_dragArea)) [self addCursorRect:_dragArea cursor:NSCursor.resizeLeftRightCursor];
 }
 
 - (void)drawLive {
@@ -130,8 +142,23 @@ using namespace kathos::ui;
         return;
     }
     const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    _dragging = !control && _picture && _picture->dragArea().contains({p.x, p.y});
     if (!control && _picture && _picture->press({p.x, p.y})) return;
     [super mouseDown:event];
+}
+
+- (void)mouseDragged:(NSEvent *)event {
+    if (!_dragging || !_picture) {
+        [super mouseDragged:event];
+        return;
+    }
+    const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    _picture->drag({p.x, p.y});
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    if (_dragging) _dragging = NO;
+    else [super mouseUp:event];
 }
 
 @end

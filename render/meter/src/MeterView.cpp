@@ -5,6 +5,9 @@
 
 #include "kathos/render/MeterView.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace kathos::meter {
 
 void MeterView::applySettings(const MeterSettings& settings) {
@@ -36,11 +39,21 @@ void MeterView::drawOverlay(ui::Canvas& canvas, ui::Size size, bool dark) {
 }
 
 bool MeterView::press(ui::Point at) {
+    if (dragArea().contains(at)) {
+        _takenAt = at.x;
+        _takenWidth = _picture.figuresWidth();
+        return true;
+    }
     const HitArea area = _picture.hitTest(at);
     if (area == HitArea::None) return false;
     if (area != HitArea::Peaks && onResetLoudness) onResetLoudness();
     if (area != HitArea::Loudness && onResetPeaks) onResetPeaks();
     return true;
+}
+
+void MeterView::drag(ui::Point at) {
+    const double width = std::clamp(_takenWidth + _takenAt - at.x, _picture.minFiguresWidth(), _picture.maxFiguresWidth());
+    if (std::lround(width) != std::lround(_picture.figuresWidth()) && onFiguresWidth) onFiguresWidth(static_cast<int>(std::lround(width)));
 }
 
 } // namespace kathos::meter
