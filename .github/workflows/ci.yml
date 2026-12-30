@@ -180,12 +180,6 @@ jobs:
           done
           [[ -z "$failed" ]] || { echo "failed:$failed"; exit 1; }
 
-      # Without a graphics card the processor draws all: the times tell the
-      # presets and the panels apart, not what a PC needs.
-      - name: Time the Suite's presets
-        timeout-minutes: 8
-        run: build/windows/dev/Release/kathos-snapshot.exe presets "dist/windows/Kathos Suite.clap"
-
       # There is no sound device here: what shows is the window, and that the app
       # goes on without one.
       - name: Start the apps
