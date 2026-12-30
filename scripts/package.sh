@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the macOS installer: dist/Kathos-Plugins-<version><stamp>.pkg. It has one box
-# per plugin and one per format (CLAP, VST3, Audio Unit, standalone app), all
-# on one list, and installs the ticked plugins in the ticked formats.
+# Build the macOS installer: dist/Kathos-Plugins-<version><stamp>.pkg. It has
+# four format groups (CLAP, VST3, Audio Unit, standalone app), each with one
+# box per plugin, and installs the ticked plugins in the ticked formats.
 #
 #   scripts/package.sh [--skip-build] [--build-dir DIR]
 #
@@ -146,6 +146,7 @@ component() {  # plugin id, format id, install location, scripts dir
     done
     local args=(--root "$root" --component-plist "$plist" --identifier "com.scannou.kathos.$id"
                 --version "$VERSION" --install-location "$location")
+    args+=(--compression latest --min-os-version 12.0)
     args+=(--scripts "$scripts")
     pkgbuild "${args[@]}" "$DIST/pkgs/$id.pkg" >/dev/null
     echo "$id -> $location"
@@ -179,16 +180,16 @@ step "Installer"
     echo
     echo "All pass audio through untouched."
     echo
-    echo "The Installation Type step lists the plugins and, below them, the"
-    echo "formats: CLAP, VST3, Audio Unit and standalone app. Everything is"
-    echo "ticked to begin with. Untick the plugins and the formats you do not"
-    echo "want: the ticked plugins are installed in the ticked formats."
+    echo "The Installation Type step groups the plugins by format: CLAP, VST3,"
+    echo "Audio Unit and standalone app. Each group has a box per plugin."
+    echo "Everything is ticked to begin with. Untick what you do not want:"
+    echo "the ticked plugins are installed in the ticked formats."
 } > "$DIST/resources/welcome.txt"
 
-# Choices: a box per plugin and a box per format, on one flat list (Installer
-# shows nested choices folded away, where nobody finds them). The component
-# packages hang on hidden choices, one per plugin and format, each selected
-# while both its plugin's and its format's box are ticked.
+# Choices: four format groups, each with a box per plugin. Installer shows
+# nested choices folded away, so the format is the parent and the plugin is
+# the child. The component packages hang on hidden choices, one per plugin
+# and format, each selected while both its format's and plugin's box are ticked.
 xml=$DIST/distribution.xml
 {
     echo '<?xml version="1.0" encoding="utf-8"?>'
@@ -202,11 +203,14 @@ xml=$DIST/distribution.xml
     echo '        <allowed-os-versions><os-version min="12.0"/></allowed-os-versions>'
     echo '    </volume-check>'
     echo '    <choices-outline>'
-    for prow in "${PLUGIN_ROWS[@]}"; do
-        echo "        <line choice=\"$(field "$prow" 1)\"/>"
-    done
     for frow in "${FORMAT_ROWS[@]}"; do
-        echo "        <line choice=\"format.$(field "$frow" 1)\"/>"
+        fid=$(field "$frow" 1)
+        echo "        <line choice=\"format.$fid\">"
+        for prow in "${PLUGIN_ROWS[@]}"; do
+            pid=$(field "$prow" 1)
+            echo "            <line choice=\"format.$fid.$pid\"/>"
+        done
+        echo '        </line>'
     done
     for prow in "${PLUGIN_ROWS[@]}"; do
         for frow in "${FORMAT_ROWS[@]}"; do
@@ -214,20 +218,20 @@ xml=$DIST/distribution.xml
         done
     done
     echo '    </choices-outline>'
-    for prow in "${PLUGIN_ROWS[@]}"; do
-        pid=$(field "$prow" 1); pname=$(field "$prow" 2); pdesc=$(field "$prow" 3)
-        echo "    <choice id=\"$pid\" title=\"$pname\" description=\"$pdesc. Installed in each format ticked below.\"/>"
-    done
     for frow in "${FORMAT_ROWS[@]}"; do
         fid=$(field "$frow" 1); ftitle=$(field "$frow" 2)
         location=$(field "$frow" 4); purpose=$(field "$frow" 5)
-        echo "    <choice id=\"format.$fid\" title=\"$ftitle\" description=\"Installs the plugins ticked above into $location, $purpose.\"/>"
+        echo "    <choice id=\"format.$fid\" title=\"$ftitle\" description=\"Installs the plugins ticked below into $location, $purpose.\"/>"
+        for prow in "${PLUGIN_ROWS[@]}"; do
+            pid=$(field "$prow" 1); pname=$(field "$prow" 2); pdesc=$(field "$prow" 3)
+            echo "    <choice id=\"format.$fid.$pid\" title=\"$pname\" description=\"$pdesc. Installs into $location.\"/>"
+        done
     done
     for prow in "${PLUGIN_ROWS[@]}"; do
         pid=$(field "$prow" 1)
         for frow in "${FORMAT_ROWS[@]}"; do
             fid=$(field "$frow" 1)
-            echo "    <choice id=\"$pid.$fid\" visible=\"false\" selected=\"choices['$pid'].selected &amp;&amp; choices['format.$fid'].selected\">"
+            echo "    <choice id=\"$pid.$fid\" visible=\"false\" selected=\"choices['format.$fid'].selected &amp;&amp; choices['format.$fid.$pid'].selected\">"
             echo "        <pkg-ref id=\"com.scannou.kathos.$pid.$fid\"/>"
             echo '    </choice>'
         done

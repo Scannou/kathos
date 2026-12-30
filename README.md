@@ -371,11 +371,10 @@ The installer is signed with a Developer ID and notarized by Apple, so it
 opens with a double-click. (Releases before 0.3.0 were unsigned; their release
 notes say how to open them.)
 
-The installer's Installation Type step has a box
-per plugin and, below them, a box per format, all ticked to begin with. Untick
-what you do not want: the ticked plugins are installed in the ticked formats,
-so you can install, say, only Kathos Analyzer and Kathos Meter as VST3 and Audio
-Unit:
+The installer's Installation Type step has four format groups, with a box per
+plugin inside each group, all ticked to begin with. Untick what you do not want:
+the ticked plugins are installed in the ticked formats, so you can install, say,
+only Kathos Analyzer and Kathos Meter as VST3 and Audio Unit:
 
 | Format | Installs to |
 |---|---|
