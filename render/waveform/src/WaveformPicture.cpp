@@ -270,8 +270,37 @@ void WaveformPicture::drawLane(const WaveformStrip& strip, const WaveformStrip::
             if (bodyBottom > bodyTop) shapes[count++] = {bodyTop, bodyBottom, colour, 1.0};
         }
 
-        for (int row = first; row < last; ++row) {
+        // Between two edges all rows are the same: what is there before is the
+        // background everywhere.
+        const auto nextEdge = [&](int row) {
+            int next = last;
+            const auto edge = [&](double y) {
+                // The row it lies in, and the one after it.
+                for (const int at : {static_cast<int>(std::floor(y)), static_cast<int>(std::floor(y)) + 1}) {
+                    if (at > row) next = std::min(next, at);
+                }
+            };
+            edge(top);
+            edge(bottom);
+            for (size_t i = 0; i < count; ++i) {
+                edge(shapes[i].top);
+                edge(shapes[i].bottom);
+            }
+            if (_settings.markOver) {
+                edge(fullTop - 0.5);
+                edge(fullBottom - 0.5);
+            }
+            return next;
+        };
+        for (int row = first, same = first; row < last; ++row) {
             uint32_t& pixel = out[static_cast<size_t>(row) * stride + static_cast<size_t>(c)];
+            if (_settings.fill != FillGlow) {
+                if (row < same) {
+                    pixel = out[static_cast<size_t>(row - 1) * stride + static_cast<size_t>(c)];
+                    continue;
+                }
+                same = nextEdge(row);
+            }
             if (_settings.markOver && (row + 0.5 < fullTop || row + 0.5 > fullBottom)) {
                 pixel = blend(pixel, ink[ColorOver], covered(row, top, bottom));
             } else if (_settings.fill == FillGlow) {
