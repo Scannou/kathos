@@ -325,10 +325,15 @@ void PluginBase::updateDisplayDelay(double sampleRate, double age) {
     }
     _followedDelay.store(followed, std::memory_order_relaxed);
     // Nobody listens to a bounce, and the meter has to have all of it.
-    const double delay =
-        renderingOffline() ? 0.0 : std::clamp(followed + delayOffsetMs() / 1000.0, 0.0, kDisplayDelayMax);
+    double delay = renderingOffline() ? 0.0 : std::clamp(followed + delayOffsetMs() / 1000.0, 0.0, kDisplayDelayMax);
+    if (AudioRing* ring = history()) {
+        const auto wanted = static_cast<uint64_t>(std::llround(delay * sampleRate));
+        // At the highest sample rates the ring is too short for the longest delays:
+        // the settings show the one there is.
+        const uint64_t frames = ring->setReadDelay(wanted);
+        if (frames < wanted) delay = static_cast<double>(frames) / sampleRate;
+    }
     _displayDelay.store(delay, std::memory_order_relaxed);
-    if (AudioRing* ring = history()) ring->setReadDelay(static_cast<uint64_t>(std::llround(delay * sampleRate)));
 }
 
 void PluginBase::setFollowsOutputLatency(bool follow) {

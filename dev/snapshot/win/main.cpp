@@ -572,6 +572,12 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
 void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, const std::string& name) {
     const std::vector<std::wstring> all{L"Analyzer", L"Vectorscope", L"Spectrogram", L"Meter", L"Tuner", L"Compass", L"Waveform"};
     const auto shown = [&all] { return std::count_if(all.begin(), all.end(), [](const auto& t) { return panelWindow(t) != nullptr; }); };
+    // The Meter beside other panels: a new suite has it along the top.
+    loadState(plugin, "layout.count=7\nlayout.0.kind=1\nlayout.0.value=7574\n"
+                      "layout.1.kind=2\nlayout.1.value=5207\nlayout.2.kind=0\nlayout.2.value=2\n"
+                      "layout.3.kind=0\nlayout.3.value=0\nlayout.4.kind=2\nlayout.4.value=5209\n"
+                      "layout.5.kind=0\nlayout.5.value=1\nlayout.6.kind=0\nlayout.6.value=3\n");
+    pump(0.5);
     const auto before = shown();
     require(before >= 3, "only " + std::to_string(before) + " panels");
     const HWND suite = editorWindow();
@@ -630,6 +636,19 @@ void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, co
     click(meter, buttonX(meter, 2), kButtonY);
     require(panelWindow(L"Meter") == nullptr && shown() == before - 1, "Hide does not hide the Meter");
     saveWindow(g_window, folder / (name + "-8-hidden.png"));
+
+    // The Tuner above the Spectrogram runs along its time. Hidden, the
+    // Spectrogram is gone when the Tuner is drawn at its new size.
+    loadState(plugin, "layout.count=3\nlayout.0.kind=2\nlayout.0.value=5000\nlayout.1.kind=0\nlayout.1.value=4\n"
+                      "layout.2.kind=0\nlayout.2.value=2\n");
+    pump(0.5);
+    const HWND tuner = panelWindow(L"Tuner");
+    require(panelWindow(L"Spectrogram") && tuner && shown() == 2, "the Tuner and the Spectrogram alone do not show");
+    const LONG tunerHeight = sizeOf(tuner).cy;
+    loadState(plugin, "layout.count=1\nlayout.0.kind=0\nlayout.0.value=4\n");
+    pump(0.4);
+    require(panelWindow(L"Spectrogram") == nullptr && sizeOf(tuner).cy > tunerHeight, "the Tuner does not take the Spectrogram's place");
+    saveWindow(g_window, folder / (name + "-9-tuner.png"));
 }
 
 struct Editor {

@@ -40,6 +40,7 @@ using namespace kathos::ui;
     BOOL _dark;
     BOOL _dragging;           // the picture follows the mouse
     NSRect _dragArea;         // as last drawn: where the cursor says so
+    BOOL _dragsUpDown;
     KathosPictureLayerView *_liveView;
     KathosPictureLayerView *_overlayView;   // nil without an overlay
 }
@@ -107,14 +108,17 @@ using namespace kathos::ui;
     _picture->drawStill(canvas, [self pictureSize], _dark);
     const kathos::ui::Rect drag = _picture->dragArea();
     const NSRect area = NSMakeRect(drag.x, drag.y, drag.w, drag.h);
-    if (NSEqualRects(area, _dragArea)) return;
+    const BOOL upDown = _picture->dragsUpDown();
+    if (NSEqualRects(area, _dragArea) && upDown == _dragsUpDown) return;
     _dragArea = area;
+    _dragsUpDown = upDown;
     [self.window invalidateCursorRectsForView:self];
 }
 
 - (void)resetCursorRects {
     [super resetCursorRects];
-    if (!NSIsEmptyRect(_dragArea)) [self addCursorRect:_dragArea cursor:NSCursor.resizeLeftRightCursor];
+    if (NSIsEmptyRect(_dragArea)) return;
+    [self addCursorRect:_dragArea cursor:_dragsUpDown ? NSCursor.resizeUpDownCursor : NSCursor.resizeLeftRightCursor];
 }
 
 - (void)drawLive {

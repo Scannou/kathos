@@ -95,6 +95,8 @@ struct Font {
     bool tabularDigits = false;   // digits of one width, so that numbers do not jitter
     double tracking = 0.0;        // points between letters, on top of the font's own
     bool monospaced = false;      // the system's font for code, every letter of one width
+
+    bool operator==(const Font&) const = default;
 };
 
 // A colour at a place (0..1) along a gradient.
@@ -114,6 +116,8 @@ struct TextRun {
     Font font;
     Colour colour;
     double raise = 0.0;   // points above the line's baseline
+
+    bool operator==(const TextRun&) const = default;
 };
 
 class Canvas {

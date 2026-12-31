@@ -58,8 +58,8 @@ public:
           _measurement(measurement) {
         _view.onResetPeaks = [this] { resetPeaks(); };
         _view.onResetLoudness = [this] { resetLoudness(); };
-        _view.onFiguresWidth = [this](int width) {
-            _settings.figuresWidth = width;
+        _view.onFiguresSize = [this](int size) {
+            draggedSize() = size;
             edited();
         };
         apply();
@@ -67,6 +67,9 @@ public:
     ~MeterEditor() override { close(); }
 
 private:
+    // The figures' size as dragged, in the direction the meter is drawn.
+    int& draggedSize() { return _view.vertical() ? _settings.figuresHeight : _settings.figuresWidth; }
+
     Presets factoryPresets() const override { return ::factoryPresets(); }
 
     void apply() override {
@@ -91,14 +94,14 @@ private:
     }
 
     kathos::ui::Menu menuItems() override {
-        const bool dragged = _settings.figuresWidth != 0;
+        const bool dragged = draggedSize() != 0;
         return {
             kathos::ui::menuLine(),
             {"Reset Peaks", [this] { resetPeaks(); }},
             {"Reset Loudness", [this] { resetLoudness(); }},
             {"Reset Divider",
              [this] {
-                 _settings.figuresWidth = 0;
+                 draggedSize() = 0;
                  editedInView();
              },
              false, dragged},

@@ -9,6 +9,9 @@
 #include "System.h"
 
 #include "kathos/render/ColourMix.h"
+#include "kathos/render/TextKey.h"
+
+#include <kathos/core/RecentCache.h>
 
 #include <d2d1effects.h>
 #include <dwrite_1.h>
@@ -90,7 +93,7 @@ struct TextPiece {
     double width = 0.0, ascent = 0.0, descent = 0.0;
 };
 
-TextPiece pieceOf(const std::string& text, const Font& font) {
+TextPiece makePiece(const std::string& text, const Font& font) {
     TextPiece piece;
     // Whole points, as the Mac measures text.
     piece.ascent = std::ceil(kAscent * font.size);
@@ -123,6 +126,13 @@ TextPiece pieceOf(const std::string& text, const Font& font) {
     return piece;
 }
 
+// Laying a text out takes longer than drawing it, and most are the same from one
+// frame to the next.
+const TextPiece& pieceOf(const std::string& text, const Font& font) {
+    static RecentCache<TextKey, TextPiece, TextKeyHash> pieces(kRecentTexts);
+    return pieces.get({text, font}, [&] { return makePiece(text, font); });
+}
+
 // The pieces of a line on one baseline, and the line's size round it.
 struct TextLine {
     std::vector<TextPiece> pieces;
@@ -132,11 +142,11 @@ struct TextLine {
 TextLine lineOf(const std::vector<TextRun>& runs) {
     TextLine line;
     for (const TextRun& run : runs) {
-        TextPiece piece = pieceOf(run.text, run.font);
+        const TextPiece& piece = pieceOf(run.text, run.font);
         line.width += piece.width;
         line.ascent = std::max(line.ascent, piece.ascent + run.raise);
         line.descent = std::max(line.descent, piece.descent - run.raise);
-        line.pieces.push_back(std::move(piece));
+        line.pieces.push_back(piece);
     }
     return line;
 }
@@ -513,7 +523,7 @@ FontHeight Canvas::fontHeight(const Font& font) {
 }
 
 Size Canvas::textSize(const std::string& text, const Font& font) {
-    const TextPiece piece = pieceOf(text, font);
+    const TextPiece& piece = pieceOf(text, font);
     return {piece.width, piece.ascent + piece.descent};
 }
 

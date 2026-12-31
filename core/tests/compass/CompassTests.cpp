@@ -16,6 +16,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 #include <initializer_list>
 #include <random>
 #include <set>
@@ -441,6 +442,11 @@ TEST_CASE("Compass settings: sanitizing, state text, themes") {
     CHECK(old.sanitized().rangeDb == kDefaultRangeDb);
     old.rangeDb = 40;
     CHECK(old.sanitized().rangeDb == 36);
+    // Whatever a damaged state holds.
+    old.rangeDb = std::numeric_limits<int>::min();
+    CHECK(old.sanitized().rangeDb == 18);
+    old.rangeDb = std::numeric_limits<int>::max();
+    CHECK(old.sanitized().rangeDb == 60);
     CHECK(s.releaseMs == kMinReleaseMs);
     CHECK(s.gateDb == kMaxGateDb);
     CHECK(s.leanCents == 20);

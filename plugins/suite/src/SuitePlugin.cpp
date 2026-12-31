@@ -53,7 +53,9 @@ namespace {
     // The window a new suite opens in, and the Classic preset's.
     constexpr uint32_t kDefaultWidth = 1400;
     constexpr uint32_t kDefaultHeight = 700;
-
+    // At that size the meter's divider in the first preset, which has it for a
+    // larger one, is in the line between the panels below.
+    constexpr const char* kDefaultMeterFigures = "meter.figures_width=364\n";
 
     // `text` without the arrangement: the panels' settings only.
     std::string panelSettings(std::string_view text) {
@@ -62,6 +64,15 @@ namespace {
             out += kathos::withKeyPrefix(kathos::withoutKeyPrefix(text, prefix), prefix);
         }
         return out;
+    }
+
+    // `text` with `line` ("key=value\n") in place of the one with its key.
+    std::string withSetting(std::string text, std::string_view line) {
+        const std::string key(line.substr(0, line.find('=') + 1));
+        size_t at = text.rfind('\n' + key);
+        if (at == std::string::npos) return text.append(line);
+        ++at;
+        return text.replace(at, text.find('\n', at) + 1 - at, line);
     }
 
     // Tuner or compass settings in the meter's colours and appearance: both
@@ -87,14 +98,20 @@ namespace {
         return t;
     }
 
-    // Waveform settings in the other panels' colours: the meter's, and the
-    // vectorscope's for the bands.
+    // Waveform settings in the other panels' colours: the meter's theme, or its
+    // colours with the vectorscope's for the bands.
     kathos::waveform::WaveformSettings likeOthers(const kathos::meter::MeterSettings& meter,
                                                   const kathos::scope::ScopeSettings& scope) {
         kathos::waveform::WaveformSettings w;
-        kathos::waveform::coloursFrom(meter.light, scope.light, w.light);
-        kathos::waveform::coloursFrom(meter.dark, scope.dark, w.dark);
-        w.theme = kathos::waveform::themeMatching(w);
+        if (const int theme = kathos::meter::themeMatching(meter); theme > 0) {
+            kathos::waveform::applyTheme(w, theme);
+        } else {
+            kathos::waveform::coloursFrom(meter.light, scope.light.bands, w.light);
+            kathos::waveform::coloursFrom(meter.dark, scope.dark.bands, w.dark);
+            w.light[kathos::waveform::ColorWave] = meter.light[kathos::meter::ColorLevel];
+            w.dark[kathos::waveform::ColorWave] = meter.dark[kathos::meter::ColorLevel];
+            w.theme = kathos::waveform::themeMatching(w);
+        }
         w.appearance = meter.appearance;
         return w;
     }
@@ -154,11 +171,11 @@ kathos::PresetStore SuitePlugin::presets() const {
 // The first is what a new suite starts with.
 std::vector<std::pair<std::string, std::string>> SuitePlugin::factoryPresets() {
     return {
-        {"Horizontal (Monokai)", kSuitePresetHorizontal},
-        {"Vertical (P3 amber)", kSuitePresetVertical},
-        // For a whole screen, with the waveform.
+        // These two for a whole screen, with the waveform.
         {"Vertical, Meter on Top (P3 amber)", std::string(kSuiteLayoutTopMeter) + kSuiteSettingsLongMeter},
         {"Vertical, Meter at the Bottom (P3 amber)", std::string(kSuiteLayoutBottomMeter) + kSuiteSettingsLongMeter},
+        {"Horizontal (Monokai)", kSuitePresetHorizontal},
+        {"Vertical (P3 amber)", kSuitePresetVertical},
         // The tuner and the compass too.
         {"Vertical, All Panels (P3 amber)", kSuitePresetVerticalAll},
         // The vectorscope over the tuner, the analyzer over the spectrogram,
@@ -274,7 +291,7 @@ std::string SuitePlugin::defaultSettings() const {
     const std::string factory = factoryPresets().front().second;
     kathos::suite::Layout layout;
     if (!layout.decode(saved)) layout.decode(factory);
-    return layout.encode() + panelSettings(factory);
+    return layout.encode() + withSetting(panelSettings(factory), kDefaultMeterFigures);
 }
 
 std::unique_ptr<kathos::Editor> SuitePlugin::createEditor(uint32_t width, uint32_t height) {

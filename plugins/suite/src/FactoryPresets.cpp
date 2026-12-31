@@ -681,36 +681,42 @@ meter.dark.loudness=4280716242
 
 // Two for a whole screen, with the meter as a long LED strip along one edge, all
 // its figures beside it; the waveform against the spectrogram, the vectorscope
-// against the analyzer; all P3 amber. They differ in the arrangement, and in the
-// width of the meter's figures: at this size its divider is in line with the middle
-// of the vectorscope's diamond.
-// Above the rest, the waveform over the spectrogram:
+// against the analyzer; all P3 amber. They differ in the arrangement, in the
+// waveform's look and in the width of the meter's figures, which is made for the
+// size they open at.
+// Above the rest, the waveform (its bands as layers) over the spectrogram; the
+// meter's divider goes on in the line between the panels below it:
 const char* const kSuiteLayoutTopMeter = R"kathos(
-editor_width=2560
-editor_height=1409
+editor_width=1800
+editor_height=1129
 layout.count=9
 layout.0.kind=2
-layout.0.value=1589
+layout.0.value=1707
 layout.1.kind=0
 layout.1.value=3
 layout.2.kind=2
 layout.2.value=3920
 layout.3.kind=1
-layout.3.value=7440
+layout.3.value=7308
 layout.4.kind=0
 layout.4.value=6
 layout.5.kind=0
 layout.5.value=1
 layout.6.kind=1
-layout.6.value=7440
+layout.6.value=7318
 layout.7.kind=0
 layout.7.value=2
 layout.8.kind=0
 layout.8.value=0
-meter.figures_width=359
+meter.figures_width=471
+waveform.color_mode=0
+waveform.fill=2
+waveform.grid_opacity=10
+waveform.text_size=12
 )kathos";
 
-// Below the rest, the spectrogram over the waveform:
+// Below the rest, the spectrogram over the waveform; the meter's divider is in line
+// with the middle of the vectorscope's diamond:
 const char* const kSuiteLayoutBottomMeter = R"kathos(
 editor_width=2560
 editor_height=1409
@@ -734,6 +740,9 @@ layout.7.value=1
 layout.8.kind=0
 layout.8.value=3
 meter.figures_width=378
+waveform.color_mode=1
+waveform.grid_opacity=0
+waveform.text_size=10
 )kathos";
 
 // Their panels' settings.
@@ -951,14 +960,11 @@ waveform.show_auto_tag=1
 waveform.range_db=52
 waveform.show_rms=1
 waveform.mark_over=0
-waveform.color_mode=1
 waveform.low_hz=200
 waveform.high_hz=2000
 waveform.show_levels=1
 waveform.show_times=0
 waveform.show_names=1
-waveform.grid_opacity=0
-waveform.text_size=10
 waveform.appearance=0
 waveform.theme=12
 waveform.light.background=4294439914

@@ -43,12 +43,14 @@ public:
     // What a click at `p` would reset (uses the last layout drawn).
     HitArea hitTest(ui::Point p) const;
 
-    // Horizontal: where the divider before the figures can be taken, empty
-    // without one, and how wide they are and can be (in the last layout drawn).
+    // Where the divider before the figures can be taken, empty without one, and
+    // how wide they are and can be, or how high in a vertical panel (in the last
+    // layout drawn).
     ui::Rect dividerArea() const;
-    double figuresWidth() const { return _layout.figuresWidth; }
-    double minFiguresWidth() const { return _layout.minFiguresWidth; }
-    double maxFiguresWidth() const { return _layout.maxFiguresWidth; }
+    bool vertical() const { return _layout.vertical; }
+    double figuresSize() const { return _layout.figuresSize; }
+    double minFiguresSize() const { return _layout.minFiguresSize; }
+    double maxFiguresSize() const { return _layout.maxFiguresSize; }
 
 private:
     void drawDigital(ui::Canvas &canvas, const DisplaySettings &s, const Snapshot &snap, Pass pass);

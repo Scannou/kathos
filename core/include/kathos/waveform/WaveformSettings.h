@@ -65,8 +65,12 @@ constexpr const char* kColorNames[kColorCount] = {"Background", "Text", "Wave", 
 
 // --- Themes ---
 //
-// The same names and order as the other plugins' themes: Kathos Meter's
-// background, text, level and over colours, and Kathos Vectorscope's bands.
+// The same names and order as the other plugins' themes, with Kathos Meter's
+// background, text and over colours. The bands are the waveform's own: Kathos
+// Vectorscope's are amber, green and blue in most themes, and as the lows fill
+// most of a wave, every theme looked the same amber. Here the lows, and the wave
+// in one colour, have the theme's main colour (the vectorscope's trace), the mids
+// a muted neighbour of it, and the highs an accent that stands out against both.
 
 struct WaveformTheme {
     const char* name;
@@ -77,13 +81,38 @@ struct WaveformTheme {
 constexpr int kThemeCount = meter::kMeterThemeCount;
 static_assert(scope::kThemeCount == kThemeCount);
 
+struct WaveformBands {
+    uint32_t light[kBandCount];   // low, mid, high
+    uint32_t dark[kBandCount];
+};
+
+inline constexpr WaveformBands kThemeBands[] = {
+    {{0xFF1B8A3A, 0xFF759F59, 0xFF976C00}, {0xFF33FF66, 0xFF88CD47, 0xFFFFC861}},   // Custom
+    {{0xFF2E7DD1, 0xFF53A2D5, 0xFF9C6800}, {0xFF4DA3F0, 0xFF3689B2, 0xFFF0B866}},   // Default (Blue)
+    {{0xFF1B8A3A, 0xFF759F59, 0xFF976C00}, {0xFF33FF66, 0xFF88CD47, 0xFFFFC861}},   // Classic (Green)
+    {{0xFF5E81AC, 0xFF7EA2BC, 0xFF8F6F26}, {0xFF88C0D0, 0xFF769FA3, 0xFFEBCB8B}},   // Nord
+    {{0xFF8B5CF6, 0xFF8C94FD, 0xFF078396}, {0xFFBD93F9, 0xFF8A82CA, 0xFF8BE9FD}},   // Dracula
+    {{0xFFD65D0E, 0xFFDD9150, 0xFF597E70}, {0xFFFE8019, 0xFFBE771D, 0xFF83A598}},   // Gruvbox
+    {{0xFF268BD2, 0xFF5AAED6, 0xFF926E06}, {0xFF268BD2, 0xFF0D7196, 0xFFE0B03A}},   // Solarized
+    {{0xFF3D59A1, 0xFF7074AD, 0xFFB35711}, {0xFF7AA2F7, 0xFF7980BF, 0xFFFF9E64}},   // Tokyo Night
+    {{0xFF8839EF, 0xFF847DF9, 0xFF288579}, {0xFFCBA6F7, 0xFF9A91CC, 0xFF94E2D5}},   // Catppuccin
+    {{0xFF4E9A06, 0xFF62B976, 0xFF088395}, {0xFFA6E22E, 0xFF73C268, 0xFF66D9EF}},   // Monokai
+    {{0xFFE8551A, 0xFFF6857D, 0xFF7C60BD}, {0xFFFF6B35, 0xFFC75B56, 0xFFB79CFF}},   // Sunset
+    {{0xFF1B8A3A, 0xFF759F59, 0xFF966C00}, {0xFF4CFF7C, 0xFF8BCE5C, 0xFFFFC85A}},   // P31 green
+    {{0xFFB86A00, 0xFF6B8E12, 0xFF2A8FA8}, {0xFFFFB000, 0xFFCA9F35, 0xFF59CEDF}},   // P3 amber
+    {{0xFF3C434B, 0xFF595E64, 0xFF2378C2}, {0xFFE6EDF2, 0xFFC8CCD0, 0xFF6FB7FF}},   // P4 white
+    {{0xFF2D6CC0, 0xFF4B92C5, 0xFF847503}, {0xFF6FB7FF, 0xFF579BC3, 0xFFF2E27A}},   // P7 blue
+    {{0xFF1B9A44, 0xFF4EB689, 0xFF2B76C3}, {0xFF2FD35A, 0xFF03AD75, 0xFF3B9CFF}},   // Studio
+};
+static_assert(std::size(kThemeBands) == kThemeCount);
+
 // `meter` holds a meter theme's colours, or its settings' in the same order.
-inline void coloursFrom(const uint32_t* meter, const scope::ScopeColors& scope, uint32_t* out) {
+inline void coloursFrom(const uint32_t* meter, const uint32_t* bands, uint32_t* out) {
     out[ColorBackground] = meter[0];
     out[ColorText] = meter[1];
-    out[ColorWave] = meter[2];
+    out[ColorWave] = bands[BandLow];
     out[ColorOver] = meter[4];
-    std::copy(std::begin(scope.bands), std::end(scope.bands), out + ColorLow);
+    std::copy(bands, bands + kBandCount, out + ColorLow);
 }
 
 inline const std::array<WaveformTheme, kThemeCount>& waveformThemes() {
@@ -91,8 +120,8 @@ inline const std::array<WaveformTheme, kThemeCount>& waveformThemes() {
         std::array<WaveformTheme, kThemeCount> t{};
         for (int i = 0; i < kThemeCount; ++i) {
             t[i].name = meter::kMeterThemes[i].name;
-            coloursFrom(meter::kMeterThemes[i].light, scope::kThemes[i].light, t[i].light);
-            coloursFrom(meter::kMeterThemes[i].dark, scope::kThemes[i].dark, t[i].dark);
+            coloursFrom(meter::kMeterThemes[i].light, kThemeBands[i].light, t[i].light);
+            coloursFrom(meter::kMeterThemes[i].dark, kThemeBands[i].dark, t[i].dark);
         }
         return t;
     }();
@@ -130,8 +159,8 @@ struct WaveformSettings {
     // Appearance
     int appearance = AppearanceAuto;
     int theme = kDefaultTheme;    // index into waveformThemes(); 0 = custom colors
-    uint32_t light[kColorCount] = {0xFFF0F4F9, 0xFF2F3D52, 0xFF2D6CC0, 0xFFD70015, 0xFFB86A00, 0xFF1B8A3A, 0xFF2D6CC0};
-    uint32_t dark[kColorCount] = {0xFF0A0E15, 0xFFC4D6EC, 0xFF6FB7FF, 0xFFFF453A, 0xFFFFB000, 0xFF4CFF7C, 0xFF6FB7FF};
+    uint32_t light[kColorCount] = {0xFFF0F4F9, 0xFF2F3D52, 0xFF2D6CC0, 0xFFD70015, 0xFF2D6CC0, 0xFF4B92C5, 0xFF847503};
+    uint32_t dark[kColorCount] = {0xFF0A0E15, 0xFFC4D6EC, 0xFF6FB7FF, 0xFFFF453A, 0xFF6FB7FF, 0xFF579BC3, 0xFFF2E27A};
 
     // A copy with every value inside the range the controls offer (state
     // loaded from disk is untrusted).

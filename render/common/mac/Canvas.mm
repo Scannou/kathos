@@ -9,7 +9,14 @@
 
 #import "kathos/render/ThemeColor.h"
 
+#include "kathos/render/TextKey.h"
+
+#include <kathos/core/RecentCache.h>
+
+#import <CoreText/CoreText.h>
+
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <tuple>
 
@@ -86,6 +93,67 @@ NSAttributedString* attributed(const std::vector<TextRun>& runs) {
         [text appendAttributedString:[[NSAttributedString alloc] initWithString:@(run.text.c_str()) attributes:attrs]];
     }
     return text;
+}
+
+// A text laid out, which takes longer than drawing it: most are the same from
+// one frame to the next.
+struct KeptLine {
+    NSSize size{};          // as AppKit measures it
+    double ascent = 0.0;    // from the top to the baseline, where AppKit puts it
+    id line = nil;          // a CTLineRef; nil: `text` is for AppKit to draw
+    NSAttributedString* text = nil;
+};
+
+id lineOf(NSAttributedString* text) {
+    return CFBridgingRelease(CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text));
+}
+
+// AppKit has the baseline a whole number of points below the top.
+double ascentOf(const Font& font) { return std::round(nsFont(font).ascender); }
+
+// Drawn in the context's fill colour.
+const KeptLine& keptLine(const std::string& text, const Font& font) {
+    static RecentCache<TextKey, KeptLine, TextKeyHash> lines(kRecentTexts);
+    return lines.get({text, font}, [&] {
+        NSString* string = @(text.c_str());
+        NSMutableDictionary* attrs = attributes(font, nullptr);
+        KeptLine kept;
+        kept.size = [string sizeWithAttributes:attrs];
+        kept.ascent = ascentOf(font);
+        attrs[(__bridge NSString*)kCTForegroundColorFromContextAttributeName] = @YES;
+        kept.line = lineOf([[NSAttributedString alloc] initWithString:string attributes:attrs]);
+        return kept;
+    });
+}
+
+struct RunsHash {
+    size_t operator()(const std::vector<TextRun>& runs) const {
+        size_t hash = runs.size();
+        for (const TextRun& run : runs) mixHash(hash, TextKeyHash()({run.text, run.font}));
+        return hash;
+    }
+};
+
+// Several pieces, in their own colours.
+const KeptLine& keptLine(const std::vector<TextRun>& runs) {
+    static RecentCache<std::vector<TextRun>, KeptLine, RunsHash> lines(kRecentTexts);
+    return lines.get(runs, [&] {
+        KeptLine kept;
+        kept.text = attributed(runs);
+        kept.size = kept.text.size;
+        if (std::all_of(runs.begin(), runs.end(), [](const TextRun& run) { return run.raise == 0.0; })) {
+            for (const TextRun& run : runs) kept.ascent = std::max(kept.ascent, ascentOf(run.font));
+            kept.line = lineOf(kept.text);
+        }
+        return kept;
+    });
+}
+
+void drawLine(CGContextRef ctx, const KeptLine& kept, Point corner) {
+    const bool down = NSGraphicsContext.currentContext.isFlipped;
+    CGContextSetTextMatrix(ctx, down ? CGAffineTransformMakeScale(1.0, -1.0) : CGAffineTransformIdentity);
+    CGContextSetTextPosition(ctx, corner.x, down ? corner.y + kept.ascent : corner.y + kept.size.height - kept.ascent);
+    CTLineDraw((__bridge CTLineRef)kept.line, ctx);
 }
 
 // Calls draw(gradient) with a gradient through the stops.
@@ -217,21 +285,24 @@ FontHeight Canvas::fontHeight(const Font& font) {
 }
 
 Size Canvas::textSize(const std::string& text, const Font& font) {
-    const NSSize size = [@(text.c_str()) sizeWithAttributes:attributes(font, nullptr)];
+    const NSSize& size = keptLine(text, font).size;
     return {size.width, size.height};
 }
 
 void Canvas::drawText(const std::string& text, Point corner, const Font& font, Colour colour) {
-    [@(text.c_str()) drawAtPoint:NSMakePoint(corner.x, corner.y) withAttributes:attributes(font, &colour)];
+    CGContextSetFillColorWithColor(cg(_context), cgColor(colour));
+    drawLine(cg(_context), keptLine(text, font), corner);
 }
 
 Size Canvas::textSize(const std::vector<TextRun>& runs) {
-    const NSSize size = attributed(runs).size;
+    const NSSize& size = keptLine(runs).size;
     return {size.width, size.height};
 }
 
 void Canvas::drawText(const std::vector<TextRun>& runs, Point corner) {
-    [attributed(runs) drawAtPoint:NSMakePoint(corner.x, corner.y)];
+    const KeptLine& kept = keptLine(runs);
+    if (kept.line) drawLine(cg(_context), kept, corner);
+    else [kept.text drawAtPoint:NSMakePoint(corner.x, corner.y)];
 }
 
 } // namespace kathos::ui

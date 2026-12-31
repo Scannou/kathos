@@ -7,14 +7,29 @@
 
 namespace kathos::ui {
 
+namespace {
+
+// Trying takes long, and windows ask on every frame, on the host's main thread.
+constexpr ULONGLONG kTryAgainMilliseconds = 1000;
+ULONGLONG tryAgainAt = 0;
+
+} // namespace
+
 std::shared_ptr<GraphicsDevice> GraphicsDevice::shared() {
     static std::weak_ptr<GraphicsDevice> inUse;
     std::shared_ptr<GraphicsDevice> device = inUse.lock();
     if (!device || device->_lost) {
+        if (GetTickCount64() < tryAgainAt) return nullptr;
         device = make();
         inUse = device;
+        if (!device) tryAgainAt = GetTickCount64() + kTryAgainMilliseconds;
     }
     return device;
+}
+
+void GraphicsDevice::useless() {
+    _lost = true;
+    tryAgainAt = GetTickCount64() + kTryAgainMilliseconds;
 }
 
 std::shared_ptr<GraphicsDevice> GraphicsDevice::make() {

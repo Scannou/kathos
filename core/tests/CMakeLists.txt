@@ -4,6 +4,7 @@ add_executable(kathos-core-tests
     AutoTopTests.cpp
     PassThroughTests.cpp
     PresetStoreTests.cpp
+    RecentCacheTests.cpp
     StateCodecTests.cpp
     compass/CompassTests.cpp
     meter/DetectorsTests.cpp

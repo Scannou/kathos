@@ -139,6 +139,8 @@ public:
     }
     float latest() const { return _size ? at(_size - 1) : _current; }
 
+    bool operator==(const LoudnessHistory&) const = default;
+
 private:
     std::array<float, kCapacity> _values{};
     size_t _position = 0;

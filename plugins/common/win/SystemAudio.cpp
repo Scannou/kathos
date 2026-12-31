@@ -43,6 +43,9 @@ constexpr std::chrono::milliseconds kDeviceCheck{1000};
 // While nothing plays there are no packets at all. After this long the time that
 // passes is handed over as silence, so that displays move on.
 constexpr std::chrono::milliseconds kQuiet{40};
+// At most this much at a time: the clock goes on while the PC sleeps, and hours of
+// silence are nothing to show.
+constexpr double kMostQuietSeconds = 1.0;
 constexpr REFERENCE_TIME kBuffer = 2'000'000;   // 200 ms, in units of 100 ns
 
 struct CoTaskFree {
@@ -168,11 +171,14 @@ struct SystemAudioCapture::Impl {
     void listen(std::promise<bool> started) {
         ComPtr<IMMDeviceEnumerator> devices;
         Loopback loopback;
-        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices))) ||
-            !loopback.open(devices.Get())) {
+        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices)))) {
             started.set_value(false);
             return;
         }
+        // Without an output device, as with headphones that are still off, it
+        // listens all the same: one is looked for at every check below. Not a
+        // failure, for which the app would open the microphone instead.
+        loopback.open(devices.Get());
         started.set_value(true);
         DWORD task = 0;
         const HANDLE priority = AvSetMmThreadCharacteristicsW(L"Audio", &task);
@@ -183,7 +189,9 @@ struct SystemAudioCapture::Impl {
             // Another output became the default, or this one came back.
             if (now - checked >= kDeviceCheck) {
                 checked = now;
-                if (!loopback.isOpen() || Loopback::defaultOutput(devices.Get()) != loopback.output()) loopback.open(devices.Get());
+                if ((!loopback.isOpen() || Loopback::defaultOutput(devices.Get()) != loopback.output()) && loopback.open(devices.Get())) {
+                    heard = now;   // the time without a device was no silence
+                }
             }
             if (!loopback.isOpen()) continue;
             const bool there = loopback.read([&](const float* samples, uint32_t frames) {
@@ -193,7 +201,7 @@ struct SystemAudioCapture::Impl {
             if (!there) {
                 loopback.close();   // and tried again at the next check
             } else if (now - heard > kQuiet) {
-                const double seconds = std::chrono::duration<double>(now - heard).count();
+                const double seconds = std::min(std::chrono::duration<double>(now - heard).count(), kMostQuietSeconds);
                 handOver(nullptr, static_cast<uint32_t>(seconds * loopback.rate()), loopback.channels(), loopback.rate());
                 heard = now;
             }

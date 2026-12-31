@@ -24,8 +24,8 @@
 //  does (a spectrogram then rests on whole pixels).
 //  KATHOS_CLICK=x,y clicks the editor at that fraction of its width and height
 //  (0,0 is top left) just before the capture, after KATHOS_HOLD's stop: on Kathos
-//  Meter's bars or figures it resets them. KATHOS_CLICK=x,y,dx drags from there
-//  by dx points to the right, as Kathos Meter's divider.
+//  Meter's bars or figures it resets them. KATHOS_CLICK=x,y,dx,dy drags from
+//  there by dx points to the right and dy down, as Kathos Meter's divider.
 //  For Kathos Suite, where a panel is named Spectrum, Scope, Spectrogram, Meter, Tuner,
 //  Compass or Waveform:
 //  KATHOS_TOOLBAR=1 shows every panel's toolbar, as with the mouse over it.
@@ -582,19 +582,20 @@ int main(int argc, const char* argv[]) {
             [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0]];
         }
         if (const char* click = std::getenv("KATHOS_CLICK")) {
-            double fx = 0, fy = 0, dx = 0;
-            if (std::sscanf(click, "%lf,%lf,%lf", &fx, &fy, &dx) < 2) { std::fprintf(stderr, "click failed\n"); return 1; }
+            double fx = 0, fy = 0, dx = 0, dy = 0;
+            if (std::sscanf(click, "%lf,%lf,%lf,%lf", &fx, &fy, &dx, &dy) < 2) { std::fprintf(stderr, "click failed\n"); return 1; }
             const NSRect content = window.contentView.bounds;
             const NSPoint at = NSMakePoint(content.size.width * fx, content.size.height * (1.0 - fy));
             // The view a real click would reach.
             NSView* target = [window.contentView hitTest:at];
             if (!target) { std::fprintf(stderr, "nothing to click\n"); return 1; }
             [target mouseDown:mouseEvent(window, NSEventTypeLeftMouseDown, at)];
-            // To the side in steps, as a mouse moves.
+            // In steps, as a mouse moves.
             constexpr int kSteps = 8;
             NSPoint to = at;
-            for (int i = 1; dx != 0 && i <= kSteps; ++i) {
+            for (int i = 1; (dx != 0 || dy != 0) && i <= kSteps; ++i) {
                 to.x = at.x + dx * i / kSteps;
+                to.y = at.y - dy * i / kSteps;
                 [target mouseDragged:mouseEvent(window, NSEventTypeLeftMouseDragged, to)];
                 [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
             }

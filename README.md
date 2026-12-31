@@ -30,9 +30,14 @@ Kathos is free. If it is useful to you, you can
 
 ## Kathos Suite
 
-Horizontal (Monokai) preset, which a new suite starts with: the spectrogram
-over the analyzer's LED bars, the vectorscope over the meter; the two plots
-on the left end at the same x:
+Vertical, Meter on Top (P3 amber) preset, which a new suite starts with: the
+meter as a long strip, the waveform lined up with the spectrogram under it, the
+vectorscope and the analyzer beside them:
+
+![Kathos Suite, Vertical, Meter on Top (P3 amber) preset: the level meter across the top, the waveform over the spectrogram with every hit in the same place, the vectorscope over the analyzer](assets/screenshots/kathos-suite-meter-on-top.png)
+
+Horizontal (Monokai) preset: the spectrogram over the analyzer's LED bars, the
+vectorscope over the meter; the two plots on the left end at the same x:
 
 ![Kathos Suite: the spectrogram over the analyzer's LED bars, the vectorscope over the meter](assets/screenshots/kathos-suite.png)
 
@@ -42,12 +47,6 @@ history left of the needle, lined up with the spectrogram above: the same
 width and speed) and the compass with its chord shape:
 
 ![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below, the tuner's history under the spectrogram](assets/screenshots/kathos-suite-vertical-full.png)
-
-Vertical, Meter on Top (P3 amber) preset, for a whole screen: the meter as a
-long strip, the waveform lined up with the spectrogram under it, the
-vectorscope and the analyzer beside them:
-
-![Kathos Suite, Vertical, Meter on Top (P3 amber) preset: the level meter across the top, the waveform over the spectrogram with every hit in the same place, the vectorscope over the analyzer](assets/screenshots/kathos-suite-meter-on-top.png)
 
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
@@ -145,7 +144,7 @@ Or with analog VU meters:
 
 | Digital (Studio theme) | Analog VU: Vintage and Dark faces |
 |---|---|
-| ![Kathos Meter, vertical: PEAK and LOUDNESS bar groups with their scales, integrated loudness, LRA, TP MAX, PLR, correlation and balance below, on a test signal](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
+| ![Kathos Meter, vertical: PEAK and LOUDNESS bar groups with their scales, below the divider integrated loudness, LRA, TP MAX, PLR, correlation, balance, PSR and the trace of the last 60 seconds](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
 
 ![Kathos Meter, horizontal: the PEAK and LOUDNESS bars on the left, the figures in a column on the right](assets/screenshots/kathos-meter-horizontal.png)
 
@@ -171,8 +170,9 @@ Or with analog VU meters:
 - One meaning per colour: green level, amber near full scale or over the
   loudness target, red only for clipping
 - Vertical or horizontal (or whichever fits the panel); on small panels the
-  headers, the LUFS scale and the large figures give way to the bars. Horizontal,
-  the divider before the figures can be dragged to either side
+  headers, the LUFS scale and the large figures give way to the bars.
+  The divider before the figures can be dragged: to either side in a horizontal
+  panel; up in a vertical one, where PSR and the trace come into the room
 - Analog VU style: Vintage, Dark or theme-coloured needle faces, VU ballistics
   or DIN / BBC / Nordic style PPM, adjustable reference level, peak LED
 - The reset button starts a new loudness measurement and clears the clip
@@ -252,7 +252,7 @@ Or with analog VU meters:
 
 ## Kathos Waveform
 
-![Kathos Waveform: a drum loop, left over right, the kicks and the bass amber, the snares blue, red marks where they clip](assets/screenshots/kathos-waveform.png)
+![Kathos Waveform: a drum loop, left over right, the kicks and the bass blue, the snares and hats yellow, red marks where they clip](assets/screenshots/kathos-waveform.png)
 
 - The wave itself, scrolling: left over right, mid over side, or one signal
   (mid, left, right, side)
@@ -336,9 +336,9 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   every panel's settings. Right-click → Suite Presets saves and loads whole
   setups (the arrangement and every panel's settings), say one for the studio
   and one for playing live, and has "Use Current Settings for New Instances".
-  Factory presets: Horizontal (Monokai), which a new suite starts with,
-  Vertical (P3 amber), Vertical, Meter on Top and Vertical, Meter at the Bottom
-  (P3 amber) for a whole screen, with the waveform, Vertical, All Panels (P3
+  Factory presets: Vertical, Meter on Top (P3 amber), which a new suite starts
+  with, and Vertical, Meter at the Bottom, both for a whole screen, with the
+  waveform, Horizontal (Monokai), Vertical (P3 amber), Vertical, All Panels (P3
   amber) with the tuner and the compass, Classic (P31 green) with the tuner, and two thin strips
   (Solarized, with an LED or an analog VU meter) to put along the top of the
   screen above the DAW.
@@ -508,7 +508,7 @@ window and saves that instead of the editor.
 | `KATHOS_DRAG=dx,dy` | drag the resize grip, with the host resizing like a DAW |
 | `KATHOS_ABOUT=1` | save the About dialog instead of the editor |
 | `KATHOS_HOLD=1` | stop the audio a second before the capture, as a stopped DAW does |
-| `KATHOS_CLICK=x,y` | click the editor at that fraction (0,0 is top left) just before the capture: resets Kathos Meter's bars or figures |
+| `KATHOS_CLICK=x,y[,dx[,dy]]` | click the editor at that fraction (0,0 is top left) just before the capture: resets Kathos Meter's bars or figures. With `dx,dy`, drag from there by that many points, right and down: Kathos Meter's divider |
 | `KATHOS_DUMP_STATE=1` | print the saved state at the end |
 | `KATHOS_FRAME=1` | with `settings`: save the window with its title bar |
 | `KATHOS_ORIGIN=x,y` | put the window at that place on the screen |

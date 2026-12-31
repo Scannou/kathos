@@ -67,6 +67,7 @@ TEST_CASE("Meter settings: values out of range are pulled back") {
     MeterSettings s;
     s.style = 7;
     s.figuresWidth = 5;
+    s.figuresHeight = 90000;
     s.textSize = 11;
     s.floorDb = -50;
     s.targetLufs = -15;
@@ -82,8 +83,10 @@ TEST_CASE("Meter settings: values out of range are pulled back") {
     CHECK(c.style == static_cast<int>(MeterStyle::Digital));
     CHECK(c.textSize == 10);
     CHECK(c.figuresWidth == kMinFiguresWidth);
-    s.figuresWidth = -3;
+    CHECK(c.figuresHeight == kMaxFiguresHeight);
+    s.figuresWidth = s.figuresHeight = -3;
     CHECK(s.sanitized().figuresWidth == 0);   // automatic
+    CHECK(s.sanitized().figuresHeight == 0);
     CHECK(c.floorDb == -60);
     CHECK(c.targetLufs == -14);
     CHECK(c.rmsMs == kMinRmsMs);
@@ -112,7 +115,7 @@ TEST_CASE("Meter settings: text round trip, stable keys") {
     // Renaming a key silently resets that setting in saved projects.
     KeyCollector keys;
     visitFields(loaded, keys);
-    CHECK(keys.count == 44);   // + figures_width
+    CHECK(keys.count == 45);   // + figures_height
     CHECK(keys.keys.count("over_samples") == 1);
     CHECK(keys.count == static_cast<int>(keys.keys.size()));
     CHECK(keys.keys.count("peak_fall_tenths") == 1);

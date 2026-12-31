@@ -8,7 +8,7 @@
 //  LOUDNESS (MOM, ST, LUFS scale), then the figures: integrated loudness,
 //  LRA / TP MAX / PLR, and the correlation and balance rows. Horizontal
 //  panels put the figures in a column on the right, vertical ones below the
-//  bars.
+//  bars. The divider before them can be dragged in both.
 //
 //  Small panels give parts up in a fixed order so the level bars always get
 //  the room: the large figures shrink to the compact two-row form, then the
@@ -40,7 +40,9 @@ struct Input {
     bool correlation = true;
     bool balance = true;
     double text = 1.0;        // text size relative to the default (10 pt setting)
-    double figuresWidth = 0;  // horizontal: the figures column as the user dragged it; 0: automatic
+    // The figures as the user dragged the divider before them; 0: automatic.
+    double figuresWidth = 0;    // horizontal: their column
+    double figuresHeight = 0;   // vertical: from under the divider's gap to the bottom
 };
 
 // Sizes of the parts that hold text; they grow with the text size.
@@ -102,8 +104,9 @@ struct Result {
     Rect psr;                 // optional row in the space below BAL
     Rect history;             // optional 60 s short-term trace, below PSR
     Rect divider;             // line between the bars and the figures
-    // Horizontal, with a figures column: how wide it is, and can be made here.
-    double figuresWidth = 0, minFiguresWidth = 0, maxFiguresWidth = 0;
+    // With figures behind a divider: how wide they are (vertical: how high), and
+    // can be made here.
+    double figuresSize = 0, minFiguresSize = 0, maxFiguresSize = 0;
     Metrics m;                // the text-dependent sizes used
 };
 

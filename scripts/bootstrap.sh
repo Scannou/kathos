@@ -38,11 +38,14 @@ done
 
 CLAP_VALIDATOR_VERSION=0.4.1
 CLAP_VALIDATOR_ASSET=clap-validator-0.4.1-127-g152b982-macos-universal.zip
+# As its release page has it; a new one with every new version.
+CLAP_VALIDATOR_SHA256=bbec8cd7d18274e549d5d8c12ece3cec54be966129388dd2e742b9957f2ba9f1
 if [[ ! -x tools/clap-validator ]]; then
     mkdir -p tools
     tmp=$(mktemp -d)
     curl -fsSL -o "$tmp/cv.zip" \
         "https://github.com/free-audio/clap-validator/releases/download/${CLAP_VALIDATOR_VERSION}/${CLAP_VALIDATOR_ASSET}"
+    (cd "$tmp" && shasum -a 256 -c <<< "$CLAP_VALIDATOR_SHA256  cv.zip")
     # The zip wraps a tarball that holds binaries/clap-validator.
     unzip -q "$tmp/cv.zip" -d "$tmp/cv"
     tar xzf "$tmp"/cv/*.tar.gz -C "$tmp/cv"

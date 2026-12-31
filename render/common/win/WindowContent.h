@@ -50,8 +50,10 @@ public:
     virtual bool press(Point at) = 0;
     virtual void drag(Point at) { (void)at; }
     virtual void release() {}
-    // Whether a press at `at` takes hold of something that moves left and right.
+    // Whether a press at `at` takes hold of something that moves left and right,
+    // or up and down.
     virtual bool draggedAt(Point at) const { (void)at; return false; }
+    virtual bool dragsUpDown() const { return false; }
     // Where the mouse is with no button down, or that it has left.
     virtual void hover(std::optional<Point> at) { (void)at; }
 
@@ -72,6 +74,8 @@ public:
         double delay = 0.0;
     };
     virtual std::optional<TimePlot> timePlot() const { return std::nullopt; }
+    // Gone with this one: for others that keep a way to it.
+    std::weak_ptr<const void> life() const { return _life; }
 
 protected:
     ~WindowContent();
@@ -83,6 +87,7 @@ protected:
 private:
     friend class RightEdge;
     std::shared_ptr<RightEdge> _rightEdge;
+    std::shared_ptr<const void> _life = std::make_shared<int>(0);
     bool _alignmentIsNew = false;
 };
 

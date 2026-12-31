@@ -7,6 +7,52 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-31
+
+New colors for Kathos Waveform, a Kathos Meter that takes less CPU and has room for
+more, another start for Kathos Suite, and fixes for a rare hang and for Windows.
+
+### Added
+
+- Kathos Meter, vertical: drag the divider between the bars and the figures up to
+  make room for PSR and for the trace of the last 60 seconds, which had no place in
+  a vertical meter before. The further up, the taller the trace. It is saved with
+  the settings, separately from the horizontal one; Reset Divider in the
+  right-click menu puts it back.
+
+### Changed
+
+- Kathos Waveform: new colors in every theme but P3 amber. The bass was amber in
+  most of them, so most waves looked the same. Now the lows have the theme's main
+  color, the mids a muted neighbor of it and the highs an accent. One color uses
+  the main color too. Projects and presets saved before keep their colors and show
+  the theme as Custom: choose it again for the new ones.
+- Kathos Suite, preset Vertical, Meter on Top: the waveform is drawn as layers in
+  one color, with larger text and a faint grid, and the meter's divider continues
+  the line between the panels below it. It opens at 1800 x 1129 instead of
+  2560 x 1409.
+- Kathos Suite: a new suite starts with that preset, in a window of 1400 x 700 as
+  before, instead of Horizontal (Monokai). Reset Layout goes to its arrangement.
+  Projects, and defaults you saved yourself, stay as they are.
+- Kathos Meter takes about 30 % less CPU, and hardly any in silence; Kathos Suite
+  about 15 % less with the meter across the top. Every plugin keeps the texts it
+  shows ready instead of laying them out again for each picture.
+
+### Fixed
+
+- Kathos Meter and Kathos Suite could hang in rare cases when the display delay
+  grew, for example as Bluetooth headphones connected.
+- Windows, Kathos Suite: hiding the Spectrogram above or below the Tuner could
+  crash the host.
+- Windows, the apps: started without an output device, they switched to the
+  microphone, and stayed with it from then on. Now they wait for an output device.
+  An app that has switched already: choose System audio as the Source again.
+- Windows, the apps: after the PC had slept for hours, they took in all that time as
+  silence at once.
+- Analyzer, Vectorscope, Tuner and Compass: at 96 kHz the longest display delays were
+  cut to 0.7 seconds. At 192 kHz every plugin has at most that, and the settings now
+  show it.
+
 ## [0.3.5] - 2026-12-30
 
 Two new looks and sharper hits for Kathos Waveform, more to read in Kathos Meter,
@@ -747,7 +793,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/Scannou/kathos/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/Scannou/kathos/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/Scannou/kathos/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Scannou/kathos/compare/v0.3.2...v0.3.3

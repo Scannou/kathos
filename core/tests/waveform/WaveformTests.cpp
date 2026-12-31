@@ -371,3 +371,30 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     CHECK(themeMatching(WaveformSettings{}) == kDefaultTheme);
     CHECK(std::string(waveformThemes()[kDefaultTheme].name) == "P7 blue");
 }
+
+TEST_CASE("Waveform themes: the lows in the theme's main colour, the bands apart") {
+    const auto apart = [](uint32_t a, uint32_t b) {
+        int sum = 0;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            sum += std::abs(static_cast<int>((a >> shift) & 0xFF) - static_cast<int>((b >> shift) & 0xFF));
+        }
+        return sum;
+    };
+    for (int i = 1; i < kThemeCount; ++i) {
+        CAPTURE(i);
+        const WaveformTheme& t = waveformThemes()[i];
+        CHECK(t.light[ColorLow] == kathos::scope::kThemes[i].light.trace);
+        CHECK(t.dark[ColorLow] == kathos::scope::kThemes[i].dark.trace);
+        for (const uint32_t* c : {t.light, t.dark}) {
+            CHECK(c[ColorWave] == c[ColorLow]);
+            CHECK(apart(c[ColorLow], c[ColorMid]) >= 60);
+            CHECK(apart(c[ColorLow], c[ColorHigh]) >= 100);
+            for (int band : {ColorLow, ColorMid, ColorHigh}) CHECK(apart(c[band], c[ColorBackground]) >= 150);
+        }
+        for (int other = 1; other < i; ++other) CHECK(std::string(t.name) != waveformThemes()[other].name);
+    }
+    // P3 amber had such bands before the others, and presets hold them.
+    CHECK(waveformThemes()[12].dark[ColorLow] == 0xFFFFB000);
+    CHECK(waveformThemes()[12].dark[ColorMid] == 0xFFCA9F35);
+    CHECK(waveformThemes()[12].dark[ColorHigh] == 0xFF59CEDF);
+}
