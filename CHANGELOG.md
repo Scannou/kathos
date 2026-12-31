@@ -7,24 +7,28 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-31
+
+New colors for Kathos Waveform, a vertical Kathos Meter with room for more, another
+start for Kathos Suite, and fixes for a rare hang and for Windows.
+
 ### Added
 
-- Kathos Meter, vertical: the divider between the bars and the figures can be
-  dragged too, up from where it is. The room goes to PSR and to the trace of the
-  short-term loudness, which had no place in a vertical meter before; the trace
-  grows with it. Saved with the settings, separately from the horizontal one;
-  Reset Divider in the right-click menu puts it back.
+- Kathos Meter, vertical: drag the divider between the bars and the figures up to
+  make room for PSR and for the trace of the last 60 seconds, which had no place in
+  a vertical meter before. The further up, the taller the trace. It is saved with
+  the settings, separately from the horizontal one; Reset Divider in the
+  right-click menu puts it back.
 
 ### Changed
 
-- Kathos Waveform: the themes have band colors of their own. They took the
-  Vectorscope's, where the lows are amber in most themes, so that most waves
-  looked the same amber. Now the lows have the theme's main color, the mids a
-  muted neighbor of it and the highs an accent, as P3 amber already had, which
-  stays as it is. One color is that main color too. Projects and presets saved
-  before keep their colors, listed as Custom.
+- Kathos Waveform: new colors in every theme but P3 amber. The bass was amber in
+  most of them, so most waves looked the same. Now the lows have the theme's main
+  color, the mids a muted neighbor of it and the highs an accent. One color uses
+  the main color too. Projects and presets saved before keep their colors and show
+  the theme as Custom: choose it again for the new ones.
 - Kathos Suite, preset Vertical, Meter on Top: the waveform is drawn as layers in
-  one color, with larger text and a faint grid, and the meter's divider goes on in
+  one color, with larger text and a faint grid, and the meter's divider continues
   the line between the panels below it. It opens at 1800 x 1129 instead of
   2560 x 1409.
 - Kathos Suite: a new suite starts with that preset, in a window of 1400 x 700 as
@@ -786,7 +790,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/Scannou/kathos/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/Scannou/kathos/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/Scannou/kathos/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/Scannou/kathos/compare/v0.3.2...v0.3.3
