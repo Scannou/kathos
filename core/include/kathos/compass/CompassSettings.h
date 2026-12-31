@@ -141,9 +141,10 @@ struct CompassSettings {
         s.resolution = pick(resolution, 0, static_cast<int>(Resolution::Finest), static_cast<int>(Resolution::Fine));
         // The nearest choice (ranges saved before 0.2.5 were 20, 30, 40 or 60),
         // the higher on a tie, so the old default 30 becomes the new default.
+        const int range = std::clamp(rangeDb, *std::begin(kRangeChoices), *std::prev(std::end(kRangeChoices)));
         s.rangeDb = kRangeChoices[0];
         for (int c : kRangeChoices) {
-            if (std::abs(c - rangeDb) <= std::abs(s.rangeDb - rangeDb)) s.rangeDb = c;
+            if (std::abs(c - range) <= std::abs(s.rangeDb - range)) s.rangeDb = c;
         }
         s.releaseMs = std::clamp(releaseMs, kMinReleaseMs, kMaxReleaseMs);
         s.gateDb = std::clamp(gateDb, kMinGateDb, kMaxGateDb);
