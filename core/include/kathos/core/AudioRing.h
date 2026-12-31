@@ -49,6 +49,9 @@ public:
     // (zero channels or null data) appends silence.
     void write(const float* const* data, uint32_t channelCount, uint32_t frames);
 
+    // The frame the next block begins at.
+    uint64_t written() const { return _written.load(std::memory_order_relaxed); }
+
     // Readers get the audio this many frames late; at most half the capacity,
     // so that as much history stays readable. A longer delay than before holds
     // them until the audio has caught up, a shorter one moves them on. Returns

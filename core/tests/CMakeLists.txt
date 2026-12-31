@@ -5,6 +5,7 @@ add_executable(kathos-core-tests
     PassThroughTests.cpp
     PresetStoreTests.cpp
     RecentCacheTests.cpp
+    SongTimelineTests.cpp
     StateCodecTests.cpp
     compass/CompassTests.cpp
     meter/DetectorsTests.cpp
