@@ -33,8 +33,11 @@ public:
     std::function<void()> onResetPeaks;
     // A click on the loudness bars or figures.
     std::function<void()> onResetLoudness;
-    // The divider before the figures was dragged: their new width in points.
-    std::function<void(int)> onFiguresWidth;
+    // The divider before the figures was dragged: their new width in points, or
+    // height when vertical().
+    std::function<void(int)> onFiguresSize;
+    // The bars stand, with the figures below them.
+    bool vertical() const { return _picture.vertical(); }
 
     void* native() const { return _view.native(); }
 
@@ -48,6 +51,7 @@ private:
     void drawOverlay(ui::Canvas& canvas, ui::Size size, bool dark) override;
     bool press(ui::Point at) override;
     ui::Rect dragArea() const override { return _picture.dividerArea(); }
+    bool dragsUpDown() const override { return vertical(); }
     void drag(ui::Point at) override;
 
     const DisplaySettings& displayFor(bool dark) const { return dark ? _dark : _light; }
@@ -56,7 +60,7 @@ private:
     MeterPicture _picture;
     DisplaySettings _light = displaySettings({}, false), _dark = displaySettings({}, true);
     Snapshot _snapshot;
-    double _takenAt = 0.0, _takenWidth = 0.0;   // the mouse and the figures when the divider was taken
+    double _takenAt = 0.0, _takenSize = 0.0;   // the mouse and the figures when the divider was taken
     ui::PictureView _view;
 };
 

@@ -71,6 +71,7 @@ struct PictureView::Native final : WindowContent {
 
     void drag(Point at) override { picture.drag(at); }
     bool draggedAt(Point at) const override { return picture.dragArea().contains(at); }
+    bool dragsUpDown() const override { return picture.dragsUpDown(); }
 };
 
 PictureView::PictureView(LayeredPicture& picture, Size size, Options options)

@@ -7,6 +7,14 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Meter, vertical: the divider between the bars and the figures can be
+  dragged too, up from where it is. The room goes to PSR and to the trace of the
+  short-term loudness, which had no place in a vertical meter before; the trace
+  grows with it. Saved with the settings, separately from the horizontal one;
+  Reset Divider in the right-click menu puts it back.
+
 ## [0.3.5] - 2026-12-30
 
 Two new looks and sharper hits for Kathos Waveform, more to read in Kathos Meter,

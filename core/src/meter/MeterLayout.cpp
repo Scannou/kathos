@@ -27,7 +27,7 @@ const double kCornerRoom = 6.0;     // extra bottom margin: the window's resize 
 const double kHistoryRowGap = 3.0;  // between BAL, PSR and the trace
 const double kHistoryMinWidth = 120.0;
 const double kHistoryMinHeight = 45.0; // 40 pt is the absolute hiding threshold; 45 pt stays legible
-const double kHistoryMaxHeight = 50.0;
+const double kHistoryMaxHeight = 50.0; // horizontal; a vertical panel's trace takes what the divider gives it
 
 // Height of the compact figures: two rows of four.
 double compactStatsHeight(const Metrics &m) { return 2 * m.statsRow + 4.0; }
@@ -82,7 +82,7 @@ void placeFigures(Result &r, Figures f, bool correlation, bool balance, double x
 
 // PSR and the history use only space left below the existing figures. They
 // never participate in the degradation order or move an existing part.
-void placeHistory(Result &r, double x, double w, double bottom) {
+void placeHistory(Result &r, double x, double w, double bottom, double maxHeight) {
     if (r.figures == Figures::None) return;
     const Rect *anchor = !r.balance.empty() ? &r.balance
                           : !r.correlation.empty() ? &r.correlation
@@ -96,7 +96,7 @@ void placeHistory(Result &r, double x, double w, double bottom) {
     const double traceY = r.psr.maxY() + kHistoryRowGap;
     const double available = bottom - traceY;
     if (w < kHistoryMinWidth || available < kHistoryMinHeight) return;
-    r.history = { x, traceY, w, std::min(kHistoryMaxHeight, available) };
+    r.history = { x, traceY, w, std::min(maxHeight, available) };
 }
 
 Result vertical(const Input &in) {
@@ -113,7 +113,9 @@ Result vertical(const Input &in) {
     bool names = true;   // last resort: the names under the bars and the pips go
     auto pipH = [&] { return names ? kPipShort + 4.0 : 0.0; };
     auto labelH = [&] { return names ? m.labelSize + 3.0 : 0.0; };
+    double dragged = 0.0;
     auto figuresH = [&] {
+        if (dragged > 0) return 12.0 + dragged;
         const int rows = (int)correlation + (int)balance;
         if (fig == Figures::None && rows == 0) return 0.0;
         return 12.0 + figuresHeight(m, fig, rows);   // divider and its gap
@@ -130,6 +132,16 @@ Result vertical(const Input &in) {
     if (barsLength() < kMinBarsLength) fig = Figures::None;
     if (barsLength() < kMinBarsLength) readouts = false;
     if (barsLength() < 4.0) names = false;
+    // As high as the user made them, once it is settled what is shown: the bars
+    // give the room, PSR and the trace come into it.
+    if (fig != Figures::None) {
+        const double natural = figuresHeight(m, fig, (int)correlation + (int)balance);
+        const double least = fig == Figures::Full ? kMinFullBars : kMinBarsLength;
+        r.minFiguresSize = natural;
+        r.maxFiguresSize = std::max(natural, std::floor(natural + barsLength() - least));
+        dragged = in.figuresHeight > 0 ? std::clamp(in.figuresHeight, r.minFiguresSize, r.maxFiguresSize) : natural;
+        r.figuresSize = dragged;
+    }
     const double barsH = std::max(1.0, barsLength());
 
     // Bar widths: all four equal, capped so wide panels don't get slabs.
@@ -199,8 +211,9 @@ Result vertical(const Input &in) {
     if (figuresH() > 0) {
         r.divider = { kPad, std::round(y + 5.0), W, 1.0 };
         y += 12.0;
-        placeFigures(r, fig, correlation, balance, kPad, y, W, kPad + H - y);
-        if (in.loudness) placeHistory(r, kPad, W, kPad + H);
+        // The figures at their own height: what is above it goes to PSR and the trace.
+        placeFigures(r, fig, correlation, balance, kPad, y, W, 0.0);
+        if (in.loudness) placeHistory(r, kPad, W, kPad + H, H);
     }
     return r;
 }
@@ -246,10 +259,10 @@ Result horizontal(const Input &in) {
     if (sideW() > 0) {
         const double natural = sideW();
         const double least = kMinHorizontalBars * (fig == Figures::Full ? 2.5 : 2.0);
-        r.minFiguresWidth = std::ceil(natural * kMinFiguresShare);
-        r.maxFiguresWidth = std::max(natural, std::floor(natural + barsLength() - least));
-        dragged = in.figuresWidth > 0 ? std::clamp(in.figuresWidth, r.minFiguresWidth, r.maxFiguresWidth) : natural;
-        r.figuresWidth = dragged;
+        r.minFiguresSize = std::ceil(natural * kMinFiguresShare);
+        r.maxFiguresSize = std::max(natural, std::floor(natural + barsLength() - least));
+        dragged = in.figuresWidth > 0 ? std::clamp(in.figuresWidth, r.minFiguresSize, r.maxFiguresSize) : natural;
+        r.figuresSize = dragged;
     }
     const double barsW = std::max(1.0, barsLength());
     const bool side = sideW() > 0;
@@ -355,7 +368,7 @@ Result horizontal(const Input &in) {
         const double sx = kPad + W - sideW();
         r.divider = { std::round(sx - kSideGap / 2.0), y0, 1.0, groupH };
         placeFigures(r, fig, correlation, balance, sx, y0, sideW(), groupH);
-        if (in.loudness) placeHistory(r, sx, sideW(), kPad + H);
+        if (in.loudness) placeHistory(r, sx, sideW(), kPad + H, kHistoryMaxHeight);
     }
     return r;
 }

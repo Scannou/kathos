@@ -40,8 +40,8 @@ void MeterView::drawOverlay(ui::Canvas& canvas, ui::Size size, bool dark) {
 
 bool MeterView::press(ui::Point at) {
     if (dragArea().contains(at)) {
-        _takenAt = at.x;
-        _takenWidth = _picture.figuresWidth();
+        _takenAt = vertical() ? at.y : at.x;
+        _takenSize = _picture.figuresSize();
         return true;
     }
     const HitArea area = _picture.hitTest(at);
@@ -52,8 +52,9 @@ bool MeterView::press(ui::Point at) {
 }
 
 void MeterView::drag(ui::Point at) {
-    const double width = std::clamp(_takenWidth + _takenAt - at.x, _picture.minFiguresWidth(), _picture.maxFiguresWidth());
-    if (std::lround(width) != std::lround(_picture.figuresWidth()) && onFiguresWidth) onFiguresWidth(static_cast<int>(std::lround(width)));
+    const double moved = _takenAt - (vertical() ? at.y : at.x);
+    const double size = std::clamp(_takenSize + moved, _picture.minFiguresSize(), _picture.maxFiguresSize());
+    if (std::lround(size) != std::lround(_picture.figuresSize()) && onFiguresSize) onFiguresSize(static_cast<int>(std::lround(size)));
 }
 
 } // namespace kathos::meter

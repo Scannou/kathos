@@ -50,8 +50,10 @@ public:
     virtual bool press(Point at) = 0;
     virtual void drag(Point at) { (void)at; }
     virtual void release() {}
-    // Whether a press at `at` takes hold of something that moves left and right.
+    // Whether a press at `at` takes hold of something that moves left and right,
+    // or up and down.
     virtual bool draggedAt(Point at) const { (void)at; return false; }
+    virtual bool dragsUpDown() const { return false; }
     // Where the mouse is with no button down, or that it has left.
     virtual void hover(std::optional<Point> at) { (void)at; }
 

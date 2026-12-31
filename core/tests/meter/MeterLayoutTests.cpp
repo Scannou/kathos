@@ -303,17 +303,64 @@ void testDraggedDivider() {
                     EXPECT(r.readout[BarL].empty() == natural.readout[BarL].empty(), "the same numbers");
                     EXPECT(r.correlation.empty() == natural.correlation.empty(), "the same rows");
                     if (natural.divider.empty()) continue;
-                    EXPECT(r.figuresWidth >= r.minFiguresWidth && r.figuresWidth <= r.maxFiguresWidth, "within bounds");
-                    if (wanted >= r.minFiguresWidth && wanted <= r.maxFiguresWidth) {
-                        EXPECT_FLOAT_EQ(r.figuresWidth, wanted, "as wide as asked for");
+                    EXPECT(r.figuresSize >= r.minFiguresSize && r.figuresSize <= r.maxFiguresSize, "within bounds");
+                    if (wanted >= r.minFiguresSize && wanted <= r.maxFiguresSize) {
+                        EXPECT_FLOAT_EQ(r.figuresSize, wanted, "as wide as asked for");
                     }
-                    const double moved = natural.divider.x - r.divider.x, grown = r.figuresWidth - natural.figuresWidth;
+                    const double moved = natural.divider.x - r.divider.x, grown = r.figuresSize - natural.figuresSize;
                     EXPECT(std::fabs(moved - grown) <= 1.0, "the divider moves with the mouse");
                     EXPECT(std::fabs((natural.bar[BarL].w - r.bar[BarL].w) - grown) < 0.01, "the bars give or take it");
                 }
             }
         }
     }
+}
+
+// Vertical, the divider goes up from where it is: the bars give the room, and
+// PSR and the trace come into it.
+void testDraggedDividerVertical() {
+    bool sawTrace = false;
+    for (double text : { 0.9, 1.0, 1.4 }) {
+        for (double h : { 150.0, 260.0, 420.0, 600.0, 1100.0 }) {
+            for (double w : { 60.0, 130.0, 200.0, 320.0, 460.0 }) {
+                Input in = input(w, h, meter::Orientation::Vertical);
+                in.text = text;
+                const Result natural = layout(in);
+                double lastTrace = 0.0;
+                for (double wanted : { 1.0, 150.0, 200.0, 260.0, 340.0, 4000.0 }) {
+                    in.figuresHeight = wanted;
+                    checkSane(in, "vertical dragged divider");
+                    const Result r = layout(in);
+                    g_context = "vertical divider text=" + std::to_string(text) + " " + std::to_string((int)w) + "x" +
+                                std::to_string((int)h) + " figures=" + std::to_string((int)wanted);
+                    EXPECT(r.figures == natural.figures, "the same figures");
+                    EXPECT(r.divider.empty() == natural.divider.empty(), "the same divider");
+                    EXPECT(r.correlation.empty() == natural.correlation.empty(), "the same rows");
+                    EXPECT(r.readout[BarL].empty() == natural.readout[BarL].empty(), "the same numbers");
+                    if (natural.figures == Figures::None) {
+                        EXPECT(r.maxFiguresSize <= r.minFiguresSize, "nothing to drag");
+                        continue;
+                    }
+                    EXPECT(r.figuresSize >= r.minFiguresSize && r.figuresSize <= r.maxFiguresSize, "within bounds");
+                    if (wanted >= r.minFiguresSize && wanted <= r.maxFiguresSize) {
+                        EXPECT_FLOAT_EQ(r.figuresSize, wanted, "as high as asked for");
+                    }
+                    const double moved = natural.divider.y - r.divider.y, grown = r.figuresSize - natural.figuresSize;
+                    EXPECT(std::fabs(moved - grown) <= 1.0, "the divider moves with the mouse");
+                    EXPECT(std::fabs((natural.bar[BarL].h - r.bar[BarL].h) - grown) < 0.01, "the bars give it");
+                    EXPECT(r.bar[BarL].h >= std::min(natural.bar[BarL].h, 60.0) - 0.01, "the bars keep their minimum");
+                    EXPECT(r.history.h >= lastTrace, "more room makes the trace higher");
+                    lastTrace = r.history.h;
+                    if (!r.history.empty()) sawTrace = true;
+                }
+                // The width dragged in a horizontal panel means nothing here.
+                in.figuresHeight = 0;
+                in.figuresWidth = 400;
+                EXPECT_FLOAT_EQ(layout(in).divider.y, natural.divider.y, "its own setting");
+            }
+        }
+    }
+    EXPECT(sawTrace, "the trace shows in a vertical panel");
 }
 
 TEST_CASE("Meter layout: sizes") { testSizes(); }
@@ -324,4 +371,5 @@ TEST_CASE("Meter layout: orientation") { testOrientation(); }
 TEST_CASE("Meter layout: degrade") { testDegrade(); }
 TEST_CASE("Meter layout: compact readouts") { testCompactReadouts(); }
 TEST_CASE("Meter layout: dragged divider") { testDraggedDivider(); }
+TEST_CASE("Meter layout: dragged divider, vertical") { testDraggedDividerVertical(); }
 TEST_CASE("Meter layout: history") { testHistoryLayout(); }

@@ -406,7 +406,8 @@ bool EditorWindow::receive(UINT message, LPARAM lParam) {
         case WM_SETCURSOR: {
             const LPCWSTR shape = _paneCursor ? _paneCursor
                                   : _overGrip || _drag ? reinterpret_cast<LPCWSTR>(IDC_SIZENWSE)
-                                  : _overDragged ? reinterpret_cast<LPCWSTR>(IDC_SIZEWE) : nullptr;
+                                  : !_overDragged ? nullptr
+                                  : reinterpret_cast<LPCWSTR>(_content.dragsUpDown() ? IDC_SIZENS : IDC_SIZEWE);
             if (LOWORD(lParam) != HTCLIENT || !shape) return false;
             SetCursor(LoadCursorW(nullptr, shape));
             return true;
