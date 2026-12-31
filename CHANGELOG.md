@@ -40,6 +40,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Windows, the apps: started without an output device, they switched to the
   microphone, and stayed with it from then on. Now they wait for an output device.
   An app that has switched already: choose System audio as the Source again.
+- Windows, the apps: after the PC had slept for hours, they took in all that time as
+  silence at once.
 
 ## [0.3.5] - 2026-12-30
 

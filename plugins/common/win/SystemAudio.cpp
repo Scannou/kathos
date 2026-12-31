@@ -43,6 +43,9 @@ constexpr std::chrono::milliseconds kDeviceCheck{1000};
 // While nothing plays there are no packets at all. After this long the time that
 // passes is handed over as silence, so that displays move on.
 constexpr std::chrono::milliseconds kQuiet{40};
+// At most this much at a time: the clock goes on while the PC sleeps, and hours of
+// silence are nothing to show.
+constexpr double kMostQuietSeconds = 1.0;
 constexpr REFERENCE_TIME kBuffer = 2'000'000;   // 200 ms, in units of 100 ns
 
 struct CoTaskFree {
@@ -198,7 +201,7 @@ struct SystemAudioCapture::Impl {
             if (!there) {
                 loopback.close();   // and tried again at the next check
             } else if (now - heard > kQuiet) {
-                const double seconds = std::chrono::duration<double>(now - heard).count();
+                const double seconds = std::min(std::chrono::duration<double>(now - heard).count(), kMostQuietSeconds);
                 handOver(nullptr, static_cast<uint32_t>(seconds * loopback.rate()), loopback.channels(), loopback.rate());
                 heard = now;
             }
