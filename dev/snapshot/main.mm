@@ -37,6 +37,8 @@
 //  KATHOS_LIVE=1 draws as in a host, Metal included, for measuring; what Metal
 //  draws is then missing from the PNG. KATHOS_ORIGIN=x,y puts the window's
 //  bottom-left corner there, to measure on another screen.
+//  KATHOS_SONG=tempo[,num,denom[,from]] plays a song at that tempo, in that time
+//  signature (4,4), from that beat on (0): bar and beat lines.
 //  signals: mix (default), mono, left, wide, antiphase, silence,
 //           sine (1 kHz at -6 dBFS), tones (100 Hz / 1 kHz / 10 kHz at -12 dBFS),
 //           white (white noise at -20 dBFS RMS),
@@ -68,6 +70,25 @@ constexpr uint32_t kBlock = 512;
 constexpr double kPi = 3.14159265358979323846;
 
 NSWindow* g_window = nil;
+
+// The host's song at frame `n` (KATHOS_SONG), or none.
+const clap_event_transport* songAt(uint64_t n, clap_event_transport& t) {
+    static const char* const text = std::getenv("KATHOS_SONG");
+    if (!text) return nullptr;
+    double tempo = 120.0, from = 0.0;
+    int num = 4, denom = 4;
+    std::sscanf(text, "%lf,%d,%d,%lf", &tempo, &num, &denom, &from);
+    const double beat = from + static_cast<double>(n) / kSampleRate * tempo / 60.0, bar = 4.0 * num / denom;
+    t.header = {sizeof t, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_TRANSPORT, 0};
+    t.flags = CLAP_TRANSPORT_IS_PLAYING | CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | CLAP_TRANSPORT_HAS_TIME_SIGNATURE;
+    t.tempo = tempo;
+    t.tsig_num = static_cast<uint16_t>(num);
+    t.tsig_denom = static_cast<uint16_t>(denom);
+    t.song_pos_beats = std::llround(beat * static_cast<double>(CLAP_BEATTIME_FACTOR));
+    t.bar_start = std::llround(std::floor(beat / bar) * bar * static_cast<double>(CLAP_BEATTIME_FACTOR));
+    t.bar_number = static_cast<int32_t>(std::floor(beat / bar));
+    return &t;
+}
 
 // Host side of plugin-initiated resizing: grow the window's content area
 // keeping its top-left corner, as DAWs do.
@@ -459,6 +480,7 @@ int main(int argc, const char* argv[]) {
             const clap_output_events outEvents{nullptr, [](const clap_output_events*, const clap_event_header*) { return true; }};
             std::mt19937 rng(7);
             uint64_t n = 0;
+            clap_event_transport song{};
             auto next = std::chrono::steady_clock::now();
             while (running.load()) {
                 for (uint32_t i = 0; i < kBlock; ++i) signalAt(signal, n + i, rng, inL[i], inR[i]);
@@ -471,6 +493,7 @@ int main(int argc, const char* argv[]) {
                 proc.audio_outputs_count = 1;
                 proc.in_events = &inEvents;
                 proc.out_events = &outEvents;
+                proc.transport = songAt(n, song);
                 plugin->process(plugin, &proc);
                 n += kBlock;
                 next += std::chrono::microseconds(static_cast<int64_t>(kBlock * 1e6 / kSampleRate));

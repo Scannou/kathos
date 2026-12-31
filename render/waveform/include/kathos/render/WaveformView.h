@@ -35,9 +35,13 @@ public:
     // Spectrogram's colours, so that its heights compare.
     void setTopDb(double topDb);
 
+    // The host plays a song, whose bars the columns to come have.
+    void setSong(bool plays);
+
     // Line up with the Spectrogram's time axis, if there is one (Kathos Suite), or
     // no longer. Call every frame, before what follows.
     void lineUp();
+    double pointsPerSecond() const;
     // Columns to append per second of audio.
     double columnsPerSecond() const;
     // How much of it the plot holds.

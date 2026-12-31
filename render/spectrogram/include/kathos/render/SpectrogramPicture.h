@@ -57,6 +57,13 @@ public:
     // colormaps start at a strong color (Viridis: purple).
     ui::Colour background() const { return panel().background; }
 
+    // The song's lines, in the colours of the tiles: black or white, whichever
+    // stands out from silence; and the numbers of its bars.
+    uint32_t songInk() const;
+    ui::Font numberFont() const { return freqFont(ui::Weight::Regular); }
+    ui::Colour numberColour() const { return labelColour(0.9); }
+    ui::Colour numberBackground() const { return background(); }
+
     // Over the scrolling picture. `toolbar` is where the editor's hover
     // toolbar is, empty while hidden.
     void drawOverlay(ui::Canvas& canvas, const ui::Rect& toolbar) const;

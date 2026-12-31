@@ -13,6 +13,7 @@
 
 #include "kathos/render/Canvas.h"
 
+#include <kathos/core/SongTimeline.h>
 #include <kathos/spectrogram/SpectrogramSettings.h>
 
 #include <memory>
@@ -51,7 +52,8 @@ public:
     // Add one column at the edge where new audio enters. `levels` holds `rows`
     // values in 0..1, highest frequency first. Call flush() once per frame
     // afterwards.
-    void appendColumn(const float* levels, int rows);
+    // `line`: of the host's song.
+    void appendColumn(const float* levels, int rows, const BeatLines::Line& line = {});
     // Put the columns appended since the last flush on screen, shifted by
     // `phase` columns (0..1): how far time has moved past the newest column.
     // Call every frame, also when no column was added, for even motion.

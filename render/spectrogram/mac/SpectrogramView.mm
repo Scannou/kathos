@@ -39,7 +39,7 @@ namespace {
 - (NSInteger)plotRows;
 - (CGFloat)columnsPerPoint;
 - (CGFloat)plotInsetRight;
-- (void)appendColumn:(const float *)levels rows:(NSInteger)rows;
+- (void)appendColumn:(const float *)levels rows:(NSInteger)rows line:(const kathos::BeatLines::Line &)line;
 - (void)flushWithPhase:(CGFloat)phase;
 @end
 
@@ -49,6 +49,9 @@ namespace {
 
     SpectrogramPicture _picture;
     SpectrogramStrip _strip;
+    kathos::ui::BarNumbers _numbers;   // of the bars, as _plotView has them
+    int      _linePixels;           // columns the last line still covers
+    double   _lineShare;
     CGFloat  _phase;                // sub-column shift of the picture, 0..1
     double   _placedAt;             // columns and phase when all the tiles were placed
     CGColorSpaceRef _colorSpace;    // the LUT's: Display P3 or sRGB (isDisplayP3Map)
@@ -114,6 +117,7 @@ namespace {
     [self setNeedsDisplay:YES];
 
     [self layoutPlot];
+    [self rebuildNumbers];
 }
 
 - (BOOL)wantsUpdateLayer { return YES; }
@@ -125,6 +129,7 @@ namespace {
 - (void)viewDidChangeEffectiveAppearance {
     [super viewDidChangeEffectiveAppearance];
     _picture.setAppearance([self isDarkAppearance]);
+    [self rebuildNumbers];
     [self setNeedsDisplay:YES];
     [_overlayView setNeedsDisplay:YES];
 }
@@ -224,8 +229,50 @@ namespace {
 
 #pragma mark - Tiles
 
-- (void)appendColumn:(const float *)levels rows:(NSInteger)rows {
-    if (_strip.append(levels, (int)rows, _tileLut)) [_plotView addTile];
+- (void)appendColumn:(const float *)levels rows:(NSInteger)rows line:(const kathos::BeatLines::Line &)line {
+    if (line.kind != kathos::BeatLines::Line::None) {
+        // A point wide.
+        _linePixels = std::max(1, (int)std::lround([self columnsPerPoint]));
+        _lineShare = kathos::ui::lineShare(line.kind);
+    }
+    const double share = _linePixels > 0 ? _lineShare : 0.0;
+    if (_linePixels > 0) --_linePixels;
+    if (_strip.append(levels, (int)rows, _tileLut, _picture.songInk(), share)) [_plotView addTile];
+    if (!line.numbered) return;
+    _numbers.add(_strip.columns() - 1, line.bar);
+    [self addNumber:_numbers.all().back()];
+}
+
+- (void)addNumber:(const kathos::ui::BarNumbers::Number &)number {
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [_plotView addNumber:number.text font:_picture.numberFont() ink:_picture.numberColour() background:_picture.numberBackground() scale:[self columnsPerPoint]];
+    [self placeNumber:_plotView.numberCount - 1];
+    [CATransaction commit];
+}
+
+// Right of its line at the top, or above it at the left where time runs up.
+- (void)placeNumber:(size_t)index {
+    using kathos::ui::kBarNumberGap;
+    SpectrogramStrip::Tile line;
+    line.start = _numbers.all()[index].column;
+    line.count = 1;
+    const CGFloat along = _strip.place(line, [self timeColumns], _phase, _picture.settings().reverseScroll).from / [self columnsPerPoint];
+    const CGPoint at = _picture.horizontal()
+        ? CGPointMake(kBarNumberGap, along + kBarNumberGap)
+        : CGPointMake(along + kBarNumberGap, _picture.plot().h - kBarNumberGap - [_plotView numberSize:index].height);
+    const CGPoint shift = _plotView.shift;
+    [_plotView placeNumber:index at:CGPointMake(at.x - shift.x, at.y - shift.y)];
+}
+
+// In other colours or another size.
+- (void)rebuildNumbers {
+    [_plotView dropNumbers:_plotView.numberCount];
+    for (const auto &number : _numbers.all()) [self addNumber:number];
+}
+
+- (void)dropPassedNumbers {
+    [_plotView dropNumbers:_numbers.dropBefore(_strip.columns() - [self timeColumns] - (int64_t)(40.0 * [self columnsPerPoint]))];
 }
 
 // Hand the tile's filled columns to its layer as an image.
@@ -246,6 +293,7 @@ namespace {
     // Now and then all of them, so that the places stay small numbers.
     if ([self passedSincePlaced] > kMostSincePlaced) [self positionTiles];
     [_plotView dropTiles:_strip.dropPassed([self timeColumns])];
+    [self dropPassedNumbers];
     // The tiles move together; one with new columns is placed for its new length.
     const CGFloat moved = (_picture.settings().reverseScroll ? 1.0 : -1.0) * [self passedSincePlaced] / [self columnsPerPoint];
     _plotView.shift = _picture.horizontal() ? CGPointMake(0.0, moved) : CGPointMake(moved, 0.0);
@@ -280,10 +328,14 @@ namespace {
     _plotView.shift = CGPointZero;
     _placedAt = static_cast<double>(_strip.columns()) + _phase;
     for (size_t i = 0; i < _plotView.tileCount; ++i) [self placeTile:i];
+    for (size_t i = 0; i < _plotView.numberCount; ++i) [self placeNumber:i];
 }
 
 - (void)clear {
     [_plotView clearTiles];
+    [_plotView dropNumbers:_plotView.numberCount];
+    _numbers.clear();
+    _linePixels = 0;
     _strip.clear();
     _phase = 0.0;
     [self positionTiles];
@@ -347,7 +399,9 @@ void SpectrogramView::setDelay(double seconds) { _native->view.delay = seconds; 
 int SpectrogramView::plotRows() { return static_cast<int>([_native->view plotRows]); }
 double SpectrogramView::columnsPerPoint() const { return [_native->view columnsPerPoint]; }
 double SpectrogramView::plotInsetRight() const { return [_native->view plotInsetRight]; }
-void SpectrogramView::appendColumn(const float* levels, int rows) { [_native->view appendColumn:levels rows:rows]; }
+void SpectrogramView::appendColumn(const float* levels, int rows, const BeatLines::Line& line) {
+    [_native->view appendColumn:levels rows:rows line:line];
+}
 void SpectrogramView::flush(double phase) { [_native->view flushWithPhase:phase]; }
 void* SpectrogramView::native() const { return (__bridge void*)_native->view; }
 

@@ -192,6 +192,17 @@ void play(const clap_plugin* plugin, const std::atomic<bool>& stop) {
         process.audio_inputs_count = process.audio_outputs_count = 1;
         process.in_events = &noEvents;
         process.out_events = &ignored;
+        // A song at 120 in 4/4, from bar 9 on, for bar and beat lines.
+        const double beat = 32.0 + static_cast<double>(frame - kBlock) / kSampleRate * 2.0;
+        clap_event_transport song{};
+        song.header = {sizeof song, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_TRANSPORT, 0};
+        song.flags = CLAP_TRANSPORT_IS_PLAYING | CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | CLAP_TRANSPORT_HAS_TIME_SIGNATURE;
+        song.tempo = 120.0;
+        song.tsig_num = song.tsig_denom = 4;
+        song.song_pos_beats = static_cast<clap_beattime>(beat * static_cast<double>(CLAP_BEATTIME_FACTOR));
+        song.bar_start = static_cast<clap_beattime>(std::floor(beat / 4.0) * 4.0 * static_cast<double>(CLAP_BEATTIME_FACTOR));
+        song.bar_number = static_cast<int32_t>(beat / 4.0);
+        process.transport = &song;
         plugin->process(plugin, &process);
         next += std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(kBlock / kSampleRate));
         std::this_thread::sleep_until(next);

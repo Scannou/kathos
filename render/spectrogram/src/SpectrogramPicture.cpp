@@ -71,6 +71,8 @@ void SpectrogramPicture::applySettings(const SpectrogramSettings& settings) {
 
 // --- Colours and text ---
 
+uint32_t SpectrogramPicture::songInk() const { return ui::luminance(Colour(_lut[0])) < 0.5 ? 0xFFFFFFFFu : 0xFF000000u; }
+
 Colour SpectrogramPicture::labelColour(double strength) const {
     return ui::mix(background(), strength, ui::inkOn(background()));
 }

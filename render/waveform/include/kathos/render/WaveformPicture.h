@@ -42,6 +42,9 @@ public:
     // The level at a lane's edge while auto gain moves it (the settings' Top level
     // otherwise). Returns whether the wave changed, all of it.
     bool setTopDb(double topDb);
+    // The host plays a song: its bars take the place of the lines a round time
+    // apart. Returns whether that changes something.
+    bool setSong(bool plays);
     // The mouse button is held there, or nowhere.
     void setProbe(std::optional<ui::Point> at) { _probe = at; }
     bool probing() const { return _probe.has_value(); }
@@ -81,6 +84,11 @@ public:
     // where the editor's hover toolbar is, empty while hidden.
     void drawOverlay(ui::Canvas& canvas, const WaveformStrip& strip, double phase, const ui::Rect& toolbar) const;
 
+    // Its lines show, with the numbers of its bars.
+    bool showsSong() const { return _settings.beatLines; }
+    ui::Font numberFont() const { return font(); }
+    ui::Colour numberColour() const;
+
 private:
     // A lane in pixels from the plot's top: its rows, and the middle and half the
     // height of the wave in it.
@@ -97,6 +105,8 @@ private:
     ui::Font font(ui::Weight weight = ui::Weight::Regular) const;
     std::vector<int> gridLevels() const;
 
+    // The song's lines in the tile's new columns.
+    void drawSong(const WaveformStrip& strip, const WaveformStrip::Tile& tile, const Ink& ink, uint32_t* out) const;
     void drawLane(const WaveformStrip& strip, const WaveformStrip::Tile& tile, int lane, const Ink& ink, uint32_t* out) const;
     void drawTimes(ui::Canvas& canvas) const;
     void drawLevels(ui::Canvas& canvas, const LaneRows& lane) const;
@@ -107,6 +117,7 @@ private:
     double _topDb = 0.0;
     LevelMap _levels;
     bool _dark = true;
+    bool _song = false;
     ui::Size _size;
     double _scale = 1.0;
     std::optional<ui::TimeAxis> _axis;

@@ -235,7 +235,9 @@ clap_process_status PluginBase::process(const clap_process* proc) {
         _hostAnalysing.store(true);
         if (_source.load() == SourceInput && !_systemAnalysing.load()) {
             _analysisChannels.store(inCount == 1 ? 1 : 2, std::memory_order_relaxed);
-            updateDisplayDelay(_sampleRate.load(std::memory_order_relaxed), 0.0);
+            const double sampleRate = _sampleRate.load(std::memory_order_relaxed);
+            updateDisplayDelay(sampleRate, 0.0);
+            noteSong(proc->transport, sampleRate);
             analyze(inData, inCount, frames);
             if (renderingOffline()) analyzeOffline();
         }
@@ -307,6 +309,34 @@ void PluginBase::updateSystemAudio() {
         _systemAudio->stop();
         _systemRate.store(0.0, std::memory_order_relaxed);
     }
+}
+
+#pragma mark - song
+
+void PluginBase::noteSong(const clap_event_transport* t, double sampleRate) {
+    const AudioRing* ring = history();
+    if (!ring) return;
+    SongPoint now;
+    now.frame = ring->written();
+    constexpr uint32_t kNeeded = CLAP_TRANSPORT_IS_PLAYING | CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE;
+    if (t && (t->flags & kNeeded) == kNeeded && t->tempo >= 1.0 && t->tempo <= 10000.0 && sampleRate > 0.0) {
+        const auto beats = [](clap_beattime time) { return static_cast<double>(time) / static_cast<double>(CLAP_BEATTIME_FACTOR); };
+        now.plays = true;
+        now.beat = beats(t->song_pos_beats);
+        now.beatsPerFrame = t->tempo / 60.0 / sampleRate;
+        if ((t->flags & CLAP_TRANSPORT_HAS_TIME_SIGNATURE) && t->tsig_num > 0 && t->tsig_denom > 0) {
+            now.beatsPerBar = 4.0 * t->tsig_num / t->tsig_denom;
+            now.beatsPerLine = 4.0 / t->tsig_denom;
+        }
+        // Not every host tells where the bar began, nor every plugin format which
+        // one it is: then as if the time signature had been this one all along.
+        now.barStart = beats(t->bar_start);
+        if (!(now.barStart <= now.beat + 0.01 && now.beat < now.barStart + now.beatsPerBar + 0.01)) {
+            now.barStart = std::floor(now.beat / now.beatsPerBar) * now.beatsPerBar;
+        }
+        now.barNumber = 1 + (t->bar_number != 0 ? int64_t{t->bar_number} : std::llround(now.barStart / now.beatsPerBar));
+    }
+    _song.note(now);
 }
 
 #pragma mark - display delay
