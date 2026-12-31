@@ -30,9 +30,14 @@ Kathos is free. If it is useful to you, you can
 
 ## Kathos Suite
 
-Horizontal (Monokai) preset: the spectrogram
-over the analyzer's LED bars, the vectorscope over the meter; the two plots
-on the left end at the same x:
+Vertical, Meter on Top (P3 amber) preset, which a new suite starts with: the
+meter as a long strip, the waveform lined up with the spectrogram under it, the
+vectorscope and the analyzer beside them:
+
+![Kathos Suite, Vertical, Meter on Top (P3 amber) preset: the level meter across the top, the waveform over the spectrogram with every hit in the same place, the vectorscope over the analyzer](assets/screenshots/kathos-suite-meter-on-top.png)
+
+Horizontal (Monokai) preset: the spectrogram over the analyzer's LED bars, the
+vectorscope over the meter; the two plots on the left end at the same x:
 
 ![Kathos Suite: the spectrogram over the analyzer's LED bars, the vectorscope over the meter](assets/screenshots/kathos-suite.png)
 
@@ -42,12 +47,6 @@ history left of the needle, lined up with the spectrogram above: the same
 width and speed) and the compass with its chord shape:
 
 ![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below, the tuner's history under the spectrogram](assets/screenshots/kathos-suite-vertical-full.png)
-
-Vertical, Meter on Top (P3 amber) preset, which a new suite starts with: the meter as a
-long strip, the waveform lined up with the spectrogram under it, the
-vectorscope and the analyzer beside them:
-
-![Kathos Suite, Vertical, Meter on Top (P3 amber) preset: the level meter across the top, the waveform over the spectrogram with every hit in the same place, the vectorscope over the analyzer](assets/screenshots/kathos-suite-meter-on-top.png)
 
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
@@ -145,7 +144,7 @@ Or with analog VU meters:
 
 | Digital (Studio theme) | Analog VU: Vintage and Dark faces |
 |---|---|
-| ![Kathos Meter, vertical: PEAK and LOUDNESS bar groups with their scales, integrated loudness, LRA, TP MAX, PLR, correlation and balance below, on a test signal](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
+| ![Kathos Meter, vertical: PEAK and LOUDNESS bar groups with their scales, below the divider integrated loudness, LRA, TP MAX, PLR, correlation, balance, PSR and the trace of the last 60 seconds](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
 
 ![Kathos Meter, horizontal: the PEAK and LOUDNESS bars on the left, the figures in a column on the right](assets/screenshots/kathos-meter-horizontal.png)
 
@@ -253,7 +252,7 @@ Or with analog VU meters:
 
 ## Kathos Waveform
 
-![Kathos Waveform: a drum loop, left over right, the kicks and the bass amber, the snares blue, red marks where they clip](assets/screenshots/kathos-waveform.png)
+![Kathos Waveform: a drum loop, left over right, the kicks and the bass blue, the snares and hats yellow, red marks where they clip](assets/screenshots/kathos-waveform.png)
 
 - The wave itself, scrolling: left over right, mid over side, or one signal
   (mid, left, right, side)
