@@ -37,7 +37,8 @@ public:
     // Main thread. false when it cannot be set up. From then on until
     // stop() the stream follows the default output device, its sample rate and
     // its channels: it restarts when one changes, and tries again when that
-    // fails (a device may take a moment to come up).
+    // fails (a device may take a moment to come up). On Windows it also starts
+    // without a device, and takes the first that comes.
     bool start();
     // Main thread. No sink call is in flight once this returns.
     void stop();

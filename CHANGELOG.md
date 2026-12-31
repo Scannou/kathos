@@ -34,6 +34,9 @@ page on GitHub carries its section from here plus the list of its commits.
   grew, for example as Bluetooth headphones connected.
 - Windows, Kathos Suite: hiding the Spectrogram above or below the Tuner could
   crash the host.
+- Windows, the apps: started without an output device, they switched to the
+  microphone, and stayed with it from then on. Now they wait for an output device.
+  An app that has switched already: choose System audio as the Source again.
 
 ## [0.3.5] - 2026-12-30
 

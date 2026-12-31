@@ -168,11 +168,14 @@ struct SystemAudioCapture::Impl {
     void listen(std::promise<bool> started) {
         ComPtr<IMMDeviceEnumerator> devices;
         Loopback loopback;
-        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices))) ||
-            !loopback.open(devices.Get())) {
+        if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices)))) {
             started.set_value(false);
             return;
         }
+        // Without an output device, as with headphones that are still off, it
+        // listens all the same: one is looked for at every check below. Not a
+        // failure, for which the app would open the microphone instead.
+        loopback.open(devices.Get());
         started.set_value(true);
         DWORD task = 0;
         const HANDLE priority = AvSetMmThreadCharacteristicsW(L"Audio", &task);
@@ -183,7 +186,9 @@ struct SystemAudioCapture::Impl {
             // Another output became the default, or this one came back.
             if (now - checked >= kDeviceCheck) {
                 checked = now;
-                if (!loopback.isOpen() || Loopback::defaultOutput(devices.Get()) != loopback.output()) loopback.open(devices.Get());
+                if ((!loopback.isOpen() || Loopback::defaultOutput(devices.Get()) != loopback.output()) && loopback.open(devices.Get())) {
+                    heard = now;   // the time without a device was no silence
+                }
             }
             if (!loopback.isOpen()) continue;
             const bool there = loopback.read([&](const float* samples, uint32_t frames) {
