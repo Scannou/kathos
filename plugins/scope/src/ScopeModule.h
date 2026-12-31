@@ -15,7 +15,8 @@ using ScopeModule = kathos::Module<kathos::scope::ScopeSettings>;
 
 // Audio history the editor needs. It reads at most ~50 ms per display
 // frame; the rest is headroom for a stalled UI.
-inline constexpr size_t kScopeRingFrames = 131072;
+// Half of it is for the display delay: up to 1.4 s at 96 kHz.
+inline constexpr size_t kScopeRingFrames = 262144;
 
 inline ScopeModule makeScopeModule(kathos::PluginBase& plugin, const kathos::AudioRing& ring) {
     return ScopeModule(plugin, ring, "Kathos Vectorscope", [](const kathos::scope::ScopeSettings& settings) {

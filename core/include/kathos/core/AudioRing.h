@@ -51,9 +51,12 @@ public:
 
     // Readers get the audio this many frames late; at most half the capacity,
     // so that as much history stays readable. A longer delay than before holds
-    // them until the audio has caught up, a shorter one moves them on.
-    void setReadDelay(uint64_t frames) {
-        _delay.store(frames < _capacity / 2 ? frames : _capacity / 2, std::memory_order_relaxed);
+    // them until the audio has caught up, a shorter one moves them on. Returns
+    // the delay they have.
+    uint64_t setReadDelay(uint64_t frames) {
+        const uint64_t delay = frames < _capacity / 2 ? frames : _capacity / 2;
+        _delay.store(delay, std::memory_order_relaxed);
+        return delay;
     }
 
     // --- Reader (one thread) ---

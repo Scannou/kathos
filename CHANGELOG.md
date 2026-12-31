@@ -42,6 +42,9 @@ page on GitHub carries its section from here plus the list of its commits.
   An app that has switched already: choose System audio as the Source again.
 - Windows, the apps: after the PC had slept for hours, they took in all that time as
   silence at once.
+- Analyzer, Vectorscope, Tuner and Compass: at 96 kHz the longest display delays were
+  cut to 0.7 seconds. At 192 kHz every plugin has at most that, and the settings now
+  show it.
 
 ## [0.3.5] - 2026-12-30
 

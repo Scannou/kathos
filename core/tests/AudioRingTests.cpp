@@ -455,7 +455,8 @@ TEST_CASE("the read delay holds the readers back") {
         CHECK(isRamp(out, 16, 4));
     }
     SUBCASE("at most half the capacity") {
-        ring.setReadDelay(1000);
+        CHECK(ring.setReadDelay(20) == 20);
+        CHECK(ring.setReadDelay(1000) == 32);
         writer.write(ring, 64);
         CHECK(ring.readEnd() == 32);
     }
