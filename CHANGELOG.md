@@ -15,6 +15,15 @@ page on GitHub carries its section from here plus the list of its commits.
   grows with it. Saved with the settings, separately from the horizontal one;
   Reset Divider in the right-click menu puts it back.
 
+### Changed
+
+- Kathos Waveform: the themes have band colors of their own. They took the
+  Vectorscope's, where the lows are amber in most themes, so that most waves
+  looked the same amber. Now the lows have the theme's main color, the mids a
+  muted neighbor of it and the highs an accent, as P3 amber already had, which
+  stays as it is. One color is that main color too. Projects and presets saved
+  before keep their colors, listed as Custom.
+
 ## [0.3.5] - 2026-12-30
 
 Two new looks and sharper hits for Kathos Waveform, more to read in Kathos Meter,

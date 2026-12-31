@@ -87,14 +87,20 @@ namespace {
         return t;
     }
 
-    // Waveform settings in the other panels' colours: the meter's, and the
-    // vectorscope's for the bands.
+    // Waveform settings in the other panels' colours: the meter's theme, or its
+    // colours with the vectorscope's for the bands.
     kathos::waveform::WaveformSettings likeOthers(const kathos::meter::MeterSettings& meter,
                                                   const kathos::scope::ScopeSettings& scope) {
         kathos::waveform::WaveformSettings w;
-        kathos::waveform::coloursFrom(meter.light, scope.light, w.light);
-        kathos::waveform::coloursFrom(meter.dark, scope.dark, w.dark);
-        w.theme = kathos::waveform::themeMatching(w);
+        if (const int theme = kathos::meter::themeMatching(meter); theme > 0) {
+            kathos::waveform::applyTheme(w, theme);
+        } else {
+            kathos::waveform::coloursFrom(meter.light, scope.light.bands, w.light);
+            kathos::waveform::coloursFrom(meter.dark, scope.dark.bands, w.dark);
+            w.light[kathos::waveform::ColorWave] = meter.light[kathos::meter::ColorLevel];
+            w.dark[kathos::waveform::ColorWave] = meter.dark[kathos::meter::ColorLevel];
+            w.theme = kathos::waveform::themeMatching(w);
+        }
         w.appearance = meter.appearance;
         return w;
     }
