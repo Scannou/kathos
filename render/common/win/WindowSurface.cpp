@@ -16,9 +16,13 @@ bool WindowSurface::prepare(UINT width, UINT height) {
         if (!_device) return false;
         ++_generation;
         _context = _device->makeContext();
-        if (_context) _canvas.emplace(_context);
+        if (!_context) {
+            _device->useless();
+            drop();
+            return false;
+        }
+        _canvas.emplace(_context);
     }
-    if (!_context) return false;
     if (_chain && width == _width && height == _height) return true;
 
     _context->SetTarget(nullptr);

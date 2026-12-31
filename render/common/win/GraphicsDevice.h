@@ -20,13 +20,16 @@ namespace kathos::ui {
 class GraphicsDevice {
 public:
     // The one in use, or a new one: on the graphics card, else in software.
-    // Null when Windows gives neither.
+    // Null when Windows gives neither; it is asked again a second later.
     static std::shared_ptr<GraphicsDevice> shared();
 
     // The card went away (a driver update, a laptop changing cards). Everything
     // made from this device is of no use any more; shared() makes a new one.
     void lost();
     bool isLost() const { return _lost; }
+    // It is there, but nothing can be drawn with it: lost, and no new one for a
+    // second.
+    void useless();
 
     ID3D11Device* d3d() const { return _d3d.Get(); }
     ComPtr<ID2D1DeviceContext> makeContext() const;
