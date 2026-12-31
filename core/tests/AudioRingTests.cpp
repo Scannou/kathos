@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstdint>
 #include <random>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -423,6 +424,25 @@ TEST_CASE("the read delay holds the readers back") {
         REQUIRE(r.frames == 3);
         CHECK(r.skipped == 0);
         CHECK(isRamp(out, 3, 20));
+    }
+    SUBCASE("a delay that grows while everything is read") {
+        // No audio comes after it, as when a host stops: it must return.
+        AudioRingReader reader(ring);
+        writer.write(ring, 20);
+        int pieces = 0;
+        size_t frames = 0;
+        const auto take = [&](size_t n, uint64_t) {
+            ring.setReadDelay(16);
+            frames += n;
+            if (++pieces > 100) throw std::runtime_error("reads on for ever");
+        };
+        CHECK_NOTHROW(reader.readAll(out, 8, take));
+        CHECK(pieces == 1);
+        CHECK(frames == 8);
+        // The rest comes once the audio has caught up.
+        writer.write(ring, 16);
+        CHECK(reader.readNext(out, 64).frames == 12);
+        CHECK(isRamp(out, 12, 8));
     }
     SUBCASE("a shorter delay moves the readers on") {
         ring.setReadDelay(16);

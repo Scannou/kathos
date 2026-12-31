@@ -28,6 +28,11 @@ page on GitHub carries its section from here plus the list of its commits.
   the line between the panels below it. It opens at 1800 x 1129 instead of
   2560 x 1409.
 
+### Fixed
+
+- Kathos Meter and Kathos Suite could hang in rare cases when the display delay
+  grew, for example as Bluetooth headphones connected.
+
 ## [0.3.5] - 2026-12-30
 
 Two new looks and sharper hits for Kathos Waveform, more to read in Kathos Meter,

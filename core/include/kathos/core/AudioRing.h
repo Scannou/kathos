@@ -126,6 +126,8 @@ public:
         const uint64_t end = _ring.readEnd();
         while (_cursor < end) {
             const Result r = readNext(out, maxFrames);
+            // The read delay has grown meanwhile: the rest is for a later call.
+            if (r.frames == 0 && r.skipped == 0) return;
             take(r.frames, r.skipped);
         }
     }
