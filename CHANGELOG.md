@@ -27,6 +27,9 @@ page on GitHub carries its section from here plus the list of its commits.
   one color, with larger text and a faint grid, and the meter's divider goes on in
   the line between the panels below it. It opens at 1800 x 1129 instead of
   2560 x 1409.
+- Kathos Suite: a new suite starts with that preset, in a window of 1400 x 700 as
+  before, instead of Horizontal (Monokai). Reset Layout goes to its arrangement.
+  Projects, and defaults you saved yourself, stay as they are.
 
 ### Fixed
 

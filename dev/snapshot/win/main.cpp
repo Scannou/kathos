@@ -572,6 +572,12 @@ void use(const clap_plugin* plugin, const std::filesystem::path& folder, const s
 void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, const std::string& name) {
     const std::vector<std::wstring> all{L"Analyzer", L"Vectorscope", L"Spectrogram", L"Meter", L"Tuner", L"Compass", L"Waveform"};
     const auto shown = [&all] { return std::count_if(all.begin(), all.end(), [](const auto& t) { return panelWindow(t) != nullptr; }); };
+    // The Meter beside other panels: a new suite has it along the top.
+    loadState(plugin, "layout.count=7\nlayout.0.kind=1\nlayout.0.value=7574\n"
+                      "layout.1.kind=2\nlayout.1.value=5207\nlayout.2.kind=0\nlayout.2.value=2\n"
+                      "layout.3.kind=0\nlayout.3.value=0\nlayout.4.kind=2\nlayout.4.value=5209\n"
+                      "layout.5.kind=0\nlayout.5.value=1\nlayout.6.kind=0\nlayout.6.value=3\n");
+    pump(0.5);
     const auto before = shown();
     require(before >= 3, "only " + std::to_string(before) + " panels");
     const HWND suite = editorWindow();

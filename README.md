@@ -30,7 +30,7 @@ Kathos is free. If it is useful to you, you can
 
 ## Kathos Suite
 
-Horizontal (Monokai) preset, which a new suite starts with: the spectrogram
+Horizontal (Monokai) preset: the spectrogram
 over the analyzer's LED bars, the vectorscope over the meter; the two plots
 on the left end at the same x:
 
@@ -43,7 +43,7 @@ width and speed) and the compass with its chord shape:
 
 ![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below, the tuner's history under the spectrogram](assets/screenshots/kathos-suite-vertical-full.png)
 
-Vertical, Meter on Top (P3 amber) preset, for a whole screen: the meter as a
+Vertical, Meter on Top (P3 amber) preset, which a new suite starts with: the meter as a
 long strip, the waveform lined up with the spectrogram under it, the
 vectorscope and the analyzer beside them:
 
@@ -337,9 +337,9 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   every panel's settings. Right-click → Suite Presets saves and loads whole
   setups (the arrangement and every panel's settings), say one for the studio
   and one for playing live, and has "Use Current Settings for New Instances".
-  Factory presets: Horizontal (Monokai), which a new suite starts with,
-  Vertical (P3 amber), Vertical, Meter on Top and Vertical, Meter at the Bottom
-  (P3 amber) for a whole screen, with the waveform, Vertical, All Panels (P3
+  Factory presets: Vertical, Meter on Top (P3 amber), which a new suite starts
+  with, and Vertical, Meter at the Bottom, both for a whole screen, with the
+  waveform, Horizontal (Monokai), Vertical (P3 amber), Vertical, All Panels (P3
   amber) with the tuner and the compass, Classic (P31 green) with the tuner, and two thin strips
   (Solarized, with an LED or an analog VU meter) to put along the top of the
   screen above the DAW.

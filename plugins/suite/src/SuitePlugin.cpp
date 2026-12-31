@@ -53,7 +53,9 @@ namespace {
     // The window a new suite opens in, and the Classic preset's.
     constexpr uint32_t kDefaultWidth = 1400;
     constexpr uint32_t kDefaultHeight = 700;
-
+    // At that size the meter's divider in the first preset, which has it for a
+    // larger one, is in the line between the panels below.
+    constexpr const char* kDefaultMeterFigures = "meter.figures_width=364\n";
 
     // `text` without the arrangement: the panels' settings only.
     std::string panelSettings(std::string_view text) {
@@ -62,6 +64,15 @@ namespace {
             out += kathos::withKeyPrefix(kathos::withoutKeyPrefix(text, prefix), prefix);
         }
         return out;
+    }
+
+    // `text` with `line` ("key=value\n") in place of the one with its key.
+    std::string withSetting(std::string text, std::string_view line) {
+        const std::string key(line.substr(0, line.find('=') + 1));
+        size_t at = text.rfind('\n' + key);
+        if (at == std::string::npos) return text.append(line);
+        ++at;
+        return text.replace(at, text.find('\n', at) + 1 - at, line);
     }
 
     // Tuner or compass settings in the meter's colours and appearance: both
@@ -160,11 +171,11 @@ kathos::PresetStore SuitePlugin::presets() const {
 // The first is what a new suite starts with.
 std::vector<std::pair<std::string, std::string>> SuitePlugin::factoryPresets() {
     return {
-        {"Horizontal (Monokai)", kSuitePresetHorizontal},
-        {"Vertical (P3 amber)", kSuitePresetVertical},
-        // For a whole screen, with the waveform.
+        // These two for a whole screen, with the waveform.
         {"Vertical, Meter on Top (P3 amber)", std::string(kSuiteLayoutTopMeter) + kSuiteSettingsLongMeter},
         {"Vertical, Meter at the Bottom (P3 amber)", std::string(kSuiteLayoutBottomMeter) + kSuiteSettingsLongMeter},
+        {"Horizontal (Monokai)", kSuitePresetHorizontal},
+        {"Vertical (P3 amber)", kSuitePresetVertical},
         // The tuner and the compass too.
         {"Vertical, All Panels (P3 amber)", kSuitePresetVerticalAll},
         // The vectorscope over the tuner, the analyzer over the spectrogram,
@@ -280,7 +291,7 @@ std::string SuitePlugin::defaultSettings() const {
     const std::string factory = factoryPresets().front().second;
     kathos::suite::Layout layout;
     if (!layout.decode(saved)) layout.decode(factory);
-    return layout.encode() + panelSettings(factory);
+    return layout.encode() + withSetting(panelSettings(factory), kDefaultMeterFigures);
 }
 
 std::unique_ptr<kathos::Editor> SuitePlugin::createEditor(uint32_t width, uint32_t height) {
