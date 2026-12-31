@@ -23,6 +23,10 @@ page on GitHub carries its section from here plus the list of its commits.
   muted neighbor of it and the highs an accent, as P3 amber already had, which
   stays as it is. One color is that main color too. Projects and presets saved
   before keep their colors, listed as Custom.
+- Kathos Suite, preset Vertical, Meter on Top: the waveform is drawn as layers in
+  one color, with larger text and a faint grid, and the meter's divider goes on in
+  the line between the panels below it. It opens at 1800 x 1129 instead of
+  2560 x 1409.
 
 ## [0.3.5] - 2026-12-30
 
