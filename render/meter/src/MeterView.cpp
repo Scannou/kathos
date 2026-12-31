@@ -21,9 +21,21 @@ void MeterView::showSnapshot(const Snapshot& snapshot) {
     // Mono and stereo sources lay the analog faces out differently, so the
     // still layers follow a change.
     const bool wasMono = mono();
+    const bool looksDifferent = !looksLike(snapshot, _snapshot);
     _snapshot = snapshot;
     if (mono() != wasMono) _view.redrawStill();
-    _view.redrawLive();
+    // In silence nothing moves.
+    if (looksDifferent) _view.redrawLive();
+}
+
+// Whether both give the same picture: the time measured shows in whole seconds,
+// if at all, and that audio came not at all.
+bool MeterView::looksLike(const Snapshot& a, const Snapshot& b) const {
+    if (_light.showElapsed && std::floor(a.measuredSeconds) != std::floor(b.measuredSeconds)) return false;
+    Snapshot same = a;
+    same.measuredSeconds = b.measuredSeconds;
+    same.active = b.active;
+    return same == b;
 }
 
 void MeterView::drawStill(ui::Canvas& canvas, ui::Size size, bool dark) {

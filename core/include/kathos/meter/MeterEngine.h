@@ -43,6 +43,8 @@ struct ChannelReading {
     float maxDb = kFloorDb;    // highest peak since reset
     bool  clip = false;        // latched until reset
     float needleDb = kFloorDb; // needle reading relative to the reference (VU)
+
+    bool operator==(const ChannelReading&) const = default;
 };
 
 struct Snapshot {
@@ -62,6 +64,8 @@ struct Snapshot {
     bool  stereoSilent = true;
     bool  active = false;             // audio arrived in the last frame
     Snapshot();
+
+    bool operator==(const Snapshot&) const = default;
 };
 
 // Peak-to-short-term difference in LU. The peak is in dBFS; invalid inputs

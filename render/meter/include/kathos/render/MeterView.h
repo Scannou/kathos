@@ -56,6 +56,7 @@ private:
 
     const DisplaySettings& displayFor(bool dark) const { return dark ? _dark : _light; }
     bool mono() const { return _snapshot.channels == 1; }
+    bool looksLike(const Snapshot& a, const Snapshot& b) const;
 
     MeterPicture _picture;
     DisplaySettings _light = displaySettings({}, false), _dark = displaySettings({}, true);

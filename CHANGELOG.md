@@ -9,8 +9,8 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [0.3.6] - 2026-12-31
 
-New colors for Kathos Waveform, a vertical Kathos Meter with room for more, another
-start for Kathos Suite, and fixes for a rare hang and for Windows.
+New colors for Kathos Waveform, a Kathos Meter that takes less CPU and has room for
+more, another start for Kathos Suite, and fixes for a rare hang and for Windows.
 
 ### Added
 
@@ -34,6 +34,9 @@ start for Kathos Suite, and fixes for a rare hang and for Windows.
 - Kathos Suite: a new suite starts with that preset, in a window of 1400 x 700 as
   before, instead of Horizontal (Monokai). Reset Layout goes to its arrangement.
   Projects, and defaults you saved yourself, stay as they are.
+- Kathos Meter takes about 30 % less CPU, and hardly any in silence; Kathos Suite
+  about 15 % less with the meter across the top. Every plugin keeps the texts it
+  shows ready instead of laying them out again for each picture.
 
 ### Fixed
 
