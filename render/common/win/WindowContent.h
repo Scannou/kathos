@@ -74,6 +74,8 @@ public:
         double delay = 0.0;
     };
     virtual std::optional<TimePlot> timePlot() const { return std::nullopt; }
+    // Gone with this one: for others that keep a way to it.
+    std::weak_ptr<const void> life() const { return _life; }
 
 protected:
     ~WindowContent();
@@ -85,6 +87,7 @@ protected:
 private:
     friend class RightEdge;
     std::shared_ptr<RightEdge> _rightEdge;
+    std::shared_ptr<const void> _life = std::make_shared<int>(0);
     bool _alignmentIsNew = false;
 };
 

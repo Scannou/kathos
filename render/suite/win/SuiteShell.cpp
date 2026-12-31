@@ -210,7 +210,10 @@ struct SuiteShell::Native {
             if (spectrogram == editors.end() || !suite::followsSpectrogram(arrangement, id)) continue;
             const double apart = paneOf(suite::PanelSpectrogram)->x - paneOf(id)->x;
             const WindowContent* source = &spectrogram->second->content();
-            follower->second->content().timeAxis = [source, apart]() -> std::optional<TimeAxis> {
+            // Hidden, the Spectrogram goes before the panels are lined up again,
+            // and they are drawn at their new sizes in between.
+            follower->second->content().timeAxis = [source, life = source->life(), apart]() -> std::optional<TimeAxis> {
+                if (life.expired()) return std::nullopt;
                 const auto plot = source->timePlot();
                 if (!plot) return std::nullopt;
                 return TimeAxis{std::round(plot->plot.x + apart), std::round(plot->plot.maxX() + apart),

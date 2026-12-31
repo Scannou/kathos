@@ -630,6 +630,19 @@ void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, co
     click(meter, buttonX(meter, 2), kButtonY);
     require(panelWindow(L"Meter") == nullptr && shown() == before - 1, "Hide does not hide the Meter");
     saveWindow(g_window, folder / (name + "-8-hidden.png"));
+
+    // The Tuner above the Spectrogram runs along its time. Hidden, the
+    // Spectrogram is gone when the Tuner is drawn at its new size.
+    loadState(plugin, "layout.count=3\nlayout.0.kind=2\nlayout.0.value=5000\nlayout.1.kind=0\nlayout.1.value=4\n"
+                      "layout.2.kind=0\nlayout.2.value=2\n");
+    pump(0.5);
+    const HWND spectrogram = panelWindow(L"Spectrogram"), tuner = panelWindow(L"Tuner");
+    require(spectrogram && tuner && shown() == 2, "the Tuner and the Spectrogram alone do not show");
+    const LONG tunerHeight = sizeOf(tuner).cy;
+    click(spectrogram, buttonX(spectrogram, 2), kButtonY);
+    pump(0.4);
+    require(panelWindow(L"Spectrogram") == nullptr && sizeOf(tuner).cy > tunerHeight, "the Tuner does not take the Spectrogram's place");
+    saveWindow(g_window, folder / (name + "-9-tuner.png"));
 }
 
 struct Editor {
