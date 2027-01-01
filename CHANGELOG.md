@@ -7,6 +7,8 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.4.1] - 2027-01-01
+
 ### Added
 
 - Kathos Tuner, also in Kathos Suite: the history's bass line names every note beside
@@ -868,7 +870,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/Scannou/kathos/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/Scannou/kathos/compare/v0.3.6...v0.4.0
 [0.3.6]: https://github.com/Scannou/kathos/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/Scannou/kathos/compare/v0.3.4...v0.3.5
