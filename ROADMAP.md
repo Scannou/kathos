@@ -13,6 +13,11 @@ Done, in the next release:
 
 - Bar and beat lines of the host's song in the Waveform and the Spectrogram
 - The bass line of a whole mix in the Tuner's history, slides and kicks included
+- Meter: the loudness of the last 60 seconds beside the integrated loudness, with the
+  value under the mouse, and a choice of what shows
+- Waveform: drawn as layers in one color, with adjustable brightness
+- Kathos Suite: dividers that snap into line, and whole lines that move at once
+- The apps can listen to a single input channel, such as a microphone
 
 Being looked into:
 
@@ -85,6 +90,8 @@ Roughly the most useful first. None is decided.
 
 **Everywhere**
 
+- The same font and text sizes for the labels of every analyzer, perhaps with a style
+  to choose
 - Color themes of your own, saved and shared like presets
 - Kathos Suite: one cursor in every panel, at the same time and frequency
 

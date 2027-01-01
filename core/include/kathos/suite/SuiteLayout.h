@@ -100,6 +100,10 @@ public:
 
     // The share of a split's area its first side (left or top) gets.
     void setRatio(int split, double ratio);
+    // Put dividers of neighbouring rows (or columns) into one line where they miss
+    // it by no more than `within` points in a window of this size: set by hand, as
+    // in layouts from before they snapped. The one further up (or left) stays.
+    void straighten(double width, double height, double within);
 
     // StateCodec text ("layout.*" keys).
     std::string encode() const;

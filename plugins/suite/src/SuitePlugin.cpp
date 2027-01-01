@@ -10,6 +10,7 @@
 
 #include <kathos/core/PresetStore.h>
 #include <kathos/core/StateCodec.h>
+#include <kathos/suite/SuiteDividers.h>
 #include <kathos/suite/SuiteTheme.h>
 
 #include <algorithm>
@@ -246,6 +247,12 @@ std::string SuitePlugin::encodeSettings() const {
 void SuitePlugin::decodeSettings(std::string_view text) {
     _layout = kathos::suite::Layout();
     _layout.decode(text);
+    // As it was seen when it was saved.
+    int64_t width = kDefaultWidth, height = kDefaultHeight;
+    const kathos::StateReader saved(text);
+    saved.get("editor_width", width);
+    saved.get("editor_height", height);
+    _layout.straighten(static_cast<double>(width), static_cast<double>(height), kathos::suite::SuiteDividers::kSnap);
     _spectrum.decode(kathos::withoutKeyPrefix(text, kSpectrumKeys));
     _scope.decode(kathos::withoutKeyPrefix(text, kScopeKeys));
     _spectrogram.decode(kathos::withoutKeyPrefix(text, kSpectrogramKeys));

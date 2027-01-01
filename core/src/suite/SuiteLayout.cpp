@@ -212,6 +212,33 @@ void Layout::setRatio(int split, double ratio) {
     _nodes[split].ratio = std::clamp(ratio, kMinRatio, kMaxRatio);
 }
 
+void Layout::straighten(double width, double height, double within) {
+    const auto middle = [](const Divider& d) { return d.sideBySide ? d.rect.x + d.rect.w / 2.0 : d.rect.y + d.rect.h / 2.0; };
+    const auto touching = [](const Divider& a, const Divider& b) {
+        const double end = a.sideBySide ? a.rect.y + a.rect.h : a.rect.x + a.rect.w;
+        const double start = b.sideBySide ? b.rect.y : b.rect.x;
+        return std::fabs(start - end) <= 2.0 * kGap + 1.0;
+    };
+    const size_t count = arrange(width, height).dividers.size();
+    for (size_t i = 0; i < count; ++i) {
+        for (size_t j = 0; j < count; ++j) {
+            // Anew each time: moving one moves those inside its panels.
+            const Arrangement now = arrange(width, height);
+            const Divider &a = now.dividers[i], &b = now.dividers[j];
+            if (a.sideBySide != b.sideBySide || !touching(a, b)) continue;
+            const double apart = std::fabs(middle(a) - middle(b));
+            if (apart > within) continue;
+            // Rows over the same width take the same share, and so stay in line in a
+            // window of any size.
+            if (std::fabs(a.from - b.from) < 0.5 && std::fabs(a.room - b.room) < 0.5) {
+                _nodes[static_cast<size_t>(b.split)].ratio = _nodes[static_cast<size_t>(a.split)].ratio;
+            } else if (apart > 0.0) {
+                setRatio(b.split, b.ratioAt(middle(a)));
+            }
+        }
+    }
+}
+
 #pragma mark - text
 
 std::string Layout::encode() const {

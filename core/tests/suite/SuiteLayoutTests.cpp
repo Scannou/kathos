@@ -215,6 +215,49 @@ TEST_CASE("SuiteLayout: a window too small for the minimums shares what there is
     checkTiles(layout, 0, 0);
 }
 
+TEST_CASE("SuiteLayout: dividers that all but meet are put in line") {
+    const auto rows = [](int top, int bottom) {
+        Layout l;
+        REQUIRE(l.decode("layout.count=7\nlayout.0.kind=2\nlayout.0.value=5000\nlayout.1.kind=1\nlayout.1.value=" +
+                         std::to_string(top) + "\nlayout.2.kind=0\nlayout.2.value=6\nlayout.3.kind=0\nlayout.3.value=1\n" +
+                         "layout.4.kind=1\nlayout.4.value=" + std::to_string(bottom) +
+                         "\nlayout.5.kind=0\nlayout.5.value=2\nlayout.6.kind=0\nlayout.6.value=0\n"));
+        return l;
+    };
+    const auto upright = [](const Layout& l, double width) {
+        std::vector<double> x;
+        for (const Layout::Divider& d : l.arrange(width, 1129).dividers) {
+            if (d.sideBySide) x.push_back(d.rect.x);
+        }
+        return x;
+    };
+    // As it was saved once: 2 points apart.
+    Layout l = rows(7308, 7318);
+    REQUIRE(upright(l, 1800)[0] != upright(l, 1800)[1]);
+    l.straighten(1800, 1129, 6.0);
+    CHECK(l == rows(7308, 7308));
+    for (const double width : {900.0, 1400.0, 1800.0, 2559.0, 3840.0}) CHECK(upright(l, width)[0] == upright(l, width)[1]);
+    // Further apart they were meant to be, and what is in line stays as it is.
+    Layout apart = rows(7308, 7400);
+    apart.straighten(1800, 1129, 6.0);
+    CHECK(apart == rows(7308, 7400));
+    Layout same = l;
+    same.straighten(1800, 1129, 6.0);
+    CHECK(same == l);
+    Layout usual;
+    usual.straighten(1400, 700, 6.0);
+    CHECK(usual == Layout());
+    // No window to speak of.
+    l.straighten(0, 0, 6.0);
+
+    // A row that starts further in: its own share, for the same place.
+    Layout nested = rows(5000, 5000);
+    REQUIRE(nested.insert(PanelTuner, PanelSpectrogram, Edge::Left));
+    nested.straighten(1801, 1129, 6.0);
+    const auto x = upright(nested, 1801);
+    CHECK(std::count(x.begin(), x.end(), x[0]) == 2);
+}
+
 TEST_CASE("SuiteLayout: text round trip") {
     Layout layout = threePanels();
     layout.move(PanelSpectrogram, PanelScope, Edge::Top);
