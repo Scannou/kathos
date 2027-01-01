@@ -88,19 +88,6 @@ jobs:
       - name: Unit tests
         run: ctest --test-dir build/core -C Release --output-on-failure
 
-      # A few pictures of each analyzer drawn by the Windows canvas, to look at
-      # beside the Mac's (kathos-pictures samples).
-      - name: Draw samples
-        if: runner.os == 'Windows'
-        run: build/core/dev/Release/kathos-samples.exe build/samples
-
-      - uses: actions/upload-artifact@v7
-        if: runner.os == 'Windows'
-        with:
-          name: Windows-samples${{ needs.stamp.outputs.stamp }}
-          path: build/samples/*.png
-          if-no-files-found: error
-
   # The plugins and apps for Windows, with their installer, which a release
   # carries as a beta: not signed yet.
   windows:
@@ -145,8 +132,10 @@ jobs:
           path: dist/windows/**
           if-no-files-found: error
 
-      # To read the crash reports of these builds with.
+      # To read the crash reports of a release with, or of a run started by hand:
+      # large, so not with every push.
       - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         with:
           name: Kathos-Windows-symbols${{ needs.stamp.outputs.stamp }}
           path: |
@@ -155,8 +144,10 @@ jobs:
             build/windows/plugins/Standalone*/**/*.pdb
           if-no-files-found: error
 
-      # The next step, for a PC with a graphics card and a screen of its own.
+      # What "Use the editors" below does, for a PC with a graphics card and a
+      # screen of its own. In a run started by hand.
       - name: Check to run on a PC
+        if: github.event_name == 'workflow_dispatch'
         run: |
           mkdir -p dist/check
           cp scripts/windows-check.cmd dist/check/check.cmd
@@ -168,10 +159,16 @@ jobs:
           done
 
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: Kathos-Windows-check${{ needs.stamp.outputs.stamp }}
           path: dist/check/*
           if-no-files-found: error
+
+      # A few pictures of each analyzer drawn by the Windows canvas, to look at
+      # beside the Mac's (kathos-pictures samples).
+      - name: Draw samples
+        run: build/windows/dev/Release/kathos-samples.exe build/samples
 
       # Opens each editor in a window, plays a chord into it, uses it with mouse
       # and keyboard, drags its settings' sliders and takes pictures.
@@ -212,9 +209,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: Windows-editor${{ needs.stamp.outputs.stamp }}
-          path: build/windows-editor/**/*.png
+          name: Windows-pictures${{ needs.stamp.outputs.stamp }}
+          path: |
+            build/samples/*.png
+            build/windows-editor/**/*.png
           if-no-files-found: ignore
+          retention-days: 14
 
       - name: Installer
         env:

@@ -499,10 +499,12 @@ build/windows/dev/Release/kathos-snapshot.exe "<the .clap>" pictures
 
 `kathos-snapshot` opens the editor in a window, plays a chord into it, resizes and
 scales it, uses its menu, settings and presets and saves a picture of each. CI does
-all this and keeps the plugins and apps (`Kathos-Windows-test`), the pictures
-(`Windows-editor`) and an installer (`Kathos-Windows-installer`, from
-`scripts/windows-installer.iss` with Inno Setup), each with the date and time of
-the build after its name.
+all this and keeps the plugins and apps (`Kathos-Windows-test`), an installer
+(`Kathos-Windows-installer`, from `scripts/windows-installer.iss` with Inno Setup)
+and for two weeks the pictures (`Windows-pictures`), each with the date and time of
+the build after its name. A run started by hand (Actions, CI, Run workflow) also keeps
+`Kathos-Windows-check`, the same check to run on a PC, and, as a release does,
+`Kathos-Windows-symbols` to read crash reports with.
 
 ## Look at an editor without a DAW
 
@@ -564,7 +566,7 @@ each picture takes per frame instead.
 
 `kathos-pictures samples <folder>` draws a few pictures of each analyzer without
 the views; on Windows `kathos-samples <folder>` draws the same with the Windows
-canvas (CI keeps them as the `Windows-samples` artifact), to compare the two.
+canvas (CI keeps them in `Windows-pictures`), to compare the two.
 
 ## Validate
 
