@@ -453,7 +453,12 @@ void WaveformPicture::drawNames(Canvas& canvas) const {
         const std::string name = laneName(_settings.channels, i);
         const Size size = Canvas::textSize(name, bold);
         if (lane.count / _scale < size.h + 8.0) continue;
-        const Point at{_plot.x + 8.0, _plot.y + lane.first / _scale + 5.0};
+        Point at{_plot.x + 8.0, _plot.y + lane.first / _scale + 5.0};
+        // The bars' numbers pass along the top edge: below them, where there is room.
+        if (i == 0 && showsSong()) {
+            const double below = ui::kBarNumberGap + ui::barNumberSize("0", numberFont()).h + 2.0;
+            if (lane.count / _scale >= below + size.h + 3.0) at.y = _plot.y + below;
+        }
         // On a backing, to be read over a loud wave.
         canvas.addRoundedRect(Rect{at.x, at.y, size.w, size.h}.inset(-3.0, 0.0), 2.0);
         canvas.fill(withAlpha(background(), 0.7));

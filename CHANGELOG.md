@@ -13,12 +13,17 @@ page on GitHub carries its section from here plus the list of its commits.
   its row, the black keys in a column of their own. Name every note, under History in
   the settings, turns that off.
 
+### Fixed
+
+- Kathos Waveform, also in Kathos Suite: with the lines of bars and beats on, a bar's
+  number no longer runs into the name of the channel. The name is below the numbers.
+
 ## [0.4.0] - 2027-01-01
 
-The bass line of a whole mix in Kathos Tuner, the lines of your song's bars and beats,
-a Kathos Meter you can point at, a new look for Kathos Waveform, and whole lines of
-dividers that move at once in Kathos Suite. On Windows, the screen no longer goes black
-after an app opens with G-SYNC on.
+- On Windows, the screen no longer goes black after an app opens with G-SYNC on.
+- The bass line of a whole mix in Kathos Tuner, the lines of your song's bars and
+  beats, a Kathos Meter you can point at, a new look for Kathos Waveform, and whole
+  lines of dividers that move at once in Kathos Suite.
 
 ### Added
 
