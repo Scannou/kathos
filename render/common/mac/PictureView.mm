@@ -43,6 +43,7 @@ using namespace kathos::ui;
     BOOL _dragging;           // the picture follows the mouse
     NSRect _dragArea;         // as last drawn: where the cursor says so
     BOOL _dragsUpDown;
+    std::pair<double, double> _dragRange;
     KathosPictureLayerView *_liveView;
     KathosPictureLayerView *_overlayView;   // nil without an overlay
 }
@@ -112,10 +113,26 @@ using namespace kathos::ui;
     const kathos::ui::Rect drag = _picture->dragArea();
     const NSRect area = NSMakeRect(drag.x, drag.y, drag.w, drag.h);
     const BOOL upDown = _picture->dragsUpDown();
-    if (NSEqualRects(area, _dragArea) && upDown == _dragsUpDown) return;
+    const std::pair<double, double> range = _picture->dragRange();
+    if (NSEqualRects(area, _dragArea) && upDown == _dragsUpDown && range == _dragRange) return;
     _dragArea = area;
     _dragsUpDown = upDown;
+    _dragRange = range;
     [self.window invalidateCursorRectsForView:self];
+    if (self.onInnerDividerChange) self.onInnerDividerChange();
+}
+
+- (NSRect)innerDivider { return _dragArea; }
+- (BOOL)innerDividerMovesUpDown { return _dragsUpDown; }
+- (std::pair<double, double>)innerDividerRange { return _dragRange; }
+
+- (void)takeInnerDivider {
+    if (_picture) _picture->press({NSMidX(_dragArea), NSMidY(_dragArea)});
+}
+
+- (void)moveInnerDividerTo:(CGFloat)position {
+    if (!_picture) return;
+    _picture->drag(_dragsUpDown ? kathos::ui::Point{NSMidX(_dragArea), position} : kathos::ui::Point{position, NSMidY(_dragArea)});
 }
 
 - (void)resetCursorRects {

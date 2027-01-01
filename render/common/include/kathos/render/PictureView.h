@@ -16,6 +16,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 namespace kathos::ui {
 
@@ -34,6 +35,9 @@ public:
     virtual Rect dragArea() const { return {}; }
     virtual bool dragsUpDown() const { return false; }
     virtual void drag(Point at) { (void)at; }
+    // How far its middle can go along its axis: for Kathos Suite, where it can move
+    // together with the dividers between panels.
+    virtual std::pair<double, double> dragRange() const { return {0.0, 0.0}; }
     // With Options::hover: where the mouse is over the picture, nowhere once it
     // has left.
     virtual void hover(std::optional<Point> at) { (void)at; }

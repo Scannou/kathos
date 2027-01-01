@@ -676,6 +676,49 @@ void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, co
     pump(6.0);
     require(panelWindow(L"Waveform") && panelWindow(L"Spectrogram") && shown() == 2, "the Waveform and the Spectrogram alone do not show");
     saveWindow(g_window, folder / (name + "-10-bars.png"));
+
+    // Two rows with their dividers in line: after the mouse has rested on one for
+    // three seconds both move. Before, only the one.
+    loadState(plugin, "layout.count=7\nlayout.0.kind=2\nlayout.0.value=5000\nlayout.1.kind=1\nlayout.1.value=5000\n"
+                      "layout.2.kind=0\nlayout.2.value=6\nlayout.3.kind=0\nlayout.3.value=1\nlayout.4.kind=1\nlayout.4.value=5000\n"
+                      "layout.5.kind=0\nlayout.5.value=2\nlayout.6.kind=0\nlayout.6.value=0\n");
+    pump(1.0);
+    const HWND above = panelWindow(L"Waveform"), below = panelWindow(L"Spectrogram");
+    require(above && below && sizeOf(above).cx == sizeOf(below).cx, "the two rows do not have the same divider");
+    const auto dragLine = [&](double rest) {
+        RECT row{};
+        GetWindowRect(above, &row);
+        const POINT on{row.right, (row.top + row.bottom) / 2};
+        SetCursorPos(on.x, on.y);
+        pump(rest);
+        POINT now{};
+        GetCursorPos(&now);
+        const HWND under = WindowFromPoint(on);
+        const bool there = now.x == on.x && now.y == on.y && (under == suite || IsChild(suite, under));
+        POINT at = on;
+        ScreenToClient(above, &at);
+        SendMessageW(above, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x - 1, at.y));
+        require(GetCapture() == suite, "the divider does not take the mouse");
+        // The real mouse goes along: with the divider held Windows says where that is
+        // too, and the divider would follow it back.
+        at = {on.x - 100, on.y};
+        SetCursorPos(at.x, at.y);
+        ScreenToClient(suite, &at);
+        SendMessageW(suite, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(at.x, at.y));
+        pump(0.1);
+        SendMessageW(suite, WM_LBUTTONUP, 0, MAKELPARAM(at.x, at.y));
+        pump(0.3);
+        return there;
+    };
+    const LONG wide = sizeOf(below).cx;
+    const bool mouseWorks = dragLine(3.6);
+    saveWindow(g_window, folder / (name + "-11-line.png"));
+    require(sizeOf(above).cx < wide - 80, "the divider does not move");
+    if (mouseWorks) require(sizeOf(below).cx == sizeOf(above).cx, "the line of dividers does not move as one");
+    else std::printf("  the mouse cannot be put over the window here: the line is not tried\n");
+    const LONG belowNow = sizeOf(below).cx;
+    dragLine(0.2);
+    require(sizeOf(below).cx == belowNow, "without a rest both dividers move");
 }
 
 struct Editor {

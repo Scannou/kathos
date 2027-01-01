@@ -27,6 +27,11 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Waveform, also in Kathos Suite: Brightness, for a wave that is too bright
   beside the other analyzers. The lightest shades lose their white first. 72 % to
   begin with, also in the preset Vertical, Meter on Top.
+- Kathos Suite: rest the mouse on a divider for three seconds and the whole line
+  lights up, through every row (or column) whose dividers are in line; drag it then
+  and all of them move as one. Kathos Meter's own divider, before its figures, goes
+  along.
+- Kathos Suite: a divider dragged close to the line of another one snaps to it.
 - The apps can listen to one channel of an input device alone, such as a microphone
   or an instrument: Settings > General > Input channels, now with 1 (mono), 2 (mono)
   and so on after the pairs.

@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 
 namespace kathos::ui {
 
@@ -54,6 +55,10 @@ public:
     // or up and down.
     virtual bool draggedAt(Point at) const { (void)at; return false; }
     virtual bool dragsUpDown() const { return false; }
+    // Where that is, empty for nothing, and how far its middle can go: for Kathos
+    // Suite, which moves it along with the dividers between its panels.
+    virtual Rect innerDivider() const { return {}; }
+    virtual std::pair<double, double> innerDividerRange() const { return {0.0, 0.0}; }
     // Where the mouse is with no button down, or that it has left.
     virtual void hover(std::optional<Point> at) { (void)at; }
 

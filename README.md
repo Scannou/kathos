@@ -63,7 +63,10 @@ Or with analog VU meters:
   panels too, hidden to begin with: tick them in Settings → General → Panels, or
   right-click → Panels. The tuner and the compass share
   one reference (A4): change it in either and both follow
-- Drag the line between two panels to resize them
+- Drag the line between two panels to resize them; close to another line it snaps
+  to it. Rest the mouse on it for three seconds and the whole line lights up,
+  through every row whose line is there too, Kathos Meter's own included: drag it
+  then and all of it moves
 - Hover over a panel and drag its move handle (the arrows, top right) to put
   the panel somewhere else: on a side of another panel, in the middle of one
   to trade places, or along an edge of the window. The place lights up before
@@ -537,7 +540,7 @@ For Kathos Suite, where a panel is `Spectrum`, `Scope`, `Spectrogram`, `Meter`, 
 | Variable | Effect |
 |---|---|
 | `KATHOS_TOOLBAR=1` | show every panel's toolbar, as with the mouse over it |
-| `KATHOS_DIVIDER=n,dx,dy` | drag the n-th line between panels by that many points |
+| `KATHOS_DIVIDER=n,dx,dy[,rest]` | drag the n-th line between panels by that many points, the mouse resting on it for so many seconds first (3: the whole line moves) |
 | `KATHOS_MOVE=<panel>,x,y` | drag the panel by its handle to that fraction of the editor (0,0 is top left) and drop it |
 | `KATHOS_MOVE_HOLD=1` | with `KATHOS_MOVE`: capture before the drop, with the place lit up |
 | `KATHOS_HIDE=<panel>` | click the panel's hide button |

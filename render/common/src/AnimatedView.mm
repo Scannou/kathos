@@ -95,6 +95,12 @@ namespace {
     return _rightEdgeGroup ? std::max(natural, [_rightEdgeGroup member:self needs:natural]) : natural;
 }
 
+- (NSRect)innerDivider { return NSZeroRect; }
+- (BOOL)innerDividerMovesUpDown { return NO; }
+- (std::pair<double, double>)innerDividerRange { return {0.0, 0.0}; }
+- (void)takeInnerDivider {}
+- (void)moveInnerDividerTo:(CGFloat)position {}
+
 - (void)rightEdgeGroupChanged {
     [self setNeedsDisplay:YES];
 }
