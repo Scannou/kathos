@@ -7,6 +7,12 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Tuner, also in Kathos Suite: the history's bass line names every note beside
+  its row, the black keys in a column of their own. Name every note, under History in
+  the settings, turns that off.
+
 ## [0.4.0] - 2027-01-01
 
 The bass line of a whole mix in Kathos Tuner, the lines of your song's bars and beats,

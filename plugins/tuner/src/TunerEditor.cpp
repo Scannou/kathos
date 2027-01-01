@@ -253,6 +253,13 @@ Form TunerEditor::buildForm() {
                                 "and kicks too, fainter where it is quieter. To see what the bass does, not to tune by: "
                                 "a bass whose overtone is louder than its note shows an octave high.")));
     {
+        Row r = checkbox("Name every note", [p] { return p->everyNote; }, [p](bool v) { p->everyNote = v; },
+                         "The black keys' names too, in a column of their own. Otherwise, and in a very short "
+                         "history, as many names as there is room for.");
+        r.visible = [p] { return p->showsBassLine(); };
+        f.push_back(r);
+    }
+    {
         Row r = popup("Position",
                       {{"Below the needle", static_cast<int>(HistorySide::Below)},
                        {"Above the needle", static_cast<int>(HistorySide::Above)},

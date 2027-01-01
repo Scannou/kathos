@@ -224,7 +224,8 @@ Or with analog VU meters:
 - Or the history shows the bass line of a whole mix (Shows: Bass line): the
   loudest line between 25 and 200 Hz with the notes up the side, slides, short
   notes and kicks too, fainter where it is quieter. Its range fits the notes on
-  screen. To see what the bass does, not to tune by: a bass whose overtone is
+  screen, and every note has its name (Name every note; off, there are as many
+  names as fit). To see what the bass does, not to tune by: a bass whose overtone is
   louder than its note shows an octave high
 - Needle and history together, the history below, above, left or right of
   the needle; or either alone (right-click to switch)
