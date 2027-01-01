@@ -54,8 +54,11 @@ private:
     TunerLayout layout(const Frame& frame) const;
     void drawNeedle(ui::Canvas& canvas, const Frame& frame, const TunerLayout& L, const Snapshot& snap);
     void drawHistory(ui::Canvas& canvas, const Frame& frame, const TunerLayout& L, const TunerEngine& engine, double now);
+    void drawBassLine(ui::Canvas& canvas, const Frame& frame, const TunerLayout& L, const BassLine& bass, double now);
 
     HistoryRange _historyRange;
+    NoteRange _noteRange;                           // the bass line's
+    double _lowestDrawn = 0, _highestDrawn = -1;    // its notes as last drawn; low above high: none
     bool _needleTuned = false;   // in tune, with hysteresis
     bool _drawnBeyond = false;   // a note drawn in the history settled beyond +-50 (as last drawn)
     ui::Rect _scaleTag;
