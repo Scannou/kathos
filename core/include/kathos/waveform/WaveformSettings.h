@@ -153,6 +153,7 @@ struct WaveformSettings {
     bool showLevels = true;       // dB beside the plot
     bool showTimes = true;        // seconds below it
     bool showNames = true;        // L, R, M, S
+    bool beatLines = false;       // lines at the bars and beats while the host plays a song
     int gridOpacity = 15;         // 0-100
     int textSize = 10;            // one of kTextSizes
 
@@ -206,6 +207,7 @@ void visitFields(WaveformSettings& s, Visitor&& v) {
     v("show_levels", s.showLevels);
     v("show_times", s.showTimes);
     v("show_names", s.showNames);
+    v("beat_lines", s.beatLines);
     v("grid_opacity", s.gridOpacity);
     v("text_size", s.textSize);
     v("appearance", s.appearance);

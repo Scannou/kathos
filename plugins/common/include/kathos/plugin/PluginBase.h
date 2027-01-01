@@ -19,6 +19,8 @@
 #include "kathos/plugin/OutputLatency.h"
 #include "kathos/plugin/SystemAudio.h"
 
+#include <kathos/core/SongTimeline.h>
+
 #include <clap/clap.h>
 
 #include <atomic>
@@ -76,6 +78,7 @@ public:
 
     // The standalone app hosts the plugin, on a system that lets it record what
     // is played.
+    bool isApp() const { return _standalone; }
     bool systemAudioAvailable() const { return _standalone && SystemAudioCapture::available(); }
     // Any thread.
     int inputSource() const { return _source.load(std::memory_order_relaxed); }
@@ -111,6 +114,9 @@ public:
     void setDelayOffsetMs(int milliseconds);
     // How far the displays are behind the analysed audio, in seconds. Any thread.
     double displayDelay() const { return _displayDelay.load(std::memory_order_relaxed); }
+
+    // Where the host's song was in the audio history; nothing in the apps. Any thread.
+    const SongTimeline& song() const { return _song; }
 
     // --- The standalone app ---
     //
@@ -293,6 +299,9 @@ private:
     static void systemAudioSink(void* context, const float* const* channels, uint32_t channelCount, uint32_t frames,
                                 double sampleRate, double age);
 
+    // Before analyze(), on its thread.
+    void noteSong(const clap_event_transport* transport, double sampleRate);
+
     // display delay
     // Before analyze(), on its thread; `age` as SystemAudioCapture gives it.
     void updateDisplayDelay(double sampleRate, double age);
@@ -326,6 +335,8 @@ private:
     std::atomic<int> _delayOffsetMs{0};
     std::atomic<double> _displayDelay{0.0};
     std::atomic<double> _followedDelay{0.0};   // analyze()'s thread: the output's part of it
+
+    SongTimeline _song;
 
     std::atomic<bool> _offline{false};   // CLAP_RENDER_OFFLINE
 

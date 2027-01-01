@@ -138,6 +138,8 @@ Or with analog VU meters:
 - Logarithmic, mel or linear frequency axis; vertical or horizontal, the
   horizontal one lining up with Kathos Analyzer. Frequency labels beside the
   plot or inside it, where they take no room
+- In a host, lines at the bars and beats of the song if you like, as in Kathos
+  Waveform
 - Nine colormaps, a ramp per Kathos Analyzer theme, or four colours of your own
 
 ## Kathos Meter
@@ -265,6 +267,8 @@ Or with analog VU meters:
   Kathos Meter). With the top level above 0 dBFS, what goes over is red too
 - Linear or decibel scale; top level from +12 to −30 dBFS, to see headroom or to
   magnify quiet material. Or auto gain, which sets it by the loudest peaks
+- In a host, lines at the bars and beats of the song if you like, each bar with
+  its number; they follow loops, tempo changes and time signatures
 - Click and hold to read how long ago, and how loud each channel peaked there
 - Scroll speed from an overview (15 points per second) to single transients
   (240); levels, times and channel names each on or off
@@ -511,6 +515,7 @@ window and saves that instead of the editor.
 | `KATHOS_CLICK=x,y[,dx[,dy]]` | click the editor at that fraction (0,0 is top left) just before the capture: resets Kathos Meter's bars or figures. With `dx,dy`, drag from there by that many points, right and down: Kathos Meter's divider |
 | `KATHOS_DUMP_STATE=1` | print the saved state at the end |
 | `KATHOS_FRAME=1` | with `settings`: save the window with its title bar |
+| `KATHOS_SONG=tempo[,num,denom[,from]]` | play a song at that tempo, in that time signature (4,4), from that beat on, for bar and beat lines (`beat_lines=1` in the settings) |
 | `KATHOS_ORIGIN=x,y` | put the window at that place on the screen |
 | `KATHOS_LIVE=1` | draw as in a host, Metal included, for measuring; what Metal draws is missing from the PNG |
 

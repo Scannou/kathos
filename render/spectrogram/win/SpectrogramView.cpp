@@ -9,6 +9,7 @@
 
 #include "kathos/render/SpectrogramView.h"
 
+#include "kathos/render/BarMarks.h"
 #include "kathos/render/ColourMix.h"
 #include "kathos/render/SpectrogramPicture.h"
 #include "kathos/render/SpectrogramStrip.h"
@@ -41,6 +42,9 @@ D2D1_COLOR_F srgb(const ui::Colour& c) {
 struct SpectrogramView::Native final : ui::WindowContent {
     SpectrogramPicture picture;
     SpectrogramStrip strip;
+    ui::BarNumbers numbers;                        // of the bars
+    int linePixels = 0;                            // columns the last line still covers
+    double lineShare = 0.0;
     std::deque<ui::ComPtr<ID2D1Bitmap1>> images;   // of the strip's tiles, in the same order
     std::vector<uint32_t> pixels;                  // of the tile on its way there
     uint32_t lut[kLutSize] = {};                   // in sRGB, as the window is taken for
@@ -85,6 +89,8 @@ struct SpectrogramView::Native final : ui::WindowContent {
 
     void clear() {
         strip.clear();
+        numbers.clear();
+        linePixels = 0;
         images.clear();
         phase = 0.0;
         changed = true;
@@ -151,6 +157,7 @@ struct SpectrogramView::Native final : ui::WindowContent {
             generation = surface.generation();
         }
         for (size_t passed = strip.dropPassed(columnsShown()); passed > 0; --passed) images.pop_front();
+        numbers.dropBefore(strip.columns() - columnsShown() - static_cast<int64_t>(40.0 * frame.scale));
         for (size_t i = 0; i < strip.tiles().size(); ++i) {
             if (strip.tiles()[i].changed) upload(i, surface.context());
         }
@@ -183,10 +190,28 @@ struct SpectrogramView::Native final : ui::WindowContent {
                 context->DrawBitmap(images[i].Get(), &box, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR);
             }
             context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            drawNumbers(surface, top);
             context->PopAxisAlignedClip();
         }
         overlay.show(surface);
         changed = false;
+    }
+
+    // Right of its line at the top, or above it at the left where time runs up.
+    void drawNumbers(ui::WindowSurface& surface, double top) const {
+        const ui::Rect& plot = picture.plot();
+        ui::Canvas canvas(&surface.canvas());
+        for (const auto& number : numbers.all()) {
+            SpectrogramStrip::Tile line;
+            line.start = number.column;
+            line.count = 1;
+            const double along = strip.place(line, columnsShown(), phase, picture.settings().reverseScroll).from / frame.scale;
+            const double height = ui::barNumberSize(number.text, picture.numberFont()).h;
+            const ui::Point at = picture.horizontal()
+                ? ui::Point{plot.x + ui::kBarNumberGap, top + plot.h - along - ui::kBarNumberGap - height}
+                : ui::Point{plot.x + along + ui::kBarNumberGap, top + ui::kBarNumberGap};
+            ui::drawBarNumber(canvas, number.text, at, picture.numberFont(), picture.numberColour(), picture.numberBackground());
+        }
     }
 
     void alignmentChanged() override { layOut(); }
@@ -229,8 +254,17 @@ int SpectrogramView::plotRows() { return _native->plotRows(); }
 double SpectrogramView::columnsPerPoint() const { return _native->frame.scale; }
 double SpectrogramView::plotInsetRight() const { return _native->picture.insetRight(); }
 
-void SpectrogramView::appendColumn(const float* levels, int rows) {
-    if (_native->strip.append(levels, rows, _native->lut)) _native->images.emplace_back();
+void SpectrogramView::appendColumn(const float* levels, int rows, const BeatLines::Line& line) {
+    Native& n = *_native;
+    if (line.kind != BeatLines::Line::None) {
+        // A point wide.
+        n.linePixels = std::max(1, static_cast<int>(std::lround(n.frame.scale)));
+        n.lineShare = ui::lineShare(line.kind);
+    }
+    const double share = n.linePixels > 0 ? n.lineShare : 0.0;
+    if (n.linePixels > 0) --n.linePixels;
+    if (n.strip.append(levels, rows, n.lut, n.picture.songInk(), share)) n.images.emplace_back();
+    if (line.numbered) n.numbers.add(n.strip.columns() - 1, line.bar);
 }
 
 void SpectrogramView::flush(double phase) {

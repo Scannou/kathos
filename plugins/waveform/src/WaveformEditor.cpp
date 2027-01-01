@@ -83,7 +83,7 @@ std::vector<std::pair<std::string, WaveformSettings>> factoryPresets() {
 class WaveformEditor final : public kathos::editor::AnalyzerEditor<WaveformSettings, WaveformView> {
 public:
     WaveformEditor(WaveformModule& module, uint32_t width, uint32_t height)
-        : AnalyzerEditor(module, width, height, "Waveform", kDescription), _pacer(module.ring().readEnd()) {
+        : AnalyzerEditor(module, width, height, "Waveform", kDescription), _pacer(module.ring().readEnd()), _lines(module.plugin().song()) {
         apply();
     }
     ~WaveformEditor() override { close(); }
@@ -169,7 +169,8 @@ private:
                 _end = end - hopFrames;
             }
             readAudio(_end, end);
-            const Column column = _engine.process(_lr.data(), static_cast<size_t>(end - _end));
+            Column column = _engine.process(_lr.data(), static_cast<size_t>(end - _end));
+            column.line = _lines.shown(_lines.in(_end, end), _view.pointsPerSecond() / sampleRate);
             _end = end;
             _view.append(column);
             loudest = std::max(loudest, peakDb(column, laneCount(_settings.channels)));
@@ -179,12 +180,14 @@ private:
             _autoTop.configure(autoTopSettings(_settings, _view.secondsShown()));   // the plot may have another width
             _view.setTopDb(_autoTop.process(loudest, drawn * hop));
         }
+        _view.setSong(_lines.plays());
         // Every frame, so the sub-column phase keeps the picture moving evenly.
         _view.flush(_pacer.phase(hop));
     }
 
     WaveformEngine _engine;
     ColumnPacer _pacer;
+    kathos::BeatLines _lines;
     kathos::AutoTop _autoTop;   // the top level while auto gain is on
     bool _autoTopOn = false;
     std::vector<float> _lr;   // the audio of one column, interleaved L/R
@@ -262,6 +265,7 @@ Form WaveformEditor::buildForm() {
                          "Meter), and what goes over 0 dBFS in the same color."));
 
     f.push_back(section("Labels"));
+    if (!_plugin.isApp()) f.push_back(kathos::editor::beatLinesRow(s.beatLines));
     f.push_back(checkbox("Show levels", [p] { return p->showLevels; }, [p](bool v) { p->showLevels = v; },
                          "dBFS right of the plot"));
     f.push_back(checkbox("Show times", [p] { return p->showTimes; }, [p](bool v) { p->showTimes = v; },

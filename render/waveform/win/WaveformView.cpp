@@ -9,6 +9,7 @@
 
 #include "kathos/render/WaveformView.h"
 
+#include "kathos/render/BarMarks.h"
 #include "kathos/render/ColourMix.h"
 #include "kathos/render/WaveformPicture.h"
 #include "kathos/render/WaveformStrip.h"
@@ -33,6 +34,7 @@ D2D1_COLOR_F opaque(uint32_t rgb) {
 struct WaveformView::Native final : ui::WindowContent {
     WaveformPicture picture;
     WaveformStrip strip;
+    ui::BarNumbers numbers;                        // of the bars
     std::deque<ui::ComPtr<ID2D1Bitmap1>> images;   // of the strip's tiles, in the same order
     std::vector<uint32_t> pixels;                  // of the tile on its way there
     WaveformPicture::Ink ink{};                    // in sRGB, as the window is taken for
@@ -74,6 +76,7 @@ struct WaveformView::Native final : ui::WindowContent {
 
     void clear() {
         strip.clear();
+        numbers.clear();
         images.clear();
         phase = 0.0;
         changed = true;
@@ -138,6 +141,8 @@ struct WaveformView::Native final : ui::WindowContent {
             generation = surface.generation();
         }
         for (size_t passed = strip.dropPassed(picture.columns()); passed > 0; --passed) images.pop_front();
+        // A number goes once its bar has left by more than its width.
+        numbers.dropBefore(strip.end() - picture.columns() - static_cast<int64_t>(40.0 * frame.scale));
         for (size_t i = 0; picture.rows() > 0 && i < strip.tiles().size(); ++i) {
             if (strip.tiles()[i].taken != strip.tiles()[i].count) upload(i, surface.context());
         }
@@ -163,6 +168,15 @@ struct WaveformView::Native final : ui::WindowContent {
                 context->DrawBitmap(images[i].Get(), &box, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR);
             }
             context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            if (picture.showsSong()) {
+                ui::Canvas canvas(&surface.canvas());
+                for (const auto& number : numbers.all()) {
+                    const double back = static_cast<double>(strip.end() - number.column) + phase;
+                    const double x = plot.x + (static_cast<double>(picture.columns()) - back) / frame.scale;
+                    ui::drawBarNumber(canvas, number.text, {x + ui::kBarNumberGap, plot.y + ui::kBarNumberGap},
+                                      picture.numberFont(), picture.numberColour(), picture.background());
+                }
+            }
             context->PopAxisAlignedClip();
         }
         overlay.show(surface);
@@ -200,7 +214,12 @@ void WaveformView::setTopDb(double topDb) {
     _native->overlay.change();
 }
 
+void WaveformView::setSong(bool plays) {
+    if (_native->picture.setSong(plays)) _native->overlay.change();
+}
+
 void WaveformView::lineUp() { _native->lineUp(); }
+double WaveformView::pointsPerSecond() const { return _native->picture.pointsPerSecond(); }
 double WaveformView::columnsPerSecond() const { return _native->picture.pointsPerSecond() * _native->frame.scale; }
 double WaveformView::secondsShown() const { return _native->picture.secondsShown(); }
 double WaveformView::delay() const { return _native->picture.delay(); }
@@ -208,6 +227,7 @@ double WaveformView::plotInsetRight() const { return _native->picture.insetRight
 
 void WaveformView::append(const Column& column) {
     if (_native->strip.append(column)) _native->images.emplace_back();
+    if (column.line.numbered) _native->numbers.add(_native->strip.end() - 1, column.line.bar);
 }
 
 void WaveformView::flush(double phase) {

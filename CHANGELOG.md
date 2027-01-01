@@ -7,6 +7,14 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Added
+
+- Kathos Waveform and Kathos Spectrogram, also in Kathos Suite: lines at the bars and
+  beats of the song while the host plays, each bar with its number. They follow
+  loops, jumps, tempo changes and time signatures, and thin out where there is no
+  room. Off to begin with: Show bars and beats, under Labels in the settings. Not
+  in the apps, which know no song.
+
 ## [0.3.6] - 2026-12-31
 
 New colors for Kathos Waveform, a Kathos Meter that takes less CPU and has room for

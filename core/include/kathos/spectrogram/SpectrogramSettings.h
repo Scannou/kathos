@@ -82,6 +82,7 @@ struct SpectrogramSettings {
     bool freqLabelsInside = false; // ... or over the plot's edge, taking no room
     bool showLegend = true;        // color / dB scale on the right edge
     bool showDbUnit = true;        // "dB" after the top dB label
+    bool beatLines = false;        // lines at the bars and beats while the host plays a song
     int  gridOpacity = 15;         // frequency gridline opacity 0-100 (0 hides)
     int  freqFontSize = 11;        // frequency label size, points
     int  dbFontSize = 11;          // dB scale label size, points
@@ -155,6 +156,7 @@ void visitFields(SpectrogramSettings& s, Visitor&& v) {
     v("freq_labels_inside", s.freqLabelsInside);
     v("show_db_unit", s.showDbUnit);
     v("show_legend", s.showLegend);
+    v("beat_lines", s.beatLines);
     v("grid_opacity", s.gridOpacity);
     v("freq_font_size", s.freqFontSize);
     v("db_font_size", s.dbFontSize);

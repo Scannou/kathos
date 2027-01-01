@@ -11,10 +11,12 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include "kathos/render/BarMarks.h"
 #include "kathos/render/ObjCNames.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -33,6 +35,14 @@ NS_ASSUME_NONNULL_BEGIN
 // malloc; the view frees them.
 - (void)setTile:(size_t)index pixels:(uint32_t *)pixels width:(size_t)width height:(size_t)height space:(CGColorSpaceRef)space;
 - (void)placeTile:(size_t)index at:(CGRect)frame;
+// Numbers over the tiles that move along with them, counted from the oldest.
+- (void)addNumber:(const std::string &)text font:(const kathos::ui::Font &)font ink:(kathos::ui::Colour)ink
+       background:(kathos::ui::Colour)background scale:(CGFloat)scale;
+- (void)dropNumbers:(size_t)count;
+@property (nonatomic, readonly) size_t numberCount;
+// Its lower left corner, as tiles are placed.
+- (void)placeNumber:(size_t)index at:(CGPoint)corner;
+- (CGSize)numberSize:(size_t)index;
 // Moves every tile by that much from where it was placed, at the cost of one:
 // a frame that scrolls places only the tile that is new.
 @property (nonatomic) CGPoint shift;

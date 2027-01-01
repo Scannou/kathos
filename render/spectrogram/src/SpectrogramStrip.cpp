@@ -8,10 +8,11 @@
 #include <kathos/spectrogram/SpectrogramColormaps.h>
 
 #include <algorithm>
+#include <cmath>
 
 namespace kathos::spectrogram {
 
-bool SpectrogramStrip::append(const float* levels, int rows, const uint32_t* lut) {
+bool SpectrogramStrip::append(const float* levels, int rows, const uint32_t* lut, uint32_t ink, double share) {
     if (rows <= 0) return false;
     const bool begins = _tiles.empty() || _tiles.back().rows != rows || _tiles.back().count == kTileColumns;
     if (begins) {
@@ -25,6 +26,16 @@ bool SpectrogramStrip::append(const float* levels, int rows, const uint32_t* lut
     uint32_t* out = tile.pixels.data() + static_cast<size_t>(tile.count) * static_cast<size_t>(rows);
     for (int r = 0; r < rows; ++r) {
         out[r] = lut[std::clamp(static_cast<int>(levels[r] * kLast + 0.5f), 0, kLast)];
+    }
+    if (share > 0.0) {
+        const auto t = static_cast<uint32_t>(std::lround(std::min(share, 1.0) * 256.0));
+        for (int r = 0; r < rows; ++r) {
+            uint32_t mixed = 0xFF000000u;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                mixed |= ((((out[r] >> shift) & 0xFF) * (256 - t) + ((ink >> shift) & 0xFF) * t + 128) >> 8) << shift;
+            }
+            out[r] = mixed;
+        }
     }
     ++tile.count;
     tile.changed = true;

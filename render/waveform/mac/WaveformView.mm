@@ -9,6 +9,7 @@
 #import "kathos/render/ThemeColor.h"
 #import "kathos/render/TilesView.h"
 
+#include "kathos/render/BarMarks.h"
 #include "kathos/render/WaveformPicture.h"
 #include "kathos/render/WaveformStrip.h"
 
@@ -28,6 +29,7 @@ namespace {
 @interface KathosWaveformView : KathosAnimatedView
 - (void)applySettings:(const WaveformSettings &)settings;
 - (void)setTopDb:(double)topDb;
+- (void)setSong:(BOOL)plays;
 - (void)lineUp;
 - (const WaveformPicture &)picture;
 - (CGFloat)pixelsPerPoint;
@@ -41,6 +43,7 @@ namespace {
 
     WaveformPicture _picture;
     WaveformStrip _strip;
+    kathos::ui::BarNumbers _numbers;   // of the bars, as _plotView has them
     double _phase;   // sub-column shift of the picture, 0..1
     int64_t _origin;                // the column at the tiles' own x = 0
     std::vector<uint32_t> _pixels;  // of the newest tile
@@ -97,6 +100,7 @@ namespace {
     _inkSpace = kathos::ui::createMatchedColours(_ink.data(), _ink.size(), p3, self.window);
     CGColorSpaceRelease(p3);
     _strip.redraw();
+    [self rebuildNumbers];
     [_plotView setFill:kathos::ui::nsColor(_picture.background()).CGColor];
     [self setNeedsDisplay:YES];
     [_overlayView setNeedsDisplay:YES];
@@ -136,6 +140,7 @@ namespace {
     _plotView.frame = NSMakeRect(p.x, p.y, p.w, p.h);
     _overlayView.frame = self.bounds;
     if (_picture.rows() != rows) _strip.redraw();
+    for (size_t i = 0; i < _plotView.numberCount; ++i) [self placeNumber:i];
     [self showTiles];
     [_overlayView setNeedsDisplay:YES];
 }
@@ -153,6 +158,10 @@ namespace {
     if (!_picture.setTopDb(topDb)) return;
     _strip.redraw();
     [_overlayView setNeedsDisplay:YES];
+}
+
+- (void)setSong:(BOOL)plays {
+    if (_picture.setSong(plays)) [_overlayView setNeedsDisplay:YES];
 }
 
 - (void)rightEdgeGroupChanged { [self layoutPlot]; }
@@ -182,6 +191,32 @@ namespace {
 
 - (void)append:(const Column &)column {
     if (_strip.append(column)) [_plotView addTile];
+    if (!column.line.numbered) return;
+    _numbers.add(_strip.end() - 1, column.line.bar);
+    if (_picture.showsSong()) [self addNumber:_numbers.all().back()];
+}
+
+- (void)addNumber:(const kathos::ui::BarNumbers::Number &)number {
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [_plotView addNumber:number.text font:_picture.numberFont() ink:_picture.numberColour() background:_picture.background() scale:[self pixelsPerPoint]];
+    [self placeNumber:_plotView.numberCount - 1];
+    [CATransaction commit];
+}
+
+// Right of its line, at the top.
+- (void)placeNumber:(size_t)index {
+    using kathos::ui::kBarNumberGap;
+    const CGFloat x = static_cast<CGFloat>(_numbers.all()[index].column - _origin) / [self pixelsPerPoint];
+    [_plotView placeNumber:index at:CGPointMake(x + kBarNumberGap, _picture.plot().h - kBarNumberGap - [_plotView numberSize:index].height)];
+}
+
+// In other colours or another size, or shown at all: _plotView has all of them or
+// none.
+- (void)rebuildNumbers {
+    [_plotView dropNumbers:_plotView.numberCount];
+    if (!_picture.showsSong()) return;
+    for (const auto &number : _numbers.all()) [self addNumber:number];
 }
 
 - (void)flushWithPhase:(double)phase {
@@ -204,6 +239,9 @@ namespace {
     // Now and then from a new origin, so that the places stay small numbers.
     const bool all = _strip.end() - _origin > kMostFromOrigin || _strip.end() < _origin;
     if (all) _origin = _strip.end();
+    // A number goes once its bar has left by more than its width.
+    [_plotView dropNumbers:_numbers.dropBefore(_strip.end() - columns - static_cast<int64_t>(40.0 * scale))];
+    for (size_t i = 0; all && i < _plotView.numberCount; ++i) [self placeNumber:i];
     for (size_t i = 0; i < _strip.tiles().size(); ++i) {
         const WaveformStrip::Tile &tile = _strip.tiles()[i];
         const bool whole = tile.taken == 0;
@@ -228,6 +266,8 @@ namespace {
 
 - (void)clear {
     [_plotView clearTiles];
+    [_plotView dropNumbers:_plotView.numberCount];
+    _numbers.clear();
     _strip.clear();
     _phase = 0.0;
     _origin = 0;
@@ -284,7 +324,9 @@ WaveformView::~WaveformView() = default;
 
 void WaveformView::applySettings(const WaveformSettings& settings) { [_native->view applySettings:settings]; }
 void WaveformView::setTopDb(double topDb) { [_native->view setTopDb:topDb]; }
+void WaveformView::setSong(bool plays) { [_native->view setSong:plays]; }
 void WaveformView::lineUp() { [_native->view lineUp]; }
+double WaveformView::pointsPerSecond() const { return [_native->view picture].pointsPerSecond(); }
 double WaveformView::columnsPerSecond() const {
     return [_native->view picture].pointsPerSecond() * [_native->view pixelsPerPoint];
 }

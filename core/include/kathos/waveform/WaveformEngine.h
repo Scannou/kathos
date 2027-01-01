@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "kathos/core/SongTimeline.h"
 #include "kathos/scope/StereoAnalysis.h"
 
 #include <cstddef>
@@ -51,6 +52,7 @@ struct Lane {
 
 struct Column {
     Lane lanes[kMaxLanes];
+    BeatLines::Line line;   // of the song, which the engine does not know
 };
 
 struct EngineSettings {

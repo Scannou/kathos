@@ -70,7 +70,7 @@ class SpectrogramEditor final : public kathos::editor::AnalyzerEditor<Spectrogra
 public:
     SpectrogramEditor(SpectrogramModule& module, uint32_t width, uint32_t height)
         : AnalyzerEditor(module, width, height, "Spectrogram", "Scrolling spectrogram"),
-          _pacer(module.ring().readEnd()) {
+          _pacer(module.ring().readEnd()), _lines(module.plugin().song()) {
         apply();
     }
     ~SpectrogramEditor() override { close(); }
@@ -164,6 +164,7 @@ private:
         }
 
         const double hop = 1.0 / (_scrollSpeed * _view.columnsPerPoint());
+        const auto hopFrames = std::max<int64_t>(1, std::llround(hop * sampleRate));
         _engine.setRows(rows);
         _engine.setSampleRate(sampleRate);
         _levels.resize(static_cast<size_t>(rows));
@@ -185,7 +186,12 @@ private:
                     _drawnTop = top;
                 }
             }
-            _view.appendColumn(_levels.data(), rows);
+            // What a column shows most of is the middle of its window.
+            const int64_t middle = end - static_cast<int64_t>(window / 2), from = middle - hopFrames;
+            const auto found = _lines.in(std::llabs(_lineEnd - from) <= hopFrames ? _lineEnd : from, middle);
+            _lineEnd = middle;
+            const auto line = _settings.beatLines ? _lines.shown(found, _scrollSpeed / sampleRate) : kathos::BeatLines::Line{};
+            _view.appendColumn(_levels.data(), rows, line);
         });
         if (_autoTopOn) _view.setTopDb(_drawnTop);
         // Every frame, so the sub-column phase keeps the picture moving evenly.
@@ -194,6 +200,8 @@ private:
 
     SpectrogramEngine _engine;
     ColumnPacer _pacer;
+    kathos::BeatLines _lines;
+    int64_t _lineEnd = 0;            // the sound up to there has its lines
     kathos::AutoTop _autoTop;           // the top level while auto gain is on
     bool _autoTopOn = false;
     float _drawnTop = 0.0f;          // the top the newest column was drawn with
@@ -256,6 +264,7 @@ Form SpectrogramEditor::buildForm() {
                        [](double v) { return fmt("%.1f dB/oct", v / 10.0); },
                        "Tilt around 1 kHz that brightens treble; the dB scale is then exact only at 1 kHz"));
     f.push_back(section("Labels"));
+    if (!_plugin.isApp()) f.push_back(kathos::editor::beatLinesRow(s.beatLines));
     f.push_back(checkbox("Show frequency axis", [p] { return p->showFreqAxis; }, [p](bool v) { p->showFreqAxis = v; },
                          "Frequency labels right of the plot (vertical) or below it (horizontal)"));
     {

@@ -5,12 +5,14 @@
 
 #include "kathos/render/WaveformPicture.h"
 
+#include "kathos/render/BarMarks.h"
 #include "kathos/render/ColourMix.h"
 #include "kathos/render/CornerTag.h"
 #include "kathos/render/TextBox.h"
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace kathos::waveform {
 
@@ -126,6 +128,10 @@ bool WaveformPicture::setTopDb(double topDb) {
     return true;
 }
 
+bool WaveformPicture::setSong(bool plays) {
+    return std::exchange(_song, plays) != plays && _settings.beatLines;
+}
+
 void WaveformPicture::setSize(Size size, double scale) {
     _size = size;
     _scale = scale > 0.0 ? scale : 1.0;
@@ -134,6 +140,8 @@ void WaveformPicture::setSize(Size size, double scale) {
 Colour WaveformPicture::labelColour(double alpha) const {
     return ui::mix(background(), alpha, Colour(colours()[ColorText] | 0xFF000000u));
 }
+
+Colour WaveformPicture::numberColour() const { return labelColour(0.9); }
 
 Font WaveformPicture::font(ui::Weight weight) const {
     Font font{static_cast<double>(_settings.textSize), weight};
@@ -190,6 +198,24 @@ void WaveformPicture::drawTile(const WaveformStrip& strip, const WaveformStrip::
         std::fill_n(out, static_cast<size_t>(WaveformStrip::kTileColumns) * static_cast<size_t>(_rows), ink[ColorBackground]);
     }
     for (int lane = 0; lane < laneCount(_settings.channels); ++lane) drawLane(strip, tile, lane, ink, out);
+    drawSong(strip, tile, ink, out);
+}
+
+void WaveformPicture::drawSong(const WaveformStrip& strip, const WaveformStrip::Tile& tile, const Ink& ink, uint32_t* out) const {
+    if (!_settings.beatLines) return;
+    // A line is a point wide, from its column on.
+    const int width = std::max(1, static_cast<int>(std::lround(_scale)));
+    for (int c = tile.taken; c < tile.count; ++c) {
+        double share = 0.0;
+        for (int back = 0; back < width; ++back) {
+            if (const Column* column = strip.column(tile.start + c - back)) share = std::max(share, ui::lineShare(column->line.kind));
+        }
+        if (share <= 0.0) continue;
+        for (int row = 0; row < _rows; ++row) {
+            uint32_t& pixel = out[static_cast<size_t>(row) * WaveformStrip::kTileColumns + static_cast<size_t>(c)];
+            pixel = blend(pixel, ink[ColorText], share);
+        }
+    }
 }
 
 void WaveformPicture::drawLane(const WaveformStrip& strip, const WaveformStrip::Tile& tile, int index, const Ink& ink,
@@ -357,7 +383,7 @@ void WaveformPicture::drawTimes(Canvas& canvas) const {
     for (int i = 1;; ++i) {
         const double x = _plot.maxX() - i * step * pointsPerSecond();
         if (x < _plot.x) break;
-        if (_settings.gridOpacity > 0) {
+        if (_settings.gridOpacity > 0 && !(_song && _settings.beatLines)) {
             canvas.moveTo({std::floor(x) + 0.5, _plot.y});
             canvas.lineTo({std::floor(x) + 0.5, _plot.maxY()});
             canvas.stroke(grid);

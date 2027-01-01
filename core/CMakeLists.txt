@@ -16,6 +16,7 @@ target_compile_options(kathos-pffft PRIVATE -w)
 add_library(kathos-core STATIC
     src/AudioRing.cpp
     src/AutoTop.cpp
+    src/SongTimeline.cpp
     src/PresetStore.cpp
     src/StateCodec.cpp
     src/compass/Chords.cpp

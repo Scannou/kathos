@@ -192,6 +192,17 @@ void play(const clap_plugin* plugin, const std::atomic<bool>& stop) {
         process.audio_inputs_count = process.audio_outputs_count = 1;
         process.in_events = &noEvents;
         process.out_events = &ignored;
+        // A song at 120 in 4/4, from bar 9 on, for bar and beat lines.
+        const double beat = 32.0 + static_cast<double>(frame - kBlock) / kSampleRate * 2.0;
+        clap_event_transport song{};
+        song.header = {sizeof song, 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_TRANSPORT, 0};
+        song.flags = CLAP_TRANSPORT_IS_PLAYING | CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | CLAP_TRANSPORT_HAS_TIME_SIGNATURE;
+        song.tempo = 120.0;
+        song.tsig_num = song.tsig_denom = 4;
+        song.song_pos_beats = static_cast<clap_beattime>(beat * static_cast<double>(CLAP_BEATTIME_FACTOR));
+        song.bar_start = static_cast<clap_beattime>(std::floor(beat / 4.0) * 4.0 * static_cast<double>(CLAP_BEATTIME_FACTOR));
+        song.bar_number = static_cast<int32_t>(beat / 4.0);
+        process.transport = &song;
         plugin->process(plugin, &process);
         next += std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(kBlock / kSampleRate));
         std::this_thread::sleep_until(next);
@@ -649,6 +660,13 @@ void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, co
     pump(0.4);
     require(panelWindow(L"Spectrogram") == nullptr && sizeOf(tuner).cy > tunerHeight, "the Tuner does not take the Spectrogram's place");
     saveWindow(g_window, folder / (name + "-9-tuner.png"));
+
+    // The Waveform above the Spectrogram: the song's bars in the same places in both.
+    loadState(plugin, "layout.count=3\nlayout.0.kind=2\nlayout.0.value=5000\nlayout.1.kind=0\nlayout.1.value=6\n"
+                      "layout.2.kind=0\nlayout.2.value=2\nwaveform.beat_lines=1\nspectrogram.beat_lines=1\n");
+    pump(6.0);
+    require(panelWindow(L"Waveform") && panelWindow(L"Spectrogram") && shown() == 2, "the Waveform and the Spectrogram alone do not show");
+    saveWindow(g_window, folder / (name + "-10-bars.png"));
 }
 
 struct Editor {
@@ -720,6 +738,12 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
             uint32_t width = 0, height = 0;
             editor.size(width, height);
             save(width, height, folder / (name + "-1-opened.png"));
+            // The song's bars and beats, which are off to begin with: a few seconds of them.
+            if (name == "Kathos Waveform" || name == "Kathos Spectrogram") {
+                loadState(plugin, "beat_lines=1\n");
+                pump(4.0);
+                save(width, height, folder / (name + "-1-bars.png"));
+            }
 
             // The Suite does not get that small.
             const bool suite = editorWindow() != panelWindow(L"Analyzer") && panelWindow(L"Analyzer") != nullptr;

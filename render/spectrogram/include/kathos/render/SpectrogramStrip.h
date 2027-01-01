@@ -41,8 +41,9 @@ public:
     };
 
     // Add a column of `rows` levels (0..1), coloured from `lut` (kLutSize
-    // entries). Returns whether it began a new tile, the last of tiles().
-    bool append(const float* levels, int rows, const uint32_t* lut);
+    // entries), `share` (0..1) of it covered by `ink`. Returns whether it began a
+    // new tile, the last of tiles().
+    bool append(const float* levels, int rows, const uint32_t* lut, uint32_t ink = 0, double share = 0.0);
     // Drop the tiles that have left a plot of `columns` along the time axis.
     // Returns how many, from the front.
     size_t dropPassed(int64_t columns);

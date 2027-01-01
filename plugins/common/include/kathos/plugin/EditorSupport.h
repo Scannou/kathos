@@ -135,6 +135,13 @@ inline void addPanelsSection(ui::Form& f, Editor& editor) {
     }
 }
 
+// The host's bars and beats in a picture that scrolls.
+inline ui::Row beatLinesRow(bool& shown) {
+    bool* b = &shown;
+    return ui::checkbox("Show bars and beats", [b] { return *b; }, [b](bool v) { *b = v; },
+                        "Lines at the bars and beats of the song while the host plays, each bar with its number");
+}
+
 // Standalone apps only: where the audio comes from.
 inline ui::Row inputSourceRow(PluginBase& plugin) {
     PluginBase* p = &plugin;
