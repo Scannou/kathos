@@ -21,6 +21,8 @@ HINSTANCE thisModule() {
     return module;
 }
 
+bool inApp() { return thisModule() == GetModuleHandleW(nullptr); }
+
 std::string moduleTime() {
     wchar_t path[MAX_PATH * 4];
     const DWORD length = GetModuleFileNameW(thisModule(), path, static_cast<DWORD>(std::size(path)));

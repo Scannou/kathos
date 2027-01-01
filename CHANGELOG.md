@@ -57,6 +57,11 @@ page on GitHub carries its section from here plus the list of its commits.
   track. Kathos Meter's loudness reads 3 LU lower there than before, when the channel
   was counted twice.
 
+### Fixed
+
+- Windows, the apps: with G-SYNC on for windows, the screen went black for a few
+  seconds after an app had opened.
+
 ## [0.3.6] - 2026-12-31
 
 New colors for Kathos Waveform, a Kathos Meter that takes less CPU and has room for

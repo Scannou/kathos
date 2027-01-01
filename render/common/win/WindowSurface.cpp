@@ -5,6 +5,8 @@
 
 #include "WindowSurface.h"
 
+#include "System.h"
+
 namespace kathos::ui {
 
 bool WindowSurface::prepare(UINT width, UINT height) {
@@ -32,7 +34,12 @@ bool WindowSurface::prepare(UINT width, UINT height) {
         _device->flush();
         check(_chain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0));
     } else {
-        _chain = _device->makeSwapChain(_window, width, height, _kind == Kind::WithChildWindows);
+        // An app's own window too. Pictures handed over whole can go to the screen
+        // past the desktop, as a game's do: with a variable refresh rate the screen
+        // then changes over to it, and some go black for seconds. A plugin is a
+        // part of its host's window, where that does not happen.
+        const bool copied = _kind == Kind::WithChildWindows || inApp();
+        _chain = _device->makeSwapChain(_window, width, height, copied);
     }
     if (!_chain || !makeImage()) {
         _chain.Reset();
