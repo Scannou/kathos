@@ -14,6 +14,16 @@ page on GitHub carries its section from here plus the list of its commits.
   loops, jumps, tempo changes and time signatures, and thin out where there is no
   room. Off to begin with: Show bars and beats, under Labels in the settings. Not
   in the apps, which know no song.
+- Kathos Tuner, also in Kathos Suite: the history can show the bass line of a whole
+  mix, with the notes up its side: slides, short notes and kicks, which the tuner
+  itself cannot read while several things sound at once. It follows the loudest line
+  between 25 and 200 Hz, fainter where it is quieter, and its range fits the notes on
+  screen. Shows: Bass line, under History in the settings. The needle measures as
+  before, and the history shows the tuning to begin with.
+
+### Changed
+
+- Kathos Tuner: the history glides between ±50 and ±75 cents instead of jumping.
 
 ## [0.3.6] - 2026-12-31
 

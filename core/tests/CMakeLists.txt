@@ -32,6 +32,7 @@ add_executable(kathos-core-tests
     spectrum/StftTests.cpp
     suite/SuiteLayoutTests.cpp
     suite/SuiteThemeTests.cpp
+    tuner/BassLineTests.cpp
     tuner/TunerTests.cpp
     waveform/WaveformTests.cpp
 )

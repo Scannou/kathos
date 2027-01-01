@@ -149,6 +149,33 @@ void tuner(const Take& take) {
             take(std::string("tuner-") + sound + "-" + look.name, shown(*s.view));
         }
     }
+
+    // The bass line: slides, held notes and a wide leap.
+    const auto bass = [](View view, int historySide = 0) {
+        return [=](TunerSettings& s) {
+            s.historyShows = static_cast<int>(HistoryShows::BassLine);
+            s.view = static_cast<int>(view);
+            s.historySide = historySide;
+        };
+    };
+    const Look looks[] = {
+        {"default", {420, 460}, true, bass(View::NeedleAndHistory)},
+        {"history", {600, 260}, false, bass(View::History)},
+        {"short", {500, 110}, true, bass(View::History)},
+        {"flats", {820, 300}, true, [=](TunerSettings& s) { bass(View::NeedleAndHistory, 2)(s); s.accidentals = 1; s.textSize = 14; }},
+        {"linked", {700, 460}, true, bass(View::NeedleAndHistory), 0, 80},
+    };
+    const std::pair<const char*, TunerSound> lines[] = {
+        {"nothing", {{0, 0.5, 0, 0}}},
+        {"slides", {{38, 0.8, 0, -700}, {31, 1.2, 0, 0}, {38, 0.4, 0, -700}, {31, 0.8, 0, 0}, {52, 0.5, 0, 0}, {28, 1.0, 0, 0}}},
+    };
+    for (const auto& [sound, tones] : lines) {
+        const std::unique_ptr<TunerEngine> engine = play(tones, true);
+        for (const Look& look : looks) {
+            const Shown s = show(look, *engine);
+            take(std::string("tuner-bass-") + sound + "-" + look.name, shown(*s.view));
+        }
+    }
 }
 
 std::string tunerClicks() {

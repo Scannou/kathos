@@ -42,6 +42,7 @@ void TunerEngine::configure(const EngineSettings& settings, double sampleRate) {
         b.a1 = -2.0 * c / a0;
         b.a2 = (1.0 - alpha) / a0;
     }
+    if (settings.bassLine) _bassLine.configure(sampleRate, settings.gateDb, settings.historySeconds);
     reset();
 }
 
@@ -51,6 +52,11 @@ void TunerEngine::update(const EngineSettings& settings) {
         configure(settings, _sampleRate);
         return;
     }
+    if (settings.bassLine && (!_settings.bassLine || settings.historySeconds != _settings.historySeconds)) {
+        _bassLine.configure(_sampleRate, settings.gateDb, settings.historySeconds);
+    }
+    if (!settings.bassLine) _bassLine.reset();
+    _bassLine.setGate(settings.gateDb);
     _settings = settings;
     trim();
 }
@@ -64,6 +70,7 @@ void TunerEngine::reset() {
     _sinceHop = 0;
     _history.clear();
     _segments.clear();
+    _bassLine.reset();
     _tracking = false;
     _hasNote = false;
     _pendingCount = 0;
@@ -85,6 +92,7 @@ void TunerEngine::process(const float* frames, size_t count, int channels) {
         _ringPos = _ringPos + 1 == size ? 0 : _ringPos + 1;
         if (_filled < size) ++_filled;
         _time += 1.0 / _sampleRate;
+        if (_settings.bassLine) _bassLine.push(v, _time);
         if (++_sinceHop >= _hop) {
             _sinceHop = 0;
             if (_filled == size) analyse();
@@ -241,6 +249,7 @@ void TunerEngine::settle(Segment& segment) {
 void TunerEngine::trim() {
     const double oldest = _time - _settings.historySeconds;
     while (!_history.empty() && _history.front().time < oldest) _history.pop_front();
+    _bassLine.trim(_time);
     // The tracked note's segment stays however long it lasts.
     while (_segments.size() > (_tracking ? 1u : 0u) && _segments.front().end < oldest) _segments.pop_front();
 }

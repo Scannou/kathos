@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
+#include <utility>
 
 namespace kathos::tuner {
 
@@ -73,23 +75,125 @@ inline Neighbour nearerNeighbour(int note, double cents) {
 constexpr double kExtendedRangeCents = 75.0;
 constexpr double kExtensionHoldSeconds = 2.0;
 
+// A value that glides to where it should be, as the other analyzers' scales do
+// (AutoTop), rather than jump there. An editor just opened does not start with
+// a glide.
+class Glide {
+public:
+    static constexpr double kSeconds = 0.1;   // time constant
+    explicit Glide(double value) : _value(value) {}
+    double value() const { return _value; }
+    // `now` on the engine's clock. `within`: as good as there. Returns true when
+    // the value changed.
+    bool toward(double target, double now, double within) {
+        if (_from < 0.0 || now < _from) _from = _last = now;
+        const double elapsed = now - _last;
+        _last = now;
+        const double before = _value;
+        _value += (target - _value) * (now - _from < kSeconds ? 1.0 : 1.0 - std::exp(-elapsed / kSeconds));
+        if (std::fabs(target - _value) < within) _value = target;
+        return _value != before;
+    }
+
+private:
+    double _value;
+    double _from = -1.0, _last = 0.0;
+};
+
 class HistoryRange {
 public:
     // `needed`: a settled value in the window lies beyond +-50; `now` on the
     // engine's clock. Returns true when the range changed.
     bool update(bool needed, double now) {
         if (needed) _lastNeeded = now;
-        const bool extended = needed || (_extended && now - _lastNeeded < kExtensionHoldSeconds);
-        const bool changed = extended != _extended;
-        _extended = extended;
-        return changed;
+        _extended = needed || (_extended && now - _lastNeeded < kExtensionHoldSeconds);
+        return _cents.toward(_extended ? kExtendedRangeCents : kScaleCents, now, 0.1);
     }
     bool extended() const { return _extended; }
-    double cents() const { return _extended ? kExtendedRangeCents : kScaleCents; }
+    // As shown, on the way to +-50 or +-75 for a moment.
+    double cents() const { return _cents.value(); }
 
 private:
     bool _extended = false;
     double _lastNeeded = -1e9;
+    Glide _cents{kScaleCents};
+};
+
+// The bass line's history: the notes it can hold up its side, as MIDI numbers,
+// G#0 to G3, and the fewest it shows.
+constexpr int kBassLowestNote = 20;
+constexpr int kBassHighestNote = 55;
+constexpr int kBassFewestNotes = 13;
+// A line shorter than this is a stray (a drum's knock) and not drawn.
+constexpr double kBassMinLineSeconds = 0.08;
+
+// Which notes the bass line's history shows: those on screen and one more at
+// either end. Wider at once when a line needs it; narrower only when that has
+// been enough for a while and saves a few rows.
+class NoteRange {
+public:
+    static constexpr double kHoldSeconds = 2.0;
+    static constexpr int kLeastSaved = 3;
+
+    // The lowest and highest note drawn (MIDI numbers and between), low above
+    // high for none: then it stays. Returns true when what is shown changed.
+    bool update(double lowest, double highest, double now) {
+        if (lowest <= highest) {
+            if (!_fitted || lowest < _low || highest > _high) {
+                // As it has to move, both ends go where they belong, in one.
+                _fitted = true;
+                std::tie(_low, _high) = fitting(lowest, highest);
+                wait(now);
+            }
+            // What every line since the wait began would have needed.
+            _waitLowest = std::min(_waitLowest, lowest);
+            _waitHighest = std::max(_waitHighest, highest);
+            if (now - _waitFrom >= kHoldSeconds) {
+                const auto [lowWas, highWas] = fitting(_waitLowest, _waitHighest);
+                if ((_high - _low) - (highWas - lowWas) >= kLeastSaved) {
+                    _low = lowWas;
+                    _high = highWas;
+                }
+                wait(now);
+            }
+        }
+        const bool lowMoved = _shownLow.toward(_low, now, 0.02);
+        const bool highMoved = _shownHigh.toward(_high, now, 0.02);
+        return lowMoved || highMoved;
+    }
+    // The lowest and highest row as shown, between two notes while it glides.
+    double low() const { return _shownLow.value(); }
+    double high() const { return _shownHigh.value(); }
+    // How many rows there are once it stands still.
+    int rows() const { return _high - _low + 1; }
+
+private:
+    static std::pair<int, int> fitting(double lowest, double highest) {
+        int low = std::max(kBassLowestNote, static_cast<int>(std::floor(lowest)) - 1);
+        int high = std::min(kBassHighestNote, static_cast<int>(std::ceil(highest)) + 1);
+        while (high - low + 1 < kBassFewestNotes) {
+            if (high < kBassHighestNote) ++high;
+            if (high - low + 1 < kBassFewestNotes && low > kBassLowestNote) --low;
+        }
+        return {low, high};
+    }
+    void wait(double now) {
+        _waitFrom = now;
+        _waitLowest = kBassHighestNote;
+        _waitHighest = kBassLowestNote;
+    }
+
+    int _low = kBassLowestNote, _high = kBassHighestNote;
+    bool _fitted = false;
+    double _waitFrom = 0.0;
+    double _waitLowest = kBassHighestNote, _waitHighest = kBassLowestNote;
+    Glide _shownLow{kBassLowestNote}, _shownHigh{kBassHighestNote};
+};
+
+// What the history draws.
+enum class HistoryShows : int {
+    Tuning = 0,     // cents from the nearest note
+    BassLine = 1,   // the strongest bass line (BassLine.h), notes up the side
 };
 
 // The history's range as set: Auto widens and narrows (HistoryRange), the

@@ -138,7 +138,10 @@ private:
         // Nothing on screen moves once the last note has scrolled out.
         const double shown = _settings.view == static_cast<int>(View::Needle) ? 0.0 : _view.historySeconds();
         const auto& segments = _engine.segments();
-        const bool moving = !segments.empty() && segments.back().end >= _engine.time() - shown - 0.5;
+        const double oldest = _engine.time() - shown - 0.5;
+        const auto& bass = _engine.bassLine().history();
+        const auto heard = std::find_if(bass.rbegin(), bass.rend(), [](const BassReading& r) { return r.voiced(); });
+        const bool moving = (!segments.empty() && segments.back().end >= oldest) || (heard != bass.rend() && heard->time >= oldest);
         if (!moving && _restShown) return;
         _restShown = !moving;
         _view.refresh();
@@ -242,6 +245,13 @@ Form TunerEditor::buildForm() {
         return r;
     };
     f.push_back(inHistory(section("History")));
+    f.push_back(inHistory(popup("Shows",
+                                {{"Tuning: cents off the nearest note", static_cast<int>(HistoryShows::Tuning)},
+                                 {"Bass line: notes up the side", static_cast<int>(HistoryShows::BassLine)}},
+                                [p] { return p->historyShows; }, [p](int v) { p->historyShows = v; },
+                                "Bass line follows the loudest line between 25 and 200 Hz through a whole mix, slides "
+                                "and kicks too, fainter where it is quieter. To see what the bass does, not to tune by: "
+                                "a bass whose overtone is louder than its note shows an octave high.")));
     {
         Row r = popup("Position",
                       {{"Below the needle", static_cast<int>(HistorySide::Below)},
@@ -261,14 +271,18 @@ Form TunerEditor::buildForm() {
                                     "In Kathos Suite, right above or below a Spectrogram scrolling sideways, the "
                                     "history takes its width and speed instead.")));
     }
-    f.push_back(inHistory(popup("Range",
+    const auto inTuning = [p](Row r) {
+        r.visible = [p] { return p->view != static_cast<int>(View::Needle) && !p->showsBassLine(); };
+        return r;
+    };
+    f.push_back(inTuning(popup("Range",
                                 {{"Auto: \u00B150, \u00B175 when needed", static_cast<int>(HistoryScale::Auto)},
                                  {"\u00B150 cents", static_cast<int>(HistoryScale::Fixed50)},
                                  {"\u00B175 cents", static_cast<int>(HistoryScale::Fixed75)}},
                                 [p] { return p->historyScale; }, [p](int v) { p->historyScale = v; },
                                 "Auto widens to \u00B175 while a note settles more than 50 cents off, and narrows "
                                 "again 2 s after.")));
-    f.push_back(inHistory(popup("Detail",
+    f.push_back(inTuning(popup("Detail",
                                 {{"Clean: held notes", static_cast<int>(HistoryDetail::Clean)},
                                  {"More: short notes too", static_cast<int>(HistoryDetail::More)},
                                  {"Everything found", static_cast<int>(HistoryDetail::Everything)}},

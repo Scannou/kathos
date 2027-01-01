@@ -178,8 +178,12 @@ struct TunerLayout {
     double historyTop = kHistoryTop;
     double headerHeight = kHeaderHeight;
     NeedleScale needleScale = NeedleScale::Linear;
-    double historyRange = kRange;   // cents either side: +-50, or +-75 while extended
+    double historyRange = kRange;   // cents either side: +-50, +-75 while extended, between them for a moment
     double historySeconds = 10;     // across the plot
+    bool bassLine = false;          // the history has notes up its side, not cents:
+    double lowestNote = kBassLowestNote, highestNote = kBassHighestNote;   // these, ...
+    int noteRows = 1;               // ... this many once they stand still
+    double delay = 0;               // linked: seconds the sound at the plot's right edge lies behind
     bool linked = false;            // plot and speed follow a Spectrogram's (labels right of the plot)
 
     // A point `degrees` from straight up, `r` from the pivot.
@@ -195,6 +199,10 @@ struct TunerLayout {
         const double c = std::clamp(cents, -historyRange, historyRange);
         return plot.midY() - c / historyRange * plot.h / 2;
     }
+    // With notes up the side: the middle of a note's row (MIDI number), or
+    // between them.
+    double noteRowHeight() const { return plot.h / (highestNote - lowestNote + 1); }
+    double noteY(double note) const { return plot.maxY() - (note - lowestNote + 0.5) * noteRowHeight(); }
 
 private:
     friend class TunerPicture;
@@ -257,6 +265,7 @@ void TunerLayout::link(const Rect& b, HistorySide side, Size size, const ui::Tim
     historyRect = plotAndLabels;
     if (header) headerRect = {historyRect.x, headerRect.y, historyRect.w, headerRect.h};
     historySeconds = std::min(kMaxLinkedSeconds, (x1 - x0) / axis.pointsPerSecond);
+    delay = axis.delay;
 }
 
 void TunerLayout::placeNeedle() {
@@ -301,6 +310,10 @@ TunerLayout TunerPicture::layout(const Frame& frame) const {
     L.needleScale = static_cast<NeedleScale>(s.needleScale);
     L.historyRange = historyRangeCents(static_cast<HistoryScale>(s.historyScale), _historyRange);
     L.historySeconds = s.historySeconds;
+    L.bassLine = s.showsBassLine();
+    L.lowestNote = _noteRange.low();
+    L.highestNote = _noteRange.high();
+    L.noteRows = _noteRange.rows();
     L.historyLeft = std::round(kHistoryLeft * L.scale);
     L.historyTop = std::round(kHistoryTop * L.scale);
     L.headerHeight = std::round(kHeaderHeight * L.scale);
@@ -320,6 +333,7 @@ bool TunerPicture::update(const TunerSettings& settings, const TunerEngine& engi
     // ones: on dense material a note can be labelled by the engine yet hold no
     // line, and widening for it shows nothing.
     const bool changed = _historyRange.update(_drawnBeyond, engine.time());
+    if (settings.showsBassLine()) return _noteRange.update(_lowestDrawn, _highestDrawn, engine.time());
     return changed && static_cast<HistoryScale>(settings.historyScale) == HistoryScale::Auto;
 }
 
@@ -378,6 +392,69 @@ void drawScale(Canvas& canvas, const TunerPicture::Frame& frame, const TunerLayo
     }
 }
 
+// The labels' column beside the history's plot.
+struct LabelColumn {
+    double x, w;
+    Align align;
+};
+
+LabelColumn labelColumn(const TunerLayout& L) {
+    if (L.linked) return {L.plot.maxX() + 9, L.historyLeft - 9, Align::Left};
+    return {L.historyRect.x, L.historyLeft - 5, Align::Right};
+}
+
+// How much time the history shows, in the corner above its labels.
+void drawSpan(Canvas& canvas, const TunerPicture::Frame& frame, const TunerLayout& L) {
+    const LabelColumn labels = labelColumn(L);
+    const double seconds = L.historySeconds;
+    const bool whole = std::fabs(seconds - std::round(seconds)) < 0.05;
+    drawInBox(canvas, numberText(seconds, whole ? 0 : 1) + " s", {labels.x, L.historyRect.y, labels.w, L.historyTop - 2},
+              monoFont(8.5 * L.scale), {frame.colours[ColorText], 0.4}, labels.align);
+}
+
+// The notes named beside their rows: every one, the white keys, or a few
+// evenly spread, as there is room; always the Cs.
+bool namesNote(int note, double rowHeight, double lineHeight) {
+    struct Choice {
+        double apart;   // the fewest rows between two of them
+        std::vector<int> names;
+    };
+    static const std::vector<Choice> choices = {
+        {0.85, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}}, {1.4, {0, 2, 4, 5, 7, 9, 11}}, {3, {0, 4, 9}}, {5, {0, 7}}, {12, {0}}};
+    const int name = pitch::pitchClass(note);
+    for (const Choice& c : choices) {
+        if (c.apart * rowHeight < lineHeight && c.apart < 12) continue;
+        return std::find(c.names.begin(), c.names.end(), name) != c.names.end();
+    }
+    return false;
+}
+
+// The bass line's grid: a row for each note, the black keys' tinted, as in a
+// piano roll. A note in tune runs along the middle of its row.
+void drawNoteGrid(Canvas& canvas, const TunerPicture::Frame& frame, const TunerLayout& L) {
+    const Rect p = L.plot;
+    const uint32_t text = frame.colours[ColorText];
+    const double row = L.noteRowHeight(), lh = 11 * L.scale;
+    const LabelColumn labels = labelColumn(L);
+    const Font font = monoFont(8.5 * L.scale);
+    const auto names = static_cast<pitch::Accidentals>(frame.settings.accidentals);
+    // As many names as there will be room for once the range stands still.
+    const double restingRow = p.h / L.noteRows;
+    const int lowest = static_cast<int>(std::floor(L.lowestNote)), highest = static_cast<int>(std::ceil(L.highestNote));
+    for (int note = lowest; note <= highest; ++note) {
+        const double y = L.noteY(note);
+        // A row that is only coming in or going is cut off at the plot's edge.
+        const double top = std::max(p.y, y - row / 2), bottom = std::min(p.maxY(), y + row / 2);
+        if (bottom > top && pitch::noteName(note).accidental != 0) canvas.fillRect({p.x, top, p.w, bottom - top}, {text, 0.045});
+        if (y < p.y || y > p.maxY() || !namesNote(note, restingRow, lh)) continue;
+        const bool c = pitch::pitchClass(note) == 0;
+        const double lineY = std::round(y) + 0.5;
+        line(canvas, {p.x, lineY}, {p.maxX(), lineY}, {{text, c ? 0.28 : 0.12}});
+        drawInBox(canvas, pitch::noteSymbolText(note, names), {labels.x, y - lh / 2, labels.w, lh}, font, {text, c ? 0.75 : 0.5},
+                  labels.align);
+    }
+}
+
 void drawGrid(Canvas& canvas, const TunerPicture::Frame& frame, const TunerLayout& L) {
     const Rect p = L.plot;
     const uint32_t text = frame.colours[ColorText];
@@ -397,15 +474,14 @@ void drawGrid(Canvas& canvas, const TunerPicture::Frame& frame, const TunerLayou
         band(-kRange, -L.historyRange, {text, 0.035});
     }
     const Font font = monoFont(8.5 * L.scale);
-    const Align align = L.linked ? Align::Left : Align::Right;
-    // The labels' column, beside the plot.
-    const double labelX = L.linked ? p.maxX() + 9 : L.historyRect.x;
-    const double labelW = L.historyLeft - (L.linked ? 9 : 5);
+    const auto [labelX, labelW, align] = labelColumn(L);
 
-    const int edge = static_cast<int>(std::lround(L.historyRange));
+    const int edge = static_cast<int>(extended ? kExtendedRangeCents : kRange);
     std::vector<int> lines = {-50, -25, 0, 25, 50};
     if (extended) lines = {-edge, -50, -25, 0, 25, 50, edge};
     for (int c : lines) {
+        // +-75 come in once the range has all but got there.
+        if (std::abs(c) > L.historyRange + 1) continue;
         const double y = std::round(L.historyY(c)) + 0.5;
         const bool inner = std::abs(c) == 50 && extended;
         ui::Stroke stroke{{text, c == 0 ? 0.35 : inner ? 0.3 : 0.14}};
@@ -423,10 +499,6 @@ void drawGrid(Canvas& canvas, const TunerPicture::Frame& frame, const TunerLayou
         const double labelY = c == edge ? y : c == -edge ? y - lh : y - lh / 2;
         drawInBox(canvas, signedCents(c), {labelX, labelY, labelW, lh}, font, {text, 0.5}, align);
     }
-    const double seconds = L.historySeconds;
-    const bool whole = std::fabs(seconds - std::round(seconds)) < 0.05;
-    drawInBox(canvas, numberText(seconds, whole ? 0 : 1) + " s", {labelX, L.historyRect.y, labelW, L.historyTop - 2}, font,
-              {text, 0.4}, align);
 }
 
 } // namespace
@@ -435,7 +507,9 @@ void TunerPicture::drawStill(Canvas& canvas, const Frame& frame) const {
     canvas.clear({0, 0, frame.size.w, frame.size.h}, {frame.colours[ColorBackground]});
     const TunerLayout L = layout(frame);
     if (L.needle) drawScale(canvas, frame, L);
-    if (L.history) drawGrid(canvas, frame, L);
+    if (!L.history) return;
+    L.bassLine ? drawNoteGrid(canvas, frame, L) : drawGrid(canvas, frame, L);
+    drawSpan(canvas, frame, L);
 }
 
 // --- Live parts ---
@@ -475,6 +549,22 @@ void drawHeader(Canvas& canvas, const TunerPicture::Frame& frame, const TunerLay
     }
 }
 
+// The bass line's latest note as a snapshot, for the strip above the history:
+// what stands there is what is drawn below it.
+Snapshot lastOf(const BassLine& bass, double now, double referenceHz) {
+    Snapshot s;
+    const auto& history = bass.history();
+    const auto last = std::find_if(history.rbegin(), history.rend(), [](const BassReading& r) { return r.voiced(); });
+    if (last == history.rend()) return s;
+    const pitch::NearestNote nearest = pitch::nearestNote(last->hz, referenceHz);
+    s.hasNote = true;
+    s.active = now - last->time < BassLine::kWindowSeconds + kMaxGapSeconds;
+    s.note = nearest.note;
+    s.cents = nearest.cents;
+    s.hz = last->hz;
+    return s;
+}
+
 // The sticky zone: past +-50 a held note keeps its name up to +-70; the
 // arc extends there, dotted, on the side in use only, at half the
 // scale's angle per cent (TunerScale.h).
@@ -496,24 +586,31 @@ void drawStickyZone(Canvas& canvas, const TunerLayout& L, int side, uint32_t tex
               monoFont(9 * L.scale), {text, 0.45});
 }
 
+// A small triangle on the history's right edge at `y`.
+void drawNow(Canvas& canvas, const TunerLayout& L, double y, Colour colour) {
+    const double x = L.plot.maxX() + 1, h = 4 * L.scale;
+    canvas.moveTo({x, y});
+    canvas.lineTo({x + 1.5 * h, y - h});
+    canvas.lineTo({x + 1.5 * h, y + h});
+    canvas.closePath();
+    canvas.fill(colour);
+}
+
 } // namespace
 
 void TunerPicture::drawLive(Canvas& canvas, const Frame& frame, const TunerEngine& engine, const Rect& toolbar) {
     const TunerLayout L = layout(frame);
     const Snapshot snap = engine.snapshot();
     if (L.needle) drawNeedle(canvas, frame, L, snap);
-    if (L.header) drawHeader(canvas, frame, L, snap);
-    if (L.history) {
+    if (L.header) drawHeader(canvas, frame, L, L.bassLine ? lastOf(engine.bassLine(), snap.time, frame.settings.referenceHz()) : snap);
+    if (L.history && L.bassLine) {
+        drawBassLine(canvas, frame, L, engine.bassLine(), snap.time);
+    } else if (L.history) {
         drawHistory(canvas, frame, L, engine, snap.time);
-        // "Now" on the history's right edge: a small triangle at the current
-        // value, in the in-tune colour while in tune, else the text colour.
+        // "Now" on the history's right edge, in the in-tune colour while in
+        // tune, else the text colour.
         if (snap.active) {
-            const double x = L.plot.maxX() + 1, y = L.historyY(snap.cents), h = 4 * L.scale;
-            canvas.moveTo({x, y});
-            canvas.lineTo({x + 1.5 * h, y - h});
-            canvas.lineTo({x + 1.5 * h, y + h});
-            canvas.closePath();
-            canvas.fill({_needleTuned ? frame.colours[ColorInTune] : frame.colours[ColorText]});
+            drawNow(canvas, L, L.historyY(snap.cents), {_needleTuned ? frame.colours[ColorInTune] : frame.colours[ColorText]});
         }
     }
     // The needle's scale, top right of its area; a click toggles it.
@@ -840,6 +937,72 @@ void TunerPicture::drawHistory(Canvas& canvas, const Frame& frame, const TunerLa
         drawInBox(canvas, label, {x + (startShown ? 3 : 0), L.historyRect.y, w + 1, L.historyTop - 2}, font,
                   {current && inTune(frame, cents) ? frame.colours[ColorInTune] : text, current ? 1.0 : 0.55}, Align::Left);
         lastRight = x + w;
+    }
+}
+
+// --- The bass line ---
+//
+// The strongest line of the bass against the notes up the side. Fainter where
+// it is quieter, so that what carries the bass stands out. All in one colour:
+// a slide passes every note in tune for a moment, which says nothing.
+
+namespace {
+
+// The line's opacity in this many steps, each step one stroke.
+constexpr int kBassSteps = 4;
+constexpr double kBassFaintest = 0.3;
+constexpr double kBassWidth = 2.0;
+
+} // namespace
+
+void TunerPicture::drawBassLine(Canvas& canvas, const Frame& frame, const TunerLayout& L, const BassLine& bass, double now) {
+    const Rect p = L.plot;
+    const double edge = now - L.delay;   // the time at the plot's right edge
+    const double perSecond = p.w / L.historySeconds;
+    const double referenceHz = frame.settings.referenceHz();
+    const auto at = [&](const BassReading& r) -> Point {
+        return {p.maxX() - (edge - r.time) * perSecond, L.noteY(pitch::noteFromHz(r.hz, referenceHz))};
+    };
+    const auto step = [](const BassReading& r) {
+        return std::clamp(static_cast<int>(std::ceil(r.strength * kBassSteps)), 1, kBassSteps);
+    };
+    const uint32_t colour = frame.colours[ColorInTune];
+    const auto& history = bass.history();
+    const double oldest = edge - L.historySeconds - 2.0 / perSecond;
+
+    _lowestDrawn = 0;
+    _highestDrawn = -1;
+    const Canvas::Scope scope(canvas);
+    canvas.clip(p);
+    const auto begin = std::find_if(history.begin(), history.end(), [&](const BassReading& r) { return r.time >= oldest; });
+    for (auto from = begin; from != history.end();) {
+        auto to = from + 1;
+        while (to != history.end() && to->line == from->line && to->voiced() == from->voiced()) ++to;
+        // One cut off by the plot's left edge has been long enough before.
+        const bool shown = from->voiced() && (from == begin || (to - 1)->time - from->time >= kBassMinLineSeconds);
+        for (auto r = from; shown && r != to && r->time <= edge; ++r) {
+            const double note = pitch::noteFromHz(r->hz, referenceHz);
+            const bool first = _lowestDrawn > _highestDrawn;
+            _lowestDrawn = first ? note : std::min(_lowestDrawn, note);
+            _highestDrawn = first ? note : std::max(_highestDrawn, note);
+        }
+        for (auto a = from; shown && a != to;) {
+            auto b = a + 1;
+            while (b != to && step(*b) == step(*a)) ++b;
+            Point last = at(*(a == from ? a : a - 1));
+            canvas.moveTo(last);
+            for (auto r = a; r != b; ++r) {
+                const Point q = at(*r);
+                // Thin out points closer than half a pixel.
+                if (r + 1 != b && std::fabs(q.x - last.x) < 0.5 && std::fabs(q.y - last.y) < 1.0) continue;
+                canvas.lineTo(q);
+                last = q;
+            }
+            const double share = static_cast<double>(step(*a) - 1) / (kBassSteps - 1);
+            canvas.stroke({{colour, kBassFaintest + (1.0 - kBassFaintest) * share}, kBassWidth, ui::Cap::Butt, ui::Join::Round});
+            a = b;
+        }
+        from = to;
     }
 }
 

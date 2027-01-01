@@ -23,6 +23,7 @@
 #pragma once
 
 #include "kathos/pitch/PitchDetector.h"
+#include "kathos/tuner/BassLine.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -38,6 +39,7 @@ struct EngineSettings {
     double gateDb = -48.0;        // quieter windows have no pitch
     double responseSeconds = 0.08;   // the needle's smoothing time constant
     double historySeconds = 30.0;    // readings kept
+    bool bassLine = false;           // follow the strongest bass line too (bassLine())
 };
 
 // One analysis, every kHopSeconds.
@@ -141,6 +143,9 @@ public:
     // Oldest first, the last historySeconds.
     const std::deque<Reading>& history() const { return _history; }
     const std::deque<Segment>& segments() const { return _segments; }
+    // The strongest bass line, empty unless the settings ask for it. Apart from
+    // the readings above, which it does not touch.
+    const BassLine& bassLine() const { return _bassLine; }
 
     // One analysis's estimate at `time` (process() calls it every hop;
     // public for tests).
@@ -195,6 +200,7 @@ private:
     bool _hasNote = false;
     double _levelDb = -120.0;
     std::vector<float> _scratch;   // settled-value median
+    BassLine _bassLine;
 };
 
 inline bool Reading::confident() const { return voiced() && clarity >= TunerEngine::kConfidentClarity; }
