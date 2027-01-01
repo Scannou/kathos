@@ -26,7 +26,7 @@ const clap_plugin_descriptor WaveformPlugin::descriptor{
     .manual_url = "",
     .support_url = KATHOS_PROJECT_URL "/issues",
     .version = KATHOS_VERSION,
-    .description = "Scrolling waveform, colored by frequency",
+    .description = "Scrolling waveform, in one color or colored by frequency",
     .features = kFeatures,
 };
 

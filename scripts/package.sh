@@ -58,7 +58,7 @@ PLUGIN_ROWS=(
     "suite|Kathos Suite|Spectrum analyzer, vectorscope, spectrogram, level meter, tuner, note wheel and waveform in one window|suite|P31 Suite"
     "tuner|Kathos Tuner|Chromatic tuner with a pitch history and settled-pitch readout||"
     "compass|Kathos Compass|The twelve notes on a wheel: how loud each is and how far off pitch||"
-    "waveform|Kathos Waveform|Scrolling waveform, colored by frequency||"
+    "waveform|Kathos Waveform|Scrolling waveform, in one color or colored by frequency||"
 )
 #   format: id | box title | bundle extension | install location | what for
 FORMAT_ROWS=(
@@ -175,7 +175,7 @@ step "Installer"
     echo "Kathos Meter: peak, RMS and loudness meter with an analog VU look."
     echo "Kathos Tuner: chromatic tuner with a pitch history and settled-pitch readout."
     echo "Kathos Compass: the twelve notes on a wheel, how loud each is and how far off pitch."
-    echo "Kathos Waveform: scrolling waveform, colored by frequency."
+    echo "Kathos Waveform: scrolling waveform, in one color or colored by frequency."
     echo "Kathos Suite: all of them in one window, arranged as you like."
     echo
     echo "All pass audio through untouched."

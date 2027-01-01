@@ -30,27 +30,28 @@ using kathos::editor::fmt;
 using kathos::spectrogram::ColumnPacer;
 using kathos::ui::Form;
 
-constexpr const char* kDescription = "Scrolling waveform, colored by frequency";
+constexpr const char* kDescription = "Scrolling waveform, in one color or colored by frequency";
 
 std::vector<std::pair<std::string, WaveformSettings>> factoryPresets() {
     std::vector<std::pair<std::string, WaveformSettings>> out;
     out.emplace_back("Default", WaveformSettings{});
 
-    WaveformSettings plain;
-    plain.colorMode = ColorSingle;
-    out.emplace_back("One color", plain);
+    WaveformSettings solid;
+    solid.fill = FillSolid;
+    out.emplace_back("Solid", solid);
+
+    WaveformSettings bands = solid;
+    bands.colorMode = ColorBands;
+    out.emplace_back("Solid, by frequency", bands);
 
     WaveformSettings glow;
-    glow.colorMode = ColorSingle;
     glow.fill = FillGlow;
     out.emplace_back("Glow", glow);
 
     WaveformSettings layers;
+    layers.colorMode = ColorBands;
     layers.fill = FillLayers;
-    out.emplace_back("Layers", layers);
-
-    layers.colorMode = ColorSingle;
-    out.emplace_back("Layers in one color", layers);
+    out.emplace_back("Layers, by frequency", layers);
 
     WaveformSettings sides;
     sides.channels = ChannelsMidSide;
@@ -282,14 +283,14 @@ Form WaveformEditor::buildForm() {
     f.push_back(kathos::editor::themeRow(s,
                                          kathos::editor::themeChoices(waveformThemes(), kathos::meter::kMeterThemeMenuOrder),
                                          "A color preset for the wave, the frequency bands, text and background"));
-    f.push_back(popup("Color", {{"By frequency", ColorBands}, {"One color", ColorSingle}}, [p] { return p->colorMode; },
+    f.push_back(popup("Color", {{"One color", ColorSingle}, {"By frequency", ColorBands}}, [p] { return p->colorMode; },
                       [p](int v) { p->colorMode = v; },
                       "By frequency: each moment in the color of what dominates it, lows, mids or highs, so that a kick, "
                       "a voice and a hi-hat look different."));
-    f.push_back(popup("Fill", {{"Solid", FillSolid}, {"Glow", FillGlow}, {"Layers", FillLayers}}, [p] { return p->fill; },
+    f.push_back(popup("Fill", {{"Layers", FillLayers}, {"Solid", FillSolid}, {"Glow", FillGlow}}, [p] { return p->fill; },
                       [p](int v) { p->fill = v; },
-                      "Glow is brightest in the middle and fades towards the peaks. Layers draws the lows, mids and "
-                      "highs as waves of their own, one inside the other: in their colors, or in shades of the one."));
+                      "Layers draws the lows, mids and highs as waves of their own, one inside the other: in their "
+                      "colors, or in shades of the one. Glow is brightest in the middle and fades towards the peaks."));
     const auto bands = [p] { return p->colorMode == ColorBands || p->fill == FillLayers; };
     {
         Row low = number("Lows below (Hz)", kMinLowHz, kMaxLowHz, [p] { return p->lowHz; }, [p](int v) { p->lowHz = v; });
