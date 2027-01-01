@@ -149,7 +149,7 @@ Or with analog VU meters:
 
 | Digital (Studio theme) | Analog VU: Vintage and Dark faces |
 |---|---|
-| ![Kathos Meter, vertical: PEAK and LOUDNESS bar groups with their scales, below the divider integrated loudness, LRA, TP MAX, PLR, correlation, balance, PSR and the trace of the last 60 seconds](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
+| ![Kathos Meter, vertical: PEAK and LOUDNESS bar groups with their scales, below the divider integrated loudness with the trace of the last 60 seconds beside it, LRA, TP MAX, PLR, correlation and balance](assets/screenshots/kathos-meter.png) | ![Kathos Meter as two analog VU faces, Vintage](assets/screenshots/kathos-meter-analog.png)<br>![Kathos Meter as two analog VU faces, Dark](assets/screenshots/kathos-meter-analog-dark.png) |
 
 ![Kathos Meter, horizontal: the PEAK and LOUDNESS bars on the left, the figures in a column on the right](assets/screenshots/kathos-meter-horizontal.png)
 
@@ -192,6 +192,8 @@ Or with analog VU meters:
 | Needle and history | History alone, 20 s, flats |
 |---|---|
 | ![Kathos Tuner: E4 on the needle, six plucked strings in the history, each labelled with where it settled](assets/screenshots/kathos-tuner.png) | ![Kathos Tuner, history alone: the note strip on top, six strings over 20 seconds](assets/screenshots/kathos-tuner-history.png) |
+
+![Kathos Tuner with the bass line of a song: held notes, kicks, and a long slide from C3 down to C2](assets/screenshots/kathos-tuner-bass.png)
 
 - A needle on a ±50 cent arc with the note under it, its neighbours either
   side, its cents ("live", or "settled" as the main number if you prefer)
@@ -264,7 +266,9 @@ Or with analog VU meters:
 
 ## Kathos Waveform
 
-![Kathos Waveform: a drum loop, left over right, the kicks and the bass blue, the snares and hats yellow, red marks where they clip](assets/screenshots/kathos-waveform.png)
+![Kathos Waveform: a drum loop in blue, left over right, the lows darkest and the highs brightest in the middle, red marks where it clips](assets/screenshots/kathos-waveform.png)
+
+![The waveform over the spectrogram in Kathos Suite, with lines at the bars and beats of the host's song and the bars numbered](assets/screenshots/kathos-bars.png)
 
 - The wave itself, scrolling: left over right, mid over side, or one signal
   (mid, left, right, side)

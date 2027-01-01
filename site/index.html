@@ -76,15 +76,15 @@
 <section id="suite" class="wrap">
   <h2>Kathos Suite: one window, arranged your way</h2>
   <div class="points four">
-    <p><strong>Move the panels.</strong> Drag a panel to any side of another, or drag the line between two to resize them. Hidden panels do no work.</p>
+    <p><strong>Move the panels.</strong> Drag a panel to any side of another, or drag the line between two to resize them. Lines snap to each other; rest on one for three seconds and the whole line moves. Hidden panels do no work.</p>
     <p><strong>Save the whole setup.</strong> A suite preset keeps the layout, the window size and every panel's settings. Eight come with it.</p>
-    <p><strong>Use it without a DAW.</strong> The standalone apps show whatever your computer is playing (on a Mac, from macOS 14.2), or an audio input. They can stay on top of other windows.</p>
+    <p><strong>Use it without a DAW.</strong> The standalone apps show whatever your computer is playing (on a Mac, from macOS 14.2), or an audio input, a single microphone channel too. They can stay on top of other windows.</p>
     <p><strong>See it when you hear it.</strong> Bluetooth headphones play up to a third of a second late. On the Mac the picture waits for them by itself; on Windows you set the delay.</p>
   </div>
   <div class="strips">
     <figure>
       <figcaption>The <strong>Horizontal</strong> preset: the spectrogram above the analyzer's LED bars, the vectorscope above the meter.</figcaption>
-      <div class="clip"><video class="shot" src="video/suite.mp4" width="1800" height="982" poster="img/suite.webp" muted loop playsinline preload="none" aria-label="Kathos Suite in the Horizontal preset: a spectrogram above LED spectrum bars, a vectorscope above the level meter"></video><button type="button" hidden></button></div>
+      <div class="clip"><video class="shot" src="video/suite.mp4" width="1800" height="980" poster="img/suite.webp" muted loop playsinline preload="none" aria-label="Kathos Suite in the Horizontal preset: a spectrogram above LED spectrum bars, a vectorscope above the level meter"></video><button type="button" hidden></button></div>
     </figure>
     <figure>
       <figcaption>The <strong>Vertical, Meter on Top</strong> preset is what a new suite starts with, and fills a whole screen. The waveform is lined up with the spectrogram, so every hit is in the same place in both.</figcaption>
@@ -132,28 +132,29 @@
   <article class="plugin p-blue">
     <div class="intro">
       <div class="name"><img src="img/icon-waveform.svg" width="56" height="56" alt=""><h3>Waveform</h3></div>
-      <p>The wave itself, scrolling, in the colour of what dominates each moment, so a kick, a voice and a hi-hat look different.</p>
+      <p>The wave itself, scrolling, with its lows, mids and highs drawn one inside the other, so a kick, a voice and a hi-hat look different. Or in the colour of what dominates each moment.</p>
     </div>
-    <ul class="legend" aria-label="What the colours mean">
-      <li><span style="--c: #6fb7ff"></span>Lows, below 200 Hz</li>
-      <li><span style="--c: #579bc3"></span>Mids</li>
-      <li><span style="--c: #f2e27a"></span>Highs, above 2 kHz</li>
+    <ul class="legend" aria-label="What the shades mean">
+      <li><span style="--c: #3e668e"></span>Lows, below 140 Hz</li>
+      <li><span style="--c: #5083b6"></span>Mids</li>
+      <li><span style="--c: #87bef4"></span>Highs, above 2 kHz</li>
       <li><span style="--c: #ff453a"></span>Clipping</li>
     </ul>
-    <div class="clip"><video class="shot" src="video/waveform.mp4" width="1920" height="640" poster="img/waveform.webp" muted loop playsinline preload="none" aria-label="Kathos Waveform: a drum loop, left over right, the kicks and the bass blue, the snares and hats yellow, red marks where it clips"></video><button type="button" hidden></button></div>
-    <div class="points">
-      <p><strong>Read the density.</strong> The wave is brighter inside its RMS level, so punch and density show at a glance.</p>
+    <div class="clip"><video class="shot" src="video/waveform.mp4" width="1920" height="640" poster="img/waveform.webp" muted loop playsinline preload="none" aria-label="Kathos Waveform: a drum loop in blue, left over right, the lows darkest, the mids in them, the highs brightest in the middle, red marks where it clips"></video><button type="button" hidden></button></div>
+    <div class="points four">
+      <p><strong>See what is in it.</strong> Bass, mids and highs are waves of their own. Dim them, or switch to a solid wave that is brighter inside its RMS level.</p>
+      <p><strong>Follow your song.</strong> In a DAW, lines mark its bars and beats if you like, in the spectrogram too.</p>
       <p><strong>Pick a view.</strong> Left over right, mid over side or one signal, from a slow overview down to single transients.</p>
       <p><strong>Hold to read.</strong> Hold the mouse button on the wave for the time and the peak levels at that point.</p>
     </div>
   </article>
 
   <article class="plugin split meter p-white">
-    <div class="clip"><video class="shot" src="video/meter.mp4" width="640" height="1200" poster="img/meter.webp" muted loop playsinline preload="none" aria-label="Kathos Meter, vertical: peak and loudness bars, integrated loudness, loudness range, true peak, PLR, correlation, balance, PSR and the loudness of the last minute as a trace"></video><button type="button" hidden></button></div>
+    <div class="clip"><video class="shot" src="video/meter.mp4" width="640" height="1200" poster="img/meter.webp" muted loop playsinline preload="none" aria-label="Kathos Meter, vertical: peak and loudness bars, integrated loudness with the last minute as a trace beside it, loudness range, true peak, PLR, correlation and balance"></video><button type="button" hidden></button></div>
     <div class="side">
       <div class="text">
         <div class="name"><img src="img/icon-meter.svg" width="56" height="56" alt=""><h3>Meter</h3></div>
-        <p>Peak, RMS and true peak beside momentary, short-term and integrated loudness after EBU R128. The loudness bars turn amber above your target, and red only ever means clipping. It keeps measuring while its window is closed.</p>
+        <p>Peak, RMS and true peak beside momentary, short-term and integrated loudness after EBU R128. The loudness bars turn amber above your target, and red only ever means clipping. The last minute runs beside the integrated loudness: point at it to read it. It keeps measuring while its window is closed.</p>
         <p>Prefer needles? Switch to analog VU, with vintage or dark faces and VU or PPM ballistics.</p>
       </div>
       <div class="clip"><video class="shot" src="video/meter-h.mp4" width="1840" height="400" poster="img/meter-h.webp" muted loop playsinline preload="none" aria-label="Kathos Meter, horizontal"></video><button type="button" hidden></button></div>
@@ -165,11 +166,21 @@
   </article>
 
   <article class="plugin split tuner p-green">
-    <div class="text">
-      <div class="name"><img src="img/icon-tuner.svg" width="56" height="56" alt=""><h3>Tuner</h3></div>
-      <p>A plucked string starts sharp and falls back. The tuner skips the attack and shows where each note settled, which is the value to tune to. The history draws vibrato, drift and every note's cents over the last 5 to 30 seconds.</p>
-      <p>It reads from A0 to C7 within a cent, 808s and sub bass included. A4 goes from 400 to 480 Hz.</p>
-      <div class="clip"><video class="shot" src="video/tuner-history.mp4" width="1040" height="520" poster="img/tuner-history.webp" muted loop playsinline preload="none" aria-label="Kathos Tuner, history only: six guitar strings over 20 seconds, each labelled with where it settled"></video><button type="button" hidden></button></div>
+    <div class="side">
+      <div class="text">
+        <div class="name"><img src="img/icon-tuner.svg" width="56" height="56" alt=""><h3>Tuner</h3></div>
+        <p>A plucked string starts sharp and falls back. The tuner skips the attack and shows where each note settled, which is the value to tune to. It reads from A0 to C7 within a cent, 808s and sub bass included, and A4 goes from 400 to 480 Hz.</p>
+      </div>
+      <div class="histories">
+        <figure>
+          <div class="clip"><video class="shot" src="video/tuner-history.mp4" width="1040" height="520" poster="img/tuner-history.webp" muted loop playsinline preload="none" aria-label="Kathos Tuner, history only: six guitar strings over 20 seconds, each labelled with where it settled"></video><button type="button" hidden></button></div>
+          <figcaption><strong>Tuning.</strong> Vibrato, drift and every note's cents over the last 5 to 30 seconds.</figcaption>
+        </figure>
+        <figure>
+          <div class="clip"><video class="shot" src="video/tuner-bass.mp4" width="1040" height="520" poster="img/tuner-bass.webp" muted loop playsinline preload="none" aria-label="Kathos Tuner showing the bass line of a song as in a piano roll: held notes, kicks, and a long slide from C3 down to C2"></video><button type="button" hidden></button></div>
+          <figcaption><strong>Or the bass line</strong> of a whole mix: slides, short notes and kicks, with the notes up the side.</figcaption>
+        </figure>
+      </div>
     </div>
     <div class="clip"><video class="shot" src="video/tuner.mp4" width="720" height="864" poster="img/tuner.webp" muted loop playsinline preload="none" aria-label="Kathos Tuner: the needle on E4, one cent sharp, with the history of six strings below"></video><button type="button" hidden></button></div>
   </article>
@@ -220,7 +231,6 @@
       <details>
         <summary>What is different on Windows</summary>
         <p>The installer groups plugins by format and lets you choose each plugin. When updating, unticked plugins that are already installed stay on the PC. There are no Audio Units, the apps' title bar cannot be hidden, and you set the delay for Bluetooth headphones yourself (Settings, Sync, Display delay).</p>
-        <p>Known issue: on one PC with an NVIDIA card and a 240 Hz screen, the screen goes black for a few seconds when an app opens. If you see it too, please <a href="https://github.com/Scannou/kathos/issues">tell me</a>.</p>
       </details>
       <details>
         <summary>Uninstall</summary>
