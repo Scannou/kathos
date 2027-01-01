@@ -11,6 +11,7 @@
 #pragma once
 
 #include "kathos/render/Canvas.h"
+#include "kathos/render/ColourMix.h"
 
 #include <kathos/spectrogram/SpectrogramSettings.h>
 
@@ -58,11 +59,12 @@ public:
     ui::Colour background() const { return panel().background; }
 
     // The song's lines, in the colours of the tiles: black or white, whichever
-    // stands out from silence; and the numbers of its bars.
+    // stands out from silence; and the numbers of its bars, which stand on the
+    // picture, not on the panel.
     uint32_t songInk() const;
     ui::Font numberFont() const { return freqFont(ui::Weight::Regular); }
-    ui::Colour numberColour() const { return labelColour(0.9); }
-    ui::Colour numberBackground() const { return background(); }
+    ui::Colour numberColour() const { return ui::mix(numberBackground(), 0.9, ui::Colour(songInk())); }
+    ui::Colour numberBackground() const { return lutColour(_lut[0]); }
 
     // Over the scrolling picture. `toolbar` is where the editor's hover
     // toolbar is, empty while hidden.
