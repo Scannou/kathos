@@ -34,6 +34,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Meter: the button that starts the measurement anew is there only with
   Measurement time, under Show in the settings. A click on the loudness figures does
   it too, as before, and so does Reset Loudness in the right-click menu.
+- Kathos Waveform: the lows end at 140 Hz to begin with instead of 200, also in the
+  presets with the waveform. Projects and presets saved before keep what they have.
 - Kathos Tuner: the history glides between ±50 and ±75 cents instead of jumping.
 
 ## [0.3.6] - 2026-12-31

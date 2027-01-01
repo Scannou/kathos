@@ -146,7 +146,7 @@ struct WaveformSettings {
     // Colour
     int colorMode = ColorBands;
     int fill = FillSolid;
-    int lowHz = 200;              // low / mid crossover
+    int lowHz = 140;              // low / mid crossover
     int highHz = 2000;            // mid / high crossover
 
     // Labels
