@@ -73,7 +73,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -94,7 +94,7 @@ jobs:
         if: runner.os == 'Windows'
         run: build/core/dev/Release/kathos-samples.exe build/samples
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: runner.os == 'Windows'
         with:
           name: Windows-samples${{ needs.stamp.outputs.stamp }}
@@ -117,7 +117,7 @@ jobs:
       # The patches in patches/ apply to files as they are in the repositories.
       - run: git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -139,14 +139,14 @@ jobs:
             test -f "dist/windows/apps/Kathos $name.exe"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kathos-Windows-test${{ needs.stamp.outputs.stamp }}
           path: dist/windows/**
           if-no-files-found: error
 
       # To read the crash reports of these builds with.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kathos-Windows-symbols${{ needs.stamp.outputs.stamp }}
           path: |
@@ -167,7 +167,7 @@ jobs:
             test -f "dist/check/Kathos $name.pdb"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kathos-Windows-check${{ needs.stamp.outputs.stamp }}
           path: dist/check/*
@@ -209,7 +209,7 @@ jobs:
             }
           }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: Windows-editor${{ needs.stamp.outputs.stamp }}
@@ -230,7 +230,7 @@ jobs:
             "/DOutput=$(cygpath -w "$PWD/dist/installer")" "$(cygpath -w scripts/windows-installer.iss)"
           ls -l dist/installer
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kathos-Windows-installer${{ needs.stamp.outputs.stamp }}
           path: dist/installer/*.exe
@@ -314,7 +314,7 @@ jobs:
       # Without the job token in git's config: the submodules are public,
       # and a token GitHub refuses (seen right after the repo was renamed)
       # made every submodule clone ask for a username and fail.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
@@ -407,7 +407,7 @@ jobs:
         id: flags
         run: echo "signed=$([[ "$RELEASE" == true && "$SIGNING" == true ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Kathos-macOS-installer${{ needs.stamp.outputs.stamp }}
           path: dist/*.pkg
@@ -423,14 +423,14 @@ jobs:
       contents: write
     steps:
       # The whole history and its tags, for the commits since the previous release.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Kathos-macOS-installer
           path: dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Kathos-Windows-installer
           path: dist
