@@ -338,6 +338,7 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     bad.levelScale = -1;
     bad.colorMode = 9;
     bad.fill = 3;
+    bad.brightness = 0;
     bad.lowHz = -4;
     bad.highHz = 1000000;
     bad.textSize = 99;
@@ -350,6 +351,7 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     CHECK(s.levelScale == ScaleLinear);
     CHECK(s.colorMode == ColorSingle);
     CHECK(s.fill == FillLayers);
+    CHECK(s.brightness == kMinBrightness);
     CHECK(s.lowHz == kMinLowHz);
     CHECK(s.highHz == kMaxHighHz);
     CHECK(s.textSize == 10);
@@ -374,9 +376,11 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     CHECK(old.fill == FillSolid);
     CHECK(old.colorMode == ColorBands);
     CHECK(old.lowHz == 200);
+    CHECK(old.brightness == 100);
     WaveformSettings fresh;
     kathos::decodeSettings("", fresh);
     CHECK(fresh.fill == FillLayers);
+    CHECK(fresh.brightness == 72);
     CHECK(fresh.colorMode == ColorSingle);
 
     // The defaults are the default theme's colours.

@@ -269,7 +269,8 @@ Or with analog VU meters:
   lows, mids or highs, with crossovers you can move
 - In layers: lows, mids and highs as waves of their own, one inside the other. Or
   solid, brighter inside its RMS level and dimmer in the peaks beyond it, so punch
-  and density show at a glance. Or a glow that fades towards the peaks
+  and density show at a glance. Or a glow that fades towards the peaks. All with
+  adjustable brightness
 - A red mark where the signal clips (three samples in a row at 0 dBFS, as in
   Kathos Meter). With the top level above 0 dBFS, what goes over is red too
 - Linear or decibel scale; top level from +12 to −30 dBFS, to see headroom or to

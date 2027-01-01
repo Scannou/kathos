@@ -47,6 +47,7 @@ constexpr int kScrollSpeeds[] = {15, 30, 60, 120, 240};             // points pe
 constexpr int kTopLevels[] = {12, 6, 0, -6, -12, -18, -24, -30};    // dBFS at a lane's edge
 constexpr int kMinRangeDb = 24;
 constexpr int kMaxRangeDb = 96;
+constexpr int kMinBrightness = 20;   // less cannot be told from the background
 constexpr int kMinLowHz = 40;
 constexpr int kMaxLowHz = 1000;
 constexpr int kMinHighHz = 1000;
@@ -148,6 +149,7 @@ struct WaveformSettings {
     // Colour
     int colorMode = ColorSingle;
     int fill = FillLayers;
+    int brightness = 72;          // kMinBrightness-100: of the wave, all its shades
     int lowHz = 140;              // low / mid crossover
     int highHz = 2000;            // mid / high crossover
 
@@ -180,6 +182,7 @@ struct WaveformSettings {
         s.rangeDb = std::clamp(rangeDb, kMinRangeDb, kMaxRangeDb);
         s.colorMode = pick(colorMode, ColorSingle, ColorBands, ColorSingle);
         s.fill = pick(fill, FillSolid, FillLayers, FillLayers);
+        s.brightness = std::clamp(brightness, kMinBrightness, 100);
         s.lowHz = std::clamp(lowHz, kMinLowHz, kMaxLowHz);
         s.highHz = std::clamp(highHz, kMinHighHz, kMaxHighHz);
         s.gridOpacity = std::clamp(gridOpacity, 0, 100);
@@ -204,6 +207,7 @@ void visitFields(WaveformSettings& s, Visitor&& v) {
     v("mark_over", s.markOver);
     v("color_mode", s.colorMode);
     v("fill", s.fill);
+    v("brightness", s.brightness);
     v("low_hz", s.lowHz);
     v("high_hz", s.highHz);
     v("show_levels", s.showLevels);
@@ -221,10 +225,13 @@ void visitFields(WaveformSettings& s, Visitor&& v) {
     }
 }
 
-// What was saved before there was a fill to choose, up to 0.3.4, had a solid one.
+// What was saved before there was a fill to choose, up to 0.3.4, had a solid one,
+// and up to 0.3.6 the wave was as bright as it gets.
 inline void migrateDecoded(std::string_view text, WaveformSettings& s) {
     const StateReader r(text);
-    if (r.has("color_mode") && !r.has("fill")) s.fill = FillSolid;
+    if (!r.has("color_mode")) return;
+    if (!r.has("fill")) s.fill = FillSolid;
+    if (!r.has("brightness")) s.brightness = 100;
 }
 
 inline void applyTheme(WaveformSettings& s, int index) {
