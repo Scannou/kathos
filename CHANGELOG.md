@@ -20,10 +20,16 @@ page on GitHub carries its section from here plus the list of its commits.
   between 25 and 200 Hz, fainter where it is quieter, and its range fits the notes on
   screen. Shows: Bass line, under History in the settings. The needle measures as
   before, and the history shows the tuning to begin with.
+- The apps can listen to one channel of an input device alone, such as a microphone
+  or an instrument: Settings > General > Input channels, now with 1 (mono), 2 (mono)
+  and so on after the pairs.
 
 ### Changed
 
 - Kathos Tuner: the history glides between ±50 and ±75 cents instead of jumping.
+- The apps treat an input device with a single channel as mono, as a host does a mono
+  track. Kathos Meter's loudness reads 3 LU lower there than before, when the channel
+  was counted twice.
 
 ## [0.3.6] - 2026-12-31
 

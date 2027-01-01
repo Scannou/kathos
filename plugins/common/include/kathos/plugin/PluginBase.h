@@ -138,6 +138,7 @@ public:
         bool useInput = true;
         int32_t sampleRate = 0;           // the rate chosen in the settings; 0: the device's own
         uint32_t inputFirstChannel = 0;   // the first of the two input channels read, 0-based
+        bool inputMono = false;           // that one alone
     };
     // The devices with inputs.
     std::vector<AudioDevice> audioInputs() const;
@@ -328,6 +329,10 @@ private:
     std::atomic<bool> _systemAnalysing{false};
     std::atomic<double> _systemRate{0.0};   // 0 unless system audio is arriving
     std::atomic<uint32_t> _analysisChannels{2};
+    // The app opens channels in pairs: which one of them is wanted alone, 0 or
+    // 1, or both.
+    static constexpr int kBothChannels = -1;
+    std::atomic<int> _monoChannel{kBothChannels};
     std::unique_ptr<SystemAudioCapture> _systemAudio;
 
     OutputLatency _outputLatency;   // watched while there is an editor
@@ -363,9 +368,16 @@ private:
         std::string id;           // empty in a state up to 0.3.2, until the device is seen
         std::string name;
         uint32_t firstChannel = 0;
+        bool mono = false;        // that channel alone, else it and the next
         int32_t sampleRate = 0;   // 0: the device's own
     };
     ChosenInput _chosenInput;
+    // The channels read from `device`, as far as they were `chosen` on it.
+    struct InputChannels {
+        uint32_t first = 0;
+        bool mono = false;
+    };
+    InputChannels channelsOf(const AudioDevice& device, bool chosen) const;
     void saveAudioSetup(StateWriter& w) const;
     void loadAudioSetup(const StateReader& r);
     double _editorWidth = 0.0;    // points; 0 until the first editor or a loaded state
