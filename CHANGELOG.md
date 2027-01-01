@@ -24,6 +24,9 @@ page on GitHub carries its section from here plus the list of its commits.
   the loudness there and how far back it is.
 - Kathos Meter, under Show in the settings: Loudness figures, large or small with a
   larger trace, and Loudness graph to leave the trace out.
+- The apps can listen to one channel of an input device alone, such as a microphone
+  or an instrument: Settings > General > Input channels, now with 1 (mono), 2 (mono)
+  and so on after the pairs.
 
 ### Changed
 
@@ -39,6 +42,9 @@ page on GitHub carries its section from here plus the list of its commits.
   frequency. The lows end at 140 Hz instead of 200, also in Kathos Suite's presets
   with the waveform. Projects and presets saved before keep what they have.
 - Kathos Tuner: the history glides between ±50 and ±75 cents instead of jumping.
+- The apps treat an input device with a single channel as mono, as a host does a mono
+  track. Kathos Meter's loudness reads 3 LU lower there than before, when the channel
+  was counted twice.
 
 ## [0.3.6] - 2026-12-31
 
