@@ -34,7 +34,7 @@ struct TunerTone {
     double vibrato = 0.0;   // cents either way, 5 a second
 };
 using TunerSound = std::vector<TunerTone>;
-std::unique_ptr<kathos::tuner::TunerEngine> play(const TunerSound& sound);
+std::unique_ptr<kathos::tuner::TunerEngine> play(const TunerSound& sound, bool bassLine = false);
 // Held, sliding, shaking and short notes, with a gap.
 TunerSound tunerTune();
 

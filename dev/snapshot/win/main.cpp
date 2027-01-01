@@ -157,6 +157,9 @@ void makeRestless(std::vector<float>& left, std::vector<float>& right, std::mt19
     }
 }
 
+// The chord has a bass under it that slides from 80 to 45 Hz every 0.8 s.
+std::atomic<bool> g_slidingBass{false};
+
 // Am7, until told to stop.
 void play(const clap_plugin* plugin, const std::atomic<bool>& stop) {
     const double notes[] = {220.0, 261.63, 329.63, 392.0};
@@ -179,6 +182,12 @@ void play(const clap_plugin* plugin, const std::atomic<bool>& stop) {
                 l += v * (1.0 - pan);
                 r += v * pan;
                 pan += 0.27;
+            }
+            if (g_slidingBass.load()) {
+                const double t = std::fmod(static_cast<double>(frame) / kSampleRate, 0.8), k = std::log(45.0 / 80.0) / 0.8;
+                const double bass = 0.25 * std::sin(6.283185307179586 * 80.0 * (std::exp(k * t) - 1.0) / k);
+                l += bass;
+                r += bass;
             }
             left[i] = static_cast<float>(l);
             right[i] = static_cast<float>(r);
@@ -743,6 +752,15 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
                 loadState(plugin, "beat_lines=1\n");
                 pump(4.0);
                 save(width, height, folder / (name + "-1-bars.png"));
+            }
+            // The Tuner's bass line, which is not what its history shows to begin with.
+            if (name == "Kathos Tuner") {
+                g_slidingBass.store(true);
+                loadState(plugin, "history_shows=1\n");
+                pump(4.0);
+                save(width, height, folder / (name + "-1-bass.png"));
+                g_slidingBass.store(false);
+                loadState(plugin, "history_shows=0\n");
             }
 
             // The Suite does not get that small.

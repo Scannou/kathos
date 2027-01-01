@@ -63,10 +63,12 @@ void play(CompassEngine& engine, const std::vector<CompassNote>& notes, double s
     engine.process(lr.data(), frames);
 }
 
-std::unique_ptr<kathos::tuner::TunerEngine> play(const TunerSound& sound) {
+std::unique_ptr<kathos::tuner::TunerEngine> play(const TunerSound& sound, bool bassLine) {
     using namespace kathos::tuner;
     auto engine = std::make_unique<TunerEngine>();
-    engine->configure(engineSettings(TunerSettings()), kSampleRate);
+    kathos::tuner::EngineSettings settings = engineSettings(TunerSettings());
+    settings.bassLine = bassLine;
+    engine->configure(settings, kSampleRate);
     double phase = 0.0;
     for (const TunerTone& tone : sound) {
         const size_t frames = static_cast<size_t>(tone.seconds * kSampleRate);
