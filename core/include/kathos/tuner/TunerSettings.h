@@ -154,6 +154,7 @@ struct TunerSettings {
     int textSize = 10;                              // one of kTextSizes
     int needleScale = static_cast<int>(NeedleScale::Fine);     // a few cents off reads clearly, as the Compass's lean
     int historyShows = static_cast<int>(HistoryShows::Tuning);
+    bool everyNote = true;                          // the bass line: the black keys' names too
     int historyScale = static_cast<int>(HistoryScale::Auto);
     int historyDetail = static_cast<int>(HistoryDetail::Clean);
 
@@ -216,6 +217,7 @@ void visitFields(TunerSettings& s, Visitor&& v) {
     v("text_size", s.textSize);
     v("needle_scale", s.needleScale);
     v("history_shows", s.historyShows);
+    v("every_note", s.everyNote);
     v("history_range", s.historyScale);
     v("history_detail", s.historyDetail);
     v("appearance", s.appearance);

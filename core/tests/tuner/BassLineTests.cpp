@@ -212,6 +212,7 @@ TEST_CASE("Bass line: switched on and off, cleared, and with broken samples") {
 
 TEST_CASE("Tuner settings: what the history shows") {
     TunerSettings s;
+    CHECK(s.everyNote);
     CHECK(s.historyShows == static_cast<int>(HistoryShows::Tuning));
     CHECK_FALSE(engineSettings(s).bassLine);
     s.historyShows = static_cast<int>(HistoryShows::BassLine);

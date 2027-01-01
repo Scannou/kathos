@@ -83,6 +83,7 @@ constexpr double kCombinedGap = 6.0;
 constexpr double kHeaderHeight = 30.0;
 // History: room for the cents labels on the left, note labels on top.
 constexpr double kHistoryLeft = 30.0;
+constexpr double kEveryNoteLeft = 38.0;   // with a second column of names
 constexpr double kHistoryTop = 16.0;
 // A gap in the readings longer than this breaks the line.
 constexpr double kMaxGapSeconds = 0.035;
@@ -183,6 +184,7 @@ struct TunerLayout {
     bool bassLine = false;          // the history has notes up its side, not cents:
     double lowestNote = kBassLowestNote, highestNote = kBassHighestNote;   // these, ...
     int noteRows = 1;               // ... this many once they stand still
+    bool everyNote = false;         // ... each with its name
     double delay = 0;               // linked: seconds the sound at the plot's right edge lies behind
     bool linked = false;            // plot and speed follow a Spectrogram's (labels right of the plot)
 
@@ -253,7 +255,9 @@ void TunerLayout::link(const Rect& b, HistorySide side, Size size, const ui::Tim
     const double x0 = std::max(axis.left, 0.0);
     const double x1 = std::min(axis.right, size.w - labels);
     if (x1 - x0 < kMinLinkedPlotWidth || std::fabs(x0 - axis.left) >= 1 || std::fabs(x1 - axis.right) >= 1) return;
-    const Rect plotAndLabels{x0, historyRect.y, x1 + labels - x0, historyRect.h};
+    // The second column of names takes the room there is beside the plot.
+    if (everyNote) historyLeft = std::max(labels, std::min(size.w - x1, std::round(kEveryNoteLeft * scale)));
+    const Rect plotAndLabels{x0, historyRect.y, x1 + historyLeft - x0, historyRect.h};
     const bool beside = side == HistorySide::Left || side == HistorySide::Right;
     if (needle && beside) {
         const double left = side == HistorySide::Left ? plotAndLabels.maxX() + kCombinedGap : b.x;
@@ -311,6 +315,7 @@ TunerLayout TunerPicture::layout(const Frame& frame) const {
     L.historyRange = historyRangeCents(static_cast<HistoryScale>(s.historyScale), _historyRange);
     L.historySeconds = s.historySeconds;
     L.bassLine = s.showsBassLine();
+    L.everyNote = L.bassLine && s.everyNote;
     L.lowestNote = _noteRange.low();
     L.highestNote = _noteRange.high();
     L.noteRows = _noteRange.rows();
@@ -321,6 +326,7 @@ TunerLayout TunerPicture::layout(const Frame& frame) const {
     if (b.w < 40 || b.h < 40) return L;
     L.split(b, static_cast<View>(s.view), side, frame.size);
     if (L.history && frame.axis && frame.axis->pointsPerSecond > 0) L.link(b, side, frame.size, *frame.axis);
+    if (L.everyNote && !L.linked) L.historyLeft = std::round(kEveryNoteLeft * L.scale);
     if (L.needle) L.placeNeedle();
     if (L.history) L.placePlot();
     return L;
@@ -399,7 +405,8 @@ struct LabelColumn {
 };
 
 LabelColumn labelColumn(const TunerLayout& L) {
-    if (L.linked) return {L.plot.maxX() + 9, L.historyLeft - 9, Align::Left};
+    const double gap = L.everyNote ? 6 : 9;
+    if (L.linked) return {L.plot.maxX() + gap, L.historyLeft - gap, Align::Left};
     return {L.historyRect.x, L.historyLeft - 5, Align::Right};
 }
 
@@ -429,6 +436,11 @@ bool namesNote(int note, double rowHeight, double lineHeight) {
     return false;
 }
 
+// With every note named in two columns: the smallest names, and how tall a row
+// has to be for them, in font sizes.
+constexpr double kSmallestNoteName = 6.5;
+constexpr double kNoteNameRow = 0.9;
+
 // The bass line's grid: a row for each note, the black keys' tinted, as in a
 // piano roll. A note in tune runs along the middle of its row.
 void drawNoteGrid(Canvas& canvas, const TunerPicture::Frame& frame, const TunerLayout& L) {
@@ -436,17 +448,30 @@ void drawNoteGrid(Canvas& canvas, const TunerPicture::Frame& frame, const TunerL
     const uint32_t text = frame.colours[ColorText];
     const double row = L.noteRowHeight(), lh = 11 * L.scale;
     const LabelColumn labels = labelColumn(L);
-    const Font font = monoFont(8.5 * L.scale);
     const auto names = static_cast<pitch::Accidentals>(frame.settings.accidentals);
     // As many names as there will be room for once the range stands still.
     const double restingRow = p.h / L.noteRows;
+    // Every note's: in one column where the rows are tall enough, otherwise
+    // the black keys' in a second one, farther from the plot. E and F, B and C
+    // stay one row apart, so in low rows the names are smaller too.
+    const double fontSize = 8.5 * L.scale, smallest = std::min(fontSize, kSmallestNoteName);
+    const bool twoColumns = L.everyNote && !namesNote(1, restingRow, lh) && restingRow >= smallest * kNoteNameRow;
+    const Font font = monoFont(twoColumns ? std::clamp(restingRow / kNoteNameRow, smallest, fontSize) : fontSize);
+    const double inner = twoColumns ? Canvas::textSize("C3", font).w + 2.0 * L.scale : 0.0;
     const int lowest = static_cast<int>(std::floor(L.lowestNote)), highest = static_cast<int>(std::ceil(L.highestNote));
     for (int note = lowest; note <= highest; ++note) {
         const double y = L.noteY(note);
         // A row that is only coming in or going is cut off at the plot's edge.
         const double top = std::max(p.y, y - row / 2), bottom = std::min(p.maxY(), y + row / 2);
-        if (bottom > top && pitch::noteName(note).accidental != 0) canvas.fillRect({p.x, top, p.w, bottom - top}, {text, 0.045});
-        if (y < p.y || y > p.maxY() || !namesNote(note, restingRow, lh)) continue;
+        const bool black = pitch::noteName(note).accidental != 0;
+        if (bottom > top && black) canvas.fillRect({p.x, top, p.w, bottom - top}, {text, 0.045});
+        if (y < p.y || y > p.maxY()) continue;
+        if (twoColumns && black) {
+            const double x = L.linked ? labels.x + inner : labels.x;
+            drawInBox(canvas, pitch::noteSymbolText(note, names), {x, y - lh / 2, labels.w - inner, lh}, font, {text, 0.4}, labels.align);
+            continue;
+        }
+        if (!twoColumns && !namesNote(note, restingRow, lh)) continue;
         const bool c = pitch::pitchClass(note) == 0;
         const double lineY = std::round(y) + 0.5;
         line(canvas, {p.x, lineY}, {p.maxX(), lineY}, {{text, c ? 0.28 : 0.12}});
