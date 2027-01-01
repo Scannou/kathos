@@ -24,6 +24,9 @@ page on GitHub carries its section from here plus the list of its commits.
   the loudness there and how far back it is.
 - Kathos Meter, under Show in the settings: Loudness figures, large or small with a
   larger trace, and Loudness graph to leave the trace out.
+- Kathos Waveform, also in Kathos Suite: Brightness, for a wave that is too bright
+  beside the other analyzers. The lightest shades lose their white first. 72 % to
+  begin with, also in the preset Vertical, Meter on Top.
 - Kathos Suite: rest the mouse on a divider for three seconds and the whole line
   lights up, through every row (or column) whose dividers are in line; drag it then
   and all of them move as one. Kathos Meter's own divider, before its figures, goes
@@ -45,8 +48,10 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Meter: the button that starts the measurement anew is there only with
   Measurement time, under Show in the settings. A click on the loudness figures does
   it too, as before, and so does Reset Loudness in the right-click menu.
-- Kathos Waveform: the lows end at 140 Hz to begin with instead of 200, also in the
-  presets with the waveform. Projects and presets saved before keep what they have.
+- Kathos Waveform: to begin with it is drawn as layers in one color, the lows, mids
+  and highs one inside the other. The look from before is the preset Solid, by
+  frequency. The lows end at 140 Hz instead of 200, also in Kathos Suite's presets
+  with the waveform. Projects and presets saved before keep what they have.
 - Kathos Tuner: the history glides between ±50 and ±75 cents instead of jumping.
 - The apps treat an input device with a single channel as mono, as a host does a mono
   track. Kathos Meter's loudness reads 3 LU lower there than before, when the channel

@@ -11,6 +11,7 @@
 
 #include "kathos/core/Appearance.h"
 #include "kathos/core/AutoTop.h"
+#include "kathos/core/StateCodec.h"
 #include "kathos/meter/MeterThemes.h"
 #include "kathos/scope/ScopeSettings.h"
 #include "kathos/waveform/WaveformEngine.h"
@@ -21,6 +22,7 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
+#include <string_view>
 
 namespace kathos::waveform {
 
@@ -45,6 +47,7 @@ constexpr int kScrollSpeeds[] = {15, 30, 60, 120, 240};             // points pe
 constexpr int kTopLevels[] = {12, 6, 0, -6, -12, -18, -24, -30};    // dBFS at a lane's edge
 constexpr int kMinRangeDb = 24;
 constexpr int kMaxRangeDb = 96;
+constexpr int kMinBrightness = 20;   // less cannot be told from the background
 constexpr int kMinLowHz = 40;
 constexpr int kMaxLowHz = 1000;
 constexpr int kMinHighHz = 1000;
@@ -144,8 +147,9 @@ struct WaveformSettings {
     bool markOver = true;
 
     // Colour
-    int colorMode = ColorBands;
-    int fill = FillSolid;
+    int colorMode = ColorSingle;
+    int fill = FillLayers;
+    int brightness = 72;          // kMinBrightness-100: of the wave, all its shades
     int lowHz = 140;              // low / mid crossover
     int highHz = 2000;            // mid / high crossover
 
@@ -176,8 +180,9 @@ struct WaveformSettings {
         s.levelScale = pick(levelScale, ScaleLinear, ScaleDecibels, ScaleLinear);
         s.topDb = oneOf(topDb, kTopLevels, 0);
         s.rangeDb = std::clamp(rangeDb, kMinRangeDb, kMaxRangeDb);
-        s.colorMode = pick(colorMode, ColorSingle, ColorBands, ColorBands);
-        s.fill = pick(fill, FillSolid, FillLayers, FillSolid);
+        s.colorMode = pick(colorMode, ColorSingle, ColorBands, ColorSingle);
+        s.fill = pick(fill, FillSolid, FillLayers, FillLayers);
+        s.brightness = std::clamp(brightness, kMinBrightness, 100);
         s.lowHz = std::clamp(lowHz, kMinLowHz, kMaxLowHz);
         s.highHz = std::clamp(highHz, kMinHighHz, kMaxHighHz);
         s.gridOpacity = std::clamp(gridOpacity, 0, 100);
@@ -202,6 +207,7 @@ void visitFields(WaveformSettings& s, Visitor&& v) {
     v("mark_over", s.markOver);
     v("color_mode", s.colorMode);
     v("fill", s.fill);
+    v("brightness", s.brightness);
     v("low_hz", s.lowHz);
     v("high_hz", s.highHz);
     v("show_levels", s.showLevels);
@@ -217,6 +223,15 @@ void visitFields(WaveformSettings& s, Visitor&& v) {
         v(std::string("light.") + kColorKeys[i], s.light[i]);
         v(std::string("dark.") + kColorKeys[i], s.dark[i]);
     }
+}
+
+// What was saved before there was a fill to choose, up to 0.3.4, had a solid one,
+// and up to 0.3.6 the wave was as bright as it gets.
+inline void migrateDecoded(std::string_view text, WaveformSettings& s) {
+    const StateReader r(text);
+    if (!r.has("color_mode")) return;
+    if (!r.has("fill")) s.fill = FillSolid;
+    if (!r.has("brightness")) s.brightness = 100;
 }
 
 inline void applyTheme(WaveformSettings& s, int index) {

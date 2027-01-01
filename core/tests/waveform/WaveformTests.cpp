@@ -338,6 +338,7 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     bad.levelScale = -1;
     bad.colorMode = 9;
     bad.fill = 3;
+    bad.brightness = 0;
     bad.lowHz = -4;
     bad.highHz = 1000000;
     bad.textSize = 99;
@@ -348,8 +349,9 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     CHECK(s.topDb == 0);
     CHECK(s.rangeDb == kMaxRangeDb);
     CHECK(s.levelScale == ScaleLinear);
-    CHECK(s.colorMode == ColorBands);
-    CHECK(s.fill == FillSolid);
+    CHECK(s.colorMode == ColorSingle);
+    CHECK(s.fill == FillLayers);
+    CHECK(s.brightness == kMinBrightness);
     CHECK(s.lowHz == kMinLowHz);
     CHECK(s.highHz == kMaxHighHz);
     CHECK(s.textSize == 10);
@@ -358,7 +360,7 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     WaveformSettings custom;
     custom.channels = ChannelsMidSide;
     custom.showRms = false;
-    custom.fill = FillLayers;
+    custom.fill = FillGlow;
     custom.topDb = -12;
     custom.dark[ColorHigh] = 0xFF123456;
     WaveformSettings back;
@@ -366,6 +368,20 @@ TEST_CASE("Waveform settings: sanitizing, state text, themes") {
     CHECK(kathos::encodeSettings(back) == kathos::encodeSettings(custom));
     CHECK(back.dark[ColorHigh] == 0xFF123456);
     CHECK(themeMatching(custom) == 0);
+
+    // Saved before there was a fill to choose: as it looked then. Nothing saved:
+    // the defaults.
+    WaveformSettings old;
+    kathos::decodeSettings("channels=1\ncolor_mode=1\nlow_hz=200\n", old);
+    CHECK(old.fill == FillSolid);
+    CHECK(old.colorMode == ColorBands);
+    CHECK(old.lowHz == 200);
+    CHECK(old.brightness == 100);
+    WaveformSettings fresh;
+    kathos::decodeSettings("", fresh);
+    CHECK(fresh.fill == FillLayers);
+    CHECK(fresh.brightness == 72);
+    CHECK(fresh.colorMode == ColorSingle);
 
     // The defaults are the default theme's colours.
     CHECK(themeMatching(WaveformSettings{}) == kDefaultTheme);
