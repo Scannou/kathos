@@ -82,6 +82,8 @@ struct DisplaySettings {
     bool showCorrelation = true;
     bool showBalance = true;
     bool showElapsed = false;       // measurement time beside the integrated loudness
+    bool showHistory = true;        // short-term loudness of the last 60 s
+    bool compactFigures = false;    // small figures also where the large ones have room
     double figuresWidth = 0.0;      // horizontal: the figures column, points; 0: automatic
     double figuresHeight = 0.0;     // vertical: the same for their height
     bool truePeak = true;          // label peaks dBTP rather than dBFS

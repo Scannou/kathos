@@ -166,21 +166,23 @@ Or with analog VU meters:
   takes in a whole bounce however fast it runs (when the host says that it
   renders offline)
 - Phase correlation and balance bars with their values
-- Where there is room below them: PSR (the recent peak over the short-term
-  loudness) and a trace of the short-term loudness over the last 60 seconds,
-  blue below the target and amber above it
+- A trace of the short-term loudness over the last 60 seconds beside the large
+  integrated loudness, blue below the target and amber above it: point at it for
+  the value there. Or small figures with a larger trace under them, or none (Show,
+  in the settings). Where there is room below, PSR: the recent peak over the
+  short-term loudness
 - One meaning per colour: green level, amber near full scale or over the
   loudness target, red only for clipping
 - Vertical or horizontal (or whichever fits the panel); on small panels the
   headers, the LUFS scale and the large figures give way to the bars.
   The divider before the figures can be dragged: to either side in a horizontal
-  panel; up in a vertical one, where PSR and the trace come into the room
+  panel; up in a vertical one, where PSR and a higher trace come into the room
 - Analog VU style: Vintage, Dark or theme-coloured needle faces, VU ballistics
   or DIN / BBC / Nordic style PPM, adjustable reference level, peak LED
-- The reset button starts a new loudness measurement and clears the clip
-  lights. Clicking the bars or readouts resets the peaks, the loudness bars or
-  figures the measurement; both are in the right-click menu too, with the
-  switch between Digital and Analog VU
+- Clicking the bars or readouts resets the peaks and the clip lights, the
+  loudness bars or figures start a new measurement; both are in the right-click
+  menu too, with the switch between Digital and Analog VU. With Measurement time
+  on, a button beside it does both
 
 ## Kathos Tuner
 

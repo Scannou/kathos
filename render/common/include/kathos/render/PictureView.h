@@ -34,6 +34,9 @@ public:
     virtual Rect dragArea() const { return {}; }
     virtual bool dragsUpDown() const { return false; }
     virtual void drag(Point at) { (void)at; }
+    // With Options::hover: where the mouse is over the picture, nowhere once it
+    // has left.
+    virtual void hover(std::optional<Point> at) { (void)at; }
 
 protected:
     ~LayeredPicture() = default;
@@ -49,6 +52,7 @@ public:
     struct Options {
         bool overlay = false;
         Mouse mouse = Mouse::Unused;
+        bool hover = false;   // the picture follows the mouse: hover()
     };
 
     // `picture` stays as long as the view.

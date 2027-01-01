@@ -115,7 +115,7 @@ TEST_CASE("Meter settings: text round trip, stable keys") {
     // Renaming a key silently resets that setting in saved projects.
     KeyCollector keys;
     visitFields(loaded, keys);
-    CHECK(keys.count == 45);   // + figures_height
+    CHECK(keys.count == 47);   // + figures_height
     CHECK(keys.keys.count("over_samples") == 1);
     CHECK(keys.count == static_cast<int>(keys.keys.size()));
     CHECK(keys.keys.count("peak_fall_tenths") == 1);

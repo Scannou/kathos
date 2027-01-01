@@ -11,7 +11,8 @@
 //  bars. The divider before them can be dragged in both.
 //
 //  Small panels give parts up in a fixed order so the level bars always get
-//  the room: the large figures shrink to the compact two-row form, then the
+//  the room: the large figures shrink to the compact two-row form (or are that
+//  by choice, with a higher loudness trace under them), then the
 //  headers, the stereo rows (balance first), the figures, the LUFS scale and
 //  the readouts go. Pure C++, no SDK.
 //
@@ -39,6 +40,9 @@ struct Input {
     bool loudness = true;
     bool correlation = true;
     bool balance = true;
+    bool history = true;      // the trace of the last 60 s, where there is room
+    bool compact = false;     // small figures also where the large ones have room
+    bool elapsed = false;     // measurement time, with a button to start it again
     double text = 1.0;        // text size relative to the default (10 pt setting)
     // The figures as the user dragged the divider before them; 0: automatic.
     double figuresWidth = 0;    // horizontal: their column
@@ -56,6 +60,7 @@ struct Metrics {
     double scaleWidth = 30.0;      // vertical scale column
     double scaleHeight = 16.0;     // horizontal scale row: labels between ticks
     double statsRow = 14.0;        // compact figures row
+    double historyName = 12.0;     // the trace's name above it
     double stereoRow = 14.0;       // one stereo row
     double statsWidth = 200.0;     // horizontal compact figures column
     double fullWidth = 250.0;      // horizontal large figures column
@@ -67,7 +72,7 @@ struct Metrics {
         Metrics m;
         m.text = t;
         double *all[] = { &m.headerHeight, &m.readoutHeight, &m.readoutWidth, &m.labelSize, &m.rowLabelWidth,
-                          &m.scaleWidth, &m.scaleHeight, &m.statsRow, &m.stereoRow, &m.statsWidth,
+                          &m.scaleWidth, &m.scaleHeight, &m.statsRow, &m.historyName, &m.stereoRow, &m.statsWidth,
                           &m.fullWidth, &m.integratedHeight, &m.gridHeight };
         for (double *v : all) *v *= t;
         return m;
@@ -96,13 +101,14 @@ struct Result {
     Rect stats;               // the whole figures block (click: reset loudness)
     bool statsTwoColumns = true;   // compact form
     Rect integrated;          // full form: "INTEGRATED" and the number
-    Rect elapsed;             // full form: measurement time, beside the reset button
-    Rect reset;               // full form: reset button
+    Rect elapsed;             // full form, if asked for: measurement time, beside ...
+    Rect reset;               // ... the reset button
     Rect grid[3];             // full form: LRA, TP MAX, PLR
     Rect correlation;         // whole row: name, bar, value
     Rect balance;
     Rect psr;                 // optional row in the space below BAL
-    Rect history;             // optional 60 s short-term trace, below PSR
+    Rect history;             // optional 60 s short-term trace: below PSR, or beside the large number
+    Rect historyPlot;         // in it, below its name
     Rect divider;             // line between the bars and the figures
     // With figures behind a divider: how wide they are (vertical: how high), and
     // can be made here.

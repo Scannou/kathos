@@ -37,6 +37,8 @@ using namespace kathos::ui;
 
 @implementation KathosPictureView {
     PictureView::Mouse _mouse;
+    BOOL _hover;              // the picture follows the mouse
+    NSTrackingArea *_tracking;
     BOOL _dark;
     BOOL _dragging;           // the picture follows the mouse
     NSRect _dragArea;         // as last drawn: where the cursor says so
@@ -49,6 +51,7 @@ using namespace kathos::ui;
     self = [super initWithFrame:frameRect];
     if (self) {
         _mouse = options.mouse;
+        _hover = options.hover;
         self.wantsLayer = YES;
         self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawOnSetNeedsDisplay;
         __weak KathosPictureView *weakSelf = self;
@@ -131,6 +134,55 @@ using namespace kathos::ui;
     if (!_picture) return;
     Canvas canvas([[NSGraphicsContext currentContext] CGContext]);
     _picture->drawOverlay(canvas, [self pictureSize], _dark);
+}
+
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (!_hover) return;
+    if (_tracking) [self removeTrackingArea:_tracking];
+    _tracking = [[NSTrackingArea alloc]
+        initWithRect:NSZeroRect
+             options:NSTrackingMouseEnteredAndExited | NSTrackingMouseMoved | NSTrackingActiveAlways |
+                     NSTrackingInVisibleRect
+               owner:self
+            userInfo:nil];
+    [self addTrackingArea:_tracking];
+}
+
+- (void)mouseAt:(NSEvent *)event {
+    if (!_hover || !_picture) return;
+    const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    _picture->hover(kathos::ui::Point{p.x, p.y});
+}
+
+- (void)mouseGone {
+    if (_hover && _picture) _picture->hover(std::nullopt);
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    [self mouseAt:event];
+    [super mouseEntered:event];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    [self mouseAt:event];
+    [super mouseMoved:event];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    [self mouseGone];
+    [super mouseExited:event];
+}
+
+// No mouseExited: comes when the view changes windows or is hidden.
+- (void)viewDidMoveToWindow {
+    [super viewDidMoveToWindow];
+    [self mouseGone];
+}
+
+- (void)viewDidHide {
+    [super viewDidHide];
+    [self mouseGone];
 }
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return _mouse != PictureView::Mouse::Unused; }

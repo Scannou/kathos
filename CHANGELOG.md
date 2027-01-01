@@ -20,9 +20,20 @@ page on GitHub carries its section from here plus the list of its commits.
   between 25 and 200 Hz, fainter where it is quieter, and its range fits the notes on
   screen. Shows: Bass line, under History in the settings. The needle measures as
   before, and the history shows the tuning to begin with.
+- Kathos Meter, also in Kathos Suite: point at the trace of the last 60 seconds for
+  the loudness there and how far back it is.
+- Kathos Meter, under Show in the settings: Loudness figures, large or small with a
+  larger trace, and Loudness graph to leave the trace out.
 
 ### Changed
 
+- Kathos Meter: the trace of the last 60 seconds is beside the large integrated
+  loudness, so it no longer needs a tall panel, and has its name above it. In a
+  vertical meter it moves under the figures once the divider is far enough up. A
+  click on it no longer starts the measurement anew.
+- Kathos Meter: the button that starts the measurement anew is there only with
+  Measurement time, under Show in the settings. A click on the loudness figures does
+  it too, as before, and so does Reset Loudness in the right-click menu.
 - Kathos Tuner: the history glides between ±50 and ±75 cents instead of jumping.
 
 ## [0.3.6] - 2026-12-31

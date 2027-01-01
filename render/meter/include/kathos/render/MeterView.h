@@ -22,7 +22,7 @@ namespace kathos::meter {
 class MeterView final : private ui::LayeredPicture {
 public:
     explicit MeterView(ui::Size size)
-        : _view(*this, size, {.overlay = true, .mouse = ui::PictureView::Mouse::Owned}) {}
+        : _view(*this, size, {.overlay = true, .mouse = ui::PictureView::Mouse::Owned, .hover = true}) {}
 
     // Apply display settings (the colors follow the appearance).
     void applySettings(const MeterSettings& settings);
@@ -53,6 +53,7 @@ private:
     ui::Rect dragArea() const override { return _picture.dividerArea(); }
     bool dragsUpDown() const override { return vertical(); }
     void drag(ui::Point at) override;
+    void hover(std::optional<ui::Point> at) override;
 
     const DisplaySettings& displayFor(bool dark) const { return dark ? _dark : _light; }
     bool mono() const { return _snapshot.channels == 1; }
@@ -61,6 +62,7 @@ private:
     MeterPicture _picture;
     DisplaySettings _light = displaySettings({}, false), _dark = displaySettings({}, true);
     Snapshot _snapshot;
+    bool _overTrace = false;
     double _takenAt = 0.0, _takenSize = 0.0;   // the mouse and the figures when the divider was taken
     ui::PictureView _view;
 };

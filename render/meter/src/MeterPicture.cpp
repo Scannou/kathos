@@ -511,6 +511,31 @@ void drawHistoryTrace(Canvas &canvas, const Rect &area, const Snapshot &snap, co
     }
 }
 
+// The loudness where the mouse is over the trace, in place of its name: a line
+// there, a dot on the trace, and how far back it is. False where the trace has
+// not got to yet.
+bool drawHistoryValue(Canvas &canvas, const Rect &name, const Rect &plot, double mouseX, const LoudnessHistory &history,
+                      const DisplaySettings &s) {
+    const Palette &p = s.palette;
+    const double t = s.textScale;
+    const double step = plot.w / static_cast<double>(LoudnessHistory::kCapacity);
+    const auto back = static_cast<size_t>(std::max(0.0, std::round((plot.maxX() - mouseX) / step)));
+    if (back > history.size() || (back == 0 && !history.hasCurrent())) return false;
+    const double value = back == 0 ? history.current() : history.at(history.size() - back);
+    const Point at { plot.maxX() - static_cast<double>(back) * step, historyY(value, s.loudnessTarget, plot) };
+    const Colour colour = value > s.loudnessTarget ? Colour { p.warn } : Colour { p.text, 0.95 };
+    canvas.fillRect({ at.x - 0.5, plot.y, 1.0, plot.h }, { p.text, 0.35 });
+    canvas.fillEllipse({ at.x - 2.5, at.y - 2.5, 5.0, 5.0 }, colour);
+
+    const Colour dim { p.text, 0.6 };
+    const ui::TextRun number { formatLufs(value), numberFont(11.0 * t, Weight::Semibold), colour };
+    const ui::TextRun unit { " LUFS", { 8.0 * t }, dim };
+    const double seconds = static_cast<double>(back) * LoudnessHistory::kSampleSeconds;
+    const ui::TextRun when { "   −" + ui::numberText(seconds, 0) + " s", numberFont(9.0 * t, Weight::Regular), dim };
+    if (!drawIfFits(canvas, { number, unit, when }, name, Align::Left)) drawIfFits(canvas, { number }, name, Align::Left);
+    return true;
+}
+
 // The reset button: a rounded square with a circular arrow.
 void drawResetButton(Canvas &canvas, const Rect &r, const Palette &p) {
     const Rect edge = r.inset(0.5, 0.5);
@@ -554,13 +579,17 @@ HitArea MeterPicture::hitTest(Point p) const {
     const auto in = [&](const meter_layout::Rect &r) { return !r.empty() && toUi(r).inset(-3, -3).contains(p); };
     if (in(_layout.reset)) return HitArea::Reset;
     if (in(_layout.clip[0]) || in(_layout.clip[1])) return HitArea::Peaks;
-    if (in(_layout.stats) || in(_layout.psr) || in(_layout.history) ||
+    // Not the trace: looking up a value there should not end the measurement.
+    if (in(_layout.history)) return HitArea::None;
+    if (in(_layout.stats) || in(_layout.psr) ||
         in(_layout.bar[BarM]) || in(_layout.bar[BarS]) ||
         in(_layout.readout[BarM]) || in(_layout.readout[BarS])) return HitArea::Loudness;
     if (in(_layout.bar[BarL]) || in(_layout.bar[BarR]) || in(_layout.readout[BarL]) ||
         in(_layout.readout[BarR]) || in(_layout.scale)) return HitArea::Peaks;
     return HitArea::None;
 }
+
+Rect MeterPicture::historyArea() const { return _analog ? Rect {} : toUi(_layout.historyPlot); }
 
 Rect MeterPicture::dividerArea() const {
     if (_analog || _layout.divider.empty() || _layout.maxFiguresSize <= _layout.minFiguresSize) return {};
@@ -579,6 +608,9 @@ void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const S
     in.loudness = s.showLoudness;
     in.correlation = s.showCorrelation;
     in.balance = s.showBalance;
+    in.history = s.showHistory;
+    in.compact = s.compactFigures;
+    in.elapsed = s.showElapsed;
     in.text = s.textScale;
     in.figuresWidth = s.figuresWidth;
     in.figuresHeight = s.figuresHeight;
@@ -705,7 +737,7 @@ void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const S
         drawFigure(canvas, toUi(L.grid[0]), "LRA", lra, "LU", fg, gridSize, s);
         drawFigure(canvas, toUi(L.grid[1]), s.truePeak ? "TP MAX" : "PK MAX", peak, peakUnit, peakColor, gridSize, s);
         drawFigure(canvas, toUi(L.grid[2]), "PLR", plr, "LU", fg, gridSize, s);
-        if (s.showElapsed && !L.elapsed.empty()) {
+        if (!L.elapsed.empty()) {
             drawInBox(canvas, formatElapsed(snap.measuredSeconds), toUi(L.elapsed), numberFont(12 * t, Weight::Regular),
                       { p.text, 0.78 }, Align::Right);
         }
@@ -734,7 +766,14 @@ void MeterPicture::drawDigital(Canvas &canvas, const DisplaySettings &s, const S
     }
     if (!L.balance.empty()) drawStereoRow(canvas, toUi(L.balance), snap.balanceDb, snap.stereoSilent, true, s);
     if (!L.psr.empty()) drawPsrRow(canvas, toUi(L.psr), snap, s);
-    if (!L.history.empty()) drawHistoryTrace(canvas, toUi(L.history), snap, s);
+    if (!L.history.empty()) {
+        const Rect plot = toUi(L.historyPlot);
+        drawHistoryTrace(canvas, plot, snap, s);
+        const Rect name { L.history.x, L.history.y, L.history.w, L.m.historyName };
+        if (!_mouseX || !drawHistoryValue(canvas, name, plot, *_mouseX, snap.history, s)) {
+            drawIfFits(canvas, { labelRun("LAST 60 S", t, { p.text, 0.6 }) }, name, Align::Left);
+        }
+    }
 }
 
 // --- Analog ---
