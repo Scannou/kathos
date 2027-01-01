@@ -18,12 +18,8 @@ Done, in the next release:
 - Waveform: drawn as layers in one color, with adjustable brightness
 - Kathos Suite: dividers that snap into line, and whole lines that move at once
 - The apps can listen to a single input channel, such as a microphone
-
-Being looked into:
-
-- Windows: on a PC with an NVIDIA card and G-SYNC, the screen goes black for a few
-  seconds when a Kathos app opens. If you see it too, please
-  [say so](https://github.com/Scannou/kathos/issues), with your card and screen.
+- Windows: with G-SYNC on, the screen no longer goes black for a few seconds when a
+  Kathos app opens
 
 ## Windows out of beta
 
