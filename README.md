@@ -424,8 +424,7 @@ updating, unticked plugins that are already installed stay on the PC:
 
 Uninstall it in Windows Settings → Apps. Different from the Mac: no Audio Units,
 the title bar of the apps cannot be hidden, and the display delay for Bluetooth
-headphones is set by hand. Known issue: on one PC with an NVIDIA card and a
-240 Hz screen, the screen goes black for a few seconds when an app opens.
+headphones is set by hand.
 
 ## Feedback
 

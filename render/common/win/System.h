@@ -19,6 +19,8 @@ namespace kathos::ui {
 
 // The module this code is in: the plugin, not the host.
 HINSTANCE thisModule();
+// That is the program itself: a standalone app, which has the plugin built in.
+bool inApp();
 // When its file was written, as "2026-12-27 18:47" local time; empty if that
 // cannot be read.
 std::string moduleTime();
