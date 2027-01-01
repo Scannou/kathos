@@ -424,6 +424,7 @@ headphones is set by hand. Known issue: on one PC with an NVIDIA card and a
 ## Feedback
 
 Bugs and ideas: [GitHub Issues](https://github.com/Scannou/kathos/issues).
+What is planned, the ports to Android, iOS and Linux too: [ROADMAP.md](ROADMAP.md).
 Tested in Ableton Live and Bitwig on the Mac, and in Ableton Live on Windows 11. Every build passes
 clap-validator and pluginval, on the Mac also the VST3 validator and `auval`, so other hosts should work too. Please report one that
 does not, with the host's name and version.
