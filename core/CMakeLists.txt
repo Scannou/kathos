@@ -37,6 +37,7 @@ add_library(kathos-core STATIC
     src/spectrum/SpectrumAnalyzer.cpp
     src/spectrum/Stft.cpp
     src/suite/SuiteLayout.cpp
+    src/tuner/BassLine.cpp
     src/tuner/TunerEngine.cpp
     src/waveform/WaveformEngine.cpp
 )

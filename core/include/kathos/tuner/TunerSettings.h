@@ -153,6 +153,7 @@ struct TunerSettings {
     int mainReadout = static_cast<int>(MainReadout::Live);
     int textSize = 10;                              // one of kTextSizes
     int needleScale = static_cast<int>(NeedleScale::Fine);     // a few cents off reads clearly, as the Compass's lean
+    int historyShows = static_cast<int>(HistoryShows::Tuning);
     int historyScale = static_cast<int>(HistoryScale::Auto);
     int historyDetail = static_cast<int>(HistoryDetail::Clean);
 
@@ -182,6 +183,7 @@ struct TunerSettings {
         s.mainReadout = pick(mainReadout, 0, static_cast<int>(MainReadout::Settled), 0);
         s.textSize = oneOf(textSize, kTextSizes, 10);
         s.needleScale = pick(needleScale, 0, static_cast<int>(NeedleScale::Fine), static_cast<int>(NeedleScale::Fine));
+        s.historyShows = pick(historyShows, 0, static_cast<int>(HistoryShows::BassLine), 0);
         s.historyScale = pick(historyScale, 0, static_cast<int>(HistoryScale::Fixed75), 0);
         s.historyDetail = pick(historyDetail, 0, static_cast<int>(HistoryDetail::Everything), 0);
         s.appearance = pick(appearance, AppearanceAuto, AppearanceDark, AppearanceAuto);
@@ -190,6 +192,10 @@ struct TunerSettings {
     }
 
     double referenceHz() const { return referenceTenths / 10.0; }
+    // The history draws the bass line, and is there to draw it.
+    bool showsBassLine() const {
+        return historyShows == static_cast<int>(HistoryShows::BassLine) && view != static_cast<int>(View::Needle);
+    }
 };
 
 // Every field with its state key, for StateWriter / StateReader.
@@ -209,6 +215,7 @@ void visitFields(TunerSettings& s, Visitor&& v) {
     v("main_readout", s.mainReadout);
     v("text_size", s.textSize);
     v("needle_scale", s.needleScale);
+    v("history_shows", s.historyShows);
     v("history_range", s.historyScale);
     v("history_detail", s.historyDetail);
     v("appearance", s.appearance);
@@ -271,6 +278,7 @@ inline EngineSettings engineSettings(const TunerSettings& settings) {
     e.gateDb = t.gateDb;
     e.responseSeconds = kResponseSeconds[t.response];
     e.historySeconds = *std::max_element(std::begin(kHistoryChoices), std::end(kHistoryChoices));
+    e.bassLine = t.showsBassLine();
     return e;
 }
 

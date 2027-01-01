@@ -510,7 +510,58 @@ TEST_CASE("Tuner scale: the history widens to +-75 and holds before it narrows")
     CHECK(r.extended());
     CHECK(r.update(false, 2.5 + kExtensionHoldSeconds + 0.01));
     CHECK_FALSE(r.extended());
-    CHECK(r.cents() == doctest::Approx(50.0));
+    // It glides there, and then stands still.
+    CHECK(r.cents() < 75.0);
+    double now = 4.6, last = r.cents();
+    for (int i = 0; i < 100; ++i) {
+        r.update(false, now += 0.01);
+        CHECK(r.cents() <= last);
+        CHECK(last - r.cents() < 3.0);
+        last = r.cents();
+    }
+    CHECK(r.cents() == 50.0);
+    CHECK_FALSE(r.update(false, now + 0.01));
+}
+
+TEST_CASE("Tuner scale: the bass line's notes") {
+    NoteRange r;
+    CHECK(r.rows() == kBassHighestNote - kBassLowestNote + 1);
+    CHECK_FALSE(r.update(0, -1, 0.0));   // nothing drawn yet
+    // The first line: what it needs, at least an octave.
+    r.update(31.0, 31.2, 1.0);
+    CHECK(r.rows() == kBassFewestNotes);
+    double now = 1.0;
+    const auto pass = [&](double lowest, double highest, double seconds) {
+        bool moved = false;
+        for (double until = now + seconds; now < until;) moved = r.update(lowest, highest, now += 0.01);
+        return moved;
+    };
+    CHECK_FALSE(pass(31.0, 31.2, 1.5));
+    CHECK(r.low() <= 30.0);
+    CHECK(r.high() >= 33.0);
+    // A higher line: at once, and gliding.
+    const double before = r.high();
+    r.update(31.0, 48.5, now += 0.01);
+    CHECK(r.high() > before);
+    CHECK(r.high() < 48.0);
+    CHECK_FALSE(pass(31.0, 48.5, 1.5));
+    CHECK(r.high() == 50.0);
+    // It is gone: after a while back.
+    pass(31.0, 32.0, 1.5);
+    CHECK(r.high() == 50.0);
+    pass(31.0, 32.0, 2.0);
+    CHECK(r.rows() == kBassFewestNotes);
+    // Nothing drawn: it stays.
+    const double low = r.low();
+    CHECK_FALSE(pass(0, -1, 5.0));
+    CHECK(r.low() == low);
+    // Never past its ends.
+    pass(10.0, 70.0, 2.0);
+    CHECK(r.low() == kBassLowestNote);
+    CHECK(r.high() == kBassHighestNote);
+    pass(20.0, 20.5, 4.0);
+    CHECK(r.low() == kBassLowestNote);
+    CHECK(r.rows() == kBassFewestNotes);
 }
 
 TEST_CASE("Tuner scale: the history's range as set") {
