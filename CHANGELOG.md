@@ -56,6 +56,8 @@ page on GitHub carries its section from here plus the list of its commits.
 - The apps treat an input device with a single channel as mono, as a host does a mono
   track. Kathos Meter's loudness reads 3 LU lower there than before, when the channel
   was counted twice.
+- Kathos Waveform, also in Kathos Suite: in the settings of the apps too, Labels is
+  under Display in the first column, and Levels has the second one.
 
 ### Fixed
 

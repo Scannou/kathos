@@ -225,6 +225,14 @@ Form WaveformEditor::buildForm() {
                                                    : "")));
     }
 
+    f.push_back(section("Labels"));
+    if (!_plugin.isApp()) f.push_back(kathos::editor::beatLinesRow(s.beatLines));
+    f.push_back(checkbox("Show levels", [p] { return p->showLevels; }, [p](bool v) { p->showLevels = v; },
+                         "dBFS right of the plot"));
+    f.push_back(checkbox("Show times", [p] { return p->showTimes; }, [p](bool v) { p->showTimes = v; },
+                         "How long ago, below the plot"));
+    f.push_back(checkbox("Show channel names", [p] { return p->showNames; }, [p](bool v) { p->showNames = v; }));
+
     f.push_back(section("Levels"));
     f.push_back(popup("Scale", {{"Linear", ScaleLinear}, {"Decibels", ScaleDecibels}}, [p] { return p->levelScale; },
                       [p](int v) { p->levelScale = v; },
@@ -266,14 +274,6 @@ Form WaveformEditor::buildForm() {
     f.push_back(checkbox("Mark full scale", [p] { return p->markOver; }, [p](bool v) { p->markOver = v; },
                          "A mark at the lane's edge where the signal clips (3 samples in a row at 0 dBFS, as in Kathos "
                          "Meter), and what goes over 0 dBFS in the same color."));
-
-    f.push_back(section("Labels"));
-    if (!_plugin.isApp()) f.push_back(kathos::editor::beatLinesRow(s.beatLines));
-    f.push_back(checkbox("Show levels", [p] { return p->showLevels; }, [p](bool v) { p->showLevels = v; },
-                         "dBFS right of the plot"));
-    f.push_back(checkbox("Show times", [p] { return p->showTimes; }, [p](bool v) { p->showTimes = v; },
-                         "How long ago, below the plot"));
-    f.push_back(checkbox("Show channel names", [p] { return p->showNames; }, [p](bool v) { p->showNames = v; }));
 
     // In Kathos Suite these are on the General tab, once for every panel.
     if (!_plugin.hasPanels()) kathos::editor::addInputSection(f, _plugin);
