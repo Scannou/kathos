@@ -41,12 +41,12 @@ vectorscope over the meter; the two plots on the left end at the same x:
 
 ![Kathos Suite: the spectrogram over the analyzer's LED bars, the vectorscope over the meter](assets/screenshots/kathos-suite.png)
 
-Vertical, All Panels (P3 amber) preset: the spectrogram beside the analyzer
+Vertical, Tuner and Compass (P3 amber) preset: the spectrogram beside the analyzer
 as a curve, the vectorscope over the meter, and under them the tuner (its
 history left of the needle, lined up with the spectrogram above: the same
 width and speed) and the compass with its chord shape:
 
-![Kathos Suite, Vertical, All Panels (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below, the tuner's history under the spectrogram](assets/screenshots/kathos-suite-vertical-full.png)
+![Kathos Suite, Vertical, Tuner and Compass (P3 amber) preset: the spectrogram and the analyzer side by side above, the vectorscope and meter on the right, the tuner and the compass below, the tuner's history under the spectrogram](assets/screenshots/kathos-suite-vertical-full.png)
 
 A thin strip along the top of the screen, e.g. above your DAW (Thin Strip
 presets):
@@ -358,8 +358,8 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   and one for playing live, and has "Use Current Settings for New Instances".
   Factory presets: Vertical, Meter on Top (P3 amber), which a new suite starts
   with, and Vertical, Meter at the Bottom, both for a whole screen, with the
-  waveform, Horizontal (Monokai), Vertical (P3 amber), Vertical, All Panels (P3
-  amber) with the tuner and the compass, Classic (P31 green) with the tuner, and two thin strips
+  waveform, Horizontal (Monokai), Vertical (P3 amber), Vertical, Tuner and Compass
+  (P3 amber), Classic (P31 green) with the tuner, and two thin strips
   (Solarized, with an LED or an analog VU meter) to put along the top of the
   screen above the DAW.
   Right-click → Suite Theme puts every panel on one theme. Right-click →

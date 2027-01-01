@@ -986,11 +986,11 @@ waveform.light.high=4280979368
 waveform.dark.high=4284075743
 )kathos";
 
-// Every panel: the spectrogram and the analyzer side by side above, the
+// Every panel but the waveform: the spectrogram and the analyzer side by side above, the
 // tuner (history left of the needle) under them, the vectorscope over the
 // LED meter on the right with the compass (chord shape) under them; all
 // P3 amber.
-const char* const kSuitePresetVerticalAll = R"kathos(
+const char* const kSuitePresetVerticalTuner = R"kathos(
 editor_width=1799
 editor_height=1129
 layout.count=11

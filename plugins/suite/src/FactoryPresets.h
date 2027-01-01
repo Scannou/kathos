@@ -16,5 +16,5 @@ extern const char* const kSuiteLayoutBottomMeter;
 extern const char* const kSuiteSettingsLongMeter;
 extern const char* const kSuitePresetThin;
 extern const char* const kSuitePresetThinVu;
-extern const char* const kSuitePresetVerticalAll;
+extern const char* const kSuitePresetVerticalTuner;
 extern const char* const kSuitePresetClassic;

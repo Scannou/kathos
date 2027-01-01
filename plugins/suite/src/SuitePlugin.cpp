@@ -177,8 +177,7 @@ std::vector<std::pair<std::string, std::string>> SuitePlugin::factoryPresets() {
         {"Vertical, Meter at the Bottom (P3 amber)", std::string(kSuiteLayoutBottomMeter) + kSuiteSettingsLongMeter},
         {"Horizontal (Monokai)", kSuitePresetHorizontal},
         {"Vertical (P3 amber)", kSuitePresetVertical},
-        // The tuner and the compass too.
-        {"Vertical, All Panels (P3 amber)", kSuitePresetVerticalAll},
+        {"Vertical, Tuner and Compass (P3 amber)", kSuitePresetVerticalTuner},
         // The vectorscope over the tuner, the analyzer over the spectrogram,
         // the meter on the right.
         {"Classic (P31 green)", kSuitePresetClassic},

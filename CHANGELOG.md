@@ -7,6 +7,11 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+### Changed
+
+- Kathos Suite: the preset Vertical, All Panels is now called Vertical, Tuner and
+  Compass. It is from before Kathos Waveform, which it does not show.
+
 ## [0.4.1] - 2027-01-01
 
 ### Added

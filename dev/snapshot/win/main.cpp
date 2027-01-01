@@ -1009,7 +1009,7 @@ void presets(const std::filesystem::path& path) {
             {"Vertical", kSuitePresetVertical},
             {"Meter on Top", std::string(kSuiteLayoutTopMeter) + kSuiteSettingsLongMeter},
             {"Meter at the Bottom", bottom},
-            {"All Panels", kSuitePresetVerticalAll},
+            {"Tuner and Compass", kSuitePresetVerticalTuner},
             {"Classic", kSuitePresetClassic},
             {"Thin Strip", kSuitePresetThin},
             {"Thin Strip, Analog VU", kSuitePresetThinVu},
