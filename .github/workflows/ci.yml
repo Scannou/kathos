@@ -17,6 +17,7 @@ on:
     paths-ignore:
       - 'README.md'
       - 'AUDIT.md'
+      - 'ROADMAP.md'
       - 'patches/README.md'
       - 'docs/**'
       - 'site/**'
