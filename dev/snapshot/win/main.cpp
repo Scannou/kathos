@@ -660,6 +660,13 @@ void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, co
     pump(0.4);
     require(panelWindow(L"Spectrogram") == nullptr && sizeOf(tuner).cy > tunerHeight, "the Tuner does not take the Spectrogram's place");
     saveWindow(g_window, folder / (name + "-9-tuner.png"));
+
+    // The Waveform above the Spectrogram: the song's bars in the same places in both.
+    loadState(plugin, "layout.count=3\nlayout.0.kind=2\nlayout.0.value=5000\nlayout.1.kind=0\nlayout.1.value=6\n"
+                      "layout.2.kind=0\nlayout.2.value=2\nwaveform.beat_lines=1\nspectrogram.beat_lines=1\n");
+    pump(6.0);
+    require(panelWindow(L"Waveform") && panelWindow(L"Spectrogram") && shown() == 2, "the Waveform and the Spectrogram alone do not show");
+    saveWindow(g_window, folder / (name + "-10-bars.png"));
 }
 
 struct Editor {
@@ -731,6 +738,12 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
             uint32_t width = 0, height = 0;
             editor.size(width, height);
             save(width, height, folder / (name + "-1-opened.png"));
+            // The song's bars and beats, which are off to begin with: a few seconds of them.
+            if (name == "Kathos Waveform" || name == "Kathos Spectrogram") {
+                loadState(plugin, "beat_lines=1\n");
+                pump(4.0);
+                save(width, height, folder / (name + "-1-bars.png"));
+            }
 
             // The Suite does not get that small.
             const bool suite = editorWindow() != panelWindow(L"Analyzer") && panelWindow(L"Analyzer") != nullptr;
