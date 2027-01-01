@@ -741,6 +741,7 @@ layout.8.kind=0
 layout.8.value=3
 meter.figures_width=378
 waveform.color_mode=1
+waveform.fill=0
 waveform.grid_opacity=0
 waveform.text_size=10
 )kathos";

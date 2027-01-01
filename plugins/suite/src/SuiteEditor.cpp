@@ -53,7 +53,7 @@ constexpr std::array<PanelInfo, kPanelCount> kPanelInfos{{
     {PanelMeter, "Meter", "Peak, RMS and loudness, measured only while shown"},
     {PanelTuner, "Tuner", "The pitch of one note, and how it moved"},
     {PanelCompass, "Compass", "The notes of a chord or a whole mix on a wheel"},
-    {PanelWaveform, "Waveform", "The wave itself, scrolling, colored by frequency"},
+    {PanelWaveform, "Waveform", "The wave itself, scrolling, in one color or by frequency"},
 }};
 
 const char* panelName(int panel) {

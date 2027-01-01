@@ -11,6 +11,7 @@
 
 #include "kathos/core/Appearance.h"
 #include "kathos/core/AutoTop.h"
+#include "kathos/core/StateCodec.h"
 #include "kathos/meter/MeterThemes.h"
 #include "kathos/scope/ScopeSettings.h"
 #include "kathos/waveform/WaveformEngine.h"
@@ -21,6 +22,7 @@
 #include <cstdint>
 #include <iterator>
 #include <string>
+#include <string_view>
 
 namespace kathos::waveform {
 
@@ -144,8 +146,8 @@ struct WaveformSettings {
     bool markOver = true;
 
     // Colour
-    int colorMode = ColorBands;
-    int fill = FillSolid;
+    int colorMode = ColorSingle;
+    int fill = FillLayers;
     int lowHz = 140;              // low / mid crossover
     int highHz = 2000;            // mid / high crossover
 
@@ -176,8 +178,8 @@ struct WaveformSettings {
         s.levelScale = pick(levelScale, ScaleLinear, ScaleDecibels, ScaleLinear);
         s.topDb = oneOf(topDb, kTopLevels, 0);
         s.rangeDb = std::clamp(rangeDb, kMinRangeDb, kMaxRangeDb);
-        s.colorMode = pick(colorMode, ColorSingle, ColorBands, ColorBands);
-        s.fill = pick(fill, FillSolid, FillLayers, FillSolid);
+        s.colorMode = pick(colorMode, ColorSingle, ColorBands, ColorSingle);
+        s.fill = pick(fill, FillSolid, FillLayers, FillLayers);
         s.lowHz = std::clamp(lowHz, kMinLowHz, kMaxLowHz);
         s.highHz = std::clamp(highHz, kMinHighHz, kMaxHighHz);
         s.gridOpacity = std::clamp(gridOpacity, 0, 100);
@@ -217,6 +219,12 @@ void visitFields(WaveformSettings& s, Visitor&& v) {
         v(std::string("light.") + kColorKeys[i], s.light[i]);
         v(std::string("dark.") + kColorKeys[i], s.dark[i]);
     }
+}
+
+// What was saved before there was a fill to choose, up to 0.3.4, had a solid one.
+inline void migrateDecoded(std::string_view text, WaveformSettings& s) {
+    const StateReader r(text);
+    if (r.has("color_mode") && !r.has("fill")) s.fill = FillSolid;
 }
 
 inline void applyTheme(WaveformSettings& s, int index) {
