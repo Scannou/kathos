@@ -52,6 +52,7 @@ private:
     bool press(ui::Point at) override;
     ui::Rect dragArea() const override { return _picture.dividerArea(); }
     bool dragsUpDown() const override { return vertical(); }
+    std::pair<double, double> dragRange() const override;
     void drag(ui::Point at) override;
     void hover(std::optional<ui::Point> at) override;
 

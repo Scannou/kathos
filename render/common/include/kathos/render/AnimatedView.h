@@ -16,6 +16,7 @@
 #include "kathos/render/TimeAxis.h"
 
 #include <optional>
+#include <utility>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -60,6 +61,18 @@ NS_ASSUME_NONNULL_BEGIN
 // root view. What the view draws in its top-right corner (the AUTO tag)
 // moves left of it. Setting a new rect redraws the view and its subviews.
 @property (nonatomic) NSRect toolbarRect;
+
+// A divider inside the view (Kathos Meter's, before its figures), for Kathos
+// Suite to move along with those between its panels: where it can be taken, in
+// this view's coordinates, NSZeroRect without one; whether it moves up and down;
+// and how far its middle can go. Then take it, and move its middle there.
+- (NSRect)innerDivider;
+- (BOOL)innerDividerMovesUpDown;
+- (std::pair<double, double>)innerDividerRange;
+- (void)takeInnerDivider;
+- (void)moveInnerDividerTo:(CGFloat)position;
+// One of these has changed.
+@property (nonatomic, copy, nullable) void (^onInnerDividerChange)(void);
 
 // The column this view's plot lines up with (set by Kathos Suite); nil on
 // its own.

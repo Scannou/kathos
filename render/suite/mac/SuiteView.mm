@@ -5,17 +5,25 @@
 
 #import "SuiteView.h"
 
+#import <QuartzCore/QuartzCore.h>
+
 #import "kathos/render/AnimatedView.h"
 #import "kathos/render/EditorRootView.h"
+
+#include <kathos/suite/SuiteDividers.h>
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <utility>
+#include <vector>
 
 using kathos::suite::Layout;
+using kathos::suite::SuiteDividers;
 
 namespace {
     constexpr CGFloat kDividerGrab = 7.0;     // width of the strip that takes the mouse
+    constexpr CGFloat kLightWidth = 3.0;      // of a line about to move as one
     constexpr CGFloat kHighlightInset = 4.0;
     constexpr CGFloat kDraggedAlpha = 0.5;
 
@@ -41,13 +49,27 @@ namespace {
 
 @end
 
+// The analyzer view in a pane (inside its editor), if it has one yet.
+static KathosAnimatedView *analyzerViewIn(NSView *view) {
+    if ([view isKindOfClass:[KathosAnimatedView class]]) return (KathosAnimatedView *)view;
+    for (NSView *sub in view.subviews) {
+        if (KathosAnimatedView *found = analyzerViewIn(sub)) return found;
+    }
+    return nil;
+}
+
 #pragma mark - Divider
 
-// The strip over the gap between two panes. Reports where a drag wants the
-// gap's middle, along the split's axis, in the superview's coordinates.
+// The strip over the gap between two panes, or over a panel's own divider. Says
+// what the mouse does on it, its place along the split's axis in the superview's
+// coordinates; what then moves is up to kathos::suite::SuiteDividers.
 @interface KathosSuiteDivider : NSView
 @property (nonatomic) BOOL sideBySide;
+@property (nonatomic) BOOL lit;   // the whole line is taken by the next press
+@property (nonatomic, copy, nullable) void (^onHover)(BOOL inside);
+@property (nonatomic, copy, nullable) void (^onTake)(CGFloat position);
 @property (nonatomic, copy, nullable) void (^onDrag)(CGFloat position);
+@property (nonatomic, copy, nullable) void (^onLetGo)(void);
 @end
 
 // AppKit sends drags to the view that took the last mouse down. When the
@@ -56,8 +78,19 @@ namespace {
 // divider or handle used last. Each follows only drags it saw start.
 
 @implementation KathosSuiteDivider {
-    CGFloat _grab;   // from the strip's middle to the mouse, at the mouse down
     BOOL _tracking;  // between our own mouse down and mouse up
+    NSTrackingArea *_hovering;
+    CALayer *_light;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    self.wantsLayer = YES;
+    _light = [CALayer layer];
+    _light.hidden = YES;
+    [self.layer addSublayer:_light];
+    return self;
 }
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
@@ -68,22 +101,64 @@ namespace {
                  cursor:_sideBySide ? NSCursor.resizeLeftRightCursor : NSCursor.resizeUpDownCursor];
 }
 
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (_hovering) [self removeTrackingArea:_hovering];
+    _hovering = [[NSTrackingArea alloc]
+        initWithRect:NSZeroRect
+             options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+               owner:self
+            userInfo:nil];
+    [self addTrackingArea:_hovering];
+}
+
+- (void)setLit:(BOOL)lit {
+    _lit = lit;
+    [self placeLight];
+}
+
+- (void)setFrame:(NSRect)frame {
+    [super setFrame:frame];
+    [self placeLight];
+}
+
+- (void)placeLight {
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    const NSRect b = self.bounds;
+    _light.frame = _sideBySide ? NSInsetRect(b, (b.size.width - kLightWidth) / 2.0, 0.0)
+                               : NSInsetRect(b, 0.0, (b.size.height - kLightWidth) / 2.0);
+    _light.backgroundColor = NSColor.controlAccentColor.CGColor;
+    _light.hidden = !_lit;
+    [CATransaction commit];
+}
+
 - (CGFloat)position:(NSEvent *)event {
     const NSPoint p = [self.superview convertPoint:event.locationInWindow fromView:nil];
     return _sideBySide ? p.x : p.y;
 }
 
+- (void)mouseEntered:(NSEvent *)event {
+    if (self.onHover) self.onHover(YES);
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    if (self.onHover) self.onHover(NO);
+}
+
 - (void)mouseDown:(NSEvent *)event {
-    _grab = [self position:event] - (_sideBySide ? NSMidX(self.frame) : NSMidY(self.frame));
     _tracking = YES;
+    if (self.onTake) self.onTake([self position:event]);
 }
 
 - (void)mouseDragged:(NSEvent *)event {
-    if (_tracking && self.onDrag) self.onDrag([self position:event] - _grab);
+    if (_tracking && self.onDrag) self.onDrag([self position:event]);
 }
 
 - (void)mouseUp:(NSEvent *)event {
+    if (!_tracking) return;
     _tracking = NO;
+    if (self.onLetGo) self.onLetGo();
 }
 
 - (void)rightMouseDown:(NSEvent *)event {}
@@ -157,7 +232,9 @@ namespace {
     NSMutableDictionary<NSNumber *, NSView *> *_panes;          // by panel
     NSMutableDictionary<NSNumber *, NSButton *> *_hideButtons;  // by panel
     NSMutableDictionary<NSString *, KathosRightEdgeGroup *> *_edgeGroups;   // by column ("left:right")
-    NSMutableArray<KathosSuiteDivider *> *_dividers;               // as in _arrangement
+    NSMutableArray<KathosSuiteDivider *> *_dividers;               // as _lines.bars()
+    SuiteDividers _lines;
+    NSTimer *_resting;    // while the mouse is on a divider
     NSView *_highlight;   // where a dragged panel would land
     KathosResizeGrip *_grip;
     // The arrangement a panel drag would leave, while it is over a place to drop.
@@ -242,27 +319,7 @@ namespace {
     _arrangement = _layout.arrange(b.size.width, b.size.height);
     for (const Layout::Pane &p : _arrangement.panes) _panes[@(p.panel)].frame = rectOf(p.rect);
 
-    const NSUInteger count = _arrangement.dividers.size();
-    while (_dividers.count > count) {
-        [_dividers.lastObject removeFromSuperview];
-        [_dividers removeLastObject];
-    }
-    __weak KathosSuiteView *weakSelf = self;
-    while (_dividers.count < count) {
-        KathosSuiteDivider *divider = [[KathosSuiteDivider alloc] initWithFrame:NSZeroRect];
-        const NSUInteger index = _dividers.count;
-        divider.onDrag = ^(CGFloat position) { [weakSelf dividerAt:index draggedTo:position]; };
-        [self addSubview:divider positioned:NSWindowBelow relativeTo:_highlight];
-        [_dividers addObject:divider];
-    }
-    for (NSUInteger i = 0; i < count; ++i) {
-        const Layout::Divider &d = _arrangement.dividers[i];
-        KathosSuiteDivider *divider = _dividers[i];
-        divider.sideBySide = d.sideBySide;
-        const CGFloat grow = (kDividerGrab - kathos::suite::kGap) / 2.0;
-        divider.frame = d.sideBySide ? NSInsetRect(rectOf(d.rect), -grow, 0.0) : NSInsetRect(rectOf(d.rect), 0.0, -grow);
-        [self.window invalidateCursorRectsForView:divider];
-    }
+    [self placeDividers];
 
     const CGFloat grip = kathos::ui::kResizeGripSize;
     _grip.frame = NSMakeRect(NSMaxX(b) - grip, NSMaxY(b) - grip, grip, grip);
@@ -277,13 +334,66 @@ namespace {
     dispatch_async(dispatch_get_main_queue(), ^{ [later lineUpColumns]; });
 }
 
-// The analyzer view in a pane (inside its editor), if it has one yet.
-static KathosAnimatedView *analyzerViewIn(NSView *view) {
-    if ([view isKindOfClass:[KathosAnimatedView class]]) return (KathosAnimatedView *)view;
-    for (NSView *sub in view.subviews) {
-        if (KathosAnimatedView *found = analyzerViewIn(sub)) return found;
+// A strip for every divider, those inside panels too.
+- (void)placeDividers {
+    __weak KathosSuiteView *weakSelf = self;
+    std::vector<SuiteDividers::Inner> inner;
+    for (const Layout::Pane &p : _arrangement.panes) {
+        KathosAnimatedView *view = analyzerViewIn(_panes[@(p.panel)]);
+        if (!view) continue;
+        view.onInnerDividerChange = ^{
+            // Not while the panel draws, which is when it finds out.
+            dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf placeDividers]; });
+        };
+        if (NSIsEmptyRect([view innerDivider])) continue;
+        const NSRect at = [self convertRect:[view innerDivider] fromView:view];
+        const bool sideBySide = ![view innerDividerMovesUpDown];
+        SuiteDividers::Inner one{p.panel, sideBySide, p.rect};
+        // As long as the panel: the rows' dividers then meet.
+        if (sideBySide) {
+            one.rect.x = NSMidX(at) - kathos::suite::kGap / 2.0;
+            one.rect.w = kathos::suite::kGap;
+        } else {
+            one.rect.y = NSMidY(at) - kathos::suite::kGap / 2.0;
+            one.rect.h = kathos::suite::kGap;
+        }
+        const auto [least, most] = [view innerDividerRange];
+        const double origin = sideBySide ? p.rect.x : p.rect.y;
+        one.least = origin + least;
+        one.most = origin + most;
+        inner.push_back(one);
     }
-    return nil;
+    _lines.show(_layout, self.bounds.size.width, self.bounds.size.height, std::move(inner));
+
+    const auto &bars = _lines.bars();
+    while (_dividers.count > bars.size()) {
+        [_dividers.lastObject removeFromSuperview];
+        [_dividers removeLastObject];
+    }
+    while (_dividers.count < bars.size()) {
+        KathosSuiteDivider *divider = [[KathosSuiteDivider alloc] initWithFrame:NSZeroRect];
+        const NSUInteger index = _dividers.count;
+        divider.onHover = ^(BOOL inside) { [weakSelf mouse:inside atDivider:index]; };
+        divider.onTake = ^(CGFloat position) { [weakSelf takeDivider:index at:position]; };
+        divider.onDrag = ^(CGFloat position) { [weakSelf dragDividersTo:position]; };
+        divider.onLetGo = ^{ [weakSelf letDividersGo]; };
+        [self addSubview:divider positioned:NSWindowBelow relativeTo:_highlight];
+        [_dividers addObject:divider];
+    }
+    for (NSUInteger i = 0; i < _dividers.count; ++i) {
+        const SuiteDividers::Bar &bar = bars[i];
+        KathosSuiteDivider *divider = _dividers[i];
+        divider.sideBySide = bar.sideBySide;
+        const CGFloat grow = (kDividerGrab - kathos::suite::kGap) / 2.0;
+        divider.frame = bar.sideBySide ? NSInsetRect(rectOf(bar.rect), -grow, 0.0) : NSInsetRect(rectOf(bar.rect), 0.0, -grow);
+        [self.window invalidateCursorRectsForView:divider];
+    }
+    [self lightDividers];
+}
+
+- (void)lightDividers {
+    const auto &lit = _lines.lit();
+    for (NSUInteger i = 0; i < _dividers.count; ++i) _dividers[i].lit = std::find(lit.begin(), lit.end(), i) != lit.end();
 }
 
 // Panels stacked in one column share a right-edge group, so that their plots
@@ -328,12 +438,44 @@ static KathosAnimatedView *analyzerViewIn(NSView *view) {
     dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf edit:next]; });
 }
 
-- (void)dividerAt:(NSUInteger)index draggedTo:(CGFloat)position {
-    if (index >= _arrangement.dividers.size()) return;
-    const Layout::Divider &d = _arrangement.dividers[index];
-    Layout next = _layout;
-    next.setRatio(d.split, d.ratioAt(position));
-    [self edit:next];
+#pragma mark - Dividers
+
+- (void)mouse:(BOOL)inside atDivider:(NSUInteger)index {
+    if (_lines.hover(inside ? std::optional<size_t>(index) : std::nullopt, CACurrentMediaTime())) [self lightDividers];
+    if (!_lines.resting() || _resting) return;
+    __weak KathosSuiteView *weakSelf = self;
+    _resting = [NSTimer timerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *timer) {
+        KathosSuiteView *suite = weakSelf;
+        if (suite) [suite restOnDivider];
+        else [timer invalidate];
+    }];
+    [NSRunLoop.mainRunLoop addTimer:_resting forMode:NSRunLoopCommonModes];
+}
+
+- (void)restOnDivider {
+    if (_lines.tick(CACurrentMediaTime())) [self lightDividers];
+    if (_lines.resting()) return;
+    [_resting invalidate];
+    _resting = nil;
+}
+
+- (void)takeDivider:(NSUInteger)index at:(CGFloat)position {
+    _lines.take(index, position);
+    for (const int panel : _lines.heldPanels()) [analyzerViewIn(_panes[@(panel)]) takeInnerDivider];
+}
+
+- (void)dragDividersTo:(CGFloat)position {
+    const SuiteDividers::Move move = _lines.drag(position);
+    for (const auto &[panel, middle] : move.inner) {
+        const NSRect pane = _panes[@(panel)].frame;
+        KathosAnimatedView *view = analyzerViewIn(_panes[@(panel)]);
+        [view moveInnerDividerTo:middle - ([view innerDividerMovesUpDown] ? NSMinY(pane) : NSMinX(pane))];
+    }
+    if (move.layout) [self edit:*move.layout];
+}
+
+- (void)letDividersGo {
+    if (_lines.letGo()) [self lightDividers];
 }
 
 #pragma mark - Panel toolbar

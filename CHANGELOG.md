@@ -24,6 +24,11 @@ page on GitHub carries its section from here plus the list of its commits.
   the loudness there and how far back it is.
 - Kathos Meter, under Show in the settings: Loudness figures, large or small with a
   larger trace, and Loudness graph to leave the trace out.
+- Kathos Suite: rest the mouse on a divider for three seconds and the whole line
+  lights up, through every row (or column) whose dividers are in line; drag it then
+  and all of them move as one. Kathos Meter's own divider, before its figures, goes
+  along.
+- Kathos Suite: a divider dragged close to the line of another one snaps to it.
 
 ### Changed
 

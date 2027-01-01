@@ -63,6 +63,13 @@ bool MeterView::press(ui::Point at) {
     return true;
 }
 
+std::pair<double, double> MeterView::dragRange() const {
+    const ui::Rect area = dragArea();
+    const double middle = vertical() ? area.midY() : area.midX();
+    // The figures are after it: larger ones put it further left, or up.
+    return {middle - (_picture.maxFiguresSize() - _picture.figuresSize()), middle + (_picture.figuresSize() - _picture.minFiguresSize())};
+}
+
 void MeterView::drag(ui::Point at) {
     const double moved = _takenAt - (vertical() ? at.y : at.x);
     const double size = std::clamp(_takenSize + moved, _picture.minFiguresSize(), _picture.maxFiguresSize());

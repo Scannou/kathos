@@ -75,6 +75,8 @@ struct PictureView::Native final : WindowContent {
     }
     bool draggedAt(Point at) const override { return picture.dragArea().contains(at); }
     bool dragsUpDown() const override { return picture.dragsUpDown(); }
+    Rect innerDivider() const override { return picture.dragArea(); }
+    std::pair<double, double> innerDividerRange() const override { return picture.dragRange(); }
 };
 
 PictureView::PictureView(LayeredPicture& picture, Size size, Options options)

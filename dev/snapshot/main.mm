@@ -29,7 +29,9 @@
 //  For Kathos Suite, where a panel is named Spectrum, Scope, Spectrogram, Meter, Tuner,
 //  Compass or Waveform:
 //  KATHOS_TOOLBAR=1 shows every panel's toolbar, as with the mouse over it.
-//  KATHOS_DIVIDER=n,dx,dy drags the n-th divider by that many points.
+//  KATHOS_DIVIDER=n,dx,dy[,rest] drags the n-th divider by that many points, the
+//  mouse resting on it for so many seconds first (3: the whole line lights up and
+//  goes along); with KATHOS_DIVIDER_HOLD=1 it is not let go.
 //  KATHOS_MOVE=panel,x,y drags the panel by its handle to that fraction of the
 //  editor (0,0 is top left) and drops it; with KATHOS_MOVE_HOLD=1 the capture is
 //  taken before the drop. KATHOS_HIDE=panel clicks the panel's hide button.
@@ -254,12 +256,18 @@ NSView* suitePanelRoot(NSWindow* window, const char* panel) {
 }
 
 // Press Kathos Suite's n-th divider and drag it by (dx, dy) points.
-bool dragDivider(NSWindow* window, int index, double dx, double dy) {
+bool dragDivider(NSWindow* window, int index, double dx, double dy, double rest) {
     NSMutableArray<NSView*>* dividers = [NSMutableArray array];
+    // The Meter's own is there once it has drawn.
+    [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
     collectViewsOfClass(window.contentView, @"KathosSuiteDivider", dividers);
     if (index < 0 || index >= static_cast<int>(dividers.count)) return false;
     NSView* divider = dividers[index];
     const NSPoint start = [divider convertPoint:NSMakePoint(NSMidX(divider.bounds), NSMidY(divider.bounds)) toView:nil];
+    if (rest > 0) {
+        [divider mouseEntered:mouseEvent(window, NSEventTypeMouseMoved, start)];
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:rest]];
+    }
     [divider mouseDown:mouseEvent(window, NSEventTypeLeftMouseDown, start)];
     constexpr int kSteps = 10;
     for (int i = 1; i <= kSteps; ++i) {
@@ -268,7 +276,9 @@ bool dragDivider(NSWindow* window, int index, double dx, double dy) {
         [divider mouseDragged:mouseEvent(window, NSEventTypeLeftMouseDragged, p)];
         [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
     }
-    [divider mouseUp:mouseEvent(window, NSEventTypeLeftMouseUp, NSMakePoint(start.x + dx, start.y - dy))];
+    if (!std::getenv("KATHOS_DIVIDER_HOLD")) {
+        [divider mouseUp:mouseEvent(window, NSEventTypeLeftMouseUp, NSMakePoint(start.x + dx, start.y - dy))];
+    }
     return true;
 }
 
@@ -518,8 +528,8 @@ int main(int argc, const char* argv[]) {
         }
         if (const char* divider = std::getenv("KATHOS_DIVIDER")) {
             int index = 0;
-            double dx = 0, dy = 0;
-            if (std::sscanf(divider, "%d,%lf,%lf", &index, &dx, &dy) != 3 || !dragDivider(window, index, dx, dy)) {
+            double dx = 0, dy = 0, rest = 0;
+            if (std::sscanf(divider, "%d,%lf,%lf,%lf", &index, &dx, &dy, &rest) < 3 || !dragDivider(window, index, dx, dy, rest)) {
                 std::fprintf(stderr, "divider drag failed\n");
                 return 1;
             }
