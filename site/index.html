@@ -62,7 +62,7 @@
     <figure>
       <figcaption>The <strong>Vertical, All Panels</strong> preset: spectrogram, analyzer, vectorscope and meter above, tuner and compass below.</figcaption>
       <div class="screen clip">
-        <video class="shot" src="video/suite-all.mp4" width="1920" height="1080" poster="img/suite-all.webp" muted loop playsinline preload="metadata" aria-label="Kathos Suite running with six panels in amber: spectrogram, analyzer, vectorscope and meter above, tuner and compass below"></video>
+        <video class="shot" src="video/suite-all.mp4" width="1920" height="1080" poster="img/suite-all.webp" muted loop playsinline preload="none" aria-label="Kathos Suite running with six panels in amber: spectrogram, analyzer, vectorscope and meter above, tuner and compass below"></video>
         <div class="under"><button type="button" hidden></button></div>
       </div>
     </figure>
@@ -269,10 +269,8 @@
 <button type="button" id="all-clips" class="all-clips" hidden></button>
 
 <script>
-  // Each clip plays while it is on screen, unless the visitor stopped it or prefers less motion.
-  // Its button, or a click on the picture, starts and stops it; the one in the corner of the window,
-  // all of them.
-  const lessMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // No clip plays before it is asked to. Its button, or a click on the picture, starts and stops it;
+  // the one in the corner of the window, all of them. Started, it plays while it is on screen.
   const allClips = document.getElementById('all-clips');
   const clips = [];
   const updateAll = () => {
@@ -318,7 +316,7 @@
     const video = clip.querySelector('video');
     const button = clip.querySelector('button');
     const large = clip.classList.contains('screen');
-    let wanted = !lessMotion, visible = false;
+    let wanted = false, visible = false;
     const update = () => {
       if (wanted && visible) {
         // AbortError only means it scrolled away before it had loaded.
