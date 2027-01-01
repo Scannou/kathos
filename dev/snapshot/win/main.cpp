@@ -699,11 +699,14 @@ void useSuite(const clap_plugin* plugin, const std::filesystem::path& folder, co
         ScreenToClient(above, &at);
         SendMessageW(above, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x - 1, at.y));
         require(GetCapture() == suite, "the divider does not take the mouse");
-        at = on;
+        // The real mouse goes along: with the divider held Windows says where that is
+        // too, and the divider would follow it back.
+        at = {on.x - 100, on.y};
+        SetCursorPos(at.x, at.y);
         ScreenToClient(suite, &at);
-        SendMessageW(suite, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(at.x - 100, at.y));
+        SendMessageW(suite, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(at.x, at.y));
         pump(0.1);
-        SendMessageW(suite, WM_LBUTTONUP, 0, MAKELPARAM(at.x - 100, at.y));
+        SendMessageW(suite, WM_LBUTTONUP, 0, MAKELPARAM(at.x, at.y));
         pump(0.3);
         return there;
     };
