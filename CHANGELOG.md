@@ -24,6 +24,9 @@ page on GitHub carries its section from here plus the list of its commits.
   the loudness there and how far back it is.
 - Kathos Meter, under Show in the settings: Loudness figures, large or small with a
   larger trace, and Loudness graph to leave the trace out.
+- Kathos Waveform, also in Kathos Suite: Brightness, for a wave that is too bright
+  beside the other analyzers. The lightest shades lose their white first. 72 % to
+  begin with, also in the preset Vertical, Meter on Top.
 - The apps can listen to one channel of an input device alone, such as a microphone
   or an instrument: Settings > General > Input channels, now with 1 (mono), 2 (mono)
   and so on after the pairs.

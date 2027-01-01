@@ -711,6 +711,7 @@ layout.8.value=0
 meter.figures_width=471
 waveform.color_mode=0
 waveform.fill=2
+waveform.brightness=72
 waveform.grid_opacity=10
 waveform.text_size=12
 )kathos";
@@ -742,6 +743,7 @@ layout.8.value=3
 meter.figures_width=378
 waveform.color_mode=1
 waveform.fill=0
+waveform.brightness=100
 waveform.grid_opacity=0
 waveform.text_size=10
 )kathos";

@@ -37,8 +37,10 @@ constexpr double kMarkHeight = 3.0;
 constexpr double kMarkWidth = 2.0;
 constexpr double kLaneGap = 2.0;
 
-// How much of the wave's colour is left outside its RMS level.
-constexpr double kDimmed = 0.5;
+// The shades (see shade()) of a solid wave: inside its RMS level the colour itself,
+// and outside.
+constexpr double kBodyShade = 0.5;
+constexpr double kDimmedShade = 0.25;
 
 constexpr double kLabelAlpha = 0.65;
 
@@ -263,13 +265,16 @@ void WaveformPicture::drawLane(const WaveformStrip& strip, const WaveformStrip::
         std::array<uint32_t, kGlowSteps> glow;
         double glowStep = 0.0;   // per row from the middle
 
+        // Towards the background: of the lightest shades the white goes first.
+        const auto lit = [&](uint32_t of, double at) { return shade(ink, of, at * _settings.brightness / 100.0); };
+
         if (_settings.fill == FillGlow) {
-            for (size_t i = 0; i < kGlowSteps; ++i) glow[i] = shade(ink, colour, glowShades()[i]);
+            for (size_t i = 0; i < kGlowSteps; ++i) glow[i] = lit(colour, glowShades()[i]);
             // The line of a quiet wave is not dimmed away.
             const double rms = std::max(_levels(lane.rms) * at.half, 1.0);
             glowStep = static_cast<double>(kGlowSteps - 1) / (kGlowReach * rms);
         } else if (_settings.fill == FillLayers) {
-            shapes[count++] = {top, bottom, shade(ink, colour, kOutlineShade), 1.0};
+            shapes[count++] = {top, bottom, lit(colour, kOutlineShade), 1.0};
             for (size_t b = 0; b < kBandCount; ++b) {
                 float bandHigh = lane.bandMax[b], bandLow = lane.bandMin[b];
                 if (_settings.levelScale == ScaleDecibels) {
@@ -283,8 +288,8 @@ void WaveformPicture::drawLane(const WaveformStrip& strip, const WaveformStrip::
                 const double bandBottom = std::min(bottom, at.middle + std::max(-_levels(bandLow) * at.half, least));
                 if (bandBottom <= bandTop) continue;
                 shapes[count++] = {bandTop, bandBottom,
-                                   _settings.colorMode == ColorBands ? ink[static_cast<size_t>(ColorLow) + b]
-                                                                     : shade(ink, colour, kLayerShade[b]),
+                                   _settings.colorMode == ColorBands ? lit(ink[static_cast<size_t>(ColorLow) + b], kBodyShade)
+                                                                     : lit(colour, kLayerShade[b]),
                                    kLayerShare[b]};
             }
         } else {
@@ -292,8 +297,8 @@ void WaveformPicture::drawLane(const WaveformStrip& strip, const WaveformStrip::
             // The line of a quiet wave is not dimmed away.
             const double bodyTop = std::max(top, at.middle - std::max(rms, 0.5));
             const double bodyBottom = std::min(bottom, at.middle + std::max(rms, 0.5));
-            shapes[count++] = {top, bottom, blend(ink[ColorBackground], colour, kDimmed), 1.0};
-            if (bodyBottom > bodyTop) shapes[count++] = {bodyTop, bodyBottom, colour, 1.0};
+            shapes[count++] = {top, bottom, lit(colour, kDimmedShade), 1.0};
+            if (bodyBottom > bodyTop) shapes[count++] = {bodyTop, bodyBottom, lit(colour, kBodyShade), 1.0};
         }
 
         // Between two edges all rows are the same: what is there before is the

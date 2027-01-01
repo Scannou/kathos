@@ -38,6 +38,7 @@ std::vector<std::pair<std::string, WaveformSettings>> factoryPresets() {
 
     WaveformSettings solid;
     solid.fill = FillSolid;
+    solid.brightness = 100;   // no shade of it has any white
     out.emplace_back("Solid", solid);
 
     WaveformSettings bands = solid;
@@ -51,6 +52,7 @@ std::vector<std::pair<std::string, WaveformSettings>> factoryPresets() {
     WaveformSettings layers;
     layers.colorMode = ColorBands;
     layers.fill = FillLayers;
+    layers.brightness = 100;
     out.emplace_back("Layers, by frequency", layers);
 
     WaveformSettings sides;
@@ -291,6 +293,10 @@ Form WaveformEditor::buildForm() {
                       [p](int v) { p->fill = v; },
                       "Layers draws the lows, mids and highs as waves of their own, one inside the other: in their "
                       "colors, or in shades of the one. Glow is brightest in the middle and fades towards the peaks."));
+    f.push_back(slider("Brightness", kMinBrightness, 100, [p] { return p->brightness; },
+                       [p](double v) { p->brightness = static_cast<int>(v); }, [](double v) { return fmt("%.0f %%", v); },
+                       "Of the wave. Lower it where the middle of the layers or of a glow is too bright beside the other "
+                       "analyzers."));
     const auto bands = [p] { return p->colorMode == ColorBands || p->fill == FillLayers; };
     {
         Row low = number("Lows below (Hz)", kMinLowHz, kMaxLowHz, [p] { return p->lowHz; }, [p](int v) { p->lowHz = v; });

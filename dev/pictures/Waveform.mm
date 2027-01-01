@@ -45,6 +45,10 @@ const std::vector<Look>& looks() {
     static const std::vector<Look> all = {
         {"default", {600, 260}, true, [](WaveformSettings&) {}},
         {"light", {600, 260}, false, [](WaveformSettings&) {}},
+        {"dimmed", {600, 260}, true, [](WaveformSettings& s) { s.brightness = 60; }},
+        {"dimmed-light", {600, 260}, false, [](WaveformSettings& s) { s.brightness = 60; }},
+        {"dimmed-glow", {600, 260}, true, [](WaveformSettings& s) { s.brightness = 60; s.fill = FillGlow; }},
+        {"dimmed-solid", {600, 260}, true, [](WaveformSettings& s) { s.brightness = 60; s.fill = FillSolid; s.colorMode = ColorBands; }},
         {"solid", {600, 260}, true, [](WaveformSettings& s) { s.fill = FillSolid; }},
         {"solid-by-frequency", {600, 260}, true, [](WaveformSettings& s) { s.fill = FillSolid; s.colorMode = ColorBands; }},
         {"glow", {600, 260}, true, [](WaveformSettings& s) { s.fill = FillGlow; s.colorMode = ColorBands; }},
