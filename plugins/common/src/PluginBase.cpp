@@ -83,6 +83,7 @@ namespace {
     constexpr const char* kKeyInputId = "standalone.input_id";
     constexpr const char* kKeyInputDevice = "standalone.input_device";
     constexpr const char* kKeyInputChannel = "standalone.input_channel";
+    constexpr const char* kKeyInputMono = "standalone.input_mono";
     // Only a rate chosen in the settings. "standalone.sample_rate" (to 0.3.1)
     // held whatever rate was in use, and set it on the device at the next
     // launch, for every app on the Mac: it is not read any more.
@@ -228,7 +229,14 @@ clap_process_status PluginBase::process(const clap_process* proc) {
     if (out.data32 == nullptr) return CLAP_PROCESS_ERROR;
 
     const float* const* inData = in ? in->data32 : nullptr;
-    const uint32_t inCount = (in && inData) ? in->channel_count : 0;
+    uint32_t inCount = (in && inData) ? in->channel_count : 0;
+    // An app passes nothing on, so this is for the analysis alone.
+    const float* oneChannel = nullptr;
+    if (const int mono = _monoChannel.load(std::memory_order_relaxed); mono != kBothChannels && inCount > 0) {
+        oneChannel = inData[static_cast<uint32_t>(mono) < inCount ? mono : 0];
+        inData = &oneChannel;
+        inCount = 1;
+    }
     // Before the pass-through: with in-place buffers a muted output would
     // otherwise silence the input too.
     if (inCount > 0) {
@@ -397,21 +405,37 @@ void PluginBase::requestAudio() {
     if (!app) return;
     clap_wrapper_standalone_audio_config config{};
     std::string input;
+    int mono = kBothChannels;
     if (inputSource() == SourceInput && _chosenInput.used) {
         const std::vector<AudioDevice> inputs = listInputs();
         if (const AudioDevice* d = chosenDevice(inputs)) {
             input = d->id;
             config.sample_rate = static_cast<uint32_t>(_chosenInput.sampleRate);
-            config.input_first_channel = _chosenInput.firstChannel;
+            // The app opens pairs, and a last odd channel alone.
+            const InputChannels read = channelsOf(*d, true);
+            config.input_first_channel = read.first & ~1u;
+            if (read.mono) mono = static_cast<int>(read.first & 1u);
             config.input_id = input.c_str();
         } else if (_chosenInput.name.empty()) {
             config.input_id = input.c_str();   // empty: the system's default input
+            const auto it = std::find_if(inputs.begin(), inputs.end(), [](const auto& i) { return i.isDefault; });
+            if (it != inputs.end() && channelsOf(*it, false).mono) mono = 0;
         }
         // Nothing in place of a chosen device that is not connected: the
         // default can be the microphone of a Bluetooth headset, whose playback
         // drops to call quality while it is open.
     }
+    _monoChannel.store(mono, std::memory_order_relaxed);
     app->request_audio_config(_host, &config);
+}
+
+// The first two where the device does not have the ones chosen. One without
+// another beside it is read alone.
+PluginBase::InputChannels PluginBase::channelsOf(const AudioDevice& device, bool chosen) const {
+    InputChannels c;
+    if (chosen && _chosenInput.firstChannel < device.channels) c = {_chosenInput.firstChannel, _chosenInput.mono};
+    if (c.first + 1 == device.channels) c.mono = true;
+    return c;
 }
 
 std::vector<PluginBase::AudioDevice> PluginBase::listInputs() const {
@@ -476,10 +500,10 @@ PluginBase::AudioSetup PluginBase::audioSetup() const {
     }
     if (!shown) return s;
     s.inputId = shown->id;
-    if (shown == chosen) {
-        s.sampleRate = _chosenInput.sampleRate;
-        s.inputFirstChannel = _chosenInput.firstChannel < shown->channels ? _chosenInput.firstChannel : 0;
-    }
+    if (shown == chosen) s.sampleRate = _chosenInput.sampleRate;
+    const InputChannels read = channelsOf(*shown, shown == chosen);
+    s.inputFirstChannel = read.first;
+    s.inputMono = read.mono;
     return s;
 }
 
@@ -514,10 +538,10 @@ PluginBase::AudioSetup PluginBase::audioSetupOn(const AudioDevice& input) const 
     s.useInput = true;
     s.inputId = input.id;
     const bool chosen = _chosenInput.id.empty() ? isNameOf(_chosenInput.name, input.name) : _chosenInput.id == input.id;
-    if (chosen) {
-        if (_chosenInput.firstChannel < input.channels) s.inputFirstChannel = _chosenInput.firstChannel;
-        s.sampleRate = _chosenInput.sampleRate;
-    }
+    if (chosen) s.sampleRate = _chosenInput.sampleRate;
+    const InputChannels read = channelsOf(input, chosen);
+    s.inputFirstChannel = read.first;
+    s.inputMono = read.mono;
     return s;
 }
 
@@ -528,7 +552,7 @@ void PluginBase::setAudioSetup(const AudioSetup& setup) {
         const std::vector<AudioDevice> inputs = listInputs();
         const auto d = std::find_if(inputs.begin(), inputs.end(), [&setup](const auto& i) { return i.id == setup.inputId; });
         if (d == inputs.end()) return;   // gone since it was listed
-        _chosenInput = {true, d->id, d->name, setup.inputFirstChannel, setup.sampleRate};
+        _chosenInput = {true, d->id, d->name, setup.inputFirstChannel, setup.inputMono, setup.sampleRate};
     } else if (setup.useInput) {
         _chosenInput = {};
     } else {
@@ -544,6 +568,7 @@ void PluginBase::saveAudioSetup(StateWriter& w) const {
     if (!_chosenInput.id.empty()) w.putString(kKeyInputId, _chosenInput.id);
     w.putString(kKeyInputDevice, _chosenInput.name);
     w.put(kKeyInputChannel, _chosenInput.firstChannel);
+    if (_chosenInput.mono) w.put(kKeyInputMono, 1);
     if (_chosenInput.sampleRate > 0) w.put(kKeyInputRate, _chosenInput.sampleRate);
 }
 
@@ -556,6 +581,7 @@ void PluginBase::loadAudioSetup(const StateReader& r) {
     if (r.getString(kKeyInputDevice, _chosenInput.name)) {
         r.getString(kKeyInputId, _chosenInput.id);
         if (r.get(kKeyInputChannel, v) && v >= 0 && v < 1024) _chosenInput.firstChannel = static_cast<uint32_t>(v);
+        _chosenInput.mono = r.get(kKeyInputMono, v) && v == 1;
         if (r.get(kKeyInputRate, v) && v > 0 && v <= 1'000'000) _chosenInput.sampleRate = static_cast<int32_t>(v);
         // From a state up to 0.3.2: by its ID from now on.
         const std::vector<AudioDevice> inputs = listInputs();

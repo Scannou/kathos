@@ -364,7 +364,7 @@ Suite one window has a tab per shown panel; here the Analyzer's:
   from macOS 14.2; macOS asks once for permission to record system audio). The settings
   window's General tab (also the app menu's Settings…, ⌘,) has the Source:
   switch it to Input device to analyse an input instead, chosen there with its
-  input channels (kept between launches, also while the device is not
+  input channels, a pair or one alone (kept between launches, also while the device is not
   connected). The app follows the sample rate the device is set to; a rate
   chosen there is set on the device, for every app that uses it. When the
   device is unplugged the app says so and waits for you to choose what to

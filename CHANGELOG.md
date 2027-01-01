@@ -29,6 +29,9 @@ page on GitHub carries its section from here plus the list of its commits.
   and all of them move as one. Kathos Meter's own divider, before its figures, goes
   along.
 - Kathos Suite: a divider dragged close to the line of another one snaps to it.
+- The apps can listen to one channel of an input device alone, such as a microphone
+  or an instrument: Settings > General > Input channels, now with 1 (mono), 2 (mono)
+  and so on after the pairs.
 
 ### Changed
 
@@ -42,6 +45,9 @@ page on GitHub carries its section from here plus the list of its commits.
 - Kathos Waveform: the lows end at 140 Hz to begin with instead of 200, also in the
   presets with the waveform. Projects and presets saved before keep what they have.
 - Kathos Tuner: the history glides between ±50 and ±75 cents instead of jumping.
+- The apps treat an input device with a single channel as mono, as a host does a mono
+  track. Kathos Meter's loudness reads 3 LU lower there than before, when the channel
+  was counted twice.
 
 ## [0.3.6] - 2026-12-31
 

@@ -61,26 +61,31 @@ Form GeneralForm::build() {
     in.visible = appOnly;
     f.push_back(std::move(in));
 
-    // Pairs: 1/2, 3/4, ... and a last odd channel alone.
+    // Pairs: 1/2, 3/4, ..., then every channel alone. As one number each.
+    const auto choice = [](uint32_t first, bool mono) { return static_cast<int>(2 * first + (mono ? 1 : 0)); };
     std::vector<std::pair<std::string, int>> channels;
     const PluginBase::AudioDevice* input = chosenInput(_plugin.audioSetup());
     const uint32_t channelCount = input != nullptr ? input->channels : 0;
-    for (uint32_t c = 0; c < channelCount; c += 2) {
-        channels.emplace_back(c + 1 < channelCount ? std::to_string(c + 1) + "/" + std::to_string(c + 2)
-                                                   : std::to_string(c + 1),
-                              static_cast<int>(c));
+    for (uint32_t c = 0; c + 1 < channelCount; c += 2) {
+        channels.emplace_back(std::to_string(c + 1) + "/" + std::to_string(c + 2), choice(c, false));
     }
+    for (uint32_t c = 0; c < channelCount; ++c) channels.emplace_back(std::to_string(c + 1) + " (mono)", choice(c, true));
     Row ch = popup(
-        "Input channels", std::move(channels), [p] { return static_cast<int>(p->audioSetup().inputFirstChannel); },
+        "Input channels", std::move(channels),
+        [p, choice] {
+            const auto s = p->audioSetup();
+            return choice(s.inputFirstChannel, s.inputMono);
+        },
         [this](int v) {
             auto s = _plugin.audioSetup();
-            s.inputFirstChannel = static_cast<uint32_t>(v);
+            s.inputFirstChannel = static_cast<uint32_t>(v) / 2;
+            s.inputMono = v % 2 == 1;
             applyToDevice(s);
         },
-        "The two channels read, as left and right. To analyse what an audio interface plays, send its "
-        "output back to one of its inputs (on RME interfaces: Loopback in TotalMix FX) and pick that "
-        "input's channels.");
-    ch.enabled = [p, channelCount] { return p->inputSource() == PluginBase::SourceInput && channelCount > 2; };
+        "Two channels as left and right, or one alone, such as a microphone or an instrument: it then "
+        "counts as mono. To analyse what an audio interface plays, send its output back to one of its "
+        "inputs (on RME interfaces: Loopback in TotalMix FX) and pick that input's channels.");
+    ch.enabled = [p, channelCount] { return p->inputSource() == PluginBase::SourceInput && channelCount > 1; };
     ch.visible = appOnly;
     f.push_back(std::move(ch));
 
