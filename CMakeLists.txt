@@ -6,7 +6,7 @@ if (NOT DEFINED CMAKE_OSX_ARCHITECTURES)
     set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Build architectures")
 endif()
 
-project(kathos VERSION 0.3.7 LANGUAGES C CXX)
+project(kathos VERSION 0.4.0 LANGUAGES C CXX)
 
 # Off, only core with its tests, the pictures and the analyzers' editors are
 # built, which are plain C++. They need no SDK but CLAP's headers.

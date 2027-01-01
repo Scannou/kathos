@@ -7,6 +7,13 @@ page on GitHub carries its section from here plus the list of its commits.
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+The bass line of a whole mix in Kathos Tuner, the lines of your song's bars and beats,
+a Kathos Meter you can point at, a new look for Kathos Waveform, and whole lines of
+dividers that move at once in Kathos Suite. On Windows, the screen no longer goes black
+after an app opens with G-SYNC on.
+
 ### Added
 
 - Kathos Waveform and Kathos Spectrogram, also in Kathos Suite: lines at the bars and
@@ -850,7 +857,8 @@ notarized by Apple.
 - Presets, Freeze and Gain, and an About dialog in both.
 - An installer package.
 
-[Unreleased]: https://github.com/Scannou/kathos/compare/v0.3.6...HEAD
+[Unreleased]: https://github.com/Scannou/kathos/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Scannou/kathos/compare/v0.3.6...v0.4.0
 [0.3.6]: https://github.com/Scannou/kathos/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/Scannou/kathos/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/Scannou/kathos/compare/v0.3.3...v0.3.4

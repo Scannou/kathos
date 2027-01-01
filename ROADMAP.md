@@ -7,24 +7,6 @@ There are no dates, and ideas can change or be dropped. What is done is in the
 Want something from this list, or something that is missing? Please open an
 [issue](https://github.com/Scannou/kathos/issues): what people ask for moves up.
 
-## Next: 0.3.7
-
-Done, in the next release:
-
-- Bar and beat lines of the host's song in the Waveform and the Spectrogram
-- The bass line of a whole mix in the Tuner's history, slides and kicks included
-- Meter: the loudness of the last 60 seconds beside the integrated loudness, with the
-  value under the mouse, and a choice of what shows
-- Waveform: drawn as layers in one color, with adjustable brightness
-- Kathos Suite: dividers that snap into line, and whole lines that move at once
-- The apps can listen to a single input channel, such as a microphone
-
-Being looked into:
-
-- Windows: on a PC with an NVIDIA card and G-SYNC, the screen goes black for a few
-  seconds when a Kathos app opens. If you see it too, please
-  [say so](https://github.com/Scannou/kathos/issues), with your card and screen.
-
 ## Windows out of beta
 
 - Sign the plugins, the apps and the installer, so that Windows no longer warns
