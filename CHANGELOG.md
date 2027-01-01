@@ -29,6 +29,9 @@ page on GitHub carries its section from here plus the list of its commits.
   and all of them move as one. Kathos Meter's own divider, before its figures, goes
   along.
 - Kathos Suite: a divider dragged close to the line of another one snaps to it.
+  Lines that all but meet in a saved layout are joined as it is loaded: between the
+  Waveform and the Spectrogram in the preset Vertical, Meter on Top there was a step
+  of two points.
 - The apps can listen to one channel of an input device alone, such as a microphone
   or an instrument: Settings > General > Input channels, now with 1 (mono), 2 (mono)
   and so on after the pairs.
