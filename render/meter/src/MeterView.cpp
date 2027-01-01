@@ -69,4 +69,12 @@ void MeterView::drag(ui::Point at) {
     if (std::lround(size) != std::lround(_picture.figuresSize()) && onFiguresSize) onFiguresSize(static_cast<int>(std::lround(size)));
 }
 
+void MeterView::hover(std::optional<ui::Point> at) {
+    const bool over = at && _picture.historyArea().contains(*at);
+    if (!over && !_overTrace) return;
+    _overTrace = over;
+    _picture.setMouse(over ? std::optional(at->x) : std::nullopt);
+    _view.redrawLive();
+}
+
 } // namespace kathos::meter

@@ -74,6 +74,8 @@ struct MeterSettings {
     bool showCorrelation = true;
     bool showBalance = true;
     bool showElapsed = false;      // measurement time beside the integrated loudness
+    bool showHistory = true;       // short-term loudness of the last 60 s
+    bool compactFigures = false;   // small figures also where the large ones have room
     int  figuresWidth = 0;         // horizontal: the figures column as dragged, points; 0 = automatic
     int  figuresHeight = 0;        // vertical: the same for the figures' height
 
@@ -159,6 +161,8 @@ void visitFields(MeterSettings& s, Visitor&& v) {
     v("show_correlation", s.showCorrelation);
     v("show_balance", s.showBalance);
     v("show_elapsed", s.showElapsed);
+    v("show_history", s.showHistory);
+    v("compact_figures", s.compactFigures);
     v("figures_width", s.figuresWidth);
     v("figures_height", s.figuresHeight);
     v("true_peak", s.truePeak);
@@ -244,6 +248,8 @@ inline DisplaySettings displaySettings(const MeterSettings& settings, bool dark)
     d.showCorrelation = m.showCorrelation;
     d.showBalance = m.showBalance;
     d.showElapsed = m.showElapsed;
+    d.showHistory = m.showHistory;
+    d.compactFigures = m.compactFigures;
     d.figuresWidth = m.figuresWidth;
     d.figuresHeight = m.figuresHeight;
     d.truePeak = m.truePeak;

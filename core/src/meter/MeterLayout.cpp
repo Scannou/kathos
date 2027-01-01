@@ -26,8 +26,10 @@ const double kStereoGap = 8.0;      // between the stereo rows of the large figu
 const double kCornerRoom = 6.0;     // extra bottom margin: the window's resize grip sits in the corner
 const double kHistoryRowGap = 3.0;  // between BAL, PSR and the trace
 const double kHistoryMinWidth = 120.0;
-const double kHistoryMinHeight = 45.0; // 40 pt is the absolute hiding threshold; 45 pt stays legible
-const double kHistoryMaxHeight = 50.0; // horizontal; a vertical panel's trace takes what the divider gives it
+const double kHistoryMinHeight = 38.0;     // with its name: less shows no shape
+const double kHistoryMaxHeight = 62.0; // horizontal; a vertical panel's trace takes what the divider gives it
+const double kIntegratedWidth = 132.0;    // the large number with its unit, when the trace is beside it
+const double kHistoryBesideMinWidth = 80.0;
 
 // Height of the compact figures: two rows of four.
 double compactStatsHeight(const Metrics &m) { return 2 * m.statsRow + 4.0; }
@@ -46,7 +48,7 @@ double figuresHeight(const Metrics &m, Figures f, int stereoRows) {
 
 // Lay the figures out from (x, y), `w` wide. `h` above their own height is
 // spread between the blocks of the large form.
-void placeFigures(Result &r, Figures f, bool correlation, bool balance, double x, double y, double w, double h) {
+void placeFigures(Result &r, Figures f, bool correlation, bool balance, bool elapsed, double x, double y, double w, double h) {
     const Metrics &m = r.m;
     const int rows = (int)correlation + (int)balance;
     const double need = figuresHeight(m, f, rows);
@@ -55,11 +57,14 @@ void placeFigures(Result &r, Figures f, bool correlation, bool balance, double x
         const int gaps = rows > 0 ? 2 : 1;
         const double extra = std::max(0.0, h - need) / gaps;
         const double gap = std::min(kFigureGap + extra, kFigureGap * 3.0);
-        const double button = std::round(22.0 * m.text);
-        r.reset = { x + w - button, y + m.integratedHeight - button - 4.0, button, button };
-        const double elapsedW = 40.0 * m.text;
-        r.elapsed = { r.reset.x - 6.0 - elapsedW, r.reset.y, elapsedW, button };
-        r.integrated = { x, y, r.elapsed.x - 4.0 - x, m.integratedHeight };
+        r.integrated = { x, y, w, m.integratedHeight };
+        if (elapsed) {
+            const double button = std::round(22.0 * m.text);
+            r.reset = { x + w - button, y + m.integratedHeight - button - 4.0, button, button };
+            const double elapsedW = 40.0 * m.text;
+            r.elapsed = { r.reset.x - 6.0 - elapsedW, r.reset.y, elapsedW, button };
+            r.integrated.w = r.elapsed.x - 4.0 - x;
+        }
         double yy = y + m.integratedHeight + gap;
         const double cellGap = 10.0;
         const double cellW = std::floor((w - 2 * cellGap) / 3.0);
@@ -80,9 +85,15 @@ void placeFigures(Result &r, Figures f, bool correlation, bool balance, double x
     if (balance) r.balance = { x, yy, w, m.stereoRow };
 }
 
+void setHistory(Result &r, const Rect &area) {
+    const double name = r.m.historyName + 2.0;
+    r.history = area;
+    r.historyPlot = { area.x, area.y + name, area.w, area.h - name };
+}
+
 // PSR and the history use only space left below the existing figures. They
 // never participate in the degradation order or move an existing part.
-void placeHistory(Result &r, double x, double w, double bottom, double maxHeight) {
+void placeHistory(Result &r, bool trace, double x, double w, double bottom, double maxHeight) {
     if (r.figures == Figures::None) return;
     const Rect *anchor = !r.balance.empty() ? &r.balance
                           : !r.correlation.empty() ? &r.correlation
@@ -92,11 +103,25 @@ void placeHistory(Result &r, double x, double w, double bottom, double maxHeight
     const double psrY = anchor->maxY() + kHistoryRowGap;
     if (psrY + r.m.stereoRow > bottom + 0.5) return;
     r.psr = { x, psrY, w, r.m.stereoRow };
+    if (!trace) return;
 
     const double traceY = r.psr.maxY() + kHistoryRowGap;
     const double available = bottom - traceY;
     if (w < kHistoryMinWidth || available < kHistoryMinHeight) return;
-    r.history = { x, traceY, w, std::min(maxHeight, available) };
+    setHistory(r, { x, traceY, w, std::min(maxHeight, available) });
+}
+
+// The trace to the right of the large integrated number, as high as it with its
+// name.
+void placeHistoryBeside(Result &r) {
+    if (r.figures != Figures::Full) return;
+    const double numberW = kIntegratedWidth * r.m.text;
+    const Rect i = r.integrated;
+    const Rect beside { i.x + numberW, i.y, i.w - numberW, i.h - 4.0 };
+    // Under the figures already, and higher there: it stays.
+    if (beside.w < kHistoryBesideMinWidth || beside.h < r.history.h) return;
+    setHistory(r, beside);
+    r.integrated.w = numberW - 8.0;
 }
 
 Result vertical(const Input &in) {
@@ -109,7 +134,7 @@ Result vertical(const Input &in) {
 
     bool readouts = in.readouts, headers = true, loudBars = in.loudness;
     bool correlation = in.correlation, balance = in.balance;
-    Figures fig = in.loudness ? (W >= 200.0 * m.text ? Figures::Full : Figures::Compact) : Figures::None;
+    Figures fig = in.loudness ? (!in.compact && W >= 200.0 * m.text ? Figures::Full : Figures::Compact) : Figures::None;
     bool names = true;   // last resort: the names under the bars and the pips go
     auto pipH = [&] { return names ? kPipShort + 4.0 : 0.0; };
     auto labelH = [&] { return names ? m.labelSize + 3.0 : 0.0; };
@@ -212,8 +237,9 @@ Result vertical(const Input &in) {
         r.divider = { kPad, std::round(y + 5.0), W, 1.0 };
         y += 12.0;
         // The figures at their own height: what is above it goes to PSR and the trace.
-        placeFigures(r, fig, correlation, balance, kPad, y, W, 0.0);
-        if (in.loudness) placeHistory(r, kPad, W, kPad + H, H);
+        placeFigures(r, fig, correlation, balance, in.elapsed, kPad, y, W, 0.0);
+        if (in.loudness) placeHistory(r, in.history, kPad, W, kPad + H, H);
+        if (in.history) placeHistoryBeside(r);
     }
     return r;
 }
@@ -228,7 +254,7 @@ Result horizontal(const Input &in) {
 
     bool readouts = in.readouts, loudBars = in.loudness;
     bool correlation = in.correlation, balance = in.balance;
-    Figures fig = in.loudness ? Figures::Full : Figures::None;
+    Figures fig = !in.loudness ? Figures::None : in.compact ? Figures::Compact : Figures::Full;
     double labelW = in.loudness ? m.rowLabelWidth : 14.0 * m.text;
     const double pipCol = 4.0 + kPipWidth;
 
@@ -367,8 +393,15 @@ Result horizontal(const Input &in) {
     if (side) {
         const double sx = kPad + W - sideW();
         r.divider = { std::round(sx - kSideGap / 2.0), y0, 1.0, groupH };
-        placeFigures(r, fig, correlation, balance, sx, y0, sideW(), groupH);
-        if (in.loudness) placeHistory(r, sx, sideW(), kPad + H, kHistoryMaxHeight);
+        placeFigures(r, fig, correlation, balance, in.elapsed, sx, y0, sideW(), groupH);
+        if (in.history) placeHistoryBeside(r);
+        if (in.loudness) {
+            const bool trace = in.history && r.history.empty();
+            // Small by choice: the trace goes on to where the bars end, as high as
+            // that makes it, or below them where that is too little.
+            if (in.compact) placeHistory(r, trace, sx, sideW(), y0 + groupH, H);
+            if (r.psr.empty() || (trace && r.history.empty())) placeHistory(r, trace, sx, sideW(), kPad + H, kHistoryMaxHeight);
+        }
     }
     return r;
 }

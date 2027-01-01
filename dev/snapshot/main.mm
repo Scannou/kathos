@@ -576,11 +576,12 @@ int main(int argc, const char* argv[]) {
                 if (!target) target = findViewOfClass(window.contentView, @"KathosWaveformView");
                 hoverPress = target != nil;
             }
+            if (!target) target = findViewOfClass(window.contentView, @"KathosPictureView");   // Kathos Meter's trace
             if (std::sscanf(hover, "%lf,%lf", &fx, &fy) != 2 || !target) {
                 std::fprintf(stderr, "hover failed\n");
                 return 1;
             }
-            const NSPoint local = NSMakePoint(target.bounds.size.width * fx, target.bounds.size.height * fy);
+            const NSPoint local = NSMakePoint(target.bounds.size.width * fx, target.bounds.size.height * (target.isFlipped ? 1.0 - fy : fy));
             NSEvent* move = [NSEvent mouseEventWithType:hoverPress ? NSEventTypeLeftMouseDown : NSEventTypeMouseMoved
                                                location:[target convertPoint:local toView:nil]
                                           modifierFlags:0

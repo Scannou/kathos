@@ -15,6 +15,8 @@
 #include <kathos/meter/MeterEngine.h>
 #include <kathos/meter/MeterLayout.h>
 
+#include <optional>
+
 namespace kathos::meter {
 
 // Which part of the meter a click landed on.
@@ -52,11 +54,17 @@ public:
     double minFiguresSize() const { return _layout.minFiguresSize; }
     double maxFiguresSize() const { return _layout.maxFiguresSize; }
 
+    // The loudness trace, empty without one. With the mouse over it its name
+    // gives way to the loudness there.
+    ui::Rect historyArea() const;
+    void setMouse(std::optional<double> x) { _mouseX = x; }
+
 private:
     void drawDigital(ui::Canvas &canvas, const DisplaySettings &s, const Snapshot &snap, Pass pass);
     void drawAnalog(ui::Canvas &canvas, const DisplaySettings &s, const Snapshot &snap, Pass pass);
 
     meter_layout::Result _layout;
+    std::optional<double> _mouseX;   // over the trace
     bool _analog = false;
     ui::Size _size;
 };

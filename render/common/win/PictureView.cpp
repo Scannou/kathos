@@ -70,6 +70,9 @@ struct PictureView::Native final : WindowContent {
     }
 
     void drag(Point at) override { picture.drag(at); }
+    void hover(std::optional<Point> at) override {
+        if (options.hover) picture.hover(at);
+    }
     bool draggedAt(Point at) const override { return picture.dragArea().contains(at); }
     bool dragsUpDown() const override { return picture.dragsUpDown(); }
 };

@@ -57,7 +57,7 @@ struct Column {
 
 struct EngineSettings {
     int channels = ChannelsLeftRight;
-    double lowHz = 200.0;     // low / mid crossover
+    double lowHz = 140.0;     // low / mid crossover
     double highHz = 2000.0;   // mid / high crossover
 };
 

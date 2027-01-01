@@ -70,7 +70,7 @@ void checkSane(const Input &in, const char *what) {
 
 void testSizes() {
     const double sizes[][2] = { {260, 420}, {120, 200}, {60, 120}, {760, 104}, {400, 40}, {1200, 60},
-                                {300, 300}, {180, 600}, {900, 220} };
+                                {300, 300}, {180, 600}, {900, 220}, {1400, 150}, {1400, 162}, {1400, 260}, {320, 900} };
     for (double text : { 0.9, 1.0, 1.4 }) {
         for (const auto &s : sizes) {
             Input a = input(s[0], s[1]), v = input(s[0], s[1], meter::Orientation::Vertical),
@@ -79,6 +79,15 @@ void testSizes() {
             checkSane(a, "auto");
             checkSane(v, "vertical");
             checkSane(h, "horizontal");
+            // With each way of showing the loudness.
+            for (int choice = 1; choice < 8; ++choice) {
+                for (Input in : { v, h }) {
+                    in.compact = (choice & 1) != 0;
+                    in.elapsed = (choice & 2) != 0;
+                    in.history = (choice & 4) == 0;
+                    checkSane(in, "loudness figures");
+                }
+            }
         }
     }
 }
@@ -234,15 +243,43 @@ void testHistoryLayout() {
         }
         if (!r.history.empty()) {
             sawHistory = true;
-            EXPECT(!r.psr.empty(), "the trace follows PSR");
-            EXPECT(r.history.w >= 120.0, "trace minimum width");
-            EXPECT(r.history.h >= 45.0 && r.history.h <= 50.0, "trace height");
-            EXPECT(r.history.y >= r.psr.maxY(), "trace is below PSR");
+            const bool beside = r.figures == Figures::Full;
+            EXPECT(beside || !r.psr.empty(), "under small figures the trace follows PSR");
+            EXPECT(r.history.w >= (beside ? 80.0 : 120.0), "trace minimum width");
+            EXPECT(r.history.h >= 38.0 && r.history.h <= 62.0, "trace height");
+            EXPECT(beside ? r.history.x >= r.integrated.maxX() && r.history.maxY() <= r.grid[0].y
+                          : r.history.y >= r.psr.maxY(),
+                   "trace is beside the large number, or below PSR");
+            EXPECT(r.historyPlot.y > r.history.y && r.historyPlot.maxY() <= r.history.maxY() + 0.01 && r.historyPlot.h >= 20.0,
+                   "its name above it");
             EXPECT(r.history.maxY() <= h, "trace stays inside the panel");
         }
     }
     EXPECT(sawPsr, "compact panels get a PSR row in spare space");
     EXPECT(sawHistory, "taller compact panels get the trace");
+
+    g_context = "history and figures as set";
+    for (const auto o : { meter::Orientation::Horizontal, meter::Orientation::Vertical }) {
+        const bool horizontal = o == meter::Orientation::Horizontal;
+        Input in = horizontal ? input(1400, 162, o) : input(300, 620, o);
+        const Result large = layout(in);
+        EXPECT(large.figures == Figures::Full && !large.history.empty(), "the trace beside the large number");
+        EXPECT(large.reset.empty() && large.elapsed.empty(), "no button without the time");
+        in.history = false;
+        const Result plain = layout(in);
+        EXPECT(plain.history.empty() && plain.historyPlot.empty(), "no trace");
+        EXPECT(plain.grid[2].y == large.grid[2].y && plain.correlation.y == large.correlation.y, "nothing else moves");
+        in.history = true;
+        in.elapsed = true;
+        const Result timed = layout(in);
+        EXPECT(!timed.reset.empty() && !timed.elapsed.empty(), "the time and its button");
+        EXPECT(timed.history.empty() || timed.history.maxX() <= timed.elapsed.x, "beside them");
+        in.elapsed = false;
+        in.compact = true;
+        const Result small = layout(in);
+        EXPECT(small.figures == Figures::Compact, "small figures by choice");
+        EXPECT(!horizontal || small.history.w * small.historyPlot.h > large.history.w * large.historyPlot.h, "a larger trace");
+    }
 
     g_context = "history hidden in a short compact panel";
     Input compact = input(1800, 120, meter::Orientation::Horizontal);
@@ -260,7 +297,9 @@ void testHistoryLayout() {
 
 void testRedesign() {
     g_context = "mockup horizontal 1200x220";
-    const Result h = layout(input(1200, 220));
+    Input timed = input(1200, 220);
+    timed.elapsed = true;
+    const Result h = layout(timed);
     EXPECT(!h.vertical, "horizontal");
     EXPECT(!h.header[0].empty() && !h.header[1].empty(), "both group headers");
     EXPECT(!h.columnHeader[0].empty() && !h.columnHeader[1].empty(), "HOLD and NOW");

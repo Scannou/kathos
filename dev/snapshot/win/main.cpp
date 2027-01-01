@@ -747,6 +747,21 @@ void snapshot(const std::filesystem::path& path, const std::filesystem::path& fo
             uint32_t width = 0, height = 0;
             editor.size(width, height);
             save(width, height, folder / (name + "-1-opened.png"));
+            // The Meter's loudness trace with the mouse over its right end, the real
+            // one too, or Windows says at once that it has left.
+            if (name == "Kathos Meter") {
+                pump(2.0);
+                POINT at{static_cast<LONG>(width) - 12, 0};
+                for (LONG y = static_cast<LONG>(height) * 6 / 10; y < static_cast<LONG>(height) * 8 / 10; y += 4) {
+                    at.y = y;
+                    POINT onScreen = at;
+                    ClientToScreen(editorWindow(), &onScreen);
+                    SetCursorPos(onScreen.x, onScreen.y);
+                    SendMessageW(editorWindow(), WM_MOUSEMOVE, 0, MAKELPARAM(at.x, at.y));
+                    pump(0.05);
+                    save(width, height, folder / (name + "-1-trace-" + std::to_string(y) + ".png"));
+                }
+            }
             // The song's bars and beats, which are off to begin with: a few seconds of them.
             if (name == "Kathos Waveform" || name == "Kathos Spectrogram") {
                 loadState(plugin, "beat_lines=1\n");

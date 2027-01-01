@@ -195,14 +195,28 @@ Form MeterEditor::buildForm() {
     f.push_back(onlyIf(checkbox("Loudness", [p] { return p->showLoudness; }, [p](bool v) { p->showLoudness = v; },
                                 "Momentary and short-term bars; integrated, range, true peak and PLR."),
                        digital));
+    {
+        const auto figures = [&](Row r) {
+            r.visible = digital;
+            r.enabled = [p] { return p->showLoudness; };
+            return r;
+        };
+        f.push_back(figures(popup("Loudness figures", {{"Large integrated loudness", 0}, {"Small, for a larger graph", 1}},
+                                  [p] { return p->compactFigures ? 1 : 0; }, [p](int v) { p->compactFigures = v == 1; },
+                                  "Where the large number has no room, the figures are small either way.")));
+        f.push_back(figures(checkbox("Loudness graph", [p] { return p->showHistory; }, [p](bool v) { p->showHistory = v; },
+                                     "Short-term loudness of the last 60 seconds against the target, beside the large "
+                                     "number or under the figures, where there is room.")));
+        f.push_back(figures(checkbox("Measurement time", [p] { return p->showElapsed; }, [p](bool v) { p->showElapsed = v; },
+                                     "Beside the large number: how long the integrated loudness has been measuring "
+                                     "(mm:ss), and a button to start it again. A click on the loudness figures does "
+                                     "that too.")));
+    }
     f.push_back(onlyIf(checkbox("Correlation", [p] { return p->showCorrelation; },
                                 [p](bool v) { p->showCorrelation = v; }, "+1 mono, 0 wide, below 0 out of phase."),
                        digital));
     f.push_back(onlyIf(checkbox("Balance", [p] { return p->showBalance; }, [p](bool v) { p->showBalance = v; },
                                 "Which channel is louder; full scale at 12 dB."),
-                       digital));
-    f.push_back(onlyIf(checkbox("Measurement time", [p] { return p->showElapsed; }, [p](bool v) { p->showElapsed = v; },
-                                "How long the integrated loudness has been measuring (mm:ss)."),
                        digital));
 
     f.push_back(section("Levels"));
