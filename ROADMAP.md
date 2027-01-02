@@ -67,7 +67,9 @@ Roughly the most useful first. None is decided.
 
 **Time**
 
-- Waveform and Spectrogram: show a number of bars, such as always 4, at any tempo
+- Waveform and Spectrogram: as much time as a number of bars takes, such as always 4,
+  at any tempo. The lines at the bars and beats are there since 0.4.0; how fast the
+  picture scrolls is still a fixed speed.
 - Zoom and scroll in a frozen picture
 - Lay the same bars of a loop over each other, to compare kicks or takes
 
