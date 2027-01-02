@@ -13,22 +13,32 @@ Want something from this list, or something that is missing? Please open an
   about an unknown publisher
 - Reports from more PCs, screens and hosts
 
+## Android
+
+A first version is ready, and publishing it on Google Play is next. It is one app
+with all seven analyzers, alone or up to three on a page, for the microphone, a
+headset or USB audio interface, and the sound of other apps. It needs Android 11 or
+newer.
+
+What may follow, none of it decided:
+
+- Pages of your own: which analyzers are on them, and which are in the bar
+- Layouts for tablets
+- Holding the picture back for Bluetooth headphones, which play other apps' sound late
+- One channel of a stereo input alone, as in the apps for the Mac and Windows
+
+Once it is out, these would help most:
+
+- Phones on which it is not smooth, or the microphone sounds wrong
+- USB audio interfaces that work, and those that do not
+- Players that stay silent when Kathos listens to other apps. Android lets an app
+  refuse that.
+
 ## Other platforms
 
-None of these is started. They would come one at a time, each released before the
-next one begins, and the order is open. Much is ready for them: the analysis, the
-pictures, the settings and the menus are plain C++, and the analysis is already
-tested on Linux with every build.
-
-### Android
-
-Most of this one I can decide myself. Advice from people who have made audio apps
-for Android is welcome all the same:
-
-- Low and steady latency over many different phones, and USB audio interfaces
-- Showing what other apps play: Android allows it only with the user's consent, and
-  apps can opt out. How well does that work in practice?
-- Which analyzers make sense on a phone, and which only on a tablet?
+Neither of these is started. They would come one at a time, and the order is open.
+Much is ready for them: the analysis, the pictures, the settings and the menus are
+plain C++, and the analysis is already tested on Linux with every build.
 
 ### iOS and iPadOS
 
